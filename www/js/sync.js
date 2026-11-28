@@ -214,7 +214,7 @@ const Sync = (() => {
   const driveNeeded = (f, path, duplicate) => !f.bgq && !f.prep && !duplicate &&
     ((f.hasLocal && (!f.driveId || f.drivePath !== path)) || (!f.hasLocal && f.driveId && f.drivePath && f.drivePath !== path));
   const cloudNeeded = f => !!(f.hasLocal && f.projectId && (!f.sref || f.ssize !== f.localBytes) && !f.cloudSkip);
-  const metaOfFile = f => uploadMeta({record:Object.fromEntries(Object.entries(f).filter(([k]) => k !== 'blob')),hasLocal:!!f.blob,localBytes:f.blob ? f.blob.size || 0 : 0,localMime:f.blob && f.blob.type});
+  const metaOfFile = f => { const {blob, ...record} = f; return uploadMeta({record,hasLocal:!!blob,localBytes:blob ? blob.size || 0 : 0,localMime:blob && blob.type}); };
   // ---------- espace sur le téléphone ----------
   // keep : 'all' = tout garder · 'plans' = plans + photos des 7 derniers jours · 'min' = seulement les plans · 'cloud' = rien (tout dans Drive)
   const keepMode = () => LS.get('keep', 'plans');
@@ -304,6 +304,7 @@ const Sync = (() => {
         // Un seul Blob à la fois ; relire les données courantes sans téléchargement implicite.
         const f = await _get('files', id);
         if (!f) return;
+        const revision = f.updatedAt;
         restoreDrive(f);
         const pth = pathFor(f, paths), key = JSON.stringify(pth), meta = metaOfFile(f);
         if (!hasDrive() || !driveNeeded(meta, key, isDup(meta))) return;
@@ -318,9 +319,12 @@ const Sync = (() => {
           if (!res && !f.blob) return;
           if (!res && f.blob && f.blob.size > 4194304) tr(`envoi ${f.name || f.role || 'fichier'} (${mb(f)})`);
           if (!res) res = await lim(call('upload', { path: pth.segs, name: pth.name, mime: f.mime || f.blob.type, blob: f.blob }), ms);
-          f.driveId = res.id; f.drivePath = key;
+          // Ne pas réécrire un enregistrement supprimé ou modifié pendant le transfert.
+          const current = await _get('files', id);
+          if (!current || current.updatedAt !== revision) { fails.push(`${pth.name} : fichier modifié pendant l'envoi, nouvel essai nécessaire`); return; }
           try { const sm = JSON.parse(localStorage.getItem('sync.sent') || '{}'); sm[f.id] = { d: res.id, p: key }; localStorage.setItem('sync.sent', JSON.stringify(sm)); } catch (e) {}
-          await DB.put('files', f);
+          current.driveId = res.id; current.drivePath = key;
+          await DB.put('files', current);
           if (f.blob && f.blob.size > 1048576) { f.blob = null; await new Promise(r => setTimeout(r, 300)); }   // libère la mémoire (rechargé depuis Drive si besoin)
         } catch (e) { fails.push(`${pth.name} : ${e.message || e}`); }
         finally { inflight.delete(f.id); i++; setStatus('sync', `Envoi vers Drive ${i}/${todo.length}`); }
@@ -345,12 +349,16 @@ const Sync = (() => {
           if (stopped || !cloudOn()) return;
           const f = await _get('files', id);
           if (!f) return;
+          const revision = f.updatedAt;
           restoreCloud(f, !!f.blob, f.blob ? f.blob.size || 0 : 0);
           if (!cloudNeeded(metaOfFile(f)) || !Team.canCloud(f, 2)) return;
-          try { const r = await Team.cloudUpload(f); cfail = 0; f.sref = r.sref; f.ssize = r.ssize;
+          try { const r = await Team.cloudUpload(f); cfail = 0;
+            const current = await _get('files', id);
+            if (!current || current.updatedAt !== revision) { fails.push(`${f.name || 'fichier'} : fichier modifié pendant l'envoi, nouvel essai nécessaire`); return; }
             try { const m = JSON.parse(localStorage.getItem('sync.cloud') || '{}'); m[f.id] = { s: r.sref, z: r.ssize }; localStorage.setItem('sync.cloud', JSON.stringify(m)); } catch (e) {}
-            await DB.put('files', f); }
-          catch (e) { cfail++; if (cfail >= 2 && !stopped) { stopped = true; LS.set('cloudPause', Date.now() + 6 * 3600 * 1000); fails.push('Cloud Storage ne répond pas : envoi des fichiers partagés suspendu 6 h (relancez avec « Envoyer » dans Stockage)'); } else if (!stopped) fails.push(`${f.name || 'fichier'} : ${e.message || e.code || e}`); if (/trop lourd/.test(String(e.message))) { f.cloudSkip = true; await DB.putRaw('files', f); } }
+            current.sref = r.sref; current.ssize = r.ssize;
+            await DB.put('files', current); }
+          catch (e) { cfail++; if (cfail >= 2 && !stopped) { stopped = true; LS.set('cloudPause', Date.now() + 6 * 3600 * 1000); fails.push('Cloud Storage ne répond pas : envoi des fichiers partagés suspendu 6 h (relancez avec « Envoyer » dans Stockage)'); } else if (!stopped) fails.push(`${f.name || 'fichier'} : ${e.message || e.code || e}`); if (/trop lourd/.test(String(e.message))) { const current = await _get('files', id); if (current && current.updatedAt === revision) { current.cloudSkip = true; await DB.putRaw('files', current); } } }
           finally { k++; setStatus('sync', `Envoi des fichiers ${k}/${up.length}`); }
         });
       }
