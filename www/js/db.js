@@ -134,7 +134,7 @@ const DB = (() => {
           const f = cur.value;
           if (since === null || (f.updatedAt || 0) > since) {
             const { blob, ...record } = f;
-            out.push({ record, hasLocal: !!blob, localBytes: blob ? blob.size || 0 : 0 });
+            out.push({ record, hasLocal: !!blob, localBytes: blob ? blob.size || 0 : 0, localMime: blob ? blob.type || '' : '' });
           }
           cur.continue();
         };
