@@ -1,5 +1,14 @@
 # FEATURES_INVENTORY — inventaire fonctionnel réel de SiteTeam
 
+## Audit #350 — lot 1 : changement d'espace (F1, en validation)
+
+`Sync.run()` retourne désormais la promesse du passage actif. Le changement d'espace réserve
+la synchronisation, attend ce passage et bloque les nouveaux départs jusqu'au rechargement.
+Un timeout d'attente conserve l'espace courant et libère les verrous pour réessayer ; les doubles
+basculements sont ignorés. Dix scénarios de concurrence et de non-régression exécutés localement
+(`node ci/switch-space.test.mjs`), également appelés par `ci/st.mjs` (errors v1.0.350).
+Validation navigateur/émulateurs dans la CI de la PR ; Android réel non testé. Voir `AUDIT_350_F1.md`.
+
 ## Phase 2c — Basic / Pro, bibliothèque métier et organigramme
 
 La bibliothèque métier utilise maintenant un écran unique sur téléphone, tablette et ordinateur. En Basic, elle

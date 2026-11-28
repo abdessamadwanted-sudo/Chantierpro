@@ -3,6 +3,7 @@ import { chromium } from 'playwright';
 import fs from 'fs';
 import vm from 'node:vm';
 import { fakeDrive } from './fake-drive.mjs';
+import { verifySpaceSwitch } from './switch-space.test.mjs';
 const O = 'ci-out'; fs.mkdirSync(O, { recursive: true });
 const log = (...a) => { const s = a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' '); console.log(s); fs.appendFileSync(O + '/log.txt', s + '\n'); };
 // Test isolé du vrai switchTo : une synchro bloquée ne doit ni écrire companyId ni laisser le chargement ouvert.
@@ -11,7 +12,7 @@ const log = (...a) => { const s = a.map(x => typeof x === 'string' ? x : JSON.st
   const code = src.slice(src.indexOf('  let switchingSpace = false;'),src.indexOf('  async function openCreateSpace() {'));
   let opens=0, closes=0, writes=0, reloads=0, message='', stall=true;
   const sandbox = { S:{cid:'old',user:{uid:'test'}},
-    Sync:{enabled:()=>true,run:()=>stall?new Promise(()=>{}):Promise.resolve()},
+    Sync:{pauseForSpaceChange:()=>({done:stall?new Promise(()=>{}):Promise.resolve(),release(){}})},
     loading:()=>{opens++;return{close:()=>{closes++}}},
     withTimeout:(p,ms,msg)=>Promise.race([p,new Promise((_,reject)=>setTimeout(()=>reject(new Error(msg)),1))]),
     fs:{collection:()=>({doc:()=>({set:()=>{writes++;return Promise.resolve()}})})},
@@ -22,6 +23,12 @@ const log = (...a) => { const s = a.map(x => typeof x === 'string' ? x : JSON.st
   stall=false; await sandbox.switchSpace('new');
   const retryOK=opens===2&&closes===2&&writes===1&&reloads===1;
   log('errors v1.0.346',timeoutOK&&retryOK?[]:['changement espace timeout/retry']);
+}
+// ---- v1.0.350 : concurrence du changement d'espace (Sync et switchTo réels).
+{
+  const errors=[];
+  try { log('concurrence espace', await verifySpaceSwitch()); } catch(e) { errors.push(e.stack || String(e)); }
+  log('errors v1.0.350', errors);
 }
 // Exécuter le vrai code de temporisation avec un stockage et une horloge simulés.
 {

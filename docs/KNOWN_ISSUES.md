@@ -1,5 +1,17 @@
 # KNOWN_ISSUES — SiteTeam
 
+## Audit #350 — F1 : attente du run actif (correctif en validation)
+
+Le second `Sync.run()` ne rend plus la main avant le run actif. `Team.switchTo()` réserve la
+synchronisation avant de l'attendre : aucun nouveau run ni nouvelle remise à WorkManager par
+le listener de visibilité pendant la bascule ; verrou conservé jusqu'au reload après succès.
+Un timeout de synchronisation conserve l'espace courant, sans écriture de companyId ; une fin
+tardive du run ne déclenche pas de bascule. Dix scénarios locaux passent, y compris sur le code
+de la PR #349 avec le seul patch F1 appliqué, sans fusion. CI complète et Android restent à valider.
+Les autres constats F2–F5 de l'audit ne sont pas corrigés par ce lot. Un timeout de l'écriture
+Firestore déjà soumise ne peut pas annuler cette écriture ; l'interface ne recharge pas sur
+confirmation tardive. Voir `AUDIT_350_F1.md` pour les limites et tests.
+
 ## Phase 2b (équipes projet)
 
 Publier les règles Firestore ET Storage avant de définir la première équipe nominative. Un appareil hors ligne utilise la dernière politique reçue ; un retrait prend effet côté serveur immédiatement et côté interface à la prochaine synchronisation. La définition d'une équipe exige une connexion.

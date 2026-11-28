@@ -1521,20 +1521,30 @@ const Team = (() => {
   async function switchTo(cid) {
     if (cid === S.cid || switchingSpace) return;
     switchingSpace = true;
-    let ld, failure = null;
+    let ld, pause, spaceWrite, writePending = false, reloading = false, failure = null;
     try {
       ld = loading('Changement d\'espace…');
-      if (typeof Sync !== 'undefined' && Sync.enabled && Sync.enabled()) {
-        await withTimeout(Sync.run({ quiet: true }), 12000, 'Synchronisation trop longue. Vous restez dans votre espace actuel. Réessayez après la synchronisation.');
+      if (typeof Sync !== 'undefined') {
+        pause = Sync.pauseForSpaceChange();
+        await withTimeout(pause.done, 12000, 'Synchronisation trop longue. Vous restez dans votre espace actuel. Réessayez après la synchronisation.');
       }
-      await withTimeout(fs.collection('users').doc(S.user.uid).set({ companyId: cid }, { merge: true }), 15000, 'Le serveur ne confirme pas le changement d\'espace. Vérifiez votre connexion et réessayez.');
+      spaceWrite = fs.collection('users').doc(S.user.uid).set({ companyId: cid }, { merge: true });
+      writePending = true;
+      spaceWrite = Promise.resolve(spaceWrite).finally(() => { writePending = false; });
+      await withTimeout(spaceWrite, 15000, 'Le serveur ne confirme pas le changement d\'espace. Vérifiez votre connexion et réessayez.');
       try { sessionStorage.removeItem('st.preview'); } catch (e) {}
       location.reload();
+      reloading = true;   // garder les deux verrous jusqu'au déchargement de la page
     } catch (e) {
       failure = errMsg(e);
     } finally {
       if (ld) ld.close();
-      switchingSpace = false;
+      if (!reloading) {
+        const release = () => { if (pause) pause.release(); switchingSpace = false; };
+        // Un timeout n'annule pas l'écriture : ne pas empiler une seconde bascule
+        // tant que le serveur n'a pas réglé la première. Aucune reprise tardive du reload.
+        if (writePending) spaceWrite.then(release, release); else release();
+      }
     }
     if (failure) return alertBox(failure);
   }
