@@ -3,6 +3,11 @@
 ## Étape 1 : observabilité locale
 L'inventaire utilise DB.fileMetadata() pour parcourir les fichiers sans conserver les blobs. Il distingue les octets locaux, les références Drive et SiteTeam Cloud, les tailles distantes inconnues et les fichiers sans référence distante. Ces chiffres ne sont ni des volumes facturables, ni une preuve de sauvegarde distante. Aucun changement de schéma ou de droits. Tests ajoutés, CI et appareil réel à vérifier.
 
+## Étape 2a : synchronisation moins gourmande
+DB.fileSyncRecords() conserve les champs nécessaires à la synchronisation et les références distantes, sans conserver les blobs dans la liste. Le contrôle initial Drive, l'envoi des métadonnées modifiées, la sélection des téléchargements et la libération du cache utilisent des inventaires légers. Les fichiers sélectionnés sont relus individuellement avant intervention, les téléchargements restent limités à deux à la fois, les règles de rétention ne changent pas. Les listes d'envoi sont vidées avant les étapes de réception. Tests de projection et de seuil ajoutés.
+
+Limites : la première phase d'envoi charge encore DB.all('files'), certaines vues déclenchent un préchargement, les transferts natifs/Drive historiques utilisent parfois du base64. Le contrôle de concurrence avant l'écriture après téléchargement réduit le risque de conflit mais n'est pas une transaction atomique. La CI et un appareil Android réel restent nécessaires ; aucun quota serveur n'est activé.
+
 ## Étapes suivantes
 1. Mesurer l'usage Firebase de production et comparer les règles déployées avec celles du dépôt.
 2. Auditer les opérations qui chargent encore tous les fichiers et vérifier les restaurations sur appareil distinct.
