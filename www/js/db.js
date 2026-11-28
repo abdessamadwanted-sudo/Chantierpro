@@ -123,6 +123,25 @@ const DB = (() => {
       });
       return out;
     },
+    // Usage interne de la synchro uniquement : conserver les champs historiques (dont
+    // références distantes), jamais les blobs. Un curseur au lieu d'un getAll massif.
+    async fileSyncRecords(since = null) {
+      const db = await open(), out = [];
+      await new Promise((res, rej) => {
+        const t = db.transaction('files', 'readonly'), c = t.objectStore('files').openCursor();
+        c.onsuccess = () => {
+          const cur = c.result; if (!cur) return;
+          const f = cur.value;
+          if (since === null || (f.updatedAt || 0) > since) {
+            const { blob, ...record } = f;
+            out.push({ record, hasLocal: !!blob, localBytes: blob ? blob.size || 0 : 0 });
+          }
+          cur.continue();
+        };
+        t.oncomplete = res; t.onerror = t.onabort = () => rej(t.error || c.error || new Error('Lecture des fichiers interrompue'));
+      });
+      return out;
+    },
     async byProject(store, projectId) { return run(store, 'readonly', (os) => os.index('projectId').getAll(projectId)); },
     async put(store, obj) {
       if (!obj.id) obj.id = uid();

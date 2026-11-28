@@ -224,8 +224,13 @@ const Sync = (() => {
   async function freeSpace() {
     if (!hasDrive() && !cloudOn()) return 0;
     let freed = 0;
-    for (const f of await DB.all('files')) {
-      if (f.blob && ((hasDrive() && f.driveId && f.drivePath) || (inCloud(f) && f.ssize === f.blob.size)) && !wantLocal(f)) { freed += f.blob.size || 0; f.blob = null; BlobURL.drop(f.id); await DB.putRaw('files', f); }
+    for (const {record,hasLocal,localBytes} of await DB.fileSyncRecords()) {
+      if (!hasLocal || wantLocal(record) || !((hasDrive() && record.driveId && record.drivePath) || (inCloud(record) && record.ssize === localBytes))) continue;
+      const f = await _get('files', record.id);
+      // Les critères de conservation et les références distantes sont revérifiés sur le fichier courant.
+      if (f && f.blob && ((hasDrive() && f.driveId && f.drivePath) || (inCloud(f) && f.ssize === f.blob.size)) && !wantLocal(f)) {
+        const bytes = f.blob.size || 0; f.blob = null; await DB.putRaw('files', f); BlobURL.drop(f.id); freed += bytes;
+      }
     }
     return freed;
   }
@@ -272,7 +277,7 @@ const Sync = (() => {
       // v1.0.43 : résultats de l'envoi en arrière-plan (WorkManager) — les photos confiées au téléphone ne sont pas renvoyées ici
       if (typeof BgUp !== 'undefined' && BgUp.available()) { try { await BgUp.settle(); } catch (e) { console.warn('bgup settle', e); } }
       // v1.0.47 : projets sans aucun fichier dans Drive → rangement intelligent directement (les autres : « Réorganiser Drive » avec aperçu)
-      if (!window.__v2chk) try { window.__v2chk = 1; const F0 = await DB.all('files'), inD = new Set(F0.filter(f => f.driveId).map(f => f.projectId)); for (const pr of await DB.all('projects')) if (pr.driveV2 == null && !inD.has(pr.id)) { pr.driveV2 = true; await DB.put('projects', pr); } } catch (e) { console.warn('v2', e); }
+      if (!window.__v2chk) try { window.__v2chk = 1; const F0 = await DB.fileMetadata(), inD = new Set(F0.filter(f => f.hasDrive).map(f => f.projectId)); for (const pr of await DB.all('projects')) if (pr.driveV2 == null && !inD.has(pr.id)) { pr.driveV2 = true; await DB.put('projects', pr); } } catch (e) { console.warn('v2', e); }
       const paths = await buildPaths();
       const files = await DB.all('files');
       // v1.0.189 : une photo « copie » (même taille et même date de prise) déjà rangée dans un tableau de réception / bétonnage
@@ -326,11 +331,17 @@ const Sync = (() => {
           finally { k++; setStatus('sync', `Envoi des fichiers ${k}/${up.length}`); }
         });
       }
+      // Libérer les références des files d'envoi avant la réception des métadonnées et des fichiers.
+      todo.length = 0; files.length = 0;
       // 2) envoyer les données modifiées (tableaux, pins, tâches…)
       try { if (typeof SuivisPerso !== 'undefined') await SuivisPerso.rattraper(); } catch (e) { console.warn('suivis', e); }
       const since = LS.get('pushAt', 0), start = Date.now();
       const out = [];
-      for (const s of DATA) for (const r of await DB.all(s)) if ((r.updatedAt || 0) > since) { const { blob, ...rest } = r; out.push({ ...rest, _store: s }); }
+      for (const s of DATA) {
+        if (s === 'files') {
+          for (const { record } of await DB.fileSyncRecords(since)) out.push({ ...record, _store: s });
+        } else for (const r of await DB.all(s)) if ((r.updatedAt || 0) > since) { const { blob, ...rest } = r; out.push({ ...rest, _store: s }); }
+      }
       for (const t of await DB.all('tomb')) if (t.at > since) out.push({ _store: t.store, id: t.rid, projectId: t.projectId, kind: t.kind, driveId: t.driveId, sref: t.sref || null, _deleted: true, updatedAt: t.at });
       if (teamOn()) {
         setStatus('sync', `Envoi des données (${out.length})`);
@@ -363,14 +374,23 @@ const Sync = (() => {
       if (pullFails) fails.push(`${pullFails} élément(s) reçu(s) non enregistré(s) — nouvel essai à la prochaine synchro`);
       else if (pull.commit) pull.commit(); else LS.set('pullAt', pull.now);
       // 4) télécharger les fichiers manquants (plans d'abord)
-      const missing = (!hasDrive() && !cloudOn()) ? [] : (await DB.all('files')).filter(f => ((hasDrive() && f.driveId) || inCloud(f)) && !f.blob && wantLocal(f)).sort((a, b) => (b.role === 'plan') - (a.role === 'plan'));
+      const missing = (!hasDrive() && !cloudOn()) ? [] : (await DB.fileSyncRecords()).filter(({record:f,hasLocal}) => ((hasDrive() && f.driveId) || inCloud(f)) && !hasLocal && wantLocal(f)).map(({record:f}) => f).sort((a, b) => (b.role === 'plan') - (a.role === 'plan'));
       let j = 0; if (missing.length) tr(`téléchargement de ${missing.length} fichier(s)`);
       // v1.0.62 : 2 téléchargements à la fois (avant 4 : plans A0 lourds en mémoire au démarrage)
-      await pool(missing, 2, async (f) => {
+      await pool(missing, 2, async (candidate) => {
         try {
+          // Relire sans téléchargement implicite : un autre écran a pu modifier ce fichier.
+          const f = await _get('files', candidate.id);
+          if (!f || f.blob || !wantLocal(f) || !((hasDrive() && f.driveId) || inCloud(f))) return;
           if (inCloud(f)) f.blob = await Team.cloudDownload(f); else { const d = await Promise.race([call('download', { id: f.driveId }), new Promise((_, rej) => setTimeout(() => rej(new Error('délai dépassé')), 240000))]); f.blob = d.blob || fromB64(d.b64, f.mime || d.mime); }
-          await DB.putRaw('files', f); pulledCount++; }
-        catch (e) { console.warn('download', f.id, e); }
+          // Ne pas ressusciter un fichier supprimé ni remplacer une version plus récente.
+          const current = await _get('files', f.id);
+          if (current && !current.blob && current.updatedAt === f.updatedAt && current.driveId === f.driveId && current.sref === f.sref) {
+            current.blob = f.blob;
+            await DB.putRaw('files', current); pulledCount++;
+          }
+        }
+        catch (e) { console.warn('download', candidate.id, e); }
         finally { j++; setStatus('sync', `Téléchargement ${j}/${missing.length}`); }
       });
       // 4b) libérer l'espace du téléphone (fichiers déjà dans Drive)
