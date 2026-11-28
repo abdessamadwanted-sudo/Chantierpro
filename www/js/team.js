@@ -1521,20 +1521,22 @@ const Team = (() => {
   async function switchTo(cid) {
     if (cid === S.cid || switchingSpace) return;
     switchingSpace = true;
-    let ld, failure = null;
+    let ld, pause, reloading = false, failure = null;
     try {
       ld = loading('Changement d\'espace…');
-      if (typeof Sync !== 'undefined' && Sync.enabled && Sync.enabled()) {
-        await withTimeout(Sync.run({ quiet: true }), 12000, 'Synchronisation trop longue. Vous restez dans votre espace actuel. Réessayez après la synchronisation.');
+      if (typeof Sync !== 'undefined') {
+        pause = Sync.pauseForSpaceChange();
+        await withTimeout(pause.done, 12000, 'Synchronisation trop longue. Vous restez dans votre espace actuel. Réessayez après la synchronisation.');
       }
       await withTimeout(fs.collection('users').doc(S.user.uid).set({ companyId: cid }, { merge: true }), 15000, 'Le serveur ne confirme pas le changement d\'espace. Vérifiez votre connexion et réessayez.');
       try { sessionStorage.removeItem('st.preview'); } catch (e) {}
       location.reload();
+      reloading = true;   // garder les deux verrous jusqu'au déchargement de la page
     } catch (e) {
       failure = errMsg(e);
     } finally {
       if (ld) ld.close();
-      switchingSpace = false;
+      if (!reloading) { if (pause) pause.release(); switchingSpace = false; }
     }
     if (failure) return alertBox(failure);
   }

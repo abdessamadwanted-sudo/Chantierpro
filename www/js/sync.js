@@ -10,7 +10,7 @@ const Sync = (() => {
   };
   const st = { state: 'off', msg: '', last: LS.get('last', 0) };
   let fails0 = [];
-  let running = false, again = false, timer = null, autoT = null, handoff = false;
+  let activeRun = null, spaceChange = false, again = false, timer = null, autoT = null, handoff = false;
   const inflight = new Set();
   // Quota Firestore : pause persistante sur cet appareil, commune aux espaces
   // (le quota appartient au projet Firebase, pas à un dossier utilisateur).
@@ -261,15 +261,33 @@ const Sync = (() => {
   const mb = (f) => f && f.blob ? (f.blob.size / 1048576).toFixed(1) + ' Mo' : '';
   // ---------- synchronisation ----------
   let bootHeld = false;
-  async function run({ quiet = false, force = false } = {}) {
+  // Tous les appelants attendent le même passage, y compris s'il est déjà actif.
+  function run(options = {}) {
+    if (spaceChange) return activeRun || Promise.resolve();
+    if (activeRun) { again = true; return activeRun; }
+    activeRun = Promise.resolve().then(() => runOnce(options)).finally(() => { activeRun = null; });
+    return activeRun;
+  }
+  // Réserver la synchro avant le premier await du changement d'espace. Le passage
+  // déjà actif (ou le dernier passage demandé ici) peut finir, aucun autre ne démarre.
+  function pauseForSpaceChange() {
+    if (spaceChange) throw new Error('Changement d\'espace déjà en cours');
+    const done = activeRun || run({ quiet: true });
+    spaceChange = true; again = false; clearTimeout(timer);
+    let released = false;
+    return { done, release() {
+      if (released) return;
+      released = true; spaceChange = false; schedule();
+    } };
+  }
+  async function runOnce({ quiet = false, force = false } = {}) {
     if (!enabled()) return;
     if ((window.__safe || window.__planOpen) && !force) return;   // v1.0.128 : pas de synchro pendant un plan ouvert   // v1.0.48 : mode secours — pas de synchro automatique (« Synchroniser » à la main reste possible)
     // v1.0.116 : pas de synchro automatique pendant les 100 premières secondes (la mémoire est encore chargée par l'accueil)
     if (!force && performance.now() < 100000) { if (!bootHeld) { bootHeld = true; setTimeout(() => { bootHeld = false; run({ quiet: true }); }, 100000 - performance.now()); } return; }
-    if (running) { again = true; return; }
     if (teamOn() && quotaBlocked(force)) { setStatus('error', quotaMessage); return; }
     if (navigator.onLine === false) { setStatus('error', 'Hors connexion'); return; }
-    running = true; again = false;
+    again = false;
     let pulledCount = 0; const fails = []; fails0 = fails;
     try {
       setStatus('sync', 'Synchronisation…'); const early = Date.now() - T0 < 300000; if (early) tr('début');
@@ -420,7 +438,6 @@ const Sync = (() => {
         : quota ? 'Quota Firestore (base de données) dépassé — limite quotidienne atteinte, réessayez plus tard ou passez au plan payant (Blaze). Détail : ' + raw : raw]);
       setStatus('error', perm ? 'Accès refusé par le serveur — touchez pour voir' : quota ? quotaMessage : raw.slice(0, 80));
     } finally {
-      running = false;
       if (again) schedule(1500);
     }
   }
@@ -489,7 +506,7 @@ const Sync = (() => {
     return more;
   }
 
-  function schedule(ms = 4000) { if (!enabled()) return; clearTimeout(timer); if (teamOn() && quotaBlocked()) { setStatus('error', quotaMessage); return; } timer = setTimeout(() => run(), teamOn() ? Math.max(ms, 10000) : ms); }
+  function schedule(ms = 4000) { if (spaceChange || !enabled()) return; clearTimeout(timer); if (teamOn() && quotaBlocked()) { setStatus('error', quotaMessage); return; } timer = setTimeout(() => run(), teamOn() ? Math.max(ms, 10000) : ms); }
 
   function start() {
     DB.onChange = (s) => { schedule(); if (typeof licOnChange === 'function') licOnChange(s); };
@@ -500,6 +517,7 @@ const Sync = (() => {
     clearInterval(autoT); autoT = setInterval(() => { if (document.visibilityState === 'visible') run({ quiet: false }); }, teamOn() ? 300000 : 120000);
     if (start.done) return; start.done = true;
     document.addEventListener('visibilitychange', () => {
+      if (spaceChange) return;
       if (document.visibilityState === 'visible') { handoff = false; schedule(800); return; }
       // v1.0.43 : application fermée / en arrière-plan → les photos restantes partent avec WorkManager (Android)
       if (typeof BgUp !== 'undefined' && BgUp.on()) { handoff = true; BgUp.handPending(inflight).catch(e => console.warn('bgup', e)); }
@@ -739,5 +757,5 @@ function doPost(e) {
     };
   }
 
-  return { DIRS: D, state: () => ({ ...st }), start, run, schedule, enabled, hasDrive, direct, connectGoogle, disconnect, openSyncSettings, statusLine, cfg, buildPaths, pathFor, _call: call, _parse: parseCode, _script: script };
+  return { DIRS: D, state: () => ({ ...st }), start, run, pauseForSpaceChange, schedule, enabled, hasDrive, direct, connectGoogle, disconnect, openSyncSettings, statusLine, cfg, buildPaths, pathFor, _call: call, _parse: parseCode, _script: script };
 })();
