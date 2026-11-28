@@ -38,7 +38,9 @@ réel de Sync et switchTo dans une VM, avec promesses contrôlées, horloge et s
 3. Aucun run actif : dernier passage attendu avant la bascule.
 4. Timeout du run : zéro écriture/reload, chargement fermé, fin tardive sans bascule, retry possible.
 5. Écriture refusée : pas de reload, déverrouillage, synchro et nouvelle tentative possibles.
-6. Timeout d'écriture : espace de l'interface conservé et aucun reload sur réponse tardive.
+6. Timeout d'écriture : espace de l'interface conservé et aucun reload sur réponse tardive ;
+   aucune seconde bascule ou nouvelle synchro tant que cette écriture reste pendante,
+   déverrouillage après son règlement.
 7. Espace déjà courant : aucune opération.
 8. Hors ligne puis retour réseau pendant la bascule : aucun nouveau run.
 9. Libération idempotente de la réservation et reprise normale.
@@ -83,7 +85,9 @@ déjà abandonnée par son propre timeout, ni un travail natif déjà remis à W
 Leur annulation et finalisation relèvent des lots de transfert ultérieurs.
 
 La limite de 15 secondes sur l'acquittement de companyId est conservée. Une écriture
-Firestore déjà soumise ne peut pas être annulée par Promise.race : un acquittement tardif
+Firestore déjà soumise ne peut pas être annulée par Promise.race : les verrous restent
+actifs jusqu'au règlement de cette écriture afin d'éviter une seconde bascule concurrente.
+Un acquittement tardif
 ne recharge pas l'interface, mais l'écriture peut exister côté serveur et être observée
 au prochain démarrage. Le test ne prétend pas garantir son annulation serveur. La garantie
 F1 « timeout sans bascule » porte sur l'attente du run, avant cette écriture.

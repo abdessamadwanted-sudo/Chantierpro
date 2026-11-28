@@ -75,7 +75,10 @@ export async function verifySpaceSwitch() {
   await check('timeout écriture : aucun reload tardif et espace UI conservé',async()=>{
     const {c,n,transfer,write,timeouts}=fixture();transfer.resolve();const switching=c.switchSpace('new');await tick();
     assert.equal(n.writes,1);assert.equal(timeouts[1].ms,15000);timeouts[1].expire();await switching;
-    assert.equal(c.S.cid,'old');assert.equal(n.reloads,0);write.resolve();await tick();assert.equal(n.reloads,0);
+    assert.equal(c.S.cid,'old');assert.equal(n.reloads,0);
+    await c.switchSpace('other');await c.Sync.run({force:true});assert.equal(n.writes,1);assert.equal(n.push,1);
+    write.resolve();await tick();assert.equal(n.reloads,0);
+    await c.Sync.run({force:true});assert.equal(n.push,2);
   });
   await check('espace courant : aucune opération',async()=>{
     const {c,n}=fixture();await c.switchSpace('old');assert.equal(n.opens,0);assert.equal(n.writes,0);
