@@ -127,6 +127,31 @@ try {
   });
   log('errors v1.0.348',Object.values(inventory).every(Boolean)?[]:['inventaire stockage '+JSON.stringify(inventory)]);
 
+  // Lecture des métadonnées de synchro : ne charge pas tous les blobs dans un tableau
+  // et conserve le contrat historique des données envoyées (références incluses).
+  const syncInventory = await A.pg.evaluate(async()=>{
+    const ids=['old','new','remote','equal'].map(x=>'__sync_inventory_'+x);
+    const records=[
+      {id:ids[0],updatedAt:10,blob:new Blob(['old']),projectId:'p'},
+      {id:ids[1],updatedAt:30,blob:new Blob(['hello']),projectId:'p',role:'plan',driveId:'fake-drive',drivePath:'fake-path',sref:'fake-cloud',ssize:5},
+      {id:ids[2],updatedAt:40,sref:'fake-remote',ssize:12,freed:true,lastUsed:12},
+      {id:ids[3],updatedAt:20,blob:new Blob([])}
+    ];
+    try {
+      for(const f of records) await DB.putRaw('files',f);
+      const all=(await DB.fileSyncRecords()).filter(x=>ids.includes(x.record.id));
+      const recent=(await DB.fileSyncRecords(20)).filter(x=>ids.includes(x.record.id));
+      const a=recent.find(x=>x.record.id===ids[1]), b=recent.find(x=>x.record.id===ids[2]), c=all.find(x=>x.record.id===ids[3]);
+      const stored=await DB.peek('files',ids[1]);
+      return {all:all.length===4,cutoff:recent.length===2&&!!a&&!!b,noBlob:all.every(x=>!('blob' in x.record)),
+        original:stored.blob.size===5&&await stored.blob.text()==='hello',
+        references:a?.record.driveId==='fake-drive'&&a.record.drivePath==='fake-path'&&a.record.sref==='fake-cloud'&&a.record.projectId==='p'&&a.record.role==='plan',
+        local:a?.hasLocal===true&&a.localBytes===5,empty:c?.hasLocal===true&&c.localBytes===0,
+        remote:b?.hasLocal===false&&b.localBytes===0&&b.record.freed===true&&b.record.lastUsed===12&&b.record.ssize===12};
+    } finally { for(const id of ids) await DB.delRaw('files',id); }
+  });
+  log('errors stockage synchro phase 2',Object.values(syncInventory).every(Boolean)?[]:['inventaire synchro '+JSON.stringify(syncInventory)]);
+
   // ---- v1.0.3xx : filet de diagnostic du démarrage (index.html) — un démarrage normal ne doit laisser aucune
   // erreur dans err.log, et boot.lastOk doit indiquer que TOUS les fichiers de la liste ont fini de charger.
   const vBootDiag = await A.pg.evaluate(() => { const o = {}; try {
