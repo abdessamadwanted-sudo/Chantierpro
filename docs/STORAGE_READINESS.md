@@ -6,7 +6,12 @@ L'inventaire utilise DB.fileMetadata() pour parcourir les fichiers sans conserve
 ## Étape 2a : synchronisation moins gourmande
 DB.fileSyncRecords() conserve les champs nécessaires à la synchronisation et les références distantes, sans conserver les blobs dans la liste. Le contrôle initial Drive, l'envoi des métadonnées modifiées, la sélection des téléchargements et la libération du cache utilisent des inventaires légers. Les fichiers sélectionnés sont relus individuellement avant intervention, les téléchargements restent limités à deux à la fois, les règles de rétention ne changent pas. Les listes d'envoi sont vidées avant les étapes de réception. Tests de projection et de seuil ajoutés.
 
-Limites : la première phase d'envoi charge encore DB.all('files'), certaines vues déclenchent un préchargement, les transferts natifs/Drive historiques utilisent parfois du base64. Le contrôle de concurrence avant l'écriture après téléchargement réduit le risque de conflit mais n'est pas une transaction atomique. La CI et un appareil Android réel restent nécessaires ; aucun quota serveur n'est activé.
+Limites : certaines vues déclenchent un préchargement, les transferts natifs/Drive historiques utilisent parfois du base64. Le contrôle de concurrence avant l'écriture après téléchargement réduit le risque de conflit mais n'est pas une transaction atomique. La CI et un appareil Android réel restent nécessaires ; aucun quota serveur n'est activé.
+
+## Étape 2b : listes d'envoi légères
+La préparation Drive et Cloud utilise des métadonnées, puis chaque transfert relit uniquement le fichier sélectionné. Le contrôle hebdomadaire Drive utilise aussi les métadonnées. Un nouvel inventaire avant Cloud évite de perdre une référence locale relâchée par le worker Drive. Les critères historiques (rangement, doublons photo, droits, seuil de taille) restent en place. Une vérification de révision réduit les écrasements pendant les transferts, sans constituer une transaction atomique. Tests des critères et de l'absence de DB.all('files') dans Sync ajoutés.
+
+Limites : les vues projet préchargent encore des fichiers, les transports existants peuvent encoder en base64 et un timeout Drive ne garantit pas l'annulation du transfert. Pas de reprise inter-session des uploads, de quota serveur ni de mesure RAM sur Android réel. Le mécanisme historique de reprise par références et la concurrence entre téléchargement et édition nécessitent un audit complémentaire.
 
 ## Étapes suivantes
 1. Mesurer l'usage Firebase de production et comparer les règles déployées avec celles du dépôt.
