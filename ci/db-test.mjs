@@ -91,6 +91,22 @@ const cases = [
     const current = await DB.get('files', file.id);
     return bytes === 3 && !current.blob && current.driveId === 'd' && current.updatedAt === 42;
   }],
+  ['retour d’envoi : conserve le fichier courant, y compris après suppression', async () => {
+    const file = { id: 'upload-race', projectId: 'x', updatedAt: 20, blob: new Blob(['avant']) };
+    await DB.putRaw('files', file);
+    const snapshot = await DB.get('files', file.id);
+    await DB.putRaw('files', { ...file, lastUsed: 123 });
+    const ready = await DB.recordFileUpload(snapshot, { driveId: 'drive', drivePath: 'chemin' });
+    const uploaded = await DB.get('files', file.id);
+    if (!ready || uploaded.lastUsed !== 123 || uploaded.driveId !== 'drive') return false;
+    await DB.putRaw('files', { ...uploaded, updatedAt: uploaded.updatedAt + 1, blob: new Blob(['après']) });
+    const edited = await DB.recordFileUpload(uploaded, { sref: 'cloud', ssize: 5 });
+    const current = await DB.get('files', file.id);
+    await DB.del('files', file.id);
+    const deleted = await DB.recordFileUpload(current, { sref: 'cloud', ssize: 5 });
+    return !edited && !current.sref && await current.blob.text() === 'après' &&
+      !deleted && !await DB.get('files', file.id);
+  }],
   ['fichier (Blob) enregistré puis relu', async () => {
     const f = await DB.putRaw('files', { id: 'blob1', projectId: 'x', blob: new Blob([new Uint8Array(200000)], { type: 'image/jpeg' }) });
     const r = await DB.all('files'); const g = r.find(x => x.id === 'blob1');

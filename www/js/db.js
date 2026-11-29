@@ -99,6 +99,38 @@ const DB = (() => {
   };
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
+  const transferChanged = (file, snapshot) =>
+    ['updatedAt', 'projectId', 'driveId', 'drivePath', 'sref', 'ssize'].some(key => file[key] !== snapshot[key]);
+
+  // La mutation est synchrone : aucun appel réseau dans la transaction IndexedDB.
+  async function mutateFile(id, mutate) {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const db = await open();
+        return await new Promise((resolve, reject) => {
+          const t = db.transaction(['files', 'fflags'], 'readwrite');
+          const files = t.objectStore('files'), flags = t.objectStore('fflags');
+          const req = files.get(id);
+          let result = { record: undefined, applied: false };
+          req.onsuccess = () => {
+            const f = req.result;
+            result.record = f;
+            if (!f || !mutate(f)) return;
+            files.put(f);
+            const flag = flagsOf(f);
+            if (hasFlag(flag)) flags.put(flag); else flags.delete(f.id);
+            result = { record: f, applied: true };
+          };
+          t.oncomplete = () => resolve(result);
+          t.onerror = t.onabort = () => reject(t.error || req.error || new DOMException('Transaction annulée', 'AbortError'));
+        });
+      } catch (e) {
+        if (attempt < 2 && e && RETRY.has(e.name)) { reset(); await new Promise(r => setTimeout(r, 200 * (attempt + 1))); continue; }
+        throw e;
+      }
+    }
+  }
+
   return {
     name: () => NAME,
     uid,
@@ -225,35 +257,23 @@ const DB = (() => {
       }
     },
     // Hydratation locale : lecture, validation et écriture dans une seule transaction.
-    // Aucun appel réseau ni attente externe dans cette transaction.
     async hydrateFile(snapshot, blob, touch = false) {
-      for (let attempt = 0; ; attempt++) {
-        try {
-          const db = await open();
-          return await new Promise((resolve, reject) => {
-            const t = db.transaction(['files', 'fflags'], 'readwrite');
-            const files = t.objectStore('files'), flags = t.objectStore('fflags');
-            const req = files.get(snapshot.id);
-            let result = { record: undefined, applied: false };
-            req.onsuccess = () => {
-              const f = req.result;
-              result.record = f;
-              if (!f || f.blob || !blob || ['updatedAt', 'projectId', 'driveId', 'drivePath', 'sref', 'ssize'].some(k => f[k] !== snapshot[k])) return;
-              f.blob = blob;
-              if (touch) f.lastUsed = Date.now();
-              files.put(f);
-              const flag = flagsOf(f);
-              if (hasFlag(flag)) flags.put(flag); else flags.delete(f.id);
-              result = { record: f, applied: true };
-            };
-            t.oncomplete = () => resolve(result);
-            t.onerror = t.onabort = () => reject(t.error || req.error || new DOMException('Transaction annulée', 'AbortError'));
-          });
-        } catch (e) {
-          if (attempt < 2 && e && RETRY.has(e.name)) { reset(); await new Promise(r => setTimeout(r, 200 * (attempt + 1))); continue; }
-          throw e;
-        }
-      }
+      return mutateFile(snapshot.id, f => {
+        if (f.blob || !blob || transferChanged(f, snapshot)) return false;
+        f.blob = blob;
+        if (touch) f.lastUsed = Date.now();
+        return true;
+      });
+    },
+    async recordFileUpload(snapshot, patch) {
+      const result = await mutateFile(snapshot.id, f => {
+        if (transferChanged(f, snapshot) || f.blob?.size !== snapshot.blob?.size ||
+            f.blob?.type !== snapshot.blob?.type || f.bgq !== snapshot.bgq || f.prep !== snapshot.prep) return false;
+        Object.assign(f, patch, { updatedAt: Math.max(Date.now(), (f.updatedAt || 0) + 1) });
+        return true;
+      });
+      if (result.applied) changed('files');
+      return result.applied;
     },
     // utilisés par la synchronisation (ne déclenchent pas de nouvel envoi)
     async putRaw(store, obj) { if (store === 'projects') await gardeNom(obj); await run(store, 'readwrite', (os) => os.put(obj)); if (store === 'files') await setFlags(obj); return obj; },
