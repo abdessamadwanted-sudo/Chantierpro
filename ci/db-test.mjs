@@ -71,6 +71,26 @@ const cases = [
     const p = await DB.put('projects', { name: 'après' });
     return del === 'ok' && (await DB.get('projects', p.id)).name === 'après';
   }],
+  ['purge : conserve le fichier modifié depuis l’inventaire et le tombstone', async () => {
+    const file = { id: 'cache-race', projectId: 'x', blob: new Blob(['original']), driveId: 'd' };
+    await DB.putRaw('files', file);
+    const inventory = (await DB.fileSyncRecords()).find(({ record }) => record.id === file.id);
+    const canEvict = current => !!current.driveId && !current.lastUsed;
+    await DB.putRaw('files', { ...file, driveId: null, blob: new Blob(['nouveau']) });
+    const skipped = await DB.evictFileBlob(inventory.record.id, canEvict);
+    const edited = await DB.get('files', file.id);
+    await DB.del('files', file.id);
+    const deleted = await DB.evictFileBlob(inventory.record.id, canEvict);
+    return skipped === null && await edited.blob.text() === 'nouveau' && deleted === null &&
+      !await DB.get('files', file.id) && !!await DB.get('tomb', 'files:' + file.id);
+  }],
+  ['purge : libère les octets et conserve les métadonnées', async () => {
+    const file = { id: 'cache-clean', projectId: 'x', blob: new Blob(['doc']), driveId: 'd', updatedAt: 42 };
+    await DB.putRaw('files', file);
+    const bytes = await DB.evictFileBlob(file.id, current => current.driveId === 'd');
+    const current = await DB.get('files', file.id);
+    return bytes === 3 && !current.blob && current.driveId === 'd' && current.updatedAt === 42;
+  }],
   ['fichier (Blob) enregistré puis relu', async () => {
     const f = await DB.putRaw('files', { id: 'blob1', projectId: 'x', blob: new Blob([new Uint8Array(200000)], { type: 'image/jpeg' }) });
     const r = await DB.all('files'); const g = r.find(x => x.id === 'blob1');

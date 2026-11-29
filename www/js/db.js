@@ -142,6 +142,33 @@ const DB = (() => {
       });
       return out;
     },
+    // Évalue la rétention sur le fichier courant dans la transaction qui libère le blob.
+    async evictFileBlob(id, canEvict) {
+      const db = await open();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(['files', 'fflags'], 'readwrite');
+        const files = tx.objectStore('files'), flags = tx.objectStore('fflags');
+        const read = files.get(id);
+        let bytes = null, error;
+        read.onsuccess = () => {
+          try {
+            const file = read.result;
+            if (!file || !file.blob || !canEvict(file)) return;
+            bytes = file.blob.size;
+            file.blob = null;
+            files.put(file);
+            const flag = flagsOf(file);
+            if (hasFlag(flag)) flags.put(flag);
+            else flags.delete(id);
+          } catch (e) {
+            error = e;
+            tx.abort();
+          }
+        };
+        tx.oncomplete = () => resolve(bytes);
+        tx.onabort = () => reject(error || tx.error || new DOMException('Purge annulée', 'AbortError'));
+      });
+    },
     async byProject(store, projectId) { return run(store, 'readonly', (os) => os.index('projectId').getAll(projectId)); },
     async put(store, obj) {
       if (!obj.id) obj.id = uid();
