@@ -56,3 +56,6 @@ Le candidat garde l’OTA désactivé. Préparer ultérieurement une variante de
 | Charge et budget | Tester 5 utilisateurs fictifs, puis 20/50/100 par paliers après validation du précédent. Mesurer erreurs, latence, utilisation et coût. |
 | Distribution privée, signature et OTA | Valider la clé privée et le parcours de migration. Aucun APK officiel déployé. |
 | Validation finale | CI technique verte, zéro perte et zéro défaut critique connu, serveur validé, restauration et terrain réussis, décision explicite du propriétaire avant cinq invitations. Phase 2 ensuite. |
+
+
+Une fusion autorisée dont le titre contient `[recette interne]` lance la suite technique et l’APK de contrôle depuis le SHA intégré. Le travail de publication Pages est alors ignoré. Conserver l’artefact et son fichier `SOURCE_COMMIT` avec les résultats de tests.
