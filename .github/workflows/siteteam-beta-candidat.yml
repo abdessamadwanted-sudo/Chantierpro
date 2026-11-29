@@ -1,0 +1,158 @@
+name: Candidat Android SiteTeam
+
+on:
+  push:
+    branches: [agent/beta-candidat-android]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    uses: ./.github/workflows/siteteam-tests.yml
+
+  build:
+    needs: tests
+    runs-on: ubuntu-latest
+    env:
+      ST_VERSION: 1.0.351-rc.1
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Copy PDF reader (pdf.js)
+        run: npm run copy-libs
+
+      - name: Set app version (+ cache-busting of web files)
+        run: |
+          V="$ST_VERSION"
+          sed -i "s/__APP_VERSION__/$V/" www/js/app.js
+          # empreinte de la partie native : si elle ne change pas, la mise à jour se fait sans réinstaller (paquet web)
+          NID=$(cat package.json capacitor.config.json keystore/debug.keystore ci/signing.sh .github/workflows/build-siteteam.yml assets/* $(find native -type f | sort) 2>/dev/null | sha1sum | cut -c1-16)
+          sed -i "s/__NATIVE_ID__/$NID/" www/js/modules.js
+          echo "{\"version\":\"$V\",\"native\":\"$NID\"}" > ota.json; cat ota.json
+          sed -i -E "s#(src|href)=\"(js|lib|vendor)/([^\"?]+)\"#\1=\"\2/\3?v=$V\"#g; s#href=\"styles.css\"#href=\"styles.css?v=$V\"#" www/index.html
+          grep -n "v=$V" www/index.html
+
+      - name: Create Android project
+        run: npx cap add android
+
+      - name: App icon & splash
+        run: npx @capacitor/assets generate --android --iconBackgroundColor '#0f172a' --iconBackgroundColorDark '#0f172a' --splashBackgroundColor '#0f172a' --splashBackgroundColorDark '#0f172a'
+        continue-on-error: true
+
+      - name: Android versionCode / versionName (real update for Android)
+        run: |
+          sed -i -E "s/versionCode [0-9]+/versionCode 352/; s/versionName \"[^\"]*\"/versionName \"$ST_VERSION\"/" android/app/build.gradle
+          grep -n "version" android/app/build.gradle
+
+      - name: Keep the chosen theme (no Android auto dark mode)
+        run: |
+          for f in android/app/src/main/res/values*/styles.xml; do sed -i 's#<style name="AppTheme\([^"]*\)" parent="\([^"]*\)">#&\n        <item name="android:forceDarkAllowed">false</item>#' "$f"; done
+
+      - name: Share target (Partager → SiteTeam)
+        run: |
+          python3 - <<'PY'
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p).read()
+          act = '''
+          <activity android:name="de.mindlib.sendIntent.SendIntentActivity" android:label="@string/app_name" android:exported="true" android:theme="@style/AppTheme.NoActionBar">
+              <intent-filter>
+                  <action android:name="android.intent.action.SEND" />
+                  <category android:name="android.intent.category.DEFAULT" />
+                  <data android:mimeType="image/*" />
+              </intent-filter>
+              <intent-filter>
+                  <action android:name="android.intent.action.SEND_MULTIPLE" />
+                  <category android:name="android.intent.category.DEFAULT" />
+                  <data android:mimeType="image/*" />
+              </intent-filter>
+          </activity>
+          '''
+          if 'SendIntentActivity' not in s:
+              s = s.replace('</application>', act + '</application>', 1)
+          open(p, 'w').write(s)
+          PY
+          grep -n "SendIntent" android/app/src/main/AndroidManifest.xml
+
+      - name: Permissions (caméra, micro pour les notes vocales, installation des mises à jour)
+        run: |
+          sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />#' android/app/src/main/AndroidManifest.xml
+          grep -n "permission" android/app/src/main/AndroidManifest.xml
+
+      - name: Sync web code
+        run: npx cap sync android
+
+      # Avant ce correctif, la copie vers ~/.android n'était pas prise en compte par Gradle : chaque build
+      # SiteTeam était signé par une clé debug aléatoire différente (mise à jour impossible sans désinstaller).
+      # La clé est maintenant déclarée directement dans Gradle, puis l'empreinte est vérifiée.
+      - name: Use fixed signing key (déclarée dans Gradle)
+        run: bash ci/signing.sh
+
+      - name: Build SiteTeam
+        env:
+          # mots de passe PUBLICS par défaut de toute clé « debug » Android (pas des secrets) ;
+          # une future clé de publication Google Play devra passer par des secrets GitHub, jamais ici
+          ST_KS_PASS: android
+          ST_KEY_ALIAS: androiddebugkey
+          ST_KEY_PASS: android
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../SiteTeam.apk
+
+      - name: Verify signature (doit être la clé fixe E3:EC:F4:31…)
+        run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/apksigner verify --print-certs SiteTeam.apk | tee certs.txt
+          grep -qi "e3ecf43100a66eb4e55ef18aa18236a4374f56d0e3651ef30b62d9d058bee024" certs.txt || (echo "WRONG SIGNING KEY" && exit 1)
+          grep -n -E "minSdkVersion|compileSdkVersion|targetSdkVersion" android/variables.gradle || true
+
+      - name: Web bundle for fast updates (no reinstall)
+        run: |
+          cd www && zip -q -r -9 ../www.zip . && cd .. && ls -la www.zip
+          python3 -c "import zipfile,json; z=zipfile.ZipFile('www.zip'); m=json.load(open('ota.json')); m['files']=sum(1 for i in z.infolist() if not i.is_dir()); m['size']=sum(i.file_size for i in z.infolist()); json.dump(m,open('ota.json','w')); print(m)"
+
+      - name: Vérifier la cohérence des artefacts
+        run: |
+          python3 - <<'PY2'
+          import json, os, zipfile
+          with open('ota.json') as raw:
+              info = json.load(raw)
+          with zipfile.ZipFile('www.zip') as ota, zipfile.ZipFile('SiteTeam.apk') as apk:
+              entries = [entry.filename for entry in ota.infolist() if not entry.is_dir()]
+              assert 'index.html' in entries and len(entries) == info['files']
+              assert ota.testzip() is None and apk.testzip() is None
+              for path in ('index.html', 'js/app.js', 'js/modules.js'):
+                  assert ota.read(path) == apk.read('assets/public/' + path), path
+              assert info['version'].encode() in ota.read('js/app.js')
+              assert info['native'].encode() in ota.read('js/modules.js')
+          PY2
+          git rev-parse HEAD > SOURCE_COMMIT
+          sha256sum SiteTeam.apk www.zip ota.json certs.txt SOURCE_COMMIT > SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SiteTeam-1.0.351-rc.1
+          path: |
+            SiteTeam.apk
+            www.zip
+            ota.json
+            SHA256SUMS
+            certs.txt
+            SOURCE_COMMIT
+            docs/BETA_ANDROID_VALIDATION.md
+          retention-days: 14
+          if-no-files-found: error
