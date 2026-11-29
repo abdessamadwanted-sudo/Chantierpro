@@ -1,0 +1,13 @@
+name: SiteTeam validation post-intégration
+
+on:
+  push:
+    branches: [siteteam]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    if: contains(github.event.head_commit.message, '[recette interne]')
+    uses: ./.github/workflows/siteteam-tests.yml

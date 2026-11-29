@@ -240,6 +240,19 @@ await env.withSecurityRulesDisabled(async (c) => {
   for (const [u, cid] of [['pa7', 'c7'], ['pm7', 'c7'], ['px7', 'c7'], ['ad8', 'c8'], ['own6', 'c6'], ['m6', 'c6']]) await db.collection('users').doc(u).set({ companyId: cid });
 });
 const [own6, m6, pa7, pm7, px7, ad8] = ['own6', 'm6', 'pa7', 'pm7', 'px7', 'ad8'].map(nu);
+await t('Storage : un administrateur local ne modifie pas le service de son espace', () =>
+  assertFails(own6.collection('companies').doc('c6').update({ svcKey: 'aut_0' })));
+await t('Storage : un espace ordinaire ne peut pas être créé avec le service de son choix', () =>
+  assertFails(own6.collection('companies').doc('newStorageScope').set({
+    name: 'Espace fictif', ownerUid: 'own6', plan: 'basic', planStatus: 'gratuit', kind: 'org', svcKey: 'aut_0',
+  })));
+await t('Storage : les droits par service ne peuvent pas être écrits par le client', async () => {
+  const project = own6.collection('companies').doc('c6').collection('projects').doc('p6');
+  await assertFails(project.collection('storagePolicy').doc('default').set({ requireService: false }));
+  const scope = project.collection('storageServices').doc('qualite');
+  await assertFails(scope.set({ enabled: true }));
+  await assertFails(scope.collection('members').doc('own6').set({ organizationId: 'c6', perms: { files: 4 } }));
+});
 const PM = { projet: 1, plans: 2, reserves: 2 };
 const pinv = (who, code, extra) => who.collection('invites').doc(code).set({ kind: 'partner', cid: 'c6', pid: 'p6', pname: 'Hôpital', ownerName: 'Entreprise Titulaire', prole: 'bet', mods: PM, used: false, status: 'valide', createdBy: who === own6 ? 'own6' : who === m6 ? 'm6' : who === pa7 ? 'pa7' : 'pm7', expiresAt: new Date(Date.now() + 864e5), ...extra });
 const P6 = (db) => db.collection('companies').doc('c6').collection('projects').doc('p6');

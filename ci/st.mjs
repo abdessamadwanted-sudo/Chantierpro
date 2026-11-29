@@ -760,10 +760,19 @@ try {
   // Business/Enterprise (organisation) sont des espaces différents, pas un pack supérieur du même espace : le lien
   // rouvre l'écran de choix d'espace (onboardScreen add:true), déjà utilisé par « Changer d'espace ». On annule ici
   // (« ← Retour à mon espace ») : ce test vérifie juste que le lien fonctionne, sans créer un espace de plus pour H.
-  await H.pg.evaluate(() => { document.querySelectorAll('.fullpage,.sheet-bg').forEach(x => x.remove()); Team.openCompany('abo'); }); await H.pg.waitForSelector('[data-a=newesp]', { timeout: 15000 });
-  await H.pg.click('[data-a=newesp]'); await H.pg.waitForSelector('[data-a=cancel]', { timeout: 15000 }); await shot(H.pg, '99c_abo_nouvel_espace');
-  log('H « Créer un autre espace » ouvre bien le choix Espace personnel / Organisation', await H.pg.evaluate(() => [!!document.querySelector('[data-a=perso]'), !!document.querySelector('[data-a=create]'), !!document.querySelector('[data-a=cancel]')]));
-  await H.pg.evaluate(() => document.querySelector('[data-a=cancel]').click()); await H.pg.waitForTimeout(500);
+  // Repartir de l’espace rechargé pour éviter les couches du scénario d’abonnement précédent.
+  await H.pg.reload({ waitUntil: 'domcontentloaded' });
+  await H.pg.waitForFunction(() => typeof Team !== 'undefined' && Team.ready() && Team.plan().k === 'enterprise');
+  await H.pg.evaluate(() => Team.openCompany('abo'));
+  const createSpace = H.pg.locator('.tm-page [data-a=newesp]');
+  await createSpace.evaluate(button => button.scrollIntoView({ block: 'center' }));
+  await createSpace.click();
+  await H.pg.waitForSelector('[data-a=cancel]', { timeout: 15000 });
+  await shot(H.pg, '99c_abo_nouvel_espace');
+  const newSpace = await H.pg.evaluate(() => ['perso', 'create', 'cancel'].every(action => !!document.querySelector('[data-a=' + action + ']')));
+  log('errors v1.0.3xx création autre espace', newSpace ? [] : ['Choix personnel, organisation ou retour absent']);
+  await H.pg.locator('[data-a=cancel]').click();
+  await H.pg.waitForSelector('[data-a=cancel]', { state: 'hidden' });
   log('errors v1.0.3xx abo organisation', H.errs);
   await tabA('ctrl'); await shot(SA.pg, '98_admin_controle');
   await SA.pg.check('[name=gon]'); await SA.pg.fill('[name=gtext]', 'Bienvenue sur SiteTeam 1.0.24 : nouveau panneau de contrôle.'); await SA.pg.click('[data-a=msg]'); await SA.pg.waitForTimeout(1200);

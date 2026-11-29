@@ -641,6 +641,7 @@ service cloud.firestore {
             // ci-dessous, voir Team.obtainAutonomeSvc) — sinon n'importe qui obtenait, sans payer, le même service
             // (Qualité, Travaux, Planning…) que le parcours Pro verrouillé par service.
             && (request.resource.data.get('kind', 'org') != 'service' || licOwner())
+            && (request.resource.data.get('svcKey', null) == null || licOwner())
             && (request.resource.data.get('packCode', null) == null || licOwner())
             // v1.0.3xx (point 17) : une « Entreprise » (kind « entreprise ») se crée toujours vide et gratuite
             // (aucun service débloqué d'emblée — demande du propriétaire : « مايكون فيها والو حتا يشري service »).
@@ -666,6 +667,7 @@ service cloud.firestore {
           && request.resource.data.get('modsOff', null) == resource.data.get('modsOff', null)
           // v1.0.3xx (point 17) : les services débloqués d'une Entreprise (svcKeys, allSvc) ne changent que par un
           // code pack valide (branche codePlanOk ci-dessous), jamais par une modification « libre » de l'administrateur.
+          && request.resource.data.get('svcKey', null) == resource.data.get('svcKey', null)
           && request.resource.data.get('svcKeys', []) == resource.data.get('svcKeys', [])
           && request.resource.data.get('allSvc', false) == resource.data.get('allSvc', false)) || licOwner()
         || (isAdmin(cid) && request.resource.data.get('packCode', null) != resource.data.get('packCode', null)
@@ -1124,18 +1126,56 @@ const Team = (() => {
   }
   // ---------- fichiers partagés (Cloud Storage) : activés par le Super Admin (config/services.storage), jamais sans son accord ----------
   const cloudCfg = () => LS.get('cloud') || { on: false, maxMb: 50 };
-  const cloudOn = () => !!(S.ready && st && S.cid && cloudCfg().on && (myPlan().storageGb || 0) > 0);
+  const transferEndpoint = null;  // renseigné uniquement dans un build de recette dédié
+  async function cloudTransfer(method, path, body) {
+    const user = auth?.currentUser, cid = S.cid;
+    if (!user || !cid || S.user?.uid !== user.uid) throw new Error('Session de transfert absente');
+    const current = () => auth.currentUser?.uid === user.uid && S.user?.uid === user.uid && S.cid === cid;
+    const token = await user.getIdToken();
+    if (!current()) throw new Error('Session de transfert modifiée');
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 180000);
+    try {
+      const response = await fetch(transferEndpoint + '/v1/objects/' + path, {
+        method, body, headers: { Authorization: 'Bearer ' + token }, redirect: 'error', signal: controller.signal,
+      });
+      if (!response.ok) {
+        const error = new Error('Transfert refusé (' + response.status + ')');
+        if (response.status === 404) error.code = 'storage/object-not-found';
+        throw error;
+      }
+      let contents;
+      if (method === 'GET') contents = await response.blob();
+      if (method === 'POST') contents = await response.json();
+      if (!current()) throw new Error('Session de transfert modifiée');
+      return contents;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  const cloudOn = () => !!(S.ready && (st || transferEndpoint) && S.cid && cloudCfg().on && (myPlan().storageGb || 0) > 0);
   const canCloud = (f, n = 1) => !!(f && f.projectId && canProject(f.projectId) && lvlFor('files', f.projectId) >= n);
   function cloudPath(f) {
     const cid = sharedOf(f.projectId)?.cid || S.cid;
     const bytes = crypto.getRandomValues(new Uint8Array(16));
     const version = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
-    return `companies/${cid}/projects/${f.projectId}/files/vobj_${version}`;
+    const scope = transferEndpoint && f.storageService;
+    if (scope && !/^[A-Za-z0-9_-]{1,128}$/.test(scope)) throw new Error('Service de stockage invalide');
+    return `companies/${cid}/projects/${f.projectId}${scope ? '/services/' + scope : ''}/files/vobj_${version}`;
   }
   async function cloudUpload(f) {
     if (!f.blob) throw new Error('fichier absent du téléphone');
     if (f.blob.size > cloudCfg().maxMb * 1048576) throw new Error(`fichier trop lourd (plus de ${cloudCfg().maxMb} Mo)`);
     const path = cloudPath(f);
+    if (transferEndpoint) {
+      const projectPath = path.slice(0, path.lastIndexOf('/'));
+      const result = await cloudTransfer('POST', projectPath, f.blob);
+      const fid = result?.sref?.slice(projectPath.length + 1);
+      if (result?.sref !== projectPath + '/' + fid || !/^vobj_[a-f0-9]{32}$/.test(fid ?? '') || result.ssize !== f.blob.size) {
+        throw new Error('Référence de transfert invalide');
+      }
+      return result;
+    }
     const task = st.ref(path).put(f.blob, { contentType: f.mime || f.blob.type || 'application/octet-stream', customMetadata: { by: S.user.uid, name: String(f.name || '').slice(0, 200) } });
     let timedOut = false;
     const timer = setTimeout(() => {
@@ -1153,6 +1193,10 @@ const Team = (() => {
     return { sref: path, ssize: f.blob.size };
   }
   async function cloudDownload(f) {
+    if (transferEndpoint) {
+      const blob = await cloudTransfer('GET', f.sref);
+      return new Blob([blob], { type: f.mime || 'application/octet-stream' });
+    }
     const url = await withTimeout(st.ref(f.sref).getDownloadURL(), 20000), type = f.mime || 'application/octet-stream';
     const H = window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform() && Capacitor.Plugins && Capacitor.Plugins.CapacitorHttp;
     if (H) {   // téléphone : requête native (pas de restriction CORS)
@@ -1164,7 +1208,7 @@ const Team = (() => {
     const r = await withTimeout(fetch(url), 180000); if (!r.ok) throw new Error('téléchargement refusé (' + r.status + ')');
     const b = await r.blob(); return b.type ? b : new Blob([b], { type });
   }
-  async function cloudRemove(sref) { if (st && sref) { try { await st.ref(sref).delete(); } catch (e) { if (e.code !== 'storage/object-not-found') console.warn('cloud del', e); } } }
+  async function cloudRemove(sref) { if ((st || transferEndpoint) && sref) { try { if (transferEndpoint) await cloudTransfer('DELETE', sref); else await st.ref(sref).delete(); } catch (e) { if (e.code !== 'storage/object-not-found') console.warn('cloud del', e); } } }
   // projets partagés par d'autres organisations (companies/{moi}/shared)
   const isFirestoreQuota = e => !!e && (String(e.code || '').split('/').pop() === 'resource-exhausted' || /quota exceeded|resource exhausted/i.test(String(e.message || e)));
   async function loadShared(strictQuota = false) {

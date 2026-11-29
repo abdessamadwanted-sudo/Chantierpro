@@ -8,7 +8,7 @@ if (!profile || !target) throw new Error('Usage : node ci/prepare-staging.mjs pr
 const root = realpathSync(target);
 if (root === source) throw new Error('Utilisez une copie de build séparée.');
 const get = path => readFileSync(resolve(root, path), 'utf8');
-const { firebase, adminEmail } = JSON.parse(readFileSync(profile, 'utf8'));
+const { firebase, adminEmail, transferEndpoint } = JSON.parse(readFileSync(profile, 'utf8'));
 const config = JSON.parse(get('capacitor.config.json'));
 if (config.appId !== 'com.siteteam.app') throw new Error('La copie de build doit partir du profil standard.');
 
@@ -41,6 +41,17 @@ for (const path of ['www/js/team.js', 'www/js/admin.js', 'www/js/licence.js']) {
   replace(path, new RegExp(originalAdmin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), adminEmail);
 }
 
+// Le Storage direct de recette reste fermé jusqu’à une autorisation qui respecte la limite Firebase.
+replace('www/js/team.js', /const STORAGE_RULES = `[\s\S]*?`;/,
+  "const STORAGE_RULES = `rules_version = '2';\nservice firebase.storage {\n  match /b/{bucket}/o {\n    match /{path=**} { allow read, write: if false; }\n  }\n}\n`;");
+if (transferEndpoint !== undefined) {
+  const endpoint = new URL(transferEndpoint);
+  if (endpoint.protocol !== 'https:' || !/^siteteam-staging-[a-z0-9-]+(?:\.[a-z0-9-]+)?\.run\.app$/.test(endpoint.hostname) ||
+      endpoint.origin !== transferEndpoint) throw new Error('Service HTTPS Cloud Run de recette requis.');
+  replace('www/js/team.js', 'const transferEndpoint = null;', 'const transferEndpoint = ' + JSON.stringify(endpoint.origin) + ';');
+} else {
+  replace('www/js/team.js', /const cloudOn = \(\) => [^\n]+/, 'const cloudOn = () => false;');
+}
 stop('www/js/team.js', '  async function importChantier() {');
 stop('www/js/reception.js', 'async function sendToSheets(p0, day) {');
 stop('www/js/reception.js', 'async function sheetsSetup() {');
