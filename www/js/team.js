@@ -1659,15 +1659,30 @@ const Team = (() => {
     fs.collection('companies').doc(cid).onSnapshot((c) => { if (c.metadata.fromCache || !c.exists || S.cid !== cid) return; const was = S.company && S.company.planStatus;
       S.company = { ...(S.company || {}), id: c.id, ...c.data() }; LS.set('company', S.company); if (S.company.planStatus !== was || S.company.allowed === false) gate(); }, (e) => console.warn('accès (organisation)', e && e.code));
   }
+  async function loadProfile(uid) {
+    const cached = LS.get('profile');
+    const ownCache = cached?.companyId && LS.get('me')?.uid === uid ? cached : null;
+    const request = fs.collection('users').doc(uid).get();
+    try {
+      const doc = await withTimeout(request, ownCache ? 900 : 15000);
+      const profile = doc.exists ? doc.data() : {};
+      LS.set('profile', profile);
+      return profile;
+    } catch (e) {
+      if (!ownCache || denied(e)) return null;
+      request.then(doc => {
+        if (!doc.exists || auth.currentUser?.uid !== uid) return;
+        LS.set('profile', doc.data());
+        if (doc.data().blocked === true && !isSuper()) location.reload();
+      }).catch(() => {});
+      return ownCache;
+    }
+  }
+
   async function loadMembership() {
-    // profil + entreprise (cache local si hors connexion)
-    let prof = null;
-    // v1.0.35 : démarrage rapide — avec un cache sur ce téléphone, on n'attend pas plus de 2,5 s le réseau (mise à jour en arrière-plan)
-    const pC = LS.get('profile'), quick = !!(pC && pC.companyId && (LS.get('me') || {}).uid === S.user.uid);
-    const pReq = fs.collection('users').doc(S.user.uid).get();
-    // v1.0.45 : avec le cache, on n'attend presque pas le réseau (chantier, 4G faible) — la mise à jour arrive en arrière-plan
-    try { const d = await withTimeout(pReq, quick ? 900 : 15000); prof = d.exists ? d.data() : {}; LS.set('profile', prof); }
-    catch (e) { if (quick) pReq.then(d => { if (d.exists) { LS.set('profile', d.data()); if (d.data().blocked === true && !isSuper()) location.reload(); } }).catch(() => {}); prof = LS.get('profile'); if (!prof) { await alertBox('Connexion internet nécessaire pour la première ouverture.'); return loadMembership(); } }
+    // Le mode hors ligne reprend uniquement le profil du compte authentifié.
+    const prof = await loadProfile(S.user.uid);
+    if (!prof) return gateScreen('📶 Connexion nécessaire', 'Ouvrez une connexion pour confirmer l’accès à votre espace.', { retry: true });
     if (prof.blocked === true && !isSuper()) return gateScreen('⛔ Compte bloqué', `Ce compte a été bloqué par SiteTeam.${prof.blockedWhy ? '\nMotif : ' + prof.blockedWhy : ''}\nPour toute question : ${SUPPORT_EMAIL}`, false);
     presence(prof);
     // v1.0.57 : nouveau compte — on ne propose de créer un espace qu'après avoir lu les réglages du Super Admin (« accès sur code uniquement ») :

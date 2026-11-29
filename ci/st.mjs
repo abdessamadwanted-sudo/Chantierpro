@@ -6,6 +6,25 @@ import { fakeDrive } from './fake-drive.mjs';
 import { verifySpaceSwitch } from './switch-space.test.mjs';
 const O = 'ci-out'; fs.mkdirSync(O, { recursive: true });
 const log = (...a) => { const s = a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' '); console.log(s); fs.appendFileSync(O + '/log.txt', s + '\n'); };
+// ---- Phase 1 bêta : le profil de secours est lié au compte sur appareil partagé.
+{
+  const src = fs.readFileSync('www/js/team.js', 'utf8');
+  const fn = src.slice(src.indexOf('  async function loadProfile('), src.indexOf('  async function loadMembership('));
+  const cached = { companyId: 'espace-a' };
+  const sandbox = {
+    LS: { get: key => key === 'profile' ? cached : { uid: 'compte-a' } },
+    fs: { collection: () => ({ doc: () => ({ get: () => Promise.reject(new Error('hors ligne')) }) }) },
+    withTimeout: request => request,
+    denied: error => error.code === 'permission-denied',
+  };
+  const read = vm.runInNewContext(fn + '\nloadProfile', sandbox);
+  const errors = [];
+  if (await read('compte-a') !== cached) errors.push('Le compte reconnu a perdu le mode hors ligne');
+  if (await read('compte-b') !== null) errors.push('Le profil du compte précédent a été repris');
+  sandbox.fs = { collection: () => ({ doc: () => ({ get: () => Promise.reject({ code: 'permission-denied' }) }) }) };
+  if (await read('compte-a') !== null) errors.push('Un refus serveur doit bloquer la reprise hors ligne');
+  log('errors v1.0.351', errors);
+}
 // Test isolé du vrai switchTo : une synchro bloquée ne doit ni écrire companyId ni laisser le chargement ouvert.
 {
   const src = fs.readFileSync('www/js/team.js','utf8');
