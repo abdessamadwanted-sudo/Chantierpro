@@ -2,9 +2,9 @@
 
 ## Activation des codes pack
 
-Le Pack Manager et le Super Admin existants restent les points d’émission et de révocation. Pour la cohorte pilote, émettre un code par collègue, avec son adresse, une échéance positive et une seule utilisation. Un code existant conserve les conditions définies à son émission. Le destinataire est comparé à l’adresse du jeton Auth. La vérification de possession de la boîte mail sur le parcours d’inscription reste à valider.
+Le Pack Manager et le Super Admin existants restent les points d’émission et de révocation. Pour la cohorte pilote, sélectionner « Code bêta individuel » dans le gestionnaire de codes. Le serveur exige une adresse réservée, une seule utilisation et une échéance de 30 jours au plus. Le code bêta exige une adresse vérifiée dans le jeton Auth. Le destinataire peut demander un lien de confirmation depuis l’écran du code et le ressaisir après vérification. Les codes historiques conservent leurs conditions.
 
-L’activation et la consommation sont dans le même lot Firestore. Les règles vérifient l’état avant et après, l’adresse réservée, l’expiration, le pack ou service et le document espace ciblé. Le reçu de consommation comporte le compteur, l’utilisateur, l’heure serveur et l’espace. Une révocation après consommation requiert aussi le retrait de l’accès dans l’espace concerné. Les identifiants de codes restent des secrets d’activation à exclure des journaux de vérification et des captures de production.
+L’activation et la consommation sont dans le même lot Firestore. Les règles vérifient l’état avant et après, l’adresse réservée, l’expiration, le pack ou service et le document espace ciblé. Le reçu de consommation comporte le compteur, l’utilisateur, l’heure serveur et l’espace. Une révocation après consommation requiert aussi le retrait de l’accès dans l’espace concerné. La délivrance du lien de vérification par e-mail reste à tester sur le projet Firebase de recette. Les identifiants de codes restent des secrets d’activation à exclure des journaux de vérification et des captures de production.
 
 ## Compatibilité et mise en service
 

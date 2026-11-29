@@ -471,6 +471,22 @@ await t('code pack email : le compte réservé peut utiliser son code', () => as
 await t('code pack email : REFUS pour un autre compte que celui réservé (même code, même plan)', () => assertFails(coCode(nw10, 'ce2', 'nw10', 'pro', 'PRO-EMAIL2')));
 await t('code pack email : le compte réservé (différent du précédent) peut quand même utiliser son propre code', () => assertSucceeds(coCode(nw9, 'ce3', 'nw9', 'pro', 'PRO-EMAIL2')));
 
+await t('code bêta : émission individuelle, durée bornée et e-mail vérifié', async () => {
+  const ref = owner.collection('packCodes').doc('PRO-BETA01');
+  const data = { beta: true, plan: 'pro', days: 30, maxUses: 1, uses: 0, usedBy: [],
+    status: 'valide', expiresAt: futur(7), email: 'nw8@test.ma' };
+  await assertFails(ref.set({ ...data, maxUses: 2 }));
+  await assertFails(ref.set({ ...data, expiresAt: futur(31) }));
+  await assertFails(ref.set({ ...data, email: '' }));
+  await assertSucceeds(ref.set(data));
+  await assertFails(ref.update({ beta: false }));
+  await assertFails(coCode(nw8, 'beta-unverified', 'nw8', 'pro', 'PRO-BETA01'));
+  const verified = env.authenticatedContext('nw8', { email: 'nw8@test.ma', email_verified: true }).firestore();
+  await assertSucceeds(coCode(verified, 'beta-verified', 'nw8', 'pro', 'PRO-BETA01'));
+  await assertFails(coCode(verified, 'beta-replayed', 'nw8', 'pro', 'PRO-BETA01'));
+  await assertSucceeds(ref.update({ status: 'revoque' }));
+});
+
  // --- v1.0.32 : équipes projet, accès serveur, projets historiques et audit immuable
  await env.withSecurityRulesDisabled(async c => {
    const db = c.firestore();

@@ -765,6 +765,21 @@ try {
   await J.pg.waitForSelector('.home2', { timeout: 30000 }); log('J passage par code', await J.pg.evaluate(() => [Team.plan().k, Team.company().planStatus]));
   log('errors v1.0.27', [...[...K.errs, ...J.errs].filter(x => !/403|permission/i.test(x)),
     ...(consumption ? [] : ['Consommation du code absente ou liée au mauvais espace'])]);
+  // ---- v1.0.352 : émission d’un code bêta individuel par le Pack Manager existant.
+  await SA.pg.fill('[name=email]', 'destinataire@test.ma');
+  await SA.pg.fill('[name=max]', '3');
+  await SA.pg.fill('[name=valid]', '7');
+  await SA.pg.check('[name=beta]');
+  await SA.pg.click('[data-a=mk]');
+  await SA.pg.waitForSelector('dialog h3', { timeout: 15000 });
+  const betaIssued = await SA.pg.evaluate(async () => {
+    const code = document.querySelector('dialog h3').textContent.trim();
+    const d = (await firebase.firestore().collection('packCodes').doc(code).get()).data();
+    return d.beta === true && d.maxUses === 1 && d.email === 'destinataire@test.ma' &&
+      d.expiresAt.toMillis() > Date.now();
+  });
+  await SA.pg.click('dialog button:has-text("Fermer")');
+  log('errors v1.0.352', betaIssued ? [] : ['Émission du code bêta incomplète']);
   // le Super Admin choisit un pack fermé pour son propre espace, puis change de pack sans demande
   await SA.pg.goto('http://127.0.0.1:8765/?emu=1'); await SA.pg.waitForSelector('.tm-choice', { timeout: 30000 });
   await SA.pg.click('[data-a=perso]'); await SA.pg.waitForSelector('.st-offers'); log('Super Admin : Pro choisissable', await SA.pg.evaluate(() => [!!document.querySelector('[data-p=pro]'), !!document.querySelector('[data-req]')]));
