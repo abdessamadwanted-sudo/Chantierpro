@@ -2111,6 +2111,15 @@ try {
         const details = card.querySelector('details'); details.querySelector('summary').click();
         await new Promise(r => setTimeout(r, 50));
         o.tapDetailsNoTrigger = calledWith === null && details.open === true;
+        document.querySelector('.st-offer[data-offer=pro] .st-of-h').click();
+        await new Promise(r => setTimeout(r, 150));
+        const options = [...document.querySelectorAll('.sheet .opt')];
+        const individual = options.find(b => b.textContent.includes('Pro Individuel'));
+        const autonomous = options.some(b => b.textContent.includes('Pro Service autonome'));
+        const noPrematureSwitch = calledWith === null && !switchCalled;
+        individual?.click();
+        await new Promise(r => setTimeout(r, 300));
+        o.proChoice = !!individual && autonomous && noPrematureSwitch && calledWith === 'pro' && !switchCalled;
       } finally { Team.ensurePackAccount = origEns; Team.switchTo = origSwitch; }
     }
     // v1.0.? : après un choix de pack RÉUSSI sur cet écran, la prochaine invite « Choisir le pack » (celle du
@@ -2142,7 +2151,7 @@ try {
     PackPick.setWanted(false); o.off = PackPick.wanted() === false; PackPick.setWanted(true); o.on = PackPick.wanted() === true;
     return o; } catch (e) { return { err: String(e.message || e) + ' ' + String(e.stack || '').split('\n')[1] }; } finally { [PLANS.business.open, PLANS.enterprise.open] = opened; } });
   log('v1.0.278 [Choix du pack]', tPkx);
-  log('errors v1.0.278 pack', !tPkx.err && ['ask','cards','locks','onFromAcc','noSuper','open','lockIcon','lockBtn','tapWhole','tapLoadingFeedback','tapDetailsNoTrigger','skipFlagSet','skipOnce','skipConsumed','all','studioAll','off','on'].every(k => tPkx[k]) ? [] : ['v1.0.278 pack ' + JSON.stringify(tPkx)]);
+  log('errors v1.0.278 pack', !tPkx.err && ['ask','cards','locks','onFromAcc','noSuper','open','lockIcon','lockBtn','tapWhole','tapLoadingFeedback','tapDetailsNoTrigger','proChoice','skipFlagSet','skipOnce','skipConsumed','all','studioAll','off','on'].every(k => tPkx[k]) ? [] : ['v1.0.278 pack ' + JSON.stringify(tPkx)]);
   // v1.0.? : comptes de test par pack — création idempotente, sans cliquer sur une carte (Team.switchTo recharge la page : non testable dans ce bloc évaluate ; à vérifier manuellement, voir docs/FEATURES_INVENTORY.md)
   // Enterprise : PAS un nouveau compte — doit toujours résoudre vers le compte d'origine réel (Team.cid() au moment du tout premier appel, avant toute création de compte pack), jamais vers un id créé pour un autre pack.
   await SA.pg.goto(URL);
