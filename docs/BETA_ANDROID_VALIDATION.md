@@ -26,7 +26,7 @@ Cette recette s’exécute sur deux appareils Android dédiés, avec des documen
 
 ## OTA en environnement isolé
 
-Le code natif WorkManager a changé. Installer la v1.0.351-rc.3 par APK pour tester la migration depuis v1.0.350. Le suffixe de recette désactive le chemin de recherche des mises à jour publiques. Le ZIP fourni a la même empreinte native que l’APK candidat.
+Le code natif WorkManager a changé. Installer la v1.0.351-rc.4 par APK pour tester la migration depuis v1.0.350. Le suffixe de recette désactive le chemin de recherche des mises à jour publiques. Le ZIP fourni a la même empreinte native que l’APK candidat.
 
 Préparer ensuite, sur une branche de recette, deux bundles web de versions distinctes partageant cette partie native et pointant tous deux vers Firebase de recette. Activer le débogage WebView sur l’APK de recette uniquement. Héberger les fichiers `ota.json` et `www.zip` sur un serveur HTTPS de recette accessible aux téléphones. Depuis le WebView de recette, appeler le chemin `otaInstall` avec le manifeste et l’archive de ce serveur, en fournissant la taille exacte de `www.zip`. Relever `WebView.getServerBasePath()` avant et après la relance.
 
