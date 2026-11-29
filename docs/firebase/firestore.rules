@@ -266,6 +266,7 @@ service cloud.firestore {
             // ci-dessous, voir Team.obtainAutonomeSvc) — sinon n'importe qui obtenait, sans payer, le même service
             // (Qualité, Travaux, Planning…) que le parcours Pro verrouillé par service.
             && (request.resource.data.get('kind', 'org') != 'service' || licOwner())
+            && (request.resource.data.get('svcKey', null) == null || licOwner())
             && (request.resource.data.get('packCode', null) == null || licOwner())
             // v1.0.3xx (point 17) : une « Entreprise » (kind « entreprise ») se crée toujours vide et gratuite
             // (aucun service débloqué d'emblée — demande du propriétaire : « مايكون فيها والو حتا يشري service »).
@@ -291,6 +292,7 @@ service cloud.firestore {
           && request.resource.data.get('modsOff', null) == resource.data.get('modsOff', null)
           // v1.0.3xx (point 17) : les services débloqués d'une Entreprise (svcKeys, allSvc) ne changent que par un
           // code pack valide (branche codePlanOk ci-dessous), jamais par une modification « libre » de l'administrateur.
+          && request.resource.data.get('svcKey', null) == resource.data.get('svcKey', null)
           && request.resource.data.get('svcKeys', []) == resource.data.get('svcKeys', [])
           && request.resource.data.get('allSvc', false) == resource.data.get('allSvc', false)) || licOwner()
         || (isAdmin(cid) && request.resource.data.get('packCode', null) != resource.data.get('packCode', null)
