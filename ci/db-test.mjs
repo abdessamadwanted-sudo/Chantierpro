@@ -20,6 +20,24 @@ const cases = [
     const ok2 = (await DB.byProject('tasks', p.id)).length === 0 && !!(await DB.get('tomb', 'tasks:' + t.id));
     return ok1 && ok2;
   }],
+  ['suppression atomique si le tombstone ne peut pas être écrit', async () => {
+    const file = { id: 'tomb-race', projectId: 'x', driveId: 'drive', sref: 'cloud', blob: new Blob(['document']) };
+    await DB.putRaw('files', file);
+    const put = IDBObjectStore.prototype.put;
+    let rejected = false;
+    IDBObjectStore.prototype.put = function (value, ...rest) {
+      if (this.name === 'tomb' && value.rid === file.id) throw new DOMException('plein', 'QuotaExceededError');
+      return put.call(this, value, ...rest);
+    };
+    try { await DB.del('files', file.id); }
+    catch (e) { rejected = e.name === 'QuotaExceededError'; }
+    finally { IDBObjectStore.prototype.put = put; }
+    const retained = await DB.get('files', file.id);
+    if (!rejected || !retained || await retained.blob.text() !== 'document') return false;
+    await Promise.all([DB.del('files', file.id), DB.del('files', file.id)]);
+    const tomb = await DB.get('tomb', 'files:' + file.id);
+    return !await DB.get('files', file.id) && tomb?.driveId === 'drive' && tomb?.sref === 'cloud';
+  }],
   ['connexion fermée une fois → réouverture automatique', async () => {
     const orig = IDBDatabase.prototype.transaction; let n = 0;
     IDBDatabase.prototype.transaction = function (...a) { if (n++ === 0) this.close(); return orig.apply(this, a); };
@@ -52,6 +70,42 @@ const cases = [
     const del = await new Promise((r) => { const q = indexedDB.deleteDatabase('chantier'); q.onsuccess = () => r('ok'); q.onerror = () => r('err'); q.onblocked = () => setTimeout(() => r('blocked'), 3000); });
     const p = await DB.put('projects', { name: 'après' });
     return del === 'ok' && (await DB.get('projects', p.id)).name === 'après';
+  }],
+  ['purge : conserve le fichier modifié depuis l’inventaire et le tombstone', async () => {
+    const file = { id: 'cache-race', projectId: 'x', blob: new Blob(['original']), driveId: 'd' };
+    await DB.putRaw('files', file);
+    const inventory = (await DB.fileSyncRecords()).find(({ record }) => record.id === file.id);
+    const canEvict = current => !!current.driveId && !current.lastUsed;
+    await DB.putRaw('files', { ...file, driveId: null, blob: new Blob(['nouveau']) });
+    const skipped = await DB.evictFileBlob(inventory.record.id, canEvict);
+    const edited = await DB.get('files', file.id);
+    await DB.del('files', file.id);
+    const deleted = await DB.evictFileBlob(inventory.record.id, canEvict);
+    return skipped === null && await edited.blob.text() === 'nouveau' && deleted === null &&
+      !await DB.get('files', file.id) && !!await DB.get('tomb', 'files:' + file.id);
+  }],
+  ['purge : libère les octets et conserve les métadonnées', async () => {
+    const file = { id: 'cache-clean', projectId: 'x', blob: new Blob(['doc']), driveId: 'd', updatedAt: 42 };
+    await DB.putRaw('files', file);
+    const bytes = await DB.evictFileBlob(file.id, current => current.driveId === 'd');
+    const current = await DB.get('files', file.id);
+    return bytes === 3 && !current.blob && current.driveId === 'd' && current.updatedAt === 42;
+  }],
+  ['retour d’envoi : conserve le fichier courant, y compris après suppression', async () => {
+    const file = { id: 'upload-race', projectId: 'x', updatedAt: 20, blob: new Blob(['avant']) };
+    await DB.putRaw('files', file);
+    const snapshot = await DB.get('files', file.id);
+    await DB.putRaw('files', { ...file, lastUsed: 123 });
+    const ready = await DB.recordFileUpload(snapshot, { driveId: 'drive', drivePath: 'chemin' });
+    const uploaded = await DB.get('files', file.id);
+    if (!ready || uploaded.lastUsed !== 123 || uploaded.driveId !== 'drive') return false;
+    await DB.putRaw('files', { ...uploaded, updatedAt: uploaded.updatedAt + 1, blob: new Blob(['après']) });
+    const edited = await DB.recordFileUpload(uploaded, { sref: 'cloud', ssize: 5 });
+    const current = await DB.get('files', file.id);
+    await DB.del('files', file.id);
+    const deleted = await DB.recordFileUpload(current, { sref: 'cloud', ssize: 5 });
+    return !edited && !current.sref && await current.blob.text() === 'après' &&
+      !deleted && !await DB.get('files', file.id);
   }],
   ['fichier (Blob) enregistré puis relu', async () => {
     const f = await DB.putRaw('files', { id: 'blob1', projectId: 'x', blob: new Blob([new Uint8Array(200000)], { type: 'image/jpeg' }) });
