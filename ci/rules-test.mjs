@@ -292,6 +292,13 @@ const stg = (uid) => (uid ? env.authenticatedContext(uid, { email: uid + '@test.
 const F6 = (uid, f) => stg(uid).ref(`companies/c6/projects/p6/files/${f}`);
 const BYTES = new Uint8Array([37, 80, 68, 70, 45, 49]);
 await t('fichiers : le titulaire envoie un plan', () => assertSucceeds(F6('own6', 'plan1').put(BYTES, { contentType: 'application/pdf' })));
+await t('fichiers : une référence versionnée ne peut pas être écrasée', async () => {
+  const id = 'vobj_' + '1'.repeat(32);
+  await assertSucceeds(F6('own6', id).put(BYTES));
+  await assertFails(F6('own6', id).put(new Uint8Array([9])));
+  await assertSucceeds(F6('own6', id).getMetadata());
+  await assertSucceeds(F6('own6', id).delete());
+});
 await t('fichiers : le titulaire lit le fichier', () => assertSucceeds(F6('own6', 'plan1').getMetadata()));
 await t('fichiers : REFUS pour un membre sans droit fichiers', () => assertFails(F6('m6', 'plan1').getMetadata()));
 await t('fichiers : REFUS d\'envoi sans droit fichiers', () => assertFails(F6('m6', 'x1').put(BYTES)));

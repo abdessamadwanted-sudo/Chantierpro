@@ -324,3 +324,7 @@ Le projet réel utilise par défaut un point homologue A par niveau. Le premier 
 ## Activation des codes pack
 
 Le Pack Manager existant active et consomme les codes pack dans un même lot Firestore, vérifié côté serveur. Voir [préparation de la bêta privée](BETA_PRIVATE_READINESS.md).
+
+### Références des nouveaux fichiers Cloud
+
+Chaque nouvel envoi utilise un objet Storage distinct et transmet sa référence aux autres appareils. Les fichiers présents avant le changement restent lisibles avec leur référence enregistrée. Les règles Storage du dépôt rendent les nouveaux objets non réinscriptibles.

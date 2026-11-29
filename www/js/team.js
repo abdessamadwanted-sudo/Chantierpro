@@ -821,7 +821,10 @@ service firebase.storage {
     // fichiers d'un projet : lecture = « Voir », envoi / suppression = « Modifier » ; 50 Mo au plus par fichier
     match /companies/{cid}/projects/{pid}/files/{fid} {
       allow read: if ownOk(cid, pid, 1) || partOk(cid, pid, 1);
-      allow create, update: if (ownOk(cid, pid, 2) || partOk(cid, pid, 2)) && request.resource.size < 50 * 1024 * 1024;
+      allow create: if (ownOk(cid, pid, 2) || partOk(cid, pid, 2)) && request.resource.size < 50 * 1024 * 1024;
+      // Une référence versionnée désigne toujours les mêmes octets.
+      allow update: if !fid.matches('^vobj_[0-9a-f]{32}$')
+        && (ownOk(cid, pid, 2) || partOk(cid, pid, 2)) && request.resource.size < 50 * 1024 * 1024;
       allow delete: if ownOk(cid, pid, 2) || partOk(cid, pid, 2);
     }
   }
@@ -1117,7 +1120,12 @@ const Team = (() => {
   const cloudCfg = () => LS.get('cloud') || { on: false, maxMb: 50 };
   const cloudOn = () => !!(S.ready && st && S.cid && cloudCfg().on && (myPlan().storageGb || 0) > 0);
   const canCloud = (f, n = 1) => !!(f && f.projectId && canProject(f.projectId) && lvlFor('files', f.projectId) >= n);
-  const cloudPath = (f) => `companies/${(sharedOf(f.projectId) || {}).cid || S.cid}/projects/${f.projectId}/files/${f.id}`;
+  function cloudPath(f) {
+    const cid = sharedOf(f.projectId)?.cid || S.cid;
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    const version = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+    return `companies/${cid}/projects/${f.projectId}/files/vobj_${version}`;
+  }
   async function cloudUpload(f) {
     if (!f.blob) throw new Error('fichier absent du téléphone');
     if (f.blob.size > cloudCfg().maxMb * 1048576) throw new Error(`fichier trop lourd (plus de ${cloudCfg().maxMb} Mo)`);
