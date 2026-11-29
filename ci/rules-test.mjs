@@ -509,6 +509,15 @@ await t('espace principal : REFUS de supprimer l’espace personnel via le séle
 await t('espace principal : identifiant réservé au propriétaire', () => assertFails(other.collection('companies').doc('perso_autre_uid').set({name:'X',ownerUid:OTHER.uid,kind:'perso',plan:'basic',planStatus:'gratuit'})));
 await t('espace principal : création stable Basic', () => assertSucceeds(other.collection('companies').doc('perso_'+OTHER.uid).set({name:'Mon espace',ownerUid:OTHER.uid,kind:'perso',plan:'basic',planStatus:'gratuit'})));
 
+await t('espace principal : identité personnelle durable après création', async () => {
+  const ref = other.collection('companies').doc('perso_' + OTHER.uid);
+  await assertSucceeds(ref.collection('members').doc(OTHER.uid).set({ name: 'Personnel', admin: true, perms: {}, allProjects: true, projects: [] }));
+  await assertSucceeds(ref.update({ name: 'Espace renommé' }));
+  await assertFails(ref.update({ kind: 'org' }));
+  await assertFails(ref.update({ ownerUid: 'autre_uid' }));
+  await assertFails(ref.delete());
+});
+
 await t('accès libre : REFUS de se donner « allowed »', () => assertFails(other.collection('companies').doc('io-allow').set({ name: 'X', ownerUid: OTHER.uid, kind: 'perso', plan: 'basic', planStatus: 'gratuit', allowed: true })));
 await env.withSecurityRulesDisabled(async (c) => { await c.firestore().collection('config').doc('app').set({ inviteOnly: true }, { merge: true }); });
 await t('code uniquement : REFUS de créer un espace sans le Super Admin', () => assertFails(other.collection('companies').doc('io-new').set({ name: 'Nouveau', ownerUid: OTHER.uid, kind: 'perso', plan: 'basic', planStatus: 'gratuit' })));
