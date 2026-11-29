@@ -41,6 +41,10 @@ for (const path of ['www/js/team.js', 'www/js/admin.js', 'www/js/licence.js']) {
   replace(path, new RegExp(originalAdmin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), adminEmail);
 }
 
+// Le Storage direct de recette reste fermé jusqu’à une autorisation qui respecte la limite Firebase.
+replace('www/js/team.js', /const STORAGE_RULES = `[\s\S]*?`;/,
+  "const STORAGE_RULES = `rules_version = '2';\nservice firebase.storage {\n  match /b/{bucket}/o {\n    match /{path=**} { allow read, write: if false; }\n  }\n}\n`;");
+replace('www/js/team.js', /const cloudOn = \(\) => [^\n]+/, 'const cloudOn = () => false;');
 stop('www/js/team.js', '  async function importChantier() {');
 stop('www/js/reception.js', 'async function sendToSheets(p0, day) {');
 stop('www/js/reception.js', 'async function sheetsSetup() {');

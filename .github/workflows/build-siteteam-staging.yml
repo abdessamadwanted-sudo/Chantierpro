@@ -38,6 +38,7 @@ jobs:
           npm install --no-audit --no-fund
           npm run copy-libs
           node ci/rules.mjs
+          grep -F "allow read, write: if false;" docs/firebase/storage.rules
           CI=true npx cap add android
           sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />#' android/app/src/main/AndroidManifest.xml
           npx cap sync android
@@ -53,7 +54,9 @@ jobs:
           paquet=$("$build_tools/aapt2" dump packagename SiteTeam-staging.apk)
           test "$paquet" = com.siteteam.app.staging
           "$build_tools/apksigner" verify --print-certs SiteTeam-staging.apk > certs.txt
-          sha256sum SiteTeam-staging.apk > SHA256SUMS
+          git -C "$GITHUB_WORKSPACE" rev-parse HEAD > SOURCE_COMMIT
+          cp "$STAGING_BUILD"/docs/firebase/{firestore,storage}.rules .
+          sha256sum SiteTeam-staging.apk SOURCE_COMMIT firestore.rules storage.rules certs.txt > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: SiteTeam-staging-profil-fictif
