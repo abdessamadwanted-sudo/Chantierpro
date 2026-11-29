@@ -46,7 +46,7 @@ replace('www/js/team.js', /const STORAGE_RULES = `[\s\S]*?`;/,
   "const STORAGE_RULES = `rules_version = '2';\nservice firebase.storage {\n  match /b/{bucket}/o {\n    match /{path=**} { allow read, write: if false; }\n  }\n}\n`;");
 if (transferEndpoint !== undefined) {
   const endpoint = new URL(transferEndpoint);
-  if (endpoint.protocol !== 'https:' || !/^siteteam-staging-[a-z0-9-]+\.run\.app$/.test(endpoint.hostname) ||
+  if (endpoint.protocol !== 'https:' || !/^siteteam-staging-[a-z0-9-]+(?:\.[a-z0-9-]+)?\.run\.app$/.test(endpoint.hostname) ||
       endpoint.origin !== transferEndpoint) throw new Error('Service HTTPS Cloud Run de recette requis.');
   replace('www/js/team.js', 'const transferEndpoint = null;', 'const transferEndpoint = ' + JSON.stringify(endpoint.origin) + ';');
 } else {
