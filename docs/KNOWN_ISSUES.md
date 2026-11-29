@@ -1,5 +1,10 @@
 # KNOWN_ISSUES — SiteTeam
 
+## Cache de synchronisation
+
+Le lot de purge atomique couvre la course IndexedDB entre inventaire, modification et suppression. La validité effective des références distantes et les restaurations sur Android restent à vérifier.
+
+
 ## Audit #350 — F1 : attente du run actif (correctif en validation)
 
 Le second `Sync.run()` ne rend plus la main avant le run actif. `Team.switchTo()` réserve la

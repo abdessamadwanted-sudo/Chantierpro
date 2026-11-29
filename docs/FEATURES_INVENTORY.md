@@ -1,5 +1,10 @@
 # FEATURES_INVENTORY — inventaire fonctionnel réel de SiteTeam
 
+## Cache de synchronisation
+
+La purge automatique revérifie la rétention et les références distantes dans la transaction qui retire le blob local. Les métadonnées du fichier et les drapeaux restent cohérents avec le résultat.
+
+
 ## Audit #350 — lot 1 : changement d'espace (F1, en validation)
 
 `Sync.run()` retourne désormais la promesse du passage actif. Le changement d'espace réserve
