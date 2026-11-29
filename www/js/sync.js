@@ -235,23 +235,36 @@ const Sync = (() => {
     return freed;
   }
   const pending = new Map();
-  async function fetchBlob(f) {                                               // téléchargement à la demande (Drive ou fichiers partagés SiteTeam)
+  async function fetchBlob(f) {
     if (!f || f.blob || !((f.driveId && hasDrive()) || inCloud(f))) return f;
     if (!pending.has(f.id)) pending.set(f.id, (async () => {
       try {
-        if (inCloud(f)) f.blob = await Team.cloudDownload(f);
-        else { const d = await call('download', { id: f.driveId }); f.blob = d.blob || fromB64(d.b64, f.mime || d.mime); }
-        f.lastUsed = Date.now(); await DB.putRaw('files', f); }
-      catch (e) { console.warn('fetch', e); }
+        let blob;
+        if (inCloud(f)) blob = await Team.cloudDownload(f);
+        else { const d = await call('download', { id: f.driveId }); blob = d.blob || fromB64(d.b64, f.mime || d.mime); }
+        await DB.hydrateFile(f, blob, true);
+      } catch (e) { console.warn('fetch', e); }
       finally { pending.delete(f.id); }
-      return f;
     })());
-    return pending.get(f.id);
+    await pending.get(f.id);
+    // Tous les appelants reçoivent l'état courant, jamais le snapshot du téléchargement.
+    return _get('files', f.id);
   }
-  // DB.get / DB.byProject sur « files » : si le fichier n'est plus sur le téléphone, on le reprend dans Drive
+  // DB.get / DB.byProject sur « files » : reprendre les fichiers distants à la demande.
   const _get = DB.get.bind(DB), _byP = DB.byProject.bind(DB);
-  DB.get = async (store, id) => { const r = await _get(store, id); if (store === 'files' && r && !r.blob && (r.driveId || r.sref)) { await fetchBlob(r); } return r; };
-  DB.byProject = async (store, pid) => { const l = await _byP(store, pid); if (store === 'files') await pool(l.filter(f => !f.blob && (f.driveId || f.sref) && !f.freed).slice(0, 40), 4, fetchBlob); return l; };
+  DB.get = async (store, id) => {
+    const r = await _get(store, id);
+    return store === 'files' && r && !r.blob && (r.driveId || r.sref) ? fetchBlob(r) : r;
+  };
+  DB.byProject = async (store, pid) => {
+    const l = await _byP(store, pid);
+    if (store !== 'files') return l;
+    const refreshed = new Map();
+    await pool(l.filter(f => !f.blob && (f.driveId || f.sref) && !f.freed).slice(0, 40), 4, async f => {
+      refreshed.set(f.id, await fetchBlob(f));
+    });
+    return l.map(f => refreshed.has(f.id) ? refreshed.get(f.id) : f).filter(f => f && f.projectId === pid);
+  };
   DB.peek = (store, id) => _get(store, id);   // lecture sans téléchargement depuis Drive
   async function usage() { let local = 0, n = 0, cloud = 0; for (const f of await DB.fileMetadata()) { if (f.hasLocal) { local += f.localBytes; n++; } else if (f.hasDrive || f.hasCloud) cloud++; } return { local, n, cloud }; }
 
@@ -400,13 +413,9 @@ const Sync = (() => {
           // Relire sans téléchargement implicite : un autre écran a pu modifier ce fichier.
           const f = await _get('files', candidate.id);
           if (!f || f.blob || !wantLocal(f) || !((hasDrive() && f.driveId) || inCloud(f))) return;
-          if (inCloud(f)) f.blob = await Team.cloudDownload(f); else { const d = await Promise.race([call('download', { id: f.driveId }), new Promise((_, rej) => setTimeout(() => rej(new Error('délai dépassé')), 240000))]); f.blob = d.blob || fromB64(d.b64, f.mime || d.mime); }
-          // Ne pas ressusciter un fichier supprimé ni remplacer une version plus récente.
-          const current = await _get('files', f.id);
-          if (current && !current.blob && current.updatedAt === f.updatedAt && current.driveId === f.driveId && current.sref === f.sref) {
-            current.blob = f.blob;
-            await DB.putRaw('files', current); pulledCount++;
-          }
+          let blob;
+          if (inCloud(f)) blob = await Team.cloudDownload(f); else { const d = await Promise.race([call('download', { id: f.driveId }), new Promise((_, rej) => setTimeout(() => rej(new Error('délai dépassé')), 240000))]); blob = d.blob || fromB64(d.b64, f.mime || d.mime); }
+          if ((await DB.hydrateFile(f, blob)).applied) pulledCount++;
         }
         catch (e) { console.warn('download', candidate.id, e); }
         finally { j++; setStatus('sync', `Téléchargement ${j}/${missing.length}`); }
