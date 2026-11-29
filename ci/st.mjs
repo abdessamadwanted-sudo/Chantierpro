@@ -1195,6 +1195,8 @@ try {
     window.Capacitor.Plugins.BgUpload = { enqueue: async (o) => { Q.set(o.id, o); }, start: async () => { started++; }, status: async () => ({ pendingIds: [...Q.keys()], done: DONE.slice(), running: false, lastError: '' }),
       ack: async ({ ids }) => { for (const id of ids) { const i = DONE.findIndex(d => d.id === id); if (i >= 0) DONE.splice(i, 1); } }, notifPermission: async () => ({ granted: true }), cancel: async () => {} };
     const old = localStorage.getItem('sync.cfg'); localStorage.setItem('sync.cfg', JSON.stringify({ mode: 'g' }));
+    const originalRoot = GDrive.backgroundRoot;
+    GDrive.backgroundRoot = async () => 'racine-drive-fictive';
     try {
       if (!BgUp.on()) E.push('BgUp.on() faux');
       const p = App.project || (await DB.all('projects')).find(x => !x.deleted);
@@ -1202,20 +1204,23 @@ try {
       const f2 = await DB.putRaw('files', { id: 'bgt2', projectId: p.id, blob: new Blob(['def'], { type: 'image/jpeg' }), mime: 'image/jpeg', name: 'V12 2.jpg', role: 'photo', grp: { dest: 'rec', niv: 'R+1', ouv: 'Voile V12', date: '2026-10-30' } });
       const n = await BgUp.hand([f1, f2]);
       if (n !== 2 || Q.size !== 2 || !started) E.push('mise en file ' + n + '/' + Q.size);
-      const q1 = Q.get('bgt1'); if (!q1 || q1.segs[1] !== '02 - Réception ferraillage' || !q1.segs.includes('Voile V12') || atob(q1.data) !== 'abc') E.push('contenu de la file ' + JSON.stringify(q1 && q1.segs));
+      const job1 = (await DB.get('files', 'bgt1')).bgJob, job2 = (await DB.get('files', 'bgt2')).bgJob;
+      const q1 = Q.get(job1), q2 = Q.get(job2);
+      if (!q1 || !q2 || job1 === job2 || q1.rootId !== 'racine-drive-fictive' || q2.rootId !== q1.rootId ||
+          q1.segs[1] !== '02 - Réception ferraillage' || !q1.segs.includes('Voile V12') || atob(q1.data) !== 'abc') E.push('contenu de la file ' + JSON.stringify(q1 && q1.segs));
       const again = await BgUp.hand([await DB.get('files', 'bgt1')]); if (again !== 0) E.push('double mise en file');
       // le téléphone a envoyé bgt1 ; bgt2 en attente
-      Q.delete('bgt1'); DONE.push({ id: 'bgt1', driveId: 'DRV123' });
+      Q.delete(job1); DONE.push({ id: job1, driveId: 'DRV123' }, { id: 'autre-espace', driveId: 'DRV456' });
       const st = await BgUp.settle();
       const a = await DB.get('files', 'bgt1'), b = await DB.get('files', 'bgt2');
       if (a.driveId !== 'DRV123' || a.bgq || !a.drivePath) E.push('résultat non relu');
       if (!b.bgq || st.pending !== 1) E.push('en attente perdu');
-      if (DONE.length) E.push('résultats non acquittés');
+      if (DONE.length !== 1 || DONE[0].id !== 'autre-espace') E.push('acquittement hors périmètre');
       // perdu par le téléphone : l'application le reprend
-      Q.delete('bgt2'); await BgUp.settle(); if ((await DB.get('files', 'bgt2')).bgq) E.push('reprise par l\'application');
+      Q.delete(job2); await BgUp.settle(); if ((await DB.get('files', 'bgt2')).bgq) E.push('reprise par l\'application');
       await DB.delRaw('files', 'bgt1'); await DB.delRaw('files', 'bgt2');
     } catch (e) { E.push('exception ' + e.message); }
-    finally { if (old) localStorage.setItem('sync.cfg', old); else localStorage.removeItem('sync.cfg'); delete window.Capacitor.Plugins.BgUpload; }
+    finally { GDrive.backgroundRoot = originalRoot; if (old) localStorage.setItem('sync.cfg', old); else localStorage.removeItem('sync.cfg'); delete window.Capacitor.Plugins.BgUpload; }
     return E;
   });
   log('errors v1.0.43', v43);
