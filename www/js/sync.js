@@ -497,10 +497,27 @@ const Sync = (() => {
   async function scriptVer() { const c = cfg(); if (!c) return 0; if (c.mode === 'g') return SCRIPT_VER; try { const r = await call('ping', {}); c.ver = r.ver || 1; LS.set('cfg', c); return c.ver; } catch (e) { return c.ver || 0; } }
   async function weeklyCheck(manual) {
     if ((await scriptVer()) < SCRIPT_VER) { LS.set('chkAt', Date.now()); if (manual) alertBox('Mettez d\'abord à jour le script Google (Synchronisation › « Mettre à jour le script »).'); return null; }
-    const files = (await DB.all('files')).filter(f => f.driveId), miss = [];
-    for (let i = 0; i < files.length; i += 150) { const r = await call('check', { ids: files.slice(i, i + 150).map(f => f.driveId) }); miss.push(...(r.missing || [])); }
+    const files = (await DB.fileSyncRecords()).map(({ record }) => record).filter(f => f.driveId);
+    const missing = new Set();
+    for (let i = 0; i < files.length; i += 150) {
+      const result = await call('check', { ids: files.slice(i, i + 150).map(f => f.driveId) });
+      for (const id of result.missing || []) missing.add(id);
+    }
     let fixed = 0, lost = 0;
-    for (const f of files) if (miss.includes(f.driveId)) { if (f.blob) { f.driveId = null; f.drivePath = null; await DB.putRaw('files', f); fixed++; } else lost++; }
+    for (const f of files) {
+      if (!missing.has(f.driveId)) continue;
+      const status = await DB.recheckMissingDriveFile(f);
+      if (status === 'unavailable') lost++;
+      if (status !== 'requeued') continue;
+      fixed++;
+      try {
+        const sent = JSON.parse(localStorage.getItem('sync.sent') || '{}');
+        if (sent?.[f.id]?.d === f.driveId) {
+          delete sent[f.id];
+          localStorage.setItem('sync.sent', JSON.stringify(sent));
+        }
+      } catch (e) {}
+    }
     const res = { at: Date.now(), n: files.length, fixed, lost }; LS.set('chk', res); LS.set('chkAt', Date.now());
     if (fixed) schedule(1000);
     if (manual || fixed || lost) toast(fixed || lost ? `☁ Contrôle Drive : ${fixed} fichier(s) renvoyé(s)${lost ? ` · ${lost} introuvable(s)` : ''}` : `☁ Contrôle Drive ✓ : ${files.length} fichiers bien rangés`, { ms: 4000 });

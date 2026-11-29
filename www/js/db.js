@@ -265,6 +265,17 @@ const DB = (() => {
         return true;
       });
     },
+    async recheckMissingDriveFile(snapshot) {
+      let unavailable = false;
+      const result = await mutateFile(snapshot.id, f => {
+        if (transferChanged(f, snapshot)) return false;
+        if (!f.blob) { unavailable = true; return false; }
+        f.driveId = null;
+        f.drivePath = null;
+        return true;
+      });
+      return result.applied ? 'requeued' : unavailable ? 'unavailable' : 'changed';
+    },
     async recordFileUpload(snapshot, patch) {
       const result = await mutateFile(snapshot.id, f => {
         if (transferChanged(f, snapshot) || f.blob?.size !== snapshot.blob?.size ||
