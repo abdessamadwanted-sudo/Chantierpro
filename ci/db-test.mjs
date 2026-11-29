@@ -78,6 +78,29 @@ const cases = [
     const r = await DB.all('files'); const g = r.find(x => x.id === 'blob1');
     return !!f && g && g.blob && g.blob.size === 200000;
   }],
+  ['hydratation atomique : succès, suppression, modification et transfert', async () => {
+    const original = id => ({id, projectId:'atomic-p', driveId:'remote-a', drivePath:'path-a', updatedAt:12});
+    const blob = new Blob(['ancien'], {type:'text/plain'});
+    const peek = id => DB.peek ? DB.peek('files', id) : DB.get('files', id);
+    const id1 = 'hydrate-ok', id2 = 'hydrate-delete', id3 = 'hydrate-edit', id4 = 'hydrate-move', id5 = 'hydrate-ref', id6 = 'hydrate-local';
+    for (const id of [id1,id2,id3,id4,id5,id6]) await DB.putRaw('files', original(id));
+    const good = await DB.hydrateFile(original(id1), blob, true);
+    await DB.delRaw('files', id2);
+    const deleted = await DB.hydrateFile(original(id2), blob);
+    await DB.putRaw('files', {...original(id3), updatedAt:13, name:'modifié'});
+    const edited = await DB.hydrateFile(original(id3), blob);
+    await DB.putRaw('files', {...original(id4), projectId:'atomic-other'});
+    const moved = await DB.hydrateFile(original(id4), blob);
+    await DB.putRaw('files', {...original(id5), driveId:'remote-b'});
+    const changed = await DB.hydrateFile(original(id5), blob);
+    await DB.putRaw('files', {...original(id6), blob:new Blob(['nouveau'])});
+    const local = await DB.hydrateFile(original(id6), blob);
+    return good.applied && (await peek(id1)).blob.size === 6 && !!good.record.lastUsed &&
+      !deleted.applied && !(await peek(id2)) && !edited.applied && (await peek(id3)).name === 'modifié' &&
+      !moved.applied && (await peek(id4)).projectId === 'atomic-other' &&
+      !changed.applied && (await peek(id5)).driveId === 'remote-b' &&
+      !local.applied && (await (await peek(id6)).blob.text()) === 'nouveau';
+  }]
 ];
 
 for (const [name, fn] of cases) {
