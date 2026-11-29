@@ -437,11 +437,9 @@ const Sync = (() => {
         const { _store, _srv, _deleted, ...rec } = r;
         try {
           if (store === 'files') { delete rec.bgq; delete rec.bgAt; delete rec.bgJob; delete rec.bgRev; }
-          const local = await _get(store, rec.id);   // sans téléchargement automatique
-          if (_deleted) { if (local && (local.updatedAt || 0) <= (r.updatedAt || 0)) { await DB.delRaw(store, rec.id); BlobURL.drop(rec.id); pulledCount++; } continue; }
-          if (local && (local.updatedAt || 0) >= (rec.updatedAt || 0)) continue;
-          if (store === 'files' && local && local.blob && local.driveId === rec.driveId && !(rec.sref && rec.ssize && rec.ssize !== local.blob.size)) rec.blob = local.blob;
-          await DB.putRaw(store, rec); pulledCount++;
+          const result = await DB.applyRemoteRecord(store, rec, _deleted);
+          if (result.dropBlob) BlobURL.drop(rec.id);
+          if (result.applied) pulledCount++;
         } catch (e) {
           // un enregistrement non sauvegardé ne bloque pas les autres ; le repère de réception n'avance pas → il sera repris
           pullFails++; console.warn('pull', store, rec.id, e);

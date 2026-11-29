@@ -316,6 +316,46 @@ const DB = (() => {
       if (result.applied) changed('files');
       return result.applied;
     },
+    async applyRemoteRecord(store, record, deleted) {
+      const db = await open();
+      const stores = store === 'files' ? [store, 'tomb', 'fflags'] : [store, 'tomb'];
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(stores, 'readwrite');
+        const records = tx.objectStore(store), tomb = tx.objectStore('tomb');
+        const current = records.get(record.id);
+        const previousDeletion = tomb.get(store + ':' + record.id);
+        let applied = false, dropBlob = false;
+        tx.onabort = () => reject(tx.error || new DOMException('Réception annulée', 'AbortError'));
+        tx.oncomplete = () => resolve({ applied, dropBlob });
+        previousDeletion.onsuccess = () => {
+          const local = current.result, removed = previousDeletion.result;
+          const incomingAt = record.updatedAt || 0, localAt = local?.updatedAt || 0;
+          if (deleted) {
+            if (!local || localAt > incomingAt) return;
+            records.delete(record.id);
+            if (store === 'files') tx.objectStore('fflags').delete(record.id);
+            applied = true;
+            dropBlob = true;
+            return;
+          }
+          if ((local && localAt >= incomingAt) || (removed && removed.at >= incomingAt)) return;
+          const incoming = { ...record };
+          if (store === 'projects' && !String(incoming.name || '').trim() && local?.name) incoming.name = local.name;
+          if (store === 'files') {
+            const sameCloud = !local?.sref || !incoming.sref || local.sref === incoming.sref;
+            if (local?.blob && local.driveId === incoming.driveId && sameCloud &&
+                !(incoming.sref && incoming.ssize && incoming.ssize !== local.blob.size)) incoming.blob = local.blob;
+            else dropBlob = true;
+            const flags = tx.objectStore('fflags'), flag = flagsOf(incoming);
+            if (hasFlag(flag)) flags.put(flag);
+            else flags.delete(record.id);
+          }
+          records.put(incoming);
+          if (removed) tomb.delete(removed.id);
+          applied = true;
+        };
+      });
+    },
     // utilisés par la synchronisation (ne déclenchent pas de nouvel envoi)
     async putRaw(store, obj) { if (store === 'projects') await gardeNom(obj); await run(store, 'readwrite', (os) => os.put(obj)); if (store === 'files') await setFlags(obj); return obj; },
     async delRaw(store, id) { const r = await run(store, 'readwrite', (os) => os.delete(id)); if (store === 'files') await dropFlags(id); return r; },
