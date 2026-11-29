@@ -18,10 +18,10 @@ export function coordinates(path) {
 }
 
 export function mayTransfer(data, input, now) {
-  const { user, host, active, project, member, partner, config, serviceScope, serviceGrant, storagePolicy } = data;
+  const { user, host, active, project, member, partner, config, serviceScope, serviceGrant, storagePolicy, storageSettings } = data;
   const { uid, cid, pid, mod, operation, scope } = input;
   const min = operation === 'read' ? 1 : ['write', 'delete'].includes(operation) ? 2 : 0;
-  if (!min || !modules.has(mod) || !user || user.blocked === true || !project || project.deleted ||
+  if (!min || storageSettings?.storage !== true || !modules.has(mod) || !user || user.blocked === true || !project || project.deleted ||
       !live(host, config, now) || !live(active, config, now) || !member || !deadline(member.until, now) ||
       !level(member.perms, mod, min)) return false;
 
@@ -53,15 +53,15 @@ export async function readAccess(db, uid, { cid, pid, scope }) {
     const org = 'companies/' + cid, activeOrg = 'companies/' + user.companyId;
     const projectPath = org + '/projects/' + pid;
     const scopePath = scope ? projectPath + '/storageServices/' + scope : null;
-    const [host, active, project, member, partner, config, storagePolicy, serviceScope, serviceGrant] = await Promise.all([
+    const [host, active, project, member, partner, config, storageSettings, storagePolicy, serviceScope, serviceGrant] = await Promise.all([
       get(org), activeOrg === org ? Promise.resolve(null) : get(activeOrg), get(projectPath),
       get(activeOrg + '/members/' + uid),
       activeOrg === org ? Promise.resolve(null) : get(projectPath + '/partners/' + user.companyId),
-      get('config/app'), get(projectPath + '/storagePolicy/default'),
+      get('config/app'), get('config/services'), get(projectPath + '/storagePolicy/default'),
       scopePath ? get(scopePath) : Promise.resolve(null),
       scopePath ? get(scopePath + '/members/' + uid) : Promise.resolve(null),
     ]);
     return { user, host, active: activeOrg === org ? host : active, project, member, partner, config,
-      storagePolicy, serviceScope, serviceGrant };
+      storagePolicy, serviceScope, serviceGrant, storageSettings };
   }, { readOnly: true });
 }

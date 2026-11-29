@@ -7,12 +7,14 @@ import { createHandler } from './handler.mjs';
 
 const host = { kind: 'service', svcKey: 'aut_0', plan: 'pro' };
 const member = { allProjects: true, perms: { files: 2 } };
-const access = { user: { companyId: 'org' }, host, active: host, project: {}, member };
+const access = { user: { companyId: 'org' }, host, active: host, project: {}, member, storageSettings: { storage: true } };
 const request = { uid: 'a', cid: 'org', pid: 'project', mod: 'files', service: 'aut_0', operation: 'write' };
 const allowed = (data, override = {}) => mayTransfer(data, { ...request, ...override }, 1000);
 
 test('les droits sont bornés par compte, organisation, projet, service et opération', () => {
   assert.equal(allowed(access), true);
+  assert.equal(allowed({ ...access, storageSettings: { storage: false } }), false);
+  assert.equal(allowed({ ...access, storageSettings: undefined }), false);
   assert.equal(allowed(access, { service: 'aut_1' }), false);
   assert.equal(allowed({ ...access, user: { companyId: 'org', blocked: true } }), false);
   assert.equal(allowed({ ...access, project: null }), false);

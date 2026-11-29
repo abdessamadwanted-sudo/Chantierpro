@@ -12,3 +12,5 @@ Pour reproduire l’intégration locale sur des émulateurs isolés, utiliser le
 
 
 Pour cloisonner les transferts dans un projet qui contient plusieurs services, provisionner les documents serveur `companies/{cid}/projects/{pid}/storageServices/{service}` avec `enabled: true`, et `members/{uid}` sous ce document avec `organizationId`, `perms.files` et éventuellement `until`. L’accès exige encore les droits de projet et d’organisation existants. Les fichiers classés avec `storageService` utilisent un sous-chemin immuable propre au service. Activer `storagePolicy/default.requireService` pour refuser les nouveaux envois sans classement dans un projet. Les anciennes références restent lisibles ou supprimables selon les droits Files historiques. Les clients ne peuvent pas créer ni modifier les octrois, la politique ou l’état des services. Ne déplacer les fichiers historiques qu’après inventaire et validation séparée de leur périmètre.
+
+Le service respecte aussi l’interrupteur Super Admin `config/services.storage` et le plafond `maxMb` côté serveur. Un drapeau absent ou fermé refuse tout transfert.

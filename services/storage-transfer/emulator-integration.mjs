@@ -23,11 +23,14 @@ const org = 'proof-transfer-' + nonce, path = 'companies/' + org, project = path
 const scope = project + '/storageServices/aut_0';
 const refs = ['users/' + uid, path, path + '/members/' + uid, project, project + '/storagePolicy/default',
   scope, scope + '/members/' + uid].map(value => db.doc(value));
+const settings = db.doc('config/services');
+const previousSettings = await settings.get();
 let proc, client;
 try {
   await Promise.all([
     refs[0].set({ companyId: org }), refs[1].set({ kind: 'service', svcKey: 'aut_0', plan: 'pro' }),
     refs[2].set({ allProjects: true, perms: { files: 2 } }), refs[3].set({ name: 'Fictif' }),
+    settings.set({ storage: true, maxMb: 1 }),
   ]);
   const login = await fetch('http://127.0.0.1:9101/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake-api-key', {
     method: 'POST', headers: { 'content-type': 'application/json' },
@@ -60,6 +63,7 @@ try {
     refs[6].set({ organizationId: org, perms: { files: 2 } })]);
   assert.equal((await request('POST', project + '/files', 'hors classement')).status, 403);
   const scoped = project + '/services/aut_0/files';
+  assert.equal((await request('POST', scoped, Buffer.alloc(1024 * 1024 + 1))).status, 413);
   const scopedUpload = await request('POST', scoped, 'preuve cloisonnée');
   assert.equal(scopedUpload.status, 201);
   const scopedRef = JSON.parse(scopedUpload.data).sref;
@@ -68,12 +72,15 @@ try {
   assert.equal((await request('GET', scopedRef)).status, 403);
   await refs[6].set({ organizationId: org, perms: { files: 2 } });
   assert.equal((await request('DELETE', scopedRef)).status, 204);
+  await settings.update({ storage: false });
+  assert.equal((await request('POST', scoped, 'stockage désactivé')).status, 403);
   await auth.updateUser(uid, { disabled: true });
   assert.equal((await request('GET', sref)).status, 401);
   console.log('HTTP/2 et Admin SDK : envoi, lecture, expiration, cloisonnement des services, suppression et compte désactivé vérifiés.');
 } finally {
   client?.destroy();
   proc?.kill();
-  await Promise.all([...refs.map(ref => ref.delete()), auth.deleteUser(uid)]);
+  await Promise.all([...refs.map(ref => ref.delete()), auth.deleteUser(uid),
+    previousSettings.exists ? settings.set(previousSettings.data()) : settings.delete()]);
   await deleteApp(app);
 }

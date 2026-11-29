@@ -40,15 +40,17 @@ export function createHandler({ verify, readAccess, bucket, origins }) {
       if (!mayTransfer(access, input, Date.now())) return send(403);
 
       if (write) {
+        const maxMb = access.storageSettings.maxMb;
+        const limitBytes = Number.isFinite(maxMb) && maxMb > 0 ? Math.min(maxBytes, Math.floor(maxMb * 1024 * 1024)) : maxBytes;
         const length = Number(req.headers['content-length']);
-        if (Number.isFinite(length) && (length < 1 || length > maxBytes)) return send(413);
+        if (Number.isFinite(length) && (length < 1 || length > limitBytes)) return send(413);
         const sref = path + '/vobj_' + randomUUID().replaceAll('-', '');
         const file = bucket.file(sref);
         let received = 0;
         const limit = new Transform({
           transform(chunk, _encoding, next) {
             received += chunk.length;
-            if (received > maxBytes) return next(Object.assign(new Error('taille'), { status: 413 }));
+            if (received > limitBytes) return next(Object.assign(new Error('taille'), { status: 413 }));
             next(null, chunk);
           },
           flush(next) {
