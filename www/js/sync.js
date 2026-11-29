@@ -1,6 +1,6 @@
 // Synchronisation Google Drive (téléphone ⇄ PC ⇄ autres appareils)
 // Tout est envoyé dans « Mon Drive / SiteTeam / <Projet> / … ». Les données restent dans SON Drive.
-// Connexion conseillée : « Se connecter avec Google » (gdrive.js, sans script). Ancienne méthode : petit script Google (Apps Script).
+// Google OAuth direct. Les anciens réglages Apps Script restent stockés, mais ne sont plus utilisés.
 const Sync = (() => {
   const DATA = ['projects', 'folders', 'plans', 'tasks', 'links', 'files', 'forms', 'reports', 'receptions', 'items', 'dsmodeles', 'dsdossiers'];   // + suivis personnalisés (Document Studio)
   const LS = {
@@ -38,10 +38,13 @@ const Sync = (() => {
   function quotaClear() { try { localStorage.removeItem(QUOTA_KEY); } catch (e) {} }
   const quotaMessage = 'Quota Firestore dépassé — reprise automatique différée ; données locales conservées';
 
-  const cfg = () => LS.get('cfg');
-  // deux façons de connecter Drive : « g » = compte Google dans l'application (direct, sans script) · sinon ancien script Apps Script
-  const direct = () => !!(cfg() && cfg().mode === 'g');
-  const hasDrive = () => !!(cfg() && (cfg().mode === 'g' || (cfg().url && cfg().key)));
+  // L’ancien accès collectif n’est plus utilisé, même avec une clé encore en cache.
+  const cfg = () => {
+    const saved = LS.get('cfg');
+    return saved?.mode === 'g' ? saved : null;
+  };
+  const direct = () => !!cfg();
+  const hasDrive = direct;
   const teamOn = () => typeof Team !== 'undefined' && Team.ready();
   const enabled = () => hasDrive() || teamOn();
   // fichiers partagés SiteTeam (Cloud Storage), activés par le Super Admin
@@ -66,37 +69,9 @@ const Sync = (() => {
     return `<span style="color:#22c55e">✓ Synchronisé</span>${st.last ? ` <span style="color:var(--muted)">· ${new Date(st.last).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>` : ''}`;
   }
 
-  // ---------- appel du script ----------
   async function call(action, body = {}) {
-    const c = cfg(); if (!c) throw new Error('Non connecté');
-    if (c.mode === 'g') {
-      try { return await GDrive.call(action, body); }
-      catch (e) {   // fichier resté dans l'ancien Drive (script) : on le reprend par l'ancien script tant qu'il existe
-        const lg = LS.get('legacy');
-        if (action === 'download' && lg && lg.url && (e.status === 404 || e.status === 403)) return scriptCall(lg, action, body);
-        throw e;
-      }
-    }
-    return scriptCall(c, action, body);
-  }
-  async function scriptCall(c, action, body = {}) {
-    if (body.blob) { const { blob, ...rest } = body; body = { ...rest, b64: await b64(blob) }; }
-    const payload = JSON.stringify({ key: c.key, action, ...body });
-    let txt;
-    try {
-      const r = await fetch(c.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: payload, redirect: 'follow' });
-      if (!r.ok) throw new Error('Erreur ' + r.status);
-      txt = await r.text();
-    } catch (err) {
-      const http = window.Capacitor?.Plugins?.CapacitorHttp;
-      if (!http) throw new Error(navigator.onLine === false ? 'Hors connexion' : 'Connexion au script impossible');
-      const r = await http.post({ url: c.url, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, data: payload, responseType: 'text', connectTimeout: 30000, readTimeout: 300000 });
-      if (r.status >= 400) throw new Error('Erreur ' + r.status);
-      txt = typeof r.data === 'string' ? r.data : JSON.stringify(r.data);
-    }
-    let j; try { j = JSON.parse(txt); } catch (e) { throw new Error(/<html/i.test(txt) ? 'Script non accessible (Accès : « Tout le monde » ?)' : 'Réponse invalide'); }
-    if (!j.ok) throw new Error(j.error || 'Erreur du script');
-    return j;
+    if (!direct()) throw new Error('Connectez votre compte Google. La synchronisation Apps Script est désactivée.');
+    return GDrive.call(action, body);
   }
 
   // ---------- rangement dans Drive ----------
@@ -496,9 +471,7 @@ const Sync = (() => {
   }
   // ---------- contrôle hebdomadaire : tout est-il bien dans Drive ? ----------
   const SCRIPT_VER = 4;
-  async function scriptVer() { const c = cfg(); if (!c) return 0; if (c.mode === 'g') return SCRIPT_VER; try { const r = await call('ping', {}); c.ver = r.ver || 1; LS.set('cfg', c); return c.ver; } catch (e) { return c.ver || 0; } }
   async function weeklyCheck(manual) {
-    if ((await scriptVer()) < SCRIPT_VER) { LS.set('chkAt', Date.now()); if (manual) alertBox('Mettez d\'abord à jour le script Google (Synchronisation › « Mettre à jour le script »).'); return null; }
     const files = (await DB.fileSyncRecords()).map(({ record }) => record).filter(f => f.driveId);
     const missing = new Set();
     for (let i = 0; i < files.length; i += 150) {
@@ -596,139 +569,16 @@ const Sync = (() => {
   }
 
   // ---------- connexion ----------
-  const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), b => b.toString(16).padStart(2, '0')).join('');
-  const codeOf = (c) => `${c.url}#k=${c.key}`;
-  function parseCode(s) {
-    s = String(s || '').trim(); const m = s.match(/^(https:\/\/script\.google(?:usercontent)?\.com\/[^\s#]+)(?:#k=([\w-]+))?/);
-    return m ? { url: m[1], key: m[2] || '' } : null;
-  }
-  async function connect(code, pendingKey) {
-    const c = parseCode(code); if (!c) throw new Error('Collez l\'URL de l\'application Web (https://script.google.com/macros/s/…/exec)');
-    if (!c.key) c.key = pendingKey; if (!c.key) throw new Error('Code incomplet');
-    if (typeof licIsOwnerScript === 'function' && await licIsOwnerScript(c.url)) throw new Error('Ce Google Drive appartient au titulaire de la licence. Connectez VOTRE propre compte Google (onglet « Première fois »).');
+  // Connexion directe avec le compte Google de l’utilisateur.
+  async function connectGoogle() {
+    const r = await GDrive.connect();
+    const c = { mode: 'g', key: 'g', email: r.email || '', folder: r.folder, ver: r.ver || SCRIPT_VER };
     LS.set('cfg', c);
-    try { const r = await call('ping', { code: codeOf(c) }); if (r.app !== 'siteteam') throw new Error('Ce code est celui de l\'application Chantier. Pour ne pas mélanger les données, SiteTeam utilise son propre script : onglet « Première fois ». (Pour récupérer les projets de Chantier : Mon entreprise › Réglages › Importer.)'); c.folder = r.folder; c.ver = r.ver || 1; LS.set('cfg', c); }
-    catch (e) { LS.del('cfg'); throw e; }
-    // première synchro complète
     LS.set('pushAt', 0); LS.set('pullAt', 0);
     start(); await run();
     return c;
   }
-  // connexion directe avec le compte Google (sans script.google.com)
-  async function connectGoogle() {
-    const prev = cfg();
-    const r = await GDrive.connect();
-    if (prev && prev.url && prev.key) LS.set('legacy', { url: prev.url, key: prev.key });   // anciens fichiers encore lisibles par l'ancien script
-    const c = { mode: 'g', key: 'g', email: r.email || '', folder: r.folder, ver: r.ver || SCRIPT_VER };
-    LS.set('cfg', c);
-    LS.set('pushAt', 0); LS.set('pullAt', 0);   // première synchro complète : tout est envoyé dans le nouveau dossier
-    start(); await run();
-    return c;
-  }
   function disconnect() { if (direct() && typeof GDrive !== 'undefined') GDrive.forget(); LS.del('cfg'); LS.del('pushAt'); LS.del('pullAt'); clearInterval(autoT); setStatus('off'); }
-
-  function script(key) {
-    return `// SiteTeam → Google Drive (synchronisation téléphone / PC)
-// Collez ce code dans script.google.com puis : Déployer → Nouveau déploiement → Application Web
-// Exécuter en tant que : Moi · Accès : Tout le monde
-const KEY = '${key}';
-const ROOT_NAME = 'SiteTeam';
-const VER = 4;
-
-function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
-function doGet() { return out({ ok: true, app: 'siteteam' }); }
-function root_() {
-  const pr = PropertiesService.getScriptProperties(); const id = pr.getProperty('ROOT');
-  if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) {} }
-  const it = DriveApp.getFoldersByName(ROOT_NAME); const f = it.hasNext() ? it.next() : DriveApp.createFolder(ROOT_NAME);
-  pr.setProperty('ROOT', f.getId()); return f;
-}
-// un seul dossier par nom : les doublons sont fusionnés dans le premier (fichiers et sous-dossiers déplacés)
-function merge_(keep, dup) {
-  const fi = dup.getFiles(); while (fi.hasNext()) { const x = fi.next(); if (x.getName() === 'db.json' && keep.getFilesByName('db.json').hasNext()) x.setTrashed(true); else x.moveTo(keep); }   // la base utilisée reste celle du premier dossier
-  const fo = dup.getFolders(); while (fo.hasNext()) { const c = fo.next(), same = keep.getFoldersByName(c.getName()); if (same.hasNext()) merge_(same.next(), c); else c.moveTo(keep); }
-  dup.setTrashed(true);
-}
-function sub_(parent, name) {
-  const it = parent.getFoldersByName(name); if (!it.hasNext()) return parent.createFolder(name);
-  const f = it.next(); while (it.hasNext()) merge_(f, it.next()); return f;
-}
-function dedupe_(f, n) { const seen = {}, it = f.getFolders(), list = []; while (it.hasNext()) list.push(it.next());
-  list.forEach(function (c) { const k = c.getName(); if (seen[k]) { merge_(seen[k], c); n.n++; } else seen[k] = c; });
-  for (const k in seen) dedupe_(seen[k], n); return n; }
-function path_(segs) { let f = root_(); if (segs[0] !== '_sync (ne pas toucher)') f = sub_(f, 'projects'); segs.forEach(function (s) { f = sub_(f, s); }); return f; }
-function dbFile_() {
-  const sys = sub_(root_(), '_sync (ne pas toucher)'); const it = sys.getFilesByName('db.json');
-  return it.hasNext() ? it.next() : sys.createFile('db.json', '{}', 'application/json');
-}
-function load_() { return JSON.parse(dbFile_().getBlob().getDataAsString() || '{}'); }
-function save_(db) { dbFile_().setContent(JSON.stringify(db)); }
-
-function doPost(e) {
-  const d = JSON.parse(e.postData.contents);
-  if (d.key !== KEY) return out({ ok: false, error: 'Clé invalide' });
-  const lock = LockService.getScriptLock();
-  try {
-    if (d.action === 'ping') {
-      const r = root_();
-      if (d.code && !r.getFilesByName('Code de connexion.txt').hasNext()) r.createFile('Code de connexion.txt', d.code);
-      return out({ ok: true, app: 'siteteam', folder: r.getUrl(), now: Date.now(), ver: VER });
-    }
-    if (d.action === 'pull') {
-      const db = load_(), s = d.since || 0, recs = [];
-      for (const k in db) if ((db[k]._srv || 0) > s) recs.push(db[k]);
-      return out({ ok: true, now: Date.now(), records: recs });
-    }
-    if (d.action === 'push') {
-      lock.waitLock(30000);
-      const db = load_(), now = Date.now();
-      d.records.forEach(function (r) {
-        const k = r._store + ':' + r.id, old = db[k];
-        if (old && (old.updatedAt || 0) > (r.updatedAt || 0)) return;
-        if (r._deleted) {
-          const did = (old && old.driveId) || r.driveId;
-          if (did) { try { DriveApp.getFileById(did).setTrashed(true); } catch (e) {} }
-          db[k] = { _store: r._store, id: r.id, projectId: r.projectId || (old && old.projectId) || null, _deleted: true, updatedAt: r.updatedAt, _srv: now };
-        } else { r._srv = now; db[k] = r; }
-      });
-      save_(db);
-      return out({ ok: true, now: now });
-    }
-    if (d.action === 'dedupe') { lock.waitLock(30000); const n = dedupe_(root_(), { n: 0 }); return out({ ok: true, merged: n.n }); }
-    if (d.action === 'check') { const miss = []; (d.ids || []).forEach(function (id) { try { if (DriveApp.getFileById(id).isTrashed()) miss.push(id); } catch (e) { miss.push(id); } }); return out({ ok: true, missing: miss }); }
-    if (d.action === 'upload') {
-      lock.waitLock(30000);
-      const folder = path_(d.path); let f = null;
-      if (d.driveId) { try { f = DriveApp.getFileById(d.driveId); if (f.isTrashed()) f = null; } catch (e) { f = null; } }
-      if (f && !d.b64) { f.moveTo(folder); f.setName(d.name); return out({ ok: true, id: f.getId() }); }
-      if (!d.b64) return out({ ok: false, error: 'missing' });
-      const nf = folder.createFile(Utilities.newBlob(Utilities.base64Decode(d.b64), d.mime || 'application/octet-stream', d.name));
-      return out({ ok: true, id: nf.getId() });
-    }
-    if (d.action === 'ocr') {   // lecture d'une photo (OCR de Google Drive) → texte
-      const blob = Utilities.newBlob(Utilities.base64Decode(d.b64), d.mime || 'image/jpeg', 'pv.jpg'), tok = ScriptApp.getOAuthToken(), bd = 'chantierOcr' + Date.now();
-      const head = Utilities.newBlob('--' + bd + '\\r\\nContent-Type: application/json; charset=UTF-8\\r\\n\\r\\n' + JSON.stringify({ title: 'ocr-tmp', mimeType: 'application/vnd.google-apps.document' }) + '\\r\\n--' + bd + '\\r\\nContent-Type: ' + blob.getContentType() + '\\r\\n\\r\\n').getBytes();
-      const tail = Utilities.newBlob('\\r\\n--' + bd + '--').getBytes();
-      const r = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v2/files?uploadType=multipart&ocr=true&ocrLanguage=fr', { method: 'post', contentType: 'multipart/related; boundary=' + bd, payload: head.concat(blob.getBytes()).concat(tail), headers: { Authorization: 'Bearer ' + tok }, muteHttpExceptions: true });
-      const id = JSON.parse(r.getContentText()).id; if (!id) return out({ ok: false, error: r.getContentText().slice(0, 200) });
-      const t = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + id + '/export?mimeType=text/plain', { headers: { Authorization: 'Bearer ' + tok }, muteHttpExceptions: true }).getContentText();
-      try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {}
-      return out({ ok: true, text: t });
-    }
-    if (d.action === 'download') {
-      const b = DriveApp.getFileById(d.id).getBlob();
-      return out({ ok: true, mime: b.getContentType(), b64: Utilities.base64Encode(b.getBytes()) });
-    }
-    return out({ ok: false, error: 'Action inconnue' });
-  } catch (err) { return out({ ok: false, error: String(err) }); }
-  finally { try { lock.releaseLock(); } catch (e) {} }
-}`;
-  }
-
-  async function copy(text) {
-    try { await navigator.clipboard.writeText(text); toast('Copié ✓'); }
-    catch (e) { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); toast('Copié ✓'); } catch (e2) { alertBox(text); } t.remove(); }
-  }
 
   // ---------- écran de réglage ----------
   function openSyncSettings() {
@@ -752,11 +602,8 @@ function doPost(e) {
           ${c.folder ? `<button class="btn small ghost" data-a="open">${icon('drive')} Ouvrir dans Drive</button>` : ''}
           <button class="btn small ghost" data-a="now">${icon('undo')} Synchroniser</button>
         </div>
-        ${c.mode === 'g' ? `<div class="muted" style="font-size:12.5px;line-height:1.5">📱 Autre téléphone : connectez-le avec le même compte Google (Paramètres › Google Drive › Se connecter avec Google).</div>` : `<button class="btn ghost" data-a="code">${icon('phone')} Copier le code de connexion (PC / autre téléphone)</button>`}
-        <div class="sync-upd" data-upd></div>
         <button class="btn ghost" data-a="dedupe">🧹 Fusionner les dossiers en double dans Drive</button>
         <button class="btn ghost" data-a="check">🔎 Vérifier que tout est dans Drive${LS.get('chk') ? ` <small style="opacity:.7">· ${new Date(LS.get('chk').at).toLocaleDateString('fr-FR')}</small>` : ''}</button>
-        ${c.mode === 'g' ? '' : `${GDrive.available() ? `<button class="btn" data-a="gnew">G&nbsp; Passer à la connexion Google (sans script)</button>` : ''}<button class="btn ghost" data-a="script">${icon('file')} Copier le code du script</button>`}
         <button class="btn danger" data-a="off">Déconnecter cet appareil</button>
       </div>`, { title: 'Synchronisation Google Drive' });
       ($('[data-a=now]', s.el)||{}).onclick = async () => { await run({ force: true }); };
@@ -768,46 +615,20 @@ function doPost(e) {
       ($('[data-a=free]', s.el)||{}).onclick = async () => { const ld = loading('Libération…'); const fr = await freeSpace(); ld.close(); showUse(); toast(fr ? `${mb(fr)} libérés ✓` : 'Rien à libérer (fichiers pas encore envoyés ?)'); };
       showUse();
       const o = $('[data-a=open]', s.el); if (o) o.onclick = () => openUrl(c.folder);
-      const cd = $('[data-a=code]', s.el); if (cd) cd.onclick = () => copy(codeOf(c));
-      const sc = $('[data-a=script]', s.el); if (sc) sc.onclick = () => copy(script(c.key));
-      const gn = $('[data-a=gnew]', s.el); if (gn) gn.onclick = async () => {
-        if (!await confirmBox('Passer à la connexion Google directe ? Un nouveau dossier « SiteTeam » sera créé dans votre Drive et tout y sera renvoyé. L\'ancien dossier reste en place.')) return;
-        const ld = loading('Connexion à Google…'); try { await connectGoogle(); ld.close(); s.close(); toast('☁ Google Drive connecté ✓'); } catch (e) { ld.close(); alertBox('Connexion impossible : ' + (e.message || e)); } };
-      if (c.mode !== 'g') scriptVer().then(v => { const u = $('[data-upd]', s.el); if (!u || v >= SCRIPT_VER) return;
-        u.innerHTML = `<div class="sync-warn"><b>⚠️ Mettre à jour le script Google (une fois)</b><br>Nécessaire pour fusionner les dossiers en double et ne plus en créer.<br><b>1.</b> Copiez le nouveau code ci-dessous.<br><b>2.</b> Sur script.google.com, ouvrez votre projet « SiteTeam », effacez tout et collez.<br><b>3.</b> <b>Déployer → Gérer les déploiements → ✏️ Modifier → Version : Nouvelle version → Déployer</b> (le lien reste le même).</div><button class="btn small" data-a="copy3">${icon('file')} Copier le nouveau code</button>`;
-        ($('[data-a=copy3]', u)||{}).onclick = () => copy(script(c.key)); });
-      ($('[data-a=dedupe]', s.el)||{}).onclick = async () => { if ((await scriptVer()) < SCRIPT_VER) return alertBox('Mettez d\'abord à jour le script Google (encadré ci-dessus).'); const ld = loading('Fusion des dossiers en double…'); try { const r = await call('dedupe', {}); toast(r.merged ? `${r.merged} dossier(s) en double fusionné(s) ✓` : 'Aucun dossier en double ✓'); } catch (e) { alertBox(String(e.message || e)); } finally { ld.close(); } };
+      ($('[data-a=dedupe]', s.el)||{}).onclick = async () => { const ld = loading('Fusion des dossiers en double…'); try { const r = await call('dedupe', {}); toast(r.merged ? `${r.merged} dossier(s) en double fusionné(s) ✓` : 'Aucun dossier en double ✓'); } catch (e) { alertBox(String(e.message || e)); } finally { ld.close(); } };
       ($('[data-a=check]', s.el)||{}).onclick = async () => { const ld = loading('Vérification dans Drive…'); try { await weeklyCheck(true); } catch (e) { alertBox(String(e.message || e)); } finally { ld.close(); } };
       ($('[data-a=off]', s.el)||{}).onclick = async () => { if (await confirmBox('Déconnecter Google Drive sur cet appareil ? (les données restent sur l\'appareil et dans Drive)')) { disconnect(); s.close(); toast('Déconnecté'); } };
       return;
     }
-    let key = LS.get('pendingKey'); if (!key) { key = newKey(); LS.set('pendingKey', key); }
     const g = GDrive.available();
     const s = sheet(`<div class="form">
       <div class="gd-box">
         <div class="muted" style="font-size:13.5px;line-height:1.55">Vos plans, photos, PDF et tableaux sont rangés dans <b>Mon Drive › SiteTeam</b>, dans <b>votre</b> compte Google. SiteTeam ne voit que les fichiers qu'il crée.</div>
         ${g ? `<button class="btn gd-btn" data-a="google"><span class="gd-g">G</span> Se connecter avec Google</button>
         <div class="muted" style="font-size:12.5px">Choisissez votre compte, acceptez une fois : c'est tout. Sur un autre téléphone, même compte = mêmes projets.</div>`
-        : `<div class="muted" style="font-size:12.5px">La connexion Google en un geste est disponible dans l'application Android. Ici : méthode avancée ci-dessous.</div>`}
+        : `<div class="muted" style="font-size:12.5px">La connexion Google en un geste est disponible dans l'application Android. </div>`}
       </div>
-      <details class="gd-adv"${g ? '' : ' open'}><summary>Méthode avancée (script Google, ancienne méthode)</summary>
-      <div class="seg" style="margin:8px 0 4px"><button type="button" data-tab="new" class="on">Première fois</button><button type="button" data-tab="code">J'ai un code</button></div>
-      <div data-pane="new">
-        <div class="muted steps">
-          <b>1.</b> Sur PC (ou Chrome en mode ordinateur), ouvrez <b>script.google.com</b> avec votre compte Google → <b>Nouveau projet</b>.<br>
-          <b>2.</b> Effacez tout, puis collez le code (bouton ci-dessous).<br>
-          <b>3.</b> <b>Déployer → Nouveau déploiement</b> → type <b>Application Web</b> · Exécuter en tant que : <b>Moi</b> · Accès : <b>Tout le monde</b> → <b>Déployer</b> → Autoriser l'accès (Paramètres avancés → Accéder).<br>
-          <b>4.</b> Copiez l'<b>URL de l'application Web</b> (…/exec) et collez-la ci-dessous.
-        </div>
-        <button class="btn ghost" data-a="copy" style="width:100%">${icon('file')} Copier le code du script</button>
-        <label style="margin-top:10px">URL de l'application Web<input name="url" placeholder="https://script.google.com/macros/s/…/exec"></label>
-      </div>
-      <div data-pane="code" style="display:none">
-        <div class="muted steps">Vous avez déjà connecté un autre appareil ? Collez ici le <b>code de connexion</b> (Paramètres › Google Drive › Copier le code de connexion), ou ouvrez le fichier <b>Code de connexion.txt</b> dans <b>Mon Drive › SiteTeam</b>.<br>Tous vos projets, plans, photos et tableaux seront récupérés.</div>
-        <label>Code de connexion<textarea name="code" style="min-height:80px" placeholder="https://script.google.com/macros/s/…/exec#k=…"></textarea></label>
-      </div>
-      <button class="btn" data-a="ok">${icon('check')} Connecter</button>
-      </details>
+      <p class="muted">Le partage par clé Apps Script est désactivé. Les documents historiques restent dans le Drive d’origine.</p>
     </div>`, { title: 'Connecter Google Drive' });
     const gb = $('[data-a=google]', s.el); if (gb) gb.onclick = async () => {
       const ld = loading('Connexion à Google…');
@@ -816,16 +637,8 @@ function doPost(e) {
         ? 'Connexion Google non terminée.\n\nSi vous avez choisi votre compte et que l\'application est revenue sans demander d\'autorisation, la configuration Google du projet est incomplète : ID client Android (com.siteteam.app + empreinte SHA-1), Google Drive API activée, écran de consentement publié.\n\nSinon, réessayez et touchez « Continuer ».'
         : 'Connexion impossible : ' + (e.message || e)); }
     };
-    let tab = 'new';
-    $$('[data-tab]', s.el).forEach(b => b.onclick = () => { tab = b.dataset.tab; $$('[data-tab]', s.el).forEach(x => x.classList.toggle('on', x === b)); $$('[data-pane]', s.el).forEach(p => p.style.display = p.dataset.pane === tab ? '' : 'none'); });
-    ($('[data-a=copy]', s.el)||{}).onclick = () => copy(script(key));
-    ($('[data-a=ok]', s.el)||{}).onclick = async () => {
-      const v = tab === 'new' ? $('[name=url]', s.el).value : $('[name=code]', s.el).value;
-      const ld = loading('Connexion à Google Drive…');
-      try { await connect(v, tab === 'new' ? key : ''); ld.close(); LS.del('pendingKey'); s.close(); toast('☁ Google Drive connecté ✓'); if (!App.project) renderHome(); }
-      catch (e) { ld.close(); alertBox('Connexion impossible : ' + (e.message || e)); }
-    };
+
   }
 
-  return { DIRS: D, state: () => ({ ...st }), start, run, pauseForSpaceChange, schedule, enabled, hasDrive, direct, connectGoogle, disconnect, openSyncSettings, statusLine, cfg, buildPaths, pathFor, _call: call, _parse: parseCode, _script: script };
+  return { DIRS: D, state: () => ({ ...st }), start, run, pauseForSpaceChange, schedule, enabled, hasDrive, direct, connectGoogle, disconnect, openSyncSettings, statusLine, cfg, buildPaths, pathFor, _call: call };
 })();

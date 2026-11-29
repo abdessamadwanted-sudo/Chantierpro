@@ -341,8 +341,8 @@ service cloud.firestore {
         allow write: if isAdmin(cid) || (isMem(cid) && lvl(cid, 'equipe') >= 4);
       }
       match /private/{doc} {
-        allow read: if isMem(cid);
-        allow write: if isAdmin(cid);
+        allow read: if doc != 'drive' && isMem(cid);
+        allow write: if doc != 'drive' && isAdmin(cid);
       }
       // projets d'autres organisations auxquels cette organisation participe (liste locale, gérée par son administrateur)
       match /shared/{pid} {

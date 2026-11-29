@@ -288,6 +288,19 @@ await env.withSecurityRulesDisabled(async (c) => {
   await db.collection('companies').doc('c6').collection('projects').doc('p6').collection('partners').doc('c7').set({ orgName: 'BET Partenaire', role: 'bet', mods: { projet: 1, plans: 1, files: 2 }, status: 'actif' });
   await db.collection('companies').doc('c7').collection('members').doc('pm7').update({ perms: { ...ALL0, projet: 1, plans: 1, reserves: 2, files: 2 } });
 });
+await t('Drive collectif : secret inaccessible au client, autres documents privés préservés', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    const docs = context.firestore().collection('companies').doc('c6').collection('private');
+    await docs.doc('drive').set({ key: 'variable-fictive' });
+    await docs.doc('settings').set({ enabled: true });
+  });
+  for (const db of [own6, nu('m6')]) {
+    const docs = db.collection('companies').doc('c6').collection('private');
+    await assertFails(docs.doc('drive').get());
+    await assertFails(docs.doc('drive').set({ key: 'variable-fictive' }));
+  }
+  await assertSucceeds(own6.collection('companies').doc('c6').collection('private').doc('settings').get());
+});
 const stg = (uid) => (uid ? env.authenticatedContext(uid, { email: uid + '@test.ma' }) : env.unauthenticatedContext()).storage(BK);
 const F6 = (uid, f) => stg(uid).ref(`companies/c6/projects/p6/files/${f}`);
 const BYTES = new Uint8Array([37, 80, 68, 70, 45, 49]);

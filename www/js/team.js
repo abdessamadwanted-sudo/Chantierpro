@@ -716,8 +716,8 @@ service cloud.firestore {
         allow write: if isAdmin(cid) || (isMem(cid) && lvl(cid, 'equipe') >= 4);
       }
       match /private/{doc} {
-        allow read: if isMem(cid);
-        allow write: if isAdmin(cid);
+        allow read: if doc != 'drive' && isMem(cid);
+        allow write: if doc != 'drive' && isAdmin(cid);
       }
       // projets d'autres organisations auxquels cette organisation participe (liste locale, gérée par son administrateur)
       match /shared/{pid} {
@@ -1820,7 +1820,6 @@ const Team = (() => {
     if (isPerso() && !S.profil.metier && metierOf(S.me.role)) { S.profil = { ...S.profil, metier: S.me.role }; fs.collection('users').doc(S.user.uid).set({ profil: S.profil }, { merge: true }).catch(e => console.warn('profil', e)); }
     migratePerms();
     migrateCompanyPlan();
-    syncDriveCfg();
   }
   async function refreshMembers(strictQuota = false) {
     try { const q = await fs.collection('companies').doc(S.cid).collection('members').get(); S.members = q.docs.map(d => ({ uid: d.id, ...d.data() })); LS.set('members', S.members);
@@ -1842,33 +1841,6 @@ const Team = (() => {
   // anciennes entreprises sans formule, ou « entreprise » / « personnel » : lues comme Enterprise / Pro (planOf), sans écriture
   // (depuis v1.0.14 seul le Super Admin change la formule)
   function migrateCompanyPlan() {}
-  // Drive de l'entreprise : l'administrateur connecte son script, les membres le reçoivent automatiquement
-  async function syncDriveCfg() {
-    try {
-      const ref = fs.collection('companies').doc(S.cid).collection('private').doc('drive');
-      const d = await ref.get(), remote = d.exists ? d.data() : null, local = Sync.cfg();
-      const same = remote && local && local.url === remote.url && local.key === remote.key;
-      // l'administrateur : son Drive (vérifié SiteTeam) fait foi ; les membres : celui de l'entreprise
-      if (isAdmin() && local && local.url && !same) { if (await isSiteTeamScript(local)) await ref.set({ url: local.url, key: local.key, folder: local.folder || '', by: S.user.uid, at: ts() }); }
-      else if (remote && remote.url && !same && !(local && local.mode === 'g') && await isSiteTeamScript(remote)) { localStorage.setItem('sync.cfg', JSON.stringify({ url: remote.url, key: remote.key, folder: remote.folder || '' })); Sync.start(); }
-      // ancien code de Chantier connecté par erreur : on le retire de SiteTeam (les données de Chantier ne sont pas touchées)
-      if (local && local.url && !(await isSiteTeamScript(local))) { localStorage.removeItem('sync.cfg'); if (isAdmin() && remote && remote.url === local.url) await ref.delete(); toast('Drive de Chantier détaché de SiteTeam — connectez le script SiteTeam'); }
-    } catch (e) { console.warn('drive cfg', e); }
-  }
-  const _chk = {};
-  async function isSiteTeamScript(c) {
-    if (c.url in _chk) return _chk[c.url];
-    try { const r = await fetch(c.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: c.key, action: 'ping' }) }); const j = JSON.parse(await r.text()); _chk[c.url] = j.ok && j.app === 'siteteam'; }
-    catch (e) { const http = window.Capacitor?.Plugins?.CapacitorHttp; if (!http) return true;
-      try { const x = await http.post({ url: c.url, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, data: JSON.stringify({ key: c.key, action: 'ping' }), responseType: 'text' }); const j = JSON.parse(typeof x.data === 'string' ? x.data : JSON.stringify(x.data)); _chk[c.url] = j.ok && j.app === 'siteteam'; } catch (e2) { return true; } }
-    return _chk[c.url];
-  }
-  async function shareDrive() {
-    const c = Sync.cfg(); if (!c || !c.url) return alertBox('Connectez d\'abord Google Drive (Paramètres › Google Drive).');
-    await fs.collection('companies').doc(S.cid).collection('private').doc('drive').set({ url: c.url, key: c.key, folder: c.folder || '', by: S.user.uid, at: ts() });
-    toast('Drive partagé avec l\'équipe ✓');
-  }
-
   // ---------- écran de connexion ----------
   function loginScreen() {
     return new Promise((resolve) => {
@@ -2706,7 +2678,7 @@ const Team = (() => {
             <button class="btn ghost small" data-a="auditlog">Consulter le journal</button></div>` : ''}
           <div class="tm-box"><b>☁ Google Drive de l'entreprise</b><p>Les plans, photos et PDF de toute l'équipe sont rangés dans ce Drive. Les membres le reçoivent automatiquement.</p>
             <div>${c && c.mode === 'g' ? `<span style="color:#22c55e">✓ Connecté avec Google${c.email ? ' (' + esc(c.email) + ')' : ''}</span><br><span style="font-size:12.5px;color:var(--muted)">Drive personnel de ce compte (chaque membre peut connecter le sien).</span>` : c && c.url ? '<span style="color:#22c55e">✓ Connecté</span>' : '<span style="color:#f59e0b">Non connecté — les fichiers restent sur chaque téléphone</span>'}</div>
-            <div class="btnrow" style="padding:0"><button class="btn ghost small" data-a="drive">${c && (c.url || c.mode === 'g') ? 'Réglages Drive' : 'Connecter Google Drive'}</button>${c && c.url ? '<button class="btn ghost small" data-a="share">Partager avec l\'équipe</button>' : ''}</div></div>
+            <div class="btnrow" style="padding:0"><button class="btn ghost small" data-a="drive">${c && (c.url || c.mode === 'g') ? 'Réglages Drive' : 'Connecter Google Drive'}</button></div></div>
           <div class="tm-box"><b>📥 Importer depuis l'application Chantier</b><p>Récupère vos projets (tableaux, réserves, plans, photos…) depuis le code de connexion Drive de Chantier.</p>
             <button class="btn ghost small" data-a="import">Importer des projets</button></div>
           ${!isSuper() ? '' : `<div class="tm-box"><b>🔒 Règles de sécurité Firestore</b><p>À coller une seule fois dans la console Firebase › Firestore Database › Règles › Publier.</p>
@@ -2734,7 +2706,6 @@ const Team = (() => {
         { const alb = $('[data-a=auditlog]', body); if (alb) alb.onclick = () => openAuditLog(); }
         const sv = $('[data-a=svcs]', body); if (sv) sv.onclick = async () => { const L = await pickServices(Array.isArray(S.company.services) ? S.company.services : TM_SERVICES.map(x => x.k));
           if (!L) return; try { await fs.collection('companies').doc(S.cid).update({ services: L }); S.company.services = L; LS.set('company', S.company); toast('Services enregistrés ✓'); draw(); } catch (e) { alertBox(errMsg(e)); } };
-        const sh = $('[data-a=share]', body); if (sh) sh.onclick = shareDrive;
         ($('[data-a=import]', body)||{}).onclick = () => importChantier();
         // v1.0.57 : règles de sécurité visibles par le Super Admin seulement
         { const r1 = $('[data-a=rules]', body), r2 = $('[data-a=srules]', body); if (r1) r1.onclick = () => copyText(FIRESTORE_RULES); if (r2) r2.onclick = () => copyText(STORAGE_RULES); }
