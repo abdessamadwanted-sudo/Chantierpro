@@ -7,7 +7,7 @@ const BgUp = (() => {
   const on = () => { try { return !!plug() && typeof Sync !== 'undefined' && Sync.direct() && Sync.hasDrive(); } catch (e) { return false; } };
   const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem('bg.' + k); localStorage.setItem('bg.' + k, v); } catch (e) { return null; } };
   const wifi = () => LS('wifi') === '1';
-  const rootId = () => { try { return JSON.parse(localStorage.getItem('gd.root') || 'null') || ''; } catch (e) { return ''; } };
+  const submitting = new Set();
   const b64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(blob); });
   let last = { pending: 0 };
 
@@ -16,19 +16,38 @@ const BgUp = (() => {
     if (!on()) return 0;
     const L = (files || []).filter(f => f && f.blob && !f.driveId && !f.bgq && !f.prep);
     if (!L.length) return 0;
+    let rootId;
+    try { rootId = await GDrive.backgroundRoot(); } catch (e) { return 0; }
+    if (!rootId) return 0;
     const paths = await Sync.buildPaths(); let n = 0;
     for (const f of L) {
+      if (submitting.has(f.id)) continue;
+      submitting.add(f.id);
+      let job = null;
       try {
-        const pth = Sync.pathFor(f, paths); if (!pth || !pth.segs) continue;
-        await plug().enqueue({ id: f.id, name: pth.name, mime: f.mime || f.blob.type || 'image/jpeg', segs: pth.segs, data: await b64(f.blob) });
-        f.bgq = JSON.stringify(pth); f.bgAt = Date.now(); await DB.putRaw('files', f); n++;
+        const pth = Sync.pathFor(f, paths);
+        if (!pth?.segs) continue;
+        const data = await b64(f.blob);
+        const id = DB.uid();
+        if (!await DB.queueDriveFile(f, id, JSON.stringify(pth))) continue;
+        job = id;
+        await plug().enqueue({ id, rootId, name: pth.name, mime: f.mime || f.blob.type || 'image/jpeg', segs: pth.segs, data });
+        n++;
         if (onStep) onStep(n, L.length);
-      } catch (e) { console.warn('bgup', e); }
+      } catch (e) {
+        if (job) {
+          const current = await DB.get('files', f.id);
+          if (current?.bgJob === job) await DB.settleDriveFile(current, null);
+        }
+        console.warn('bgup', e);
+      } finally {
+        submitting.delete(f.id);
+      }
     }
     if (n) await start();
     return n;
   }
-  async function start() { if (!plug()) return; try { await plug().start({ wifiOnly: wifi(), rootId: rootId() }); } catch (e) { console.warn('bgup start', e); } }
+  async function start() { if (!plug()) return; try { await plug().start({ wifiOnly: wifi() }); } catch (e) { console.warn('bgup start', e); } }
 
   // relit les résultats du téléphone : identifiants Drive des photos envoyées, reprise par l'application en cas d'échec
   async function settle() {
@@ -38,11 +57,13 @@ const BgUp = (() => {
     const byId = new Map(done.map(d => [d.id, d]));
     const mine = (await DB.flagged('bgq'));
     for (const f of mine) {
-      const d = byId.get(f.id);
-      if (d) { const ok = !!d.driveId; if (ok) { f.driveId = d.driveId; f.drivePath = f.bgq; } delete f.bgq; delete f.bgAt; await (ok ? DB.put('files', f) : DB.putRaw('files', f)); }
-      else if (!pend.has(f.id)) { delete f.bgq; delete f.bgAt; await DB.putRaw('files', f); }   // perdu (téléphone nettoyé…) : l'application l'enverra
+      if (submitting.has(f.id)) continue;
+      const job = f.bgJob || f.id, d = byId.get(job);
+      if (d || !pend.has(job)) {
+        const settled = await DB.settleDriveFile(f, d?.driveId);
+        if (settled && d) ack.push(job);
+      }
     }
-    for (const d of done) ack.push(d.id);
     if (ack.length) { try { await plug().ack({ ids: ack }); } catch (e) {} }
     if (pend.size) start();   // relance (ex. après une reconnexion Google)
     last = { pending: pend.size, running: !!st.running, err: st.lastError || '', sent: done.filter(d => d.driveId).length };

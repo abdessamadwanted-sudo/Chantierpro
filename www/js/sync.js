@@ -412,7 +412,10 @@ const Sync = (() => {
       const out = [];
       for (const s of DATA) {
         if (s === 'files') {
-          for (const { record } of await DB.fileSyncRecords(since)) out.push({ ...record, _store: s });
+          for (const { record } of await DB.fileSyncRecords(since)) {
+            const { bgq, bgAt, bgJob, bgRev, ...sharedFile } = record;
+            out.push({ ...sharedFile, _store: s });
+          }
         } else for (const r of await DB.all(s)) if ((r.updatedAt || 0) > since) { const { blob, ...rest } = r; out.push({ ...rest, _store: s }); }
       }
       for (const t of await DB.all('tomb')) if (t.at > since) out.push({ _store: t.store, id: t.rid, projectId: t.projectId, kind: t.kind, driveId: t.driveId, sref: t.sref || null, _deleted: true, updatedAt: t.at });
@@ -433,6 +436,7 @@ const Sync = (() => {
         const store = r._store; if (!DATA.includes(store)) continue;
         const { _store, _srv, _deleted, ...rec } = r;
         try {
+          if (store === 'files') { delete rec.bgq; delete rec.bgAt; delete rec.bgJob; delete rec.bgRev; }
           const local = await _get(store, rec.id);   // sans téléchargement automatique
           if (_deleted) { if (local && (local.updatedAt || 0) <= (r.updatedAt || 0)) { await DB.delRaw(store, rec.id); BlobURL.drop(rec.id); pulledCount++; } continue; }
           if (local && (local.updatedAt || 0) >= (rec.updatedAt || 0)) continue;

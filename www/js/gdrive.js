@@ -400,5 +400,5 @@ const GDrive = (() => {
     return { id, name, size: blob.size, folder, updated: !!cur };
   }
 
-  return { available, connect, call, forget, SCOPE, _reset: reset, backupInfo, backupSave, backupGet, projectSave, backupList, backupSaveDated, espaceBackupList, backupManifest, downloadProgress, BK_KEEP, projectBackupList, projectBackupSave, PBK_KEEP };
+  return { available, connect, call, forget, backgroundRoot: root, SCOPE, _reset: reset, backupInfo, backupSave, backupGet, projectSave, backupList, backupSaveDated, espaceBackupList, backupManifest, downloadProgress, BK_KEEP, projectBackupList, projectBackupSave, PBK_KEEP };
 })();

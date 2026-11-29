@@ -49,11 +49,11 @@ public class BgUploadPlugin extends Plugin {
     static File doneDir(Context c) { File d = new File(c.getFilesDir(), "bgq_done"); if (!d.exists()) d.mkdirs(); return d; }
     static String safe(String id) { return (id == null ? "" : id).replaceAll("[^A-Za-z0-9_-]", "_"); }
 
-    /** Dépose une photo dans la file : { id, name, mime, segs:[...], data: base64 } */
+    /** Dépose une photo dans la file : { id, rootId, name, mime, segs:[...], data: base64 } */
     @PluginMethod
     public void enqueue(PluginCall call) {
-        final String id = call.getString("id", ""), data = call.getString("data", "");
-        if (id.isEmpty() || data.isEmpty()) { call.reject("id / data manquants", "ARG"); return; }
+        final String id = call.getString("id", ""), data = call.getString("data", ""), rootId = call.getString("rootId", "");
+        if (id.isEmpty() || data.isEmpty() || rootId.isEmpty()) { call.reject("id, destination ou fichier manquant", "ARG"); return; }
         new Thread(() -> {
             try {
                 String sid = safe(id);
@@ -62,6 +62,7 @@ public class BgUploadPlugin extends Plugin {
                 try (FileOutputStream o = new FileOutputStream(bin)) { o.write(bytes); }
                 JSONObject m = new JSONObject();
                 m.put("id", id);
+                m.put("rootId", rootId);
                 m.put("name", call.getString("name", "photo.jpg"));
                 m.put("mime", call.getString("mime", "image/jpeg"));
                 JSArray segs = call.getArray("segs");
@@ -76,12 +77,11 @@ public class BgUploadPlugin extends Plugin {
         }).start();
     }
 
-    /** Lance (ou relance) l'envoi : { wifiOnly, rootId } */
+    /** Lance (ou relance) l'envoi : { wifiOnly } */
     @PluginMethod
     public void start(PluginCall call) {
         boolean wifi = call.getBoolean("wifiOnly", false);
-        String root = call.getString("rootId", "");
-        getContext().getSharedPreferences("bgup", Context.MODE_PRIVATE).edit().putString("root", root == null ? "" : root).putBoolean("wifi", wifi).apply();
+        getContext().getSharedPreferences("bgup", Context.MODE_PRIVATE).edit().putBoolean("wifi", wifi).apply();
         schedule(getContext(), wifi, ExistingWorkPolicy.KEEP);
         call.resolve();
     }
