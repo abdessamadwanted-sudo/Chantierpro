@@ -1087,7 +1087,20 @@ const Team = (() => {
     if (!f.blob) throw new Error('fichier absent du téléphone');
     if (f.blob.size > cloudCfg().maxMb * 1048576) throw new Error(`fichier trop lourd (plus de ${cloudCfg().maxMb} Mo)`);
     const path = cloudPath(f);
-    await withTimeout(st.ref(path).put(f.blob, { contentType: f.mime || f.blob.type || 'application/octet-stream', customMetadata: { by: S.user.uid, name: String(f.name || '').slice(0, 200) } }), 180000, 'Envoi trop long (connexion lente ?)');
+    const task = st.ref(path).put(f.blob, { contentType: f.mime || f.blob.type || 'application/octet-stream', customMetadata: { by: S.user.uid, name: String(f.name || '').slice(0, 200) } });
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      // Si Firebase a déjà terminé, cancel() renvoie false et son résultat reste valable.
+      timedOut = task.cancel();
+    }, 180000);
+    try {
+      await task;
+    } catch (e) {
+      if (timedOut && e.code === 'storage/canceled') throw new Error('Envoi trop long (connexion lente ?)');
+      throw e;
+    } finally {
+      clearTimeout(timer);
+    }
     return { sref: path, ssize: f.blob.size };
   }
   async function cloudDownload(f) {

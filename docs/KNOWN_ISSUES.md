@@ -1,5 +1,8 @@
 # KNOWN_ISSUES — SiteTeam
 
+## Cache de synchronisation
+
+Le lot de purge atomique couvre la course IndexedDB entre inventaire, modification et suppression. La validité effective des références distantes et les restaurations sur Android restent à vérifier.
 
 ## Audit #350 — hydratation des fichiers (lot indépendant)
 
