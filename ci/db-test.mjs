@@ -120,6 +120,19 @@ const cases = [
       await DB.delRaw('projects', p.id);
     }
   }],
+  ['réception atomique : tombstone, modification locale et référence Cloud remplacée', async () => {
+    const f = await DB.put('files', { projectId: 'replica', sref: 'cloud/ancienne', ssize: 3, blob: new Blob(['old']) });
+    const remote = { id: f.id, projectId: f.projectId, updatedAt: f.updatedAt + 1, sref: 'cloud/nouvelle', ssize: 3 };
+    if ((await DB.applyRemoteRecord('files', { ...remote, updatedAt: f.updatedAt - 1 }, true)).applied) return false;
+    const update = await DB.applyRemoteRecord('files', remote, false);
+    if (!update.applied || !update.dropBlob || (await DB.get('files', f.id)).blob) return false;
+    await DB.del('files', f.id);
+    const tomb = await DB.get('tomb', 'files:' + f.id);
+    if ((await DB.applyRemoteRecord('files', { ...remote, updatedAt: tomb.at }, false)).applied) return false;
+    if (await DB.get('files', f.id)) return false;
+    const fresh = await DB.applyRemoteRecord('files', { ...remote, updatedAt: tomb.at + 1 }, false);
+    return fresh.applied && !await DB.get('tomb', 'files:' + f.id);
+  }],
   ['WorkManager : le résultat reste lié à la file et à la révision locale', async () => {
     const f = await DB.put('files', { projectId: 'native', role: 'photo', blob: new Blob(['original']) });
     if (!await DB.queueDriveFile(f, 'job-natif-1', 'dossier')) return false;
