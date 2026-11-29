@@ -5,7 +5,14 @@ import vm from 'node:vm';
 import { fakeDrive } from './fake-drive.mjs';
 import { verifySpaceSwitch } from './switch-space.test.mjs';
 const O = 'ci-out'; fs.mkdirSync(O, { recursive: true });
-const log = (...a) => { const s = a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' '); console.log(s); fs.appendFileSync(O + '/log.txt', s + '\n'); };
+const log = (...a) => {
+  const label = a[0];
+  const assertionFailed = typeof label === 'string' && label.startsWith('errors ') && Array.isArray(a[1]) && a[1].length;
+  const details = a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' ');
+  const line = assertionFailed ? 'FAIL assertion ' + details : details;
+  console.log(line);
+  fs.appendFileSync(O + '/log.txt', line + '\n');
+};
 // ---- Phase 1 bêta : le profil de secours est lié au compte sur appareil partagé.
 {
   const src = fs.readFileSync('www/js/team.js', 'utf8');
@@ -3663,5 +3670,6 @@ try {
   await D.pg.fill('[name=email]', 'topo@test.ma'); await D.pg.fill('[name=pw]', 'secret123'); await D.pg.click('[data-a=go]'); await D.pg.waitForTimeout(2500);
   log('D relogin', await D.pg.evaluate(() => document.querySelector('.sheet h3') ? document.querySelector('.sheet h3').textContent : 'pas de message'));
   log('errors', [...A.errs, ...B.errs, ...C.errs, ...D.errs]);
+  log('FIN PARCOURS SITETEAM');
 } catch (e) { log('FAIL', e.message.slice(0, 300)); try { for (const x of [A, B, C, D]) if (x) { log('ERRS', x.errs); await shot(x.pg, 'zz_fail_' + Math.random().toString(36).slice(2, 6)); } } catch (e2) {} }
 await b.close();
