@@ -142,6 +142,33 @@ const DB = (() => {
       });
       return out;
     },
+    // Évalue la rétention sur le fichier courant dans la transaction qui libère le blob.
+    async evictFileBlob(id, canEvict) {
+      const db = await open();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(['files', 'fflags'], 'readwrite');
+        const files = tx.objectStore('files'), flags = tx.objectStore('fflags');
+        const read = files.get(id);
+        let bytes = null, error;
+        read.onsuccess = () => {
+          try {
+            const file = read.result;
+            if (!file || !file.blob || !canEvict(file)) return;
+            bytes = file.blob.size;
+            file.blob = null;
+            files.put(file);
+            const flag = flagsOf(file);
+            if (hasFlag(flag)) flags.put(flag);
+            else flags.delete(id);
+          } catch (e) {
+            error = e;
+            tx.abort();
+          }
+        };
+        tx.oncomplete = () => resolve(bytes);
+        tx.onabort = () => reject(error || tx.error || new DOMException('Purge annulée', 'AbortError'));
+      });
+    },
     async byProject(store, projectId) { return run(store, 'readonly', (os) => os.index('projectId').getAll(projectId)); },
     async put(store, obj) {
       if (!obj.id) obj.id = uid();
@@ -154,12 +181,47 @@ const DB = (() => {
       return obj;
     },
     async del(store, id) {
-      const old = await this.get(store, id);
-      await run(store, 'readwrite', (os) => os.delete(id));
-      if (store === 'files') await dropFlags(id);
-      if (old && store !== 'tomb') {
-        await run('tomb', 'readwrite', (os) => os.put({ id: store + ':' + id, store, rid: id, projectId: old.projectId || (store === 'projects' ? id : null), kind: old.kind || null, driveId: old.driveId || null, sref: old.sref || null, at: Date.now() }));
-        changed(store);
+      if (store === 'tomb') {
+        await run(store, 'readwrite', os => os.delete(id));
+        return;
+      }
+      const stores = store === 'files' ? [store, 'tomb', 'fflags'] : [store, 'tomb'];
+      for (let attempt = 0; ; attempt++) {
+        try {
+          const db = await open();
+          const removed = await new Promise((resolve, reject) => {
+            const tx = db.transaction(stores, 'readwrite');
+            const records = tx.objectStore(store);
+            const read = records.get(id);
+            let removed = false, error;
+            read.onsuccess = () => {
+              try {
+                const old = read.result;
+                if (!old) return;
+                tx.objectStore('tomb').put({
+                  id: store + ':' + id, store, rid: id,
+                  projectId: old.projectId || (store === 'projects' ? id : null),
+                  kind: old.kind || null, driveId: old.driveId || null, sref: old.sref || null,
+                  at: Date.now(),
+                });
+                records.delete(id);
+                if (store === 'files') tx.objectStore('fflags').delete(id);
+                removed = true;
+              } catch (e) {
+                error = e;
+                tx.abort();
+              }
+            };
+            tx.oncomplete = () => resolve(removed);
+            tx.onabort = () => reject(error || tx.error || new DOMException('Suppression annulée', 'AbortError'));
+          });
+          if (removed) changed(store);
+          return;
+        } catch (e) {
+          if (attempt >= 2 || !e || !RETRY.has(e.name)) throw e;
+          reset();
+          await new Promise(resolve => setTimeout(resolve, 200 * (attempt + 1)));
+        }
       }
     },
     // Hydratation locale : lecture, validation et écriture dans une seule transaction.

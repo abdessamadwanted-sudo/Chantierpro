@@ -56,12 +56,16 @@ service cloud.firestore {
     // un coup par un code « Entreprise complète » (packCodes.svc == 'ALL' → companies.allSvc). Seul companies/update
     // appelle cette branche (la création d'une Entreprise est toujours gratuite et vide, voir companies.create
     // ci-dessous) : resource existe donc toujours ici, jamais à la création.
-    function codePlanOk(d) {
-      return codeOk(d.packCode) && d.plan == pc(d.packCode).plan
+    function codePlanOk(cid, d) {
+      let used = getAfter(/databases/$(db)/documents/packCodes/$(d.packCode)).data;
+      return codeOk(d.packCode) && used.lastUsedCid == cid
+        && used.uses == pc(d.packCode).uses + 1 && used.usedBy == pc(d.packCode).usedBy.concat([request.auth.uid])
+        && d.plan == pc(d.packCode).plan
         && (d.get('kind', 'org') == 'entreprise'
               ? (pc(d.packCode).get('svc', null) == 'ALL'
-                    ? d.get('allSvc', false) == true
-                    : (pc(d.packCode).get('svc', null) != null && pc(d.packCode).svc != 'ALL'
+                    ? d.get('allSvc', false) == true && d.get('svcKeys', []) == resource.data.get('svcKeys', [])
+                    : (d.get('allSvc', false) == resource.data.get('allSvc', false)
+                        && pc(d.packCode).get('svc', null) != null && pc(d.packCode).svc != 'ALL'
                         && d.get('svcKeys', []) == resource.data.get('svcKeys', []).concat([pc(d.packCode).svc])))
               : (d.get('kind', 'org') != 'service'
                     ? pc(d.packCode).get('svc', null) == null
@@ -134,12 +138,22 @@ service cloud.firestore {
       allow read, delete: if licOwner();
     }
     // codes pack : lus un par un par tout compte connecté ; une utilisation = +1 et son propre identifiant, rien d'autre
+    function consumesForCompany(code, cid) {
+      let target = /databases/$(db)/documents/companies/$(cid);
+      return getAfter(target).data.get('packCode', null) == code
+        && (!exists(target) || get(target).data.get('packCode', null) != code)
+        && codeOk(code)
+        && (pc(code).get('email', null) == null || pc(code).email == request.auth.token.get('email', '').lower());
+    }
     match /packCodes/{code} {
       allow get: if signed();
       allow list, create, delete: if licOwner();
       allow update: if licOwner() || (signed() && resource.data.status == 'valide' && resource.data.uses < resource.data.maxUses
         && !(request.auth.uid in resource.data.usedBy)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uses', 'usedBy', 'lastUsedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uses', 'usedBy', 'lastUsedAt', 'lastUsedCid'])
+        && request.resource.data.lastUsedAt == request.time
+        && request.resource.data.lastUsedCid is string
+        && consumesForCompany(code, request.resource.data.lastUsedCid)
         && request.resource.data.uses == resource.data.uses + 1 && request.resource.data.usedBy == resource.data.usedBy.concat([request.auth.uid]));
     }
     // demandes de pack (la facturation n'est pas en ligne) : la personne dépose, le Super Admin traite
@@ -239,13 +253,14 @@ service cloud.firestore {
             // ci-dessous, voir Team.obtainAutonomeSvc) — sinon n'importe qui obtenait, sans payer, le même service
             // (Qualité, Travaux, Planning…) que le parcours Pro verrouillé par service.
             && (request.resource.data.get('kind', 'org') != 'service' || licOwner())
+            && (request.resource.data.get('packCode', null) == null || licOwner())
             // v1.0.3xx (point 17) : une « Entreprise » (kind « entreprise ») se crée toujours vide et gratuite
             // (aucun service débloqué d'emblée — demande du propriétaire : « مايكون فيها والو حتا يشري service »).
             // Débloquer un service (ou l'Entreprise complète) se fait ensuite UNIQUEMENT par companies/update +
             // un code pack valide (voir codePlanOk et la règle update ci-dessous) — jamais à la création.
             && (request.resource.data.get('kind', 'org') != 'entreprise'
                 || (request.resource.data.get('svcKeys', []).size() == 0 && request.resource.data.get('allSvc', false) != true)))
-          || (request.resource.data.get('packCode', null) != null && codePlanOk(request.resource.data))));
+          || (request.resource.data.get('packCode', null) != null && codePlanOk(cid, request.resource.data))));
       allow read: if isMem(cid) || licOwner();
       // Un espace personnel ne se supprime pas via la gestion des espaces.
       // La suppression explicite du compte Auth reste un parcours distinct.
@@ -253,6 +268,7 @@ service cloud.firestore {
       // la formule (pack) ne change que par le Super Admin SiteTeam (plus tard : la facturation)
       allow update: if preservesPersonalIdentity(resource.data, request.resource.data)
           && ((isAdmin(cid) && request.resource.data.get('plan', null) == resource.data.get('plan', null)
+          && request.resource.data.get('packCode', null) == resource.data.get('packCode', null)
           && request.resource.data.get('planStatus', null) == resource.data.get('planStatus', null)
           && request.resource.data.get('trialEndsAt', null) == resource.data.get('trialEndsAt', null)
           && request.resource.data.get('allowed', null) == resource.data.get('allowed', null)
@@ -264,7 +280,11 @@ service cloud.firestore {
           // code pack valide (branche codePlanOk ci-dessous), jamais par une modification « libre » de l'administrateur.
           && request.resource.data.get('svcKeys', []) == resource.data.get('svcKeys', [])
           && request.resource.data.get('allSvc', false) == resource.data.get('allSvc', false)) || licOwner()
-        || (isAdmin(cid) && request.resource.data.get('packCode', null) != resource.data.get('packCode', null) && codePlanOk(request.resource.data)));
+        || (isAdmin(cid) && request.resource.data.get('packCode', null) != resource.data.get('packCode', null)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['plan', 'planStatus', 'trialEndsAt', 'packCode', 'svcKeys', 'allSvc'])
+          && (resource.data.get('kind', 'org') == 'entreprise' ||
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny(['svcKeys', 'allSvc']))
+          && codePlanOk(cid, request.resource.data)));
 
       match /members/{uid} {
         allow read: if isMem(cid) || licOwner() || (signed() && uid == request.auth.uid);   // v1.0.53 : on lit toujours sa propre fiche (accès expiré → écran clair)

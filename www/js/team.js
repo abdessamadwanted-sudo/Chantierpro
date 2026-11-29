@@ -431,12 +431,16 @@ service cloud.firestore {
     // un coup par un code « Entreprise complète » (packCodes.svc == 'ALL' → companies.allSvc). Seul companies/update
     // appelle cette branche (la création d'une Entreprise est toujours gratuite et vide, voir companies.create
     // ci-dessous) : resource existe donc toujours ici, jamais à la création.
-    function codePlanOk(d) {
-      return codeOk(d.packCode) && d.plan == pc(d.packCode).plan
+    function codePlanOk(cid, d) {
+      let used = getAfter(/databases/$(db)/documents/packCodes/$(d.packCode)).data;
+      return codeOk(d.packCode) && used.lastUsedCid == cid
+        && used.uses == pc(d.packCode).uses + 1 && used.usedBy == pc(d.packCode).usedBy.concat([request.auth.uid])
+        && d.plan == pc(d.packCode).plan
         && (d.get('kind', 'org') == 'entreprise'
               ? (pc(d.packCode).get('svc', null) == 'ALL'
-                    ? d.get('allSvc', false) == true
-                    : (pc(d.packCode).get('svc', null) != null && pc(d.packCode).svc != 'ALL'
+                    ? d.get('allSvc', false) == true && d.get('svcKeys', []) == resource.data.get('svcKeys', [])
+                    : (d.get('allSvc', false) == resource.data.get('allSvc', false)
+                        && pc(d.packCode).get('svc', null) != null && pc(d.packCode).svc != 'ALL'
                         && d.get('svcKeys', []) == resource.data.get('svcKeys', []).concat([pc(d.packCode).svc])))
               : (d.get('kind', 'org') != 'service'
                     ? pc(d.packCode).get('svc', null) == null
@@ -509,12 +513,22 @@ service cloud.firestore {
       allow read, delete: if licOwner();
     }
     // codes pack : lus un par un par tout compte connecté ; une utilisation = +1 et son propre identifiant, rien d'autre
+    function consumesForCompany(code, cid) {
+      let target = /databases/$(db)/documents/companies/$(cid);
+      return getAfter(target).data.get('packCode', null) == code
+        && (!exists(target) || get(target).data.get('packCode', null) != code)
+        && codeOk(code)
+        && (pc(code).get('email', null) == null || pc(code).email == request.auth.token.get('email', '').lower());
+    }
     match /packCodes/{code} {
       allow get: if signed();
       allow list, create, delete: if licOwner();
       allow update: if licOwner() || (signed() && resource.data.status == 'valide' && resource.data.uses < resource.data.maxUses
         && !(request.auth.uid in resource.data.usedBy)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uses', 'usedBy', 'lastUsedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uses', 'usedBy', 'lastUsedAt', 'lastUsedCid'])
+        && request.resource.data.lastUsedAt == request.time
+        && request.resource.data.lastUsedCid is string
+        && consumesForCompany(code, request.resource.data.lastUsedCid)
         && request.resource.data.uses == resource.data.uses + 1 && request.resource.data.usedBy == resource.data.usedBy.concat([request.auth.uid]));
     }
     // demandes de pack (la facturation n'est pas en ligne) : la personne dépose, le Super Admin traite
@@ -614,13 +628,14 @@ service cloud.firestore {
             // ci-dessous, voir Team.obtainAutonomeSvc) — sinon n'importe qui obtenait, sans payer, le même service
             // (Qualité, Travaux, Planning…) que le parcours Pro verrouillé par service.
             && (request.resource.data.get('kind', 'org') != 'service' || licOwner())
+            && (request.resource.data.get('packCode', null) == null || licOwner())
             // v1.0.3xx (point 17) : une « Entreprise » (kind « entreprise ») se crée toujours vide et gratuite
             // (aucun service débloqué d'emblée — demande du propriétaire : « مايكون فيها والو حتا يشري service »).
             // Débloquer un service (ou l'Entreprise complète) se fait ensuite UNIQUEMENT par companies/update +
             // un code pack valide (voir codePlanOk et la règle update ci-dessous) — jamais à la création.
             && (request.resource.data.get('kind', 'org') != 'entreprise'
                 || (request.resource.data.get('svcKeys', []).size() == 0 && request.resource.data.get('allSvc', false) != true)))
-          || (request.resource.data.get('packCode', null) != null && codePlanOk(request.resource.data))));
+          || (request.resource.data.get('packCode', null) != null && codePlanOk(cid, request.resource.data))));
       allow read: if isMem(cid) || licOwner();
       // Un espace personnel ne se supprime pas via la gestion des espaces.
       // La suppression explicite du compte Auth reste un parcours distinct.
@@ -628,6 +643,7 @@ service cloud.firestore {
       // la formule (pack) ne change que par le Super Admin SiteTeam (plus tard : la facturation)
       allow update: if preservesPersonalIdentity(resource.data, request.resource.data)
           && ((isAdmin(cid) && request.resource.data.get('plan', null) == resource.data.get('plan', null)
+          && request.resource.data.get('packCode', null) == resource.data.get('packCode', null)
           && request.resource.data.get('planStatus', null) == resource.data.get('planStatus', null)
           && request.resource.data.get('trialEndsAt', null) == resource.data.get('trialEndsAt', null)
           && request.resource.data.get('allowed', null) == resource.data.get('allowed', null)
@@ -639,7 +655,11 @@ service cloud.firestore {
           // code pack valide (branche codePlanOk ci-dessous), jamais par une modification « libre » de l'administrateur.
           && request.resource.data.get('svcKeys', []) == resource.data.get('svcKeys', [])
           && request.resource.data.get('allSvc', false) == resource.data.get('allSvc', false)) || licOwner()
-        || (isAdmin(cid) && request.resource.data.get('packCode', null) != resource.data.get('packCode', null) && codePlanOk(request.resource.data)));
+        || (isAdmin(cid) && request.resource.data.get('packCode', null) != resource.data.get('packCode', null)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['plan', 'planStatus', 'trialEndsAt', 'packCode', 'svcKeys', 'allSvc'])
+          && (resource.data.get('kind', 'org') == 'entreprise' ||
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny(['svcKeys', 'allSvc']))
+          && codePlanOk(cid, request.resource.data)));
 
       match /members/{uid} {
         allow read: if isMem(cid) || licOwner() || (signed() && uid == request.auth.uid);   // v1.0.53 : on lit toujours sa propre fiche (accès expiré → écran clair)
@@ -1013,7 +1033,16 @@ const Team = (() => {
   }
   const codeSub = (C) => C.days > 0 ? { planStatus: 'essai', trialEndsAt: firebase.firestore.Timestamp.fromMillis(Date.now() + C.days * 864e5) } : { planStatus: 'actif' };
   const codeLabel = (C) => `${planOf(C.plan).e || ''} ${planOf(C.plan).l}${C.days > 0 ? ` pendant ${C.days} jours` : ' (sans limite de durée)'}`;
-  const useCode = (C) => fs.collection('packCodes').doc(C.code).update({ uses: (C.uses || 0) + 1, usedBy: [...(C.usedBy || []), S.user.uid], lastUsedAt: ts() });
+  function writeWithPackCode(ref, data, code, create = false) {
+    const batch = fs.batch(), value = firebase.firestore.FieldValue;
+    const payload = { ...data, packCode: code.code };
+    if (create) batch.set(ref, payload);
+    else batch.update(ref, payload);
+    batch.update(fs.collection('packCodes').doc(code.code), {
+      uses: value.increment(1), usedBy: value.arrayUnion(S.user.uid), lastUsedAt: ts(), lastUsedCid: ref.id,
+    });
+    return batch.commit();
+  }
   async function askPackCode() {
     const r = await formSheet('Code pack', [{ name: 'code', label: 'Code reçu de SiteTeam', placeholder: 'Ex : PRO-7K2M9Q' }], { okLabel: 'Vérifier' });
     if (!r || !r.code) return null;
@@ -1029,8 +1058,7 @@ const Team = (() => {
     const ld = loading('Activation…');
     try {
       const sub = codeSub(C);
-      await withTimeout(fs.collection('companies').doc(S.cid).update({ plan: C.plan, ...sub, packCode: C.code }));
-      await withTimeout(useCode(C)).catch(e => console.warn('code', e));
+      await withTimeout(writeWithPackCode(fs.collection('companies').doc(S.cid), { plan: C.plan, ...sub }, C));
       S.company = { ...S.company, plan: C.plan, ...sub, packCode: C.code }; LS.set('company', S.company); ld.close();
       await alertBox(`Pack ${planOf(C.plan).l} activé ✓`); location.reload(); return true;
     } catch (e) { ld.close(); alertBox(errMsg(e)); return false; }
@@ -1066,7 +1094,20 @@ const Team = (() => {
     if (!f.blob) throw new Error('fichier absent du téléphone');
     if (f.blob.size > cloudCfg().maxMb * 1048576) throw new Error(`fichier trop lourd (plus de ${cloudCfg().maxMb} Mo)`);
     const path = cloudPath(f);
-    await withTimeout(st.ref(path).put(f.blob, { contentType: f.mime || f.blob.type || 'application/octet-stream', customMetadata: { by: S.user.uid, name: String(f.name || '').slice(0, 200) } }), 180000, 'Envoi trop long (connexion lente ?)');
+    const task = st.ref(path).put(f.blob, { contentType: f.mime || f.blob.type || 'application/octet-stream', customMetadata: { by: S.user.uid, name: String(f.name || '').slice(0, 200) } });
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      // Si Firebase a déjà terminé, cancel() renvoie false et son résultat reste valable.
+      timedOut = task.cancel();
+    }, 180000);
+    try {
+      await task;
+    } catch (e) {
+      if (timedOut && e.code === 'storage/canceled') throw new Error('Envoi trop long (connexion lente ?)');
+      throw e;
+    } finally {
+      clearTimeout(timer);
+    }
     return { sref: path, ssize: f.blob.size };
   }
   async function cloudDownload(f) {
@@ -1273,8 +1314,7 @@ const Team = (() => {
           const sub = viaCode ? {...codeSub(opts.code),packCode:opts.code.code} : plan==='basic' ? {planStatus:'gratuit'} : {planStatus:'essai',trialEndsAt:firebase.firestore.Timestamp.fromMillis(Date.now()+(P.trialDays||14)*864e5)};
           // Un document par UID. Une réouverture ne remplace jamais les données d'un espace existant.
           const payload = {name:'Espace de '+name,ownerUid:uid,kind:'perso',orgType:'independant',services:[],plan,...sub,createdAt:ts()};
-          let created = false;
-          try { await withTimeout(ref.set(payload), 12000); created=true; }
+          try { await withTimeout(viaCode ? writeWithPackCode(ref, payload, opts.code, true) : ref.set(payload), 12000); }
           catch(e) { if (!denied(e)) throw e; }
           const member = ref.collection('members').doc(uid), m = await withTimeout(member.get(),10000);
           if (!m.exists) {
@@ -1282,7 +1322,6 @@ const Team = (() => {
             await withTimeout(member.set({name,email:S.user.email||'',role:ROLE_PROPRIO.k,service:'perso',perms:all,admin:true,allProjects:true,projects:[],managerUid:null,zone:'',createdAt:ts()}));
           }
           c = await verified(cid); if (!c) throw new Error('Espace personnel non vérifié');
-          if (created && viaCode) await withTimeout(useCode(opts.code)).catch(e=>console.warn('code',e));
         }
       }
       const w = {cid,name:c.name||'Mon espace',kind:'perso',org:'independant',role:'proprietaire',plan:planOf(c.plan).k};
@@ -1379,10 +1418,11 @@ const Team = (() => {
     try {
       const uid = S.user.uid, ref = fs.collection('companies').doc(), P = PLANS.pro;
       const sub = code ? codeSub(code) : { planStatus: 'essai', trialEndsAt: firebase.firestore.Timestamp.fromMillis(Date.now() + (P.trialDays || 14) * 864e5) };
-      await withTimeout(ref.set({ name: svc.label, ownerUid: uid, plan: 'pro', ...sub, ...(code ? { packCode: code.code } : {}), kind: 'service', orgType: 'entreprise', services: ['direction'], svcKey: String(svc.id), createdAt: ts() }));
+      const payload = { name: svc.label, ownerUid: uid, plan: 'pro', ...sub, kind: 'service',
+        orgType: 'entreprise', services: ['direction'], svcKey: String(svc.id), createdAt: ts() };
+      await withTimeout(code ? writeWithPackCode(ref, payload, code, true) : ref.set(payload));
       const all = Object.fromEntries(MODS.map(([m]) => [m, 4])), R = tmRoleOf(orgTypeOf('entreprise').owner || 'patron');
       await withTimeout(ref.collection('members').doc(uid).set({ name: (S.me || {}).name || S.user.displayName || '', email: S.user.email, role: R.k, service: R.s || 'direction', perms: all, admin: true, allProjects: true, projects: [], managerUid: null, zone: '', createdAt: ts() }));
-      if (code) await useCode(code).catch(() => {});
       ld.close(); toast('Service créé ✓'); return ref.id;
     } catch (e) { ld.close(); alertBox(errMsg(e) + (e.code === 'permission-denied' ? '\n\nCréation refusée par le serveur (accès sur code uniquement ?).' : '')); return null; }
   }
@@ -1426,8 +1466,7 @@ const Team = (() => {
     try {
       const sub = codeSub(code);
       const patch = all ? { allSvc: true } : { svcKeys: [...entSvcKeys(), svc.id] };
-      await withTimeout(fs.collection('companies').doc(S.cid).update({ plan: 'pro', ...sub, packCode: code.code, ...patch }));
-      await withTimeout(useCode(code)).catch(e => console.warn('code', e));
+      await withTimeout(writeWithPackCode(fs.collection('companies').doc(S.cid), { plan: 'pro', ...sub, ...patch }, code));
       S.company = { ...S.company, plan: 'pro', ...sub, packCode: code.code, ...patch }; LS.set('company', S.company);
       await entGrantFull();
       ld.close(); await alertBox(`« ${svc.label} » activé ✓`); location.reload(); return true;
@@ -2065,8 +2104,9 @@ const Team = (() => {
           // nouvel espace : « gratuit » ou « essai » (avec date de fin) ; « actif » ne se donne que par le Super Admin
           const viaCode = W.code && W.code.plan === W.plan;
           const sub = viaCode ? { ...codeSub(W.code), packCode: W.code.code } : P.price === 0 ? { planStatus: 'gratuit' } : { planStatus: 'essai', trialEndsAt: firebase.firestore.Timestamp.fromMillis(Date.now() + (P.trialDays || 14) * 864e5) };
-          await withTimeout(ref.set({ name: r.name, ownerUid: uid, plan: W.plan, ...sub, kind: W.espace, orgType: W.org, services: W.svcs, ...(!perso && Array.isArray(W.branches) ? { metierBranches: { org: W.org, keys: W.branches } } : {}), createdAt: ts() }));
-          if (viaCode) await withTimeout(useCode(W.code)).catch(e => console.warn('code', e));
+          const payload = { name: r.name, ownerUid: uid, plan: W.plan, ...sub, kind: W.espace, orgType: W.org, services: W.svcs,
+            ...(Array.isArray(W.branches) ? { metierBranches: { org: W.org, keys: W.branches } } : {}), createdAt: ts() };
+          await withTimeout(viaCode ? writeWithPackCode(ref, payload, W.code, true) : ref.set(payload));
           // espace personnel : « propriétaire » (pas un poste, pas de service) ; organisation : le créateur est l'administrateur initial, de CETTE organisation seulement
           const all = Object.fromEntries(MODS.map(([m]) => [m, 4]));
           await withTimeout(ref.collection('members').doc(uid).set({ name: r.me || auth.currentUser.displayName || '', email: auth.currentUser.email, role: R.k, service: perso ? 'perso' : (R.admin ? R.s : 'direction'), perms: all, admin: true, allProjects: true, projects: [], managerUid: null, zone: '', createdAt: ts() }));
