@@ -327,4 +327,4 @@ Le Pack Manager existant active et consomme les codes pack dans un même lot Fir
 
 ### Références des nouveaux fichiers Cloud
 
-Chaque nouvel envoi utilise un objet Storage distinct et transmet sa référence aux autres appareils. Les fichiers présents avant le changement restent lisibles avec leur référence enregistrée. Les règles Storage du dépôt rendent les nouveaux objets non réinscriptibles.
+Chaque nouvel envoi utilise un objet Storage distinct et transmet sa référence aux autres appareils. Les fichiers présents avant le changement restent lisibles avec leur référence enregistrée. Les objets restent soumis aux droits Storage du projet.
