@@ -1130,16 +1130,25 @@ const Team = (() => {
     if (!user || S.user?.uid !== user.uid) throw new Error('Session de transfert absente');
     const token = await user.getIdToken();
     if (auth.currentUser?.uid !== user.uid || S.user?.uid !== user.uid) throw new Error('Session de transfert modifiée');
-    const response = await fetch(transferEndpoint + '/v1/objects/' + path, {
-      method, body, headers: { Authorization: 'Bearer ' + token }, redirect: 'error',
-      signal: AbortSignal.timeout(180000),
-    });
-    if (!response.ok) {
-      const error = new Error('Transfert refusé (' + response.status + ')');
-      if (response.status === 404) error.code = 'storage/object-not-found';
-      throw error;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 180000);
+    try {
+      const response = await fetch(transferEndpoint + '/v1/objects/' + path, {
+        method, body, headers: { Authorization: 'Bearer ' + token }, redirect: 'error', signal: controller.signal,
+      });
+      if (!response.ok) {
+        const error = new Error('Transfert refusé (' + response.status + ')');
+        if (response.status === 404) error.code = 'storage/object-not-found';
+        throw error;
+      }
+      let contents;
+      if (method === 'GET') contents = await response.blob();
+      if (method === 'POST') contents = await response.json();
+      if (auth.currentUser?.uid !== user.uid || S.user?.uid !== user.uid) throw new Error('Session de transfert modifiée');
+      return contents;
+    } finally {
+      clearTimeout(timer);
     }
-    return response;
   }
   const cloudOn = () => !!(S.ready && (st || transferEndpoint) && S.cid && cloudCfg().on && (myPlan().storageGb || 0) > 0);
   const canCloud = (f, n = 1) => !!(f && f.projectId && canProject(f.projectId) && lvlFor('files', f.projectId) >= n);
@@ -1154,8 +1163,13 @@ const Team = (() => {
     if (f.blob.size > cloudCfg().maxMb * 1048576) throw new Error(`fichier trop lourd (plus de ${cloudCfg().maxMb} Mo)`);
     const path = cloudPath(f);
     if (transferEndpoint) {
-      const response = await cloudTransfer('POST', path.slice(0, path.lastIndexOf('/')), f.blob);
-      return response.json();
+      const projectPath = path.slice(0, path.lastIndexOf('/'));
+      const result = await cloudTransfer('POST', projectPath, f.blob);
+      const fid = result?.sref?.slice(projectPath.length + 1);
+      if (result?.sref !== projectPath + '/' + fid || !/^vobj_[a-f0-9]{32}$/.test(fid ?? '') || result.ssize !== f.blob.size) {
+        throw new Error('Référence de transfert invalide');
+      }
+      return result;
     }
     const task = st.ref(path).put(f.blob, { contentType: f.mime || f.blob.type || 'application/octet-stream', customMetadata: { by: S.user.uid, name: String(f.name || '').slice(0, 200) } });
     let timedOut = false;
@@ -1175,8 +1189,8 @@ const Team = (() => {
   }
   async function cloudDownload(f) {
     if (transferEndpoint) {
-      const response = await cloudTransfer('GET', f.sref);
-      return new Blob([await response.blob()], { type: f.mime || 'application/octet-stream' });
+      const blob = await cloudTransfer('GET', f.sref);
+      return new Blob([blob], { type: f.mime || 'application/octet-stream' });
     }
     const url = await withTimeout(st.ref(f.sref).getDownloadURL(), 20000), type = f.mime || 'application/octet-stream';
     const H = window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform() && Capacitor.Plugins && Capacitor.Plugins.CapacitorHttp;
