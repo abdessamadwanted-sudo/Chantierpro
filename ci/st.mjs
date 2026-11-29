@@ -3265,7 +3265,7 @@ try {
     sessionStorage.removeItem('st.preview');
     ST.renderProjectTools(root);
     const betI = ST.INTERVENANTS.find(I => I.k === 'bet');
-    o.allSubSvc = betI.services.every(S => !!root.querySelector(`[data-g="sv-${S.k}"]`));
+    o.allSubSvc = betI.services.every(S => root.querySelectorAll(`.st-ptools-p > details[data-sg="${S.k}"]`).length === 1);
     o.noStdGroups = !root.querySelector('[data-g=trav]') && !root.querySelector('[data-g=etu]') && !root.querySelector('[data-g=fin]');
     root.remove();
     Team.company = origCompany; App.project = p;
