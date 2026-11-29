@@ -317,12 +317,42 @@ const Sync = (() => {
       const inTable = new Set(files.filter(f => paths.map[f.id] && f.role === 'photo').map(sigOf).filter(Boolean));
       const isDup = (f) => f.role === 'photo' && !paths.map[f.id] && !f.grp && !!sigOf(f) && inTable.has(sigOf(f));
       for (const f of files.filter(x => isDup(x) && x.driveId)) { try { await call('push', { records: [{ _store: 'gen', id: 'dup:' + f.id + ':' + Date.now(), driveId: f.driveId, _deleted: true, updatedAt: Date.now() }] }); } catch (e) {} }
-      // v1.0.84 : fichiers déjà envoyés (mémorisés à part, légers) : on ne les renvoie pas même si l'écriture de la base a échoué
-      try { const sm = JSON.parse(localStorage.getItem('sync.sent') || '{}'); for (const f of files) { const x = sm[f.id]; if (x && !f.driveId) { f.driveId = x.d; f.drivePath = x.p; } } } catch (e) {}
-      const todo = !hasDrive() ? [] : files.filter(f => !f.bgq && !f.prep && !isDup(f)).filter(f => (f.blob && (!f.driveId || f.drivePath !== JSON.stringify(pathFor(f, paths)))) || (!f.blob && f.driveId && f.drivePath && f.drivePath !== JSON.stringify(pathFor(f, paths))));
+      // Les reprises écrites par ce client sont liées à la révision et au projet observés.
+      const transferLog = key => {
+        try { return JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch (e) { return {}; }
+      };
+      const recover = (log, f) => {
+        const saved = log[f.id];
+        if (!saved || (saved.source && (saved.source.db !== DB.name() || saved.source.projectId !== f.projectId || saved.source.updatedAt !== f.updatedAt))) return null;
+        return saved;
+      };
+      const remember = (key, f, result) => {
+        try {
+          const log = transferLog(key);
+          log[f.id] = { ...result, source: { db: DB.name(), projectId: f.projectId, updatedAt: f.updatedAt } };
+          localStorage.setItem(key, JSON.stringify(log));
+        } catch (e) {}
+      };
+      const sent = transferLog('sync.sent');
+      const driveFile = file => {
+        const saved = recover(sent, file);
+        return saved && !file.driveId ? { ...file, driveId: saved.d, drivePath: saved.p } : file;
+      };
+      const needsDrive = f => {
+        if (f.bgq || f.prep || isDup(f)) return false;
+        const key = JSON.stringify(pathFor(f, paths));
+        return f.blob ? (!f.driveId || f.drivePath !== key) : (f.driveId && f.drivePath && f.drivePath !== key);
+      };
+      const canResumeDrive = f => !f.driveId && !f.bgq && !f.prep && !isDup(f) && !!recover(sent, f)?.source;
+      const todo = !hasDrive() ? [] : files.filter(file => needsDrive(driveFile(file)) || canResumeDrive(file)).map(file => file.id);
+      files.length = 0;
       let i = 0; if (todo.length) tr(`envoi de ${todo.length} fichier(s)`);
       // v1.0.83 : un fichier à la fois (moins de pointes de mémoire) ; le blob est relâché après envoi
-      await pool(todo, 1, async (f) => {
+      await pool(todo, 1, async id => {
+        const snapshot = await _get('files', id);
+        if (!snapshot) return;
+        const f = driveFile(snapshot);
+        if (!needsDrive(f) && !canResumeDrive(snapshot)) return;
         const pth = pathFor(f, paths), key = JSON.stringify(pth);
         let res = null;
         if (handoff && !f.driveId && f.role === 'photo') return;   // application passée en arrière-plan : le téléphone s'en charge
@@ -331,39 +361,50 @@ const Sync = (() => {
         const lim = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('délai dépassé, nouvel essai à la prochaine synchro')), ms))]);
         const ms = 150000 + Math.round(((f.blob && f.blob.size) || 0) / 20);
         try {
-          if (f.driveId) { try { res = await lim(call('upload', { driveId: f.driveId, path: pth.segs, name: pth.name }), ms); } catch (e) { res = null; } }
+          if (canResumeDrive(snapshot) && f.drivePath === key) res = { id: f.driveId };
+          if (!res && f.driveId) { try { res = await lim(call('upload', { driveId: f.driveId, path: pth.segs, name: pth.name }), ms); } catch (e) { res = null; } }
           if (!res && !f.blob) return;
           if (!res && f.blob && f.blob.size > 4194304) tr(`envoi ${f.name || f.role || 'fichier'} (${mb(f)})`);
           if (!res) res = await lim(call('upload', { path: pth.segs, name: pth.name, mime: f.mime || f.blob.type, blob: f.blob }), ms);
-          f.driveId = res.id; f.drivePath = key;
-          try { const sm = JSON.parse(localStorage.getItem('sync.sent') || '{}'); sm[f.id] = { d: res.id, p: key }; localStorage.setItem('sync.sent', JSON.stringify(sm)); } catch (e) {}
-          await DB.put('files', f);
-          if (f.blob && f.blob.size > 1048576) { f.blob = null; await new Promise(r => setTimeout(r, 300)); }   // libère la mémoire (rechargé depuis Drive si besoin)
+          remember('sync.sent', snapshot, { d: res.id, p: key });
+          const saved = await DB.recordFileUpload(snapshot, { driveId: res.id, drivePath: key });
+          if (!saved) { fails.push(`${pth.name} : fichier modifié pendant l’envoi`); return; }
+          if (f.blob && f.blob.size > 1048576) await new Promise(r => setTimeout(r, 300));
         } catch (e) { fails.push(`${pth.name} : ${e.message || e}`); }
         finally { inflight.delete(f.id); i++; setStatus('sync', `Envoi vers Drive ${i}/${todo.length}`); }
       });
       // 1b) fichiers partagés SiteTeam (Cloud Storage) : envoi des fichiers nouveaux ou remplacés, selon les droits sur le projet
       if (cloudOn()) {
-        // v1.0.111 : reprise — chaque envoi réussi est noté tout de suite dans « sync.cloud » (même si l'écriture de la base échoue ou que l'appli se ferme)
-        let cs = {}; try { cs = JSON.parse(localStorage.getItem('sync.cloud') || '{}'); } catch (e) {}
-        for (const f of files) { const x = cs[f.id]; if (x && (!f.sref || f.sref !== x.s) && (!f.blob || x.z === f.blob.size)) { f.sref = x.s; f.ssize = x.z; } }
-        // v1.0.176 : si Cloud Storage ne répond pas (envois qui expirent), on arrête après 2 échecs de suite et on ne réessaie pas à chaque ouverture : pause de 6 h (sauf envoi manuel)
-        const pauseTil = (LS.get('cloudPause', 0) || 0), paused = !force && Date.now() < pauseTil;
-        const up = paused ? [] : files.filter(f => f.blob && f.projectId && (!f.sref || f.ssize !== f.blob.size) && !f.cloudSkip && Team.canCloud(f, 2));
+        // Conserver la reprise des envois mémorisés par les versions précédentes.
+        const cs = transferLog('sync.cloud');
+        // v1.0.176 : pause des uploads après deux échecs de suite, sauf reprise manuelle.
+        const pauseTil = LS.get('cloudPause', 0) || 0, paused = !force && Date.now() < pauseTil;
+        const needsCloud = (f, bytes) => {
+          const sent = recover(cs, f);
+          return f.projectId && (!f.sref || f.ssize !== bytes) && !(sent && !sent.source && sent.z === bytes) &&
+            !f.cloudSkip && Team.canCloud(f, 2);
+        };
+        const up = paused ? [] : (await DB.fileSyncRecords())
+          .filter(({ record, hasLocal, localBytes }) => hasLocal && needsCloud(record, localBytes));
         let cfail = 0, stopped = false;
         let k = 0;
         // un fichier à la fois : moins de pointes de réseau et de mémoire (les PDF de plans sont lourds)
-        await pool(up, 1, async (f) => {
+        await pool(up, 1, async ({ record }) => {
           if (stopped) return;
-          try { const r = await Team.cloudUpload(f); cfail = 0; f.sref = r.sref; f.ssize = r.ssize;
-            try { const m = JSON.parse(localStorage.getItem('sync.cloud') || '{}'); m[f.id] = { s: r.sref, z: r.ssize }; localStorage.setItem('sync.cloud', JSON.stringify(m)); } catch (e) {}
-            await DB.put('files', f); }
-          catch (e) { cfail++; if (cfail >= 2 && !stopped) { stopped = true; LS.set('cloudPause', Date.now() + 6 * 3600 * 1000); fails.push('Cloud Storage ne répond pas : envoi des fichiers partagés suspendu 6 h (relancez avec « Envoyer » dans Stockage)'); } else if (!stopped) fails.push(`${f.name || 'fichier'} : ${e.message || e.code || e}`); if (/trop lourd/.test(String(e.message))) { f.cloudSkip = true; await DB.putRaw('files', f); } }
+          const f = await _get('files', record.id);
+          if (!f?.blob || !needsCloud(f, f.blob.size)) return;
+          try {
+            const prior = recover(cs, f);
+            const r = prior?.source && prior.z === f.blob.size ? { sref: prior.s, ssize: prior.z } : await Team.cloudUpload(f);
+            cfail = 0;
+            remember('sync.cloud', f, { s: r.sref, z: r.ssize });
+            const saved = await DB.recordFileUpload(f, r);
+            if (!saved) { fails.push(`${f.name || 'fichier'} : fichier modifié pendant l’envoi`); return; }
+          }
+          catch (e) { cfail++; if (cfail >= 2 && !stopped) { stopped = true; LS.set('cloudPause', Date.now() + 6 * 3600 * 1000); fails.push('Cloud Storage ne répond pas : envoi des fichiers partagés suspendu 6 h (relancez avec « Envoyer » dans Stockage)'); } else if (!stopped) fails.push(`${f.name || 'fichier'} : ${e.message || e.code || e}`); if (/trop lourd/.test(String(e.message))) { await DB.recordFileUpload(f, { cloudSkip: true }); } }
           finally { k++; setStatus('sync', `Envoi des fichiers ${k}/${up.length}`); }
         });
       }
-      // Libérer les références des files d'envoi avant la réception des métadonnées et des fichiers.
-      todo.length = 0; files.length = 0;
       // 2) envoyer les données modifiées (tableaux, pins, tâches…)
       try { if (typeof SuivisPerso !== 'undefined') await SuivisPerso.rattraper(); } catch (e) { console.warn('suivis', e); }
       const since = LS.get('pushAt', 0), start = Date.now();
