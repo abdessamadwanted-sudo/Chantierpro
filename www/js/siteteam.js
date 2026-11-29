@@ -562,7 +562,7 @@ const ST = (() => {
       ${G.map(([g, l, ks]) => { const shellHere = autoSvc === g ? SVC_SHELLS.find(S => S.k === g) : (g === 'qual' && svcq() && svcChosen('qual') ? SVC_SHELLS[0] : null);
         return (shellHere ? '' : `<details class="st-tcat st-acc" data-g="${g}" style="--c:${CAT_C[g] || 'var(--accent)'}" ${opened.includes(g) ? 'open' : ''}><summary class="st-tcat-h">${esc(l.replace(/^\S+\s/, ''))}<small>${ks.length}</small><i class="st-chev">${icon('chevdown')}</i></summary>
         <div class="st-tgrid">${ks.map(k => toolBtn(k, g)).join('')}</div></details>`) + `${shellHere && !entOn() ? svcAcc(shellHere, ks) : ''}`; }).join('')}
-      ${entOn() ? '' : SVC_SHELLS.slice(1).filter(S => (Team.flag(S.flag) && svcChosen(S.k)) || (S.k === autoSvc && !G.some(x => x[0] === S.k))).map(S => svcAcc(S, [])).join('')}
+      ${entOn() || autoIv ? '' : SVC_SHELLS.slice(1).filter(S => autoSvc ? S.k === autoSvc && !G.some(x => x[0] === S.k) : Team.flag(S.flag) && svcChosen(S.k)).map(S => svcAcc(S, [])).join('')}
       ${autoIv ? (INTERVENANTS.find(I => I.k === autoIv) || { services: [] }).services.map(S => svcAcc(S, [], true)).join('') : ''}
       <details class="st-tcat st-acc" data-g="biblio" style="--c:#5B4BA8" ${opened.includes('biblio') ? 'open' : ''}><summary class="st-tcat-h">Bibliothèque métier<small>${esc(plan().l)}</small><i class="st-chev">${icon('chevdown')}</i></summary>
         <div class="st-tgrid" style="grid-template-columns:1fr"><button class="st-pb st-pb-lib" data-a="library" style="margin:0">${icon('grid')}<span><b>Ouvrir la bibliothèque</b><small>Outils réunis et classés selon votre service · pack ${esc(plan().l)}</small></span>${icon('chevright')}</button></div></details>
