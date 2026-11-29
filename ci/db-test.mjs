@@ -20,6 +20,24 @@ const cases = [
     const ok2 = (await DB.byProject('tasks', p.id)).length === 0 && !!(await DB.get('tomb', 'tasks:' + t.id));
     return ok1 && ok2;
   }],
+  ['suppression atomique si le tombstone ne peut pas être écrit', async () => {
+    const file = { id: 'tomb-race', projectId: 'x', driveId: 'drive', sref: 'cloud', blob: new Blob(['document']) };
+    await DB.putRaw('files', file);
+    const put = IDBObjectStore.prototype.put;
+    let rejected = false;
+    IDBObjectStore.prototype.put = function (value, ...rest) {
+      if (this.name === 'tomb' && value.rid === file.id) throw new DOMException('plein', 'QuotaExceededError');
+      return put.call(this, value, ...rest);
+    };
+    try { await DB.del('files', file.id); }
+    catch (e) { rejected = e.name === 'QuotaExceededError'; }
+    finally { IDBObjectStore.prototype.put = put; }
+    const retained = await DB.get('files', file.id);
+    if (!rejected || !retained || await retained.blob.text() !== 'document') return false;
+    await Promise.all([DB.del('files', file.id), DB.del('files', file.id)]);
+    const tomb = await DB.get('tomb', 'files:' + file.id);
+    return !await DB.get('files', file.id) && tomb?.driveId === 'drive' && tomb?.sref === 'cloud';
+  }],
   ['connexion fermée une fois → réouverture automatique', async () => {
     const orig = IDBDatabase.prototype.transaction; let n = 0;
     IDBDatabase.prototype.transaction = function (...a) { if (n++ === 0) this.close(); return orig.apply(this, a); };
