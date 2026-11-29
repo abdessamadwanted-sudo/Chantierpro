@@ -102,3 +102,7 @@ Le projet réel utilise par défaut un point homologue A par niveau. Le premier 
 
 
 Voir `STORAGE_READINESS.md` pour les limites de l'inventaire de stockage et les prochaines étapes de préparation à la charge (28/11/2026).
+
+## Activation des codes pack
+
+Les anciens APK activent et consomment les codes séparément. Le nouveau chemin nécessite la mise en service coordonnée des règles Firestore et du client. Voir [préparation de la bêta privée](BETA_PRIVATE_READINESS.md).

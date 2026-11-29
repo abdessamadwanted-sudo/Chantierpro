@@ -370,21 +370,45 @@ await t('code pack : le Super Admin crée des codes', async () => {
 await t('code pack : REFUS de création par un compte', () => assertFails(nw3.collection('packCodes').doc('PRO-HACK01').set({ plan: 'pro', days: 0, maxUses: 99, uses: 0, usedBy: [], status: 'valide' })));
 await t('code pack : REFUS de lister les codes', () => assertFails(nw3.collection('packCodes').get()));
 await t('code pack : un compte lit un code précis', () => assertSucceeds(nw3.collection('packCodes').doc('PRO-TEST01').get()));
-const coCode = (db, id, uid, plan, code, extra) => db.collection('companies').doc(id).set({ name: 'C', ownerUid: uid, plan, planStatus: 'essai', trialEndsAt: futur(30), kind: 'perso', packCode: code, ...extra });
-await t('code pack : création d\'un espace Pro avec le code', () => assertSucceeds(coCode(nw3, 'cc1', 'nw3', 'pro', 'PRO-TEST01')));
-await t('code pack : la personne enregistre l\'utilisation', () => assertSucceeds(nw3.collection('packCodes').doc('PRO-TEST01').update({ uses: 1, usedBy: ['nw3'], lastUsedAt: SRV() })));
+const useBatch = (db, id, uid, data, create = false) => {
+  const batch = db.batch(), company = db.collection('companies').doc(id);
+  if (create) batch.set(company, data);
+  else batch.update(company, data);
+  batch.update(db.collection('packCodes').doc(data.packCode), {
+    uses: firebase.firestore.FieldValue.increment(1), usedBy: firebase.firestore.FieldValue.arrayUnion(uid),
+    lastUsedAt: SRV(), lastUsedCid: id,
+  });
+  return batch.commit();
+};
+const coPayload = (uid, plan, code, extra) => ({ name: 'C', ownerUid: uid, plan, planStatus: 'essai', trialEndsAt: futur(30), kind: 'perso', packCode: code, ...extra });
+const coCode = (db, id, uid, plan, code, extra) => useBatch(db, id, uid, coPayload(uid, plan, code, extra), true);
+await t('code pack : REFUS d’activer sans consommation', () => assertFails(nw3.collection('companies').doc('ccSolo').set(coPayload('nw3', 'pro', 'PRO-TEST01'))));
+await t('code pack : REFUS de consommer sans activer', () => assertFails(nw3.collection('packCodes').doc('PRO-TEST01').update({ uses: 1, usedBy: ['nw3'], lastUsedAt: SRV(), lastUsedCid: 'ccSolo' })));
+await t('code pack : création et consommation atomiques', () => assertSucceeds(coCode(nw3, 'cc1', 'nw3', 'pro', 'PRO-TEST01')));
+await t('code pack : une seule activation concurrente du code à usage unique', async () => {
+  await owner.collection('packCodes').doc('PRO-RACE').set({ plan: 'pro', days: 0, maxUses: 1, uses: 0, usedBy: [], status: 'valide', expiresAt: futur(1) });
+  const results = await Promise.allSettled([
+    coCode(nw3, 'ccRace1', 'nw3', 'pro', 'PRO-RACE', { planStatus: 'actif' }),
+    coCode(nw4, 'ccRace2', 'nw4', 'pro', 'PRO-RACE', { planStatus: 'actif' }),
+  ]);
+  if (results.filter(r => r.status === 'fulfilled').length !== 1) throw new Error('Une seule activation doit réussir');
+});
+await t('code pack : REFUS après expiration', async () => {
+  await owner.collection('packCodes').doc('PRO-EXPIRED').set({ plan: 'pro', days: 0, maxUses: 1, uses: 0, usedBy: [], status: 'valide', expiresAt: futur(-1) });
+  await assertFails(coCode(nw4, 'ccExpired', 'nw4', 'pro', 'PRO-EXPIRED', { planStatus: 'actif' }));
+});
 await t('code pack : REFUS de réutiliser son code', () => assertFails(coCode(nw3, 'cc2', 'nw3', 'pro', 'PRO-TEST01')));
 await t('code pack : REFUS d\'une durée plus longue que le code', () => assertFails(coCode(nw4, 'cc3', 'nw4', 'pro', 'PRO-TEST01', { trialEndsAt: futur(120) })));
 await t('code pack : REFUS d\'un autre pack que celui du code', () => assertFails(coCode(nw4, 'cc4', 'nw4', 'enterprise', 'PRO-TEST01')));
 await t('code pack : REFUS d\'un code annulé', () => assertFails(coCode(nw4, 'cc5', 'nw4', 'business', 'BUS-REVOK1', { planStatus: 'actif' })));
 await t('code pack : REFUS de remettre le compteur à zéro', () => assertFails(nw4.collection('packCodes').doc('PRO-TEST01').update({ uses: 0, usedBy: [] })));
 await t('code pack : REFUS « actif » pour un code limité dans le temps', () => assertFails(coCode(nw4, 'cc6', 'nw4', 'pro', 'PRO-TEST01', { planStatus: 'actif' })));
-await t('code pack : l\'administrateur passe son organisation au pack du code', () => assertSucceeds(own9.collection('companies').doc('c9').update({ plan: 'enterprise', planStatus: 'actif', packCode: 'ENT-TEST01' })));
+await t('code pack : l\'administrateur passe son organisation au pack du code', () => assertSucceeds(useBatch(own9, 'c9', 'own9', { plan: 'enterprise', planStatus: 'actif', packCode: 'ENT-TEST01' })));
 await t('code pack : REFUS sans code (changement de pack)', () => assertFails(nw1.collection('companies').doc('cn1').update({ plan: 'enterprise', planStatus: 'actif' })));
 
 // --- v1.0.3xx : accès par service autonome — un code lié à un service précis (packCodes.svc) n'ouvre QUE ce service
 const [nw5, nw6, nw7] = ['nw5', 'nw6', 'nw7'].map(nu);
-const coSvc = (db, id, uid, code, svcKey, extra) => db.collection('companies').doc(id).set({ name: 'S', ownerUid: uid, plan: 'pro', planStatus: 'essai', trialEndsAt: futur(14), kind: 'service', svcKey, packCode: code, ...extra });
+const coSvc = (db, id, uid, code, svcKey, extra) => useBatch(db, id, uid, { name: 'S', ownerUid: uid, plan: 'pro', planStatus: 'essai', trialEndsAt: futur(14), kind: 'service', svcKey, packCode: code, ...extra }, true);
 await t('code pack service : le Super Admin crée un code lié à un service précis', async () => {
   await assertSucceeds(owner.collection('packCodes').doc('PRO-SVCQ01').set({ plan: 'pro', days: 30, maxUses: 2, uses: 0, usedBy: [], status: 'valide', expiresAt: futur(30), svc: 'aut_2', svcLabel: 'Qualité' }));
   await assertSucceeds(owner.collection('packCodes').doc('PRO-TEST02').set({ plan: 'pro', days: 30, maxUses: 1, uses: 0, usedBy: [], status: 'valide', expiresAt: futur(30) })); });
@@ -419,22 +443,22 @@ await t('Entreprise : le Super Admin crée des codes « service » et « Entrepr
 await t('Entreprise : la créatrice crée sa propre fiche membre (administratrice, sans droit tant que rien n\'est débloqué)', () => assertSucceeds(
   nw12.collection('companies').doc('ent1').collection('members').doc('nw12').set({ name: 'N12', admin: true, perms: { projet: 0 }, allProjects: true, projects: [] })));
 await t('Entreprise : ajoute « Qualité » (aut_0) à svcKeys avec le code réservé à ce service', () => assertSucceeds(
-  nw12.collection('companies').doc('ent1').update({ plan: 'pro', planStatus: 'essai', trialEndsAt: futur(14), packCode: 'PRO-ENTQ01', svcKeys: ['aut_0'] })));
+  useBatch(nw12, 'ent1', 'nw12', { plan: 'pro', planStatus: 'essai', trialEndsAt: futur(14), packCode: 'PRO-ENTQ01', svcKeys: ['aut_0'] })));
 await t('Entreprise : REFUS d\'ajouter un AUTRE service (svcKey différent) avec ce même code', () => assertFails(
   nw13.collection('companies').doc('ent2b').set({ name: 'E', ownerUid: 'nw13', plan: 'basic', planStatus: 'gratuit', kind: 'entreprise', svcKeys: [], allSvc: false, createdAt: SRV() })
-    .then(() => nw13.collection('companies').doc('ent2b').update({ plan: 'pro', planStatus: 'essai', trialEndsAt: futur(14), packCode: 'PRO-ENTQ01', svcKeys: ['aut_1'] }))));
+    .then(() => useBatch(nw13, 'ent2b', 'nw13', { plan: 'pro', planStatus: 'essai', trialEndsAt: futur(14), packCode: 'PRO-ENTQ01', svcKeys: ['aut_1'] }))));
 await t('Entreprise : REFUS de poser svcKeys sans changer packCode (pas de code valide)', () => assertFails(
   nw12.collection('companies').doc('ent1').update({ svcKeys: ['aut_0', 'aut_2'] })));
 // PRO-ENTALL a days:0 → le code s'applique « actif » tout de suite (pas d'essai avec trialEndsAt), voir codePlanOk.
 await t('Entreprise : « Entreprise complète » (allSvc) avec le code réservé ALL', () => assertSucceeds(
   nw14.collection('companies').doc('ent3').set({ name: 'E', ownerUid: 'nw14', plan: 'basic', planStatus: 'gratuit', kind: 'entreprise', svcKeys: [], allSvc: false, createdAt: SRV() })
     .then(() => nw14.collection('companies').doc('ent3').collection('members').doc('nw14').set({ name: 'N14', admin: true, perms: {}, allProjects: true, projects: [] }))
-    .then(() => nw14.collection('companies').doc('ent3').update({ plan: 'pro', planStatus: 'actif', packCode: 'PRO-ENTALL', allSvc: true }))));
+    .then(() => useBatch(nw14, 'ent3', 'nw14', { plan: 'pro', planStatus: 'actif', packCode: 'PRO-ENTALL', allSvc: true }))));
 await t('Entreprise : REFUS d\'un code « service » (svc=aut_0) pour activer allSvc', async () => {
   await owner.collection('packCodes').doc('PRO-ENTQ02').set({ plan: 'pro', days: 14, maxUses: 1, uses: 0, usedBy: [], status: 'valide', expiresAt: futur(30), svc: 'aut_0', svcLabel: 'Qualité' });
   const uid = 'nw15', db = nu(uid);
   await db.collection('companies').doc('ent4').set({ name: 'E', ownerUid: uid, plan: 'basic', planStatus: 'gratuit', kind: 'entreprise', svcKeys: [], allSvc: false, createdAt: SRV() });
-  await assertFails(db.collection('companies').doc('ent4').update({ plan: 'pro', planStatus: 'essai', trialEndsAt: futur(14), packCode: 'PRO-ENTQ02', allSvc: true }));
+  await assertFails(useBatch(db, 'ent4', uid, { plan: 'pro', planStatus: 'essai', trialEndsAt: futur(14), packCode: 'PRO-ENTQ02', allSvc: true }));
 });
 
 // --- v1.0.3xx : anti-partage — un code créé avec packCodes.email n'est utilisable QUE par ce compte précis
