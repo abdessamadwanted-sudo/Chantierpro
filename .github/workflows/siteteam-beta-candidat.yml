@@ -15,7 +15,7 @@ jobs:
     needs: tests
     runs-on: ubuntu-latest
     env:
-      ST_VERSION: 1.0.351-rc.4
+      ST_VERSION: 1.0.351-rc.5
     steps:
       - uses: actions/checkout@v4
 
@@ -145,7 +145,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: SiteTeam-1.0.351-rc.4
+          name: SiteTeam-1.0.351-rc.5
           path: |
             SiteTeam.apk
             www.zip
