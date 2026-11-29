@@ -20,7 +20,9 @@ const nonce = Date.now();
 const email = 'fixture-transfer-' + nonce + '@example.invalid', password = 'fixtures-local-only';
 const { uid } = await auth.createUser({ email, password });
 const org = 'proof-transfer-' + nonce, path = 'companies/' + org, project = path + '/projects/proof';
-const refs = ['users/' + uid, path, path + '/members/' + uid, project].map(value => db.doc(value));
+const scope = project + '/storageServices/aut_0';
+const refs = ['users/' + uid, path, path + '/members/' + uid, project, project + '/storagePolicy/default',
+  scope, scope + '/members/' + uid].map(value => db.doc(value));
 let proc, client;
 try {
   await Promise.all([
@@ -54,9 +56,21 @@ try {
   assert.equal((await request('DELETE', sref)).status, 403);
   await refs[2].update({ until: null });
   assert.equal((await request('DELETE', sref)).status, 204);
+  await Promise.all([refs[4].set({ requireService: true }), refs[5].set({ enabled: true }),
+    refs[6].set({ organizationId: org, perms: { files: 2 } })]);
+  assert.equal((await request('POST', project + '/files', 'hors classement')).status, 403);
+  const scoped = project + '/services/aut_0/files';
+  const scopedUpload = await request('POST', scoped, 'preuve cloisonnée');
+  assert.equal(scopedUpload.status, 201);
+  const scopedRef = JSON.parse(scopedUpload.data).sref;
+  assert.equal((await request('GET', scopedRef.replace('/aut_0/', '/aut_1/'))).status, 403);
+  await refs[6].delete();
+  assert.equal((await request('GET', scopedRef)).status, 403);
+  await refs[6].set({ organizationId: org, perms: { files: 2 } });
+  assert.equal((await request('DELETE', scopedRef)).status, 204);
   await auth.updateUser(uid, { disabled: true });
   assert.equal((await request('GET', sref)).status, 401);
-  console.log('HTTP/2 et Admin SDK : envoi, lecture, expiration, suppression et compte désactivé vérifiés.');
+  console.log('HTTP/2 et Admin SDK : envoi, lecture, expiration, cloisonnement des services, suppression et compte désactivé vérifiés.');
 } finally {
   client?.destroy();
   proc?.kill();

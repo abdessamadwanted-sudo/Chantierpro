@@ -1158,7 +1158,9 @@ const Team = (() => {
     const cid = sharedOf(f.projectId)?.cid || S.cid;
     const bytes = crypto.getRandomValues(new Uint8Array(16));
     const version = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
-    return `companies/${cid}/projects/${f.projectId}/files/vobj_${version}`;
+    const scope = transferEndpoint && f.storageService;
+    if (scope && !/^[A-Za-z0-9_-]{1,128}$/.test(scope)) throw new Error('Service de stockage invalide');
+    return `companies/${cid}/projects/${f.projectId}${scope ? '/services/' + scope : ''}/files/vobj_${version}`;
   }
   async function cloudUpload(f) {
     if (!f.blob) throw new Error('fichier absent du téléphone');

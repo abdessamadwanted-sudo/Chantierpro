@@ -31,6 +31,22 @@ test('un partenaire conserve uniquement les droits partagés dans un espace acti
   assert.equal(allowed({ ...data, active: { ...data.active, planStatus: 'suspendu' } }, { operation: 'read' }), false);
 });
 
+test('les services d’un même projet ont des octrois individuels, séparés et révocables', () => {
+  const sharedOrg = { kind: 'entreprise' };
+  const scoped = {
+    ...access, host: sharedOrg, active: sharedOrg,
+    serviceScope: { enabled: true },
+    serviceGrant: { organizationId: 'org', perms: { files: 2 } },
+    storagePolicy: { requireService: true },
+  };
+  const quality = { service: 'qualite', scope: 'qualite' };
+  assert.equal(allowed(scoped, quality), true);
+  assert.equal(allowed({ ...scoped, serviceScope: null }, quality), false);
+  assert.equal(allowed({ ...scoped, serviceGrant: { organizationId: 'other', perms: { files: 4 } } }, quality), false);
+  assert.equal(allowed({ ...scoped, serviceGrant: { ...scoped.serviceGrant, until: { toMillis: () => 999 } } }, quality), false);
+  assert.equal(allowed(scoped, { service: null, scope: null }), false);
+  assert.equal(allowed(scoped, { service: null, scope: null, operation: 'read' }), true);
+});
 test('les routes authentifiées transfèrent un objet, contrôlent chaque requête et conservent les anciennes références', async t => {
   const old = 'companies/org/projects/project/files/old';
   const objects = new Map([[old, { bytes: Buffer.from('ancien'), metadata: {} }]]);
@@ -66,7 +82,9 @@ test('les routes authentifiées transfèrent un objet, contrôlent chaque requê
     verify: async token => { if (token !== 'member') throw new Error(); return { uid: 'a' }; },
     readAccess: async (uid, target) => {
       calls.push(uid);
-      return target.cid === 'org' ? access : { ...access, host: null };
+      if (target.cid !== 'org') return { ...access, host: null };
+      return target.scope === 'aut_0' ? { ...access, serviceScope: { enabled: true },
+        serviceGrant: { organizationId: 'org', perms: { files: 2 } } } : access;
     },
     bucket, origins: new Set(),
   }));
@@ -89,5 +107,12 @@ test('les routes authentifiées transfèrent un objet, contrôlent chaque requê
   objects.get(sref).metadata.service = 'aut_0';
   assert.equal((await fetch(base + sref, { method: 'DELETE', headers })).status, 204);
   assert.equal((await fetch(base + sref, { headers })).status, 404);
+  const scoped = 'companies/org/projects/project/services/aut_0/files';
+  const createdScoped = await fetch(base + scoped, { method: 'POST', headers, body: 'isolé' });
+  assert.equal(createdScoped.status, 201);
+  const scopedRef = (await createdScoped.json()).sref;
+  assert.ok(scopedRef.startsWith(scoped + '/'));
+  assert.equal(await (await fetch(base + scopedRef, { headers })).text(), 'isolé');
+  assert.equal((await fetch(base + scopedRef.replace('aut_0', 'aut_1'), { headers })).status, 403);
   assert.ok(calls.every(uid => uid === 'a'));
 });

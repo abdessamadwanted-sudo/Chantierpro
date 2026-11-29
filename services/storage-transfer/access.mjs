@@ -8,14 +8,18 @@ const level = (permissions, mod, min) => Number.isInteger(permissions?.[mod]) &&
 
 export function coordinates(path) {
   const parts = path.split('/');
-  if (!parts.every(part => key.test(part)) || parts[0] !== 'companies' || parts[2] !== 'projects' ||
-      parts[4] !== 'files' || ![5, 6].includes(parts.length)) return null;
-  return { cid: parts[1], pid: parts[3], fid: parts[5] };
+  if (!parts.every(part => key.test(part)) || parts[0] !== 'companies' || parts[2] !== 'projects') return null;
+  const [_, cid, _projects, pid] = parts;
+  if (parts[4] === 'files' && [5, 6].includes(parts.length)) return { cid, pid, fid: parts[5], scope: null };
+  if (parts[4] === 'services' && parts[6] === 'files' && [7, 8].includes(parts.length)) {
+    return { cid, pid, fid: parts[7], scope: parts[5] };
+  }
+  return null;
 }
 
 export function mayTransfer(data, input, now) {
-  const { user, host, active, project, member, partner, config } = data;
-  const { uid, cid, pid, mod, operation } = input;
+  const { user, host, active, project, member, partner, config, serviceScope, serviceGrant, storagePolicy } = data;
+  const { uid, cid, pid, mod, operation, scope } = input;
   const min = operation === 'read' ? 1 : ['write', 'delete'].includes(operation) ? 2 : 0;
   if (!min || !modules.has(mod) || !user || user.blocked === true || !project || project.deleted ||
       !live(host, config, now) || !live(active, config, now) || !member || !deadline(member.until, now) ||
@@ -23,7 +27,13 @@ export function mayTransfer(data, input, now) {
 
   // En espace autonome, le périmètre de service vient du document d’organisation.
   const service = host.svcKey || null;
-  if ((service !== null && !key.test(service)) || (host.kind === 'service' && service === null) || input.service !== service) return false;
+  if ((service !== null && !key.test(service)) || (host.kind === 'service' && service === null) ||
+      input.service !== (scope ?? service)) return false;
+  if (scope) {
+    if (service && scope !== service) return false;
+    if (serviceScope?.enabled !== true || serviceGrant?.organizationId !== user.companyId ||
+        !deadline(serviceGrant.until, now) || !level(serviceGrant.perms, mod, min)) return false;
+  } else if (operation === 'write' && storagePolicy?.requireService === true) return false;
 
   if (user.companyId !== cid) {
     return partner?.status === 'actif' && assigned(member, pid) && level(partner.mods, mod, min);
@@ -35,19 +45,23 @@ export function mayTransfer(data, input, now) {
     (Array.isArray(project.teamUids) && project.teamUids.includes(uid)));
 }
 
-export async function readAccess(db, uid, { cid, pid }) {
+export async function readAccess(db, uid, { cid, pid, scope }) {
   return db.runTransaction(async tx => {
     const get = async path => (await tx.get(db.doc(path))).data();
     const user = await get('users/' + uid);
     if (!key.test(user?.companyId ?? '')) return { user };
     const org = 'companies/' + cid, activeOrg = 'companies/' + user.companyId;
     const projectPath = org + '/projects/' + pid;
-    const [host, active, project, member, partner, config] = await Promise.all([
+    const scopePath = scope ? projectPath + '/storageServices/' + scope : null;
+    const [host, active, project, member, partner, config, storagePolicy, serviceScope, serviceGrant] = await Promise.all([
       get(org), activeOrg === org ? Promise.resolve(null) : get(activeOrg), get(projectPath),
       get(activeOrg + '/members/' + uid),
       activeOrg === org ? Promise.resolve(null) : get(projectPath + '/partners/' + user.companyId),
-      get('config/app'),
+      get('config/app'), get(projectPath + '/storagePolicy/default'),
+      scopePath ? get(scopePath) : Promise.resolve(null),
+      scopePath ? get(scopePath + '/members/' + uid) : Promise.resolve(null),
     ]);
-    return { user, host, active: activeOrg === org ? host : active, project, member, partner, config };
+    return { user, host, active: activeOrg === org ? host : active, project, member, partner, config,
+      storagePolicy, serviceScope, serviceGrant };
   }, { readOnly: true });
 }

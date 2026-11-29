@@ -35,7 +35,7 @@ export function createHandler({ verify, readAccess, bucket, origins }) {
       if (!target || !operation || (!write && !target.fid)) return send(404);
 
       const access = await readAccess(identity.uid, target);
-      const service = access.host?.svcKey || null;
+      const service = target.scope ?? (access.host?.svcKey || null);
       const input = { ...target, uid: identity.uid, service, operation, mod: 'files' };
       if (!mayTransfer(access, input, Date.now())) return send(403);
 
@@ -72,7 +72,8 @@ export function createHandler({ verify, readAccess, bucket, origins }) {
       const file = bucket.file(path);
       const [meta] = await file.getMetadata();
       const registered = meta.metadata;
-      if (registered?.module && (registered.module !== 'files' || registered.service !== (service ?? ''))) return send(403);
+      if ((target.scope || registered?.module) &&
+          (registered?.module !== 'files' || registered.service !== (service ?? ''))) return send(403);
       // L’objet historique reste au même chemin. La génération interdit de toucher un remplacement concurrent.
       const version = bucket.file(path, { generation: meta.generation });
       if (operation === 'delete') {
