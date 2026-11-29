@@ -226,10 +226,11 @@ const Sync = (() => {
     let freed = 0;
     for (const {record,hasLocal,localBytes} of await DB.fileSyncRecords()) {
       if (!hasLocal || wantLocal(record) || !((hasDrive() && record.driveId && record.drivePath) || (inCloud(record) && record.ssize === localBytes))) continue;
-      const f = await _get('files', record.id);
-      // Les critères de conservation et les références distantes sont revérifiés sur le fichier courant.
-      if (f && f.blob && ((hasDrive() && f.driveId && f.drivePath) || (inCloud(f) && f.ssize === f.blob.size)) && !wantLocal(f)) {
-        const bytes = f.blob.size || 0; f.blob = null; await DB.putRaw('files', f); BlobURL.drop(f.id); freed += bytes;
+      const bytes = await DB.evictFileBlob(record.id, f => !wantLocal(f) &&
+        ((hasDrive() && f.driveId && f.drivePath) || (inCloud(f) && f.ssize === f.blob.size)));
+      if (bytes !== null) {
+        BlobURL.drop(record.id);
+        freed += bytes;
       }
     }
     return freed;
