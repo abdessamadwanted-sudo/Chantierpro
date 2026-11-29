@@ -24,6 +24,12 @@ Cette recette s’exécute sur deux appareils Android dédiés, avec des documen
 | PDF A0 et stockage | Ouvrir un A0 vectoriel et un A0 scanné fictifs, faire un zoom, fermer et répéter trois fois. Capturer `adb shell dumpsys meminfo com.siteteam.app` au repos, à l’ouverture et après fermeture | Aucun arrêt ni zone blanche durable. Conserver les mesures PSS, les tailles IndexedDB et le modèle du téléphone |
 | OTA et repli | Sur l’environnement de recette uniquement, servir le manifeste et le ZIP associés à l’empreinte native de l’APK. Tester une mise à jour visible puis un paquet témoin qui n’atteint aucun écran | La première version persiste. Le paquet en échec est signalé après 25 s et le lancement suivant récupère une version utilisable avec données intactes |
 
-L’outil de distribution de recette doit fournir le manifeste `ota.json` et `www.zip` sans reprendre le pointeur public. L’OTA exige une empreinte native identique sur l’APK de départ et le paquet de recette. Pour le test de repli sur un appareil dédié, garder l’APK de référence et relever les données avant la tentative.
+## OTA en environnement isolé
+
+Le code natif WorkManager a changé. Installer la v1.0.351-rc.3 par APK pour tester la migration depuis v1.0.350. Le suffixe de recette désactive le chemin de recherche des mises à jour publiques. Le ZIP fourni a la même empreinte native que l’APK candidat.
+
+Préparer ensuite, sur une branche de recette, deux bundles web de versions distinctes partageant cette partie native et pointant tous deux vers Firebase de recette. Activer le débogage WebView sur l’APK de recette uniquement. Héberger les fichiers `ota.json` et `www.zip` sur un serveur HTTPS de recette accessible aux téléphones. Depuis le WebView de recette, appeler le chemin `otaInstall` avec le manifeste et l’archive de ce serveur, en fournissant la taille exacte de `www.zip`. Relever `WebView.getServerBasePath()` avant et après la relance.
+
+Pour le repli, garder le dernier APK de recette et exporter une copie des témoins. Construire un ZIP de test qui charge le garde OTA de `index.html` sans atteindre d’écran fonctionnel et conserver une entrée de manifeste cohérente. Vérifier l’arrêt à 25 s, la réouverture et les données témoins. Le téléphone doit être dédié et les configurations publiques bloquées durant la recette connectée.
 
 Pour chaque cas, consigner résultat, appareil, rôle, heure, révision, état du réseau et égalité des fichiers. Retirer codes et identifiants sensibles des traces. La recette exige zéro perte de données, zéro accès hors périmètre et zéro défaut critique ouvert. Après la recette, le contrôle des règles déployées et du budget précède toute décision d’inviter cinq collègues.
