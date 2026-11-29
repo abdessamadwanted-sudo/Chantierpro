@@ -46,3 +46,18 @@ test('une erreur Firebase conserve son code et libère le minuteur', async () =>
   await assert.rejects(f.result, { code: 'storage/unauthorized' });
   assert.equal(f.cleared(), true);
 });
+
+test('un changement d’espace écarte le résultat d’un transfert en cours', async () => {
+  const source = team.slice(team.indexOf('  async function cloudTransfer('), team.indexOf('  const cloudOn'));
+  const user = { uid: 'fixture', getIdToken: async () => 'jeton-fictif' };
+  const S = { cid: 'a', user };
+  const cloudTransfer = vm.runInNewContext(source + '\ncloudTransfer', {
+    S, auth: { currentUser: user }, transferEndpoint: 'https://example.invalid',
+    AbortController, clearTimeout, setTimeout,
+    fetch: async () => ({
+      ok: true,
+      blob: async () => { S.cid = 'b'; return new Blob(['données fictives']); },
+    }),
+  });
+  await assert.rejects(cloudTransfer('GET', 'companies/a/projects/p/files/f'), /Session de transfert modifiée/);
+});

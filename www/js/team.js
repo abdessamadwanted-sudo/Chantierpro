@@ -1128,10 +1128,11 @@ const Team = (() => {
   const cloudCfg = () => LS.get('cloud') || { on: false, maxMb: 50 };
   const transferEndpoint = null;  // renseigné uniquement dans un build de recette dédié
   async function cloudTransfer(method, path, body) {
-    const user = auth?.currentUser;
-    if (!user || S.user?.uid !== user.uid) throw new Error('Session de transfert absente');
+    const user = auth?.currentUser, cid = S.cid;
+    if (!user || !cid || S.user?.uid !== user.uid) throw new Error('Session de transfert absente');
+    const current = () => auth.currentUser?.uid === user.uid && S.user?.uid === user.uid && S.cid === cid;
     const token = await user.getIdToken();
-    if (auth.currentUser?.uid !== user.uid || S.user?.uid !== user.uid) throw new Error('Session de transfert modifiée');
+    if (!current()) throw new Error('Session de transfert modifiée');
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 180000);
     try {
@@ -1146,7 +1147,7 @@ const Team = (() => {
       let contents;
       if (method === 'GET') contents = await response.blob();
       if (method === 'POST') contents = await response.json();
-      if (auth.currentUser?.uid !== user.uid || S.user?.uid !== user.uid) throw new Error('Session de transfert modifiée');
+      if (!current()) throw new Error('Session de transfert modifiée');
       return contents;
     } finally {
       clearTimeout(timer);
