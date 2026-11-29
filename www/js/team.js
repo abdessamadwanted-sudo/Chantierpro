@@ -592,6 +592,12 @@ service cloud.firestore {
       allow write: if licOwner();
     }
 
+    function preservesPersonalIdentity(before, after) {
+      return (before.get('kind', 'org') != 'perso' && after.get('kind', 'org') != 'perso')
+        || (before.get('kind', 'org') == 'perso' && after.get('kind', 'org') == 'perso'
+          && before.ownerUid == after.ownerUid);
+    }
+
     match /companies/{cid} {
       // v1.0.45 : « accès sur code uniquement » (config/app.inviteOnly) — plus de nouvel espace sans le Super Admin ; « allowed » ne se donne que par lui
       // v1.0.55 : le Super Admin peut créer l'espace personnel d'un compte (Centre de contrôle › « Créer son espace »)
@@ -618,9 +624,10 @@ service cloud.firestore {
       allow read: if isMem(cid) || licOwner();
       // Un espace personnel ne se supprime pas via la gestion des espaces.
       // La suppression explicite du compte Auth reste un parcours distinct.
-      allow delete: if signed() && resource.data.ownerUid == request.auth.uid && resource.data.get('kind','org') != 'perso';
+      allow delete: if signed() && resource.data.ownerUid == request.auth.uid && resource.data.get('kind','org') != 'perso' && !cid.matches('^perso_.*');
       // la formule (pack) ne change que par le Super Admin SiteTeam (plus tard : la facturation)
-      allow update: if (isAdmin(cid) && request.resource.data.get('plan', null) == resource.data.get('plan', null)
+      allow update: if preservesPersonalIdentity(resource.data, request.resource.data)
+          && ((isAdmin(cid) && request.resource.data.get('plan', null) == resource.data.get('plan', null)
           && request.resource.data.get('planStatus', null) == resource.data.get('planStatus', null)
           && request.resource.data.get('trialEndsAt', null) == resource.data.get('trialEndsAt', null)
           && request.resource.data.get('allowed', null) == resource.data.get('allowed', null)
@@ -632,7 +639,7 @@ service cloud.firestore {
           // code pack valide (branche codePlanOk ci-dessous), jamais par une modification « libre » de l'administrateur.
           && request.resource.data.get('svcKeys', []) == resource.data.get('svcKeys', [])
           && request.resource.data.get('allSvc', false) == resource.data.get('allSvc', false)) || licOwner()
-        || (isAdmin(cid) && request.resource.data.get('packCode', null) != resource.data.get('packCode', null) && codePlanOk(request.resource.data));
+        || (isAdmin(cid) && request.resource.data.get('packCode', null) != resource.data.get('packCode', null) && codePlanOk(request.resource.data)));
 
       match /members/{uid} {
         allow read: if isMem(cid) || licOwner() || (signed() && uid == request.auth.uid);   // v1.0.53 : on lit toujours sa propre fiche (accès expiré → écran clair)
