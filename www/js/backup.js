@@ -1,7 +1,7 @@
 // Sauvegarde / restauration d'un projet dans un seul fichier (.chantier)
 // Format : une ligne JSON par enregistrement (les fichiers sont encodés en base64).
 const Backup = (() => {
-  const STORES = ['folders', 'plans', 'tasks', 'links', 'files', 'forms', 'reports', 'receptions'];
+  const STORES = ['folders', 'plans', 'tasks', 'links', 'files', 'forms', 'reports', 'receptions', 'items'];
   const FS = () => window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem;
   const SHARE = () => window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Share;
 
@@ -18,6 +18,13 @@ const Backup = (() => {
     return JSON.stringify({ s: store, d: o }) + '\n';
   }
 
+  async function backupFile(file) {
+    if (file.blob instanceof Blob || !(file.driveId || file.sref)) return file;
+    const current = await DB.get('files', file.id);
+    if (current && current.projectId === file.projectId && current.blob instanceof Blob) return current;
+    throw new Error('Un fichier distant n’est pas disponible. Téléchargez les fichiers manquants avant de relancer la sauvegarde.');
+  }
+
   // ---------- Export ----------
   // Archive .zip (données JSON + fichiers bruts, sans base64) écrite par morceaux : rapide, légère en mémoire,
   // puis la feuille « Partager » (WhatsApp, Drive, Gmail…) s'ouvre directement.
@@ -27,14 +34,9 @@ const Backup = (() => {
     await loadScript('vendor/fflate.min.js');
     const all = [];
     // v1.0.90 : une sauvegarde doit contenir les fichiers eux-mêmes (plans, photos), pas seulement leurs adresses Drive
-    const missing = [];
     for (const s of STORES) for (const r of await DB.byProject(s, projectId)) {
-      let x = r;
-      if (s === 'files' && !(x.blob instanceof Blob) && (x.driveId || x.sref)) { try { const g = await DB.get('files', x.id); if (g && g.blob instanceof Blob) x = g; } catch (e) {} }
-      if (s === 'files' && !(x.blob instanceof Blob) && (x.driveId || x.sref)) missing.push(x.name || x.id);
-      all.push([s, x]);
+      all.push([s, s === 'files' ? await backupFile(r) : r]);
     }
-    if (missing.length) throw new Error(`${missing.length} fichier(s) pas encore téléchargé(s) depuis Drive. Vérifiez la connexion Drive, attendez la synchro, puis réessayez.`);
     const safe = project.name.replace(/[^\wÀ-ſ؀-ۿ -]+/g, '').trim().replace(/\s+/g, '_').slice(0, 40) || 'projet';
     const fname = `Sauvegarde_${safe}_${todayISO()}.chantier.zip`;
     const lines = [JSON.stringify({ app: 'chantier', v: 2, date: Date.now(), name: project.name }), JSON.stringify({ s: 'projects', d: project })];
@@ -158,7 +160,7 @@ const Backup = (() => {
     for (const p of projects) {
       lines.push(JSON.stringify({ s: 'projects', d: p }));
       for (const st of STORES) for (const r of await DB.byProject(st, p.id)) {
-        const o = { ...r };
+        const o = { ...(st === 'files' ? await backupFile(r) : r) };
         if (o.blob instanceof Blob) { const n = `f/${st}_${o.id}`; blobs.push([n, o.blob]); o.blob = { __zip: n, type: o.blob.type || o.mime || '' }; }
         lines.push(JSON.stringify({ s: st, d: o }));
       }
