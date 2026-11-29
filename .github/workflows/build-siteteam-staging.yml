@@ -35,7 +35,7 @@ jobs:
       - name: Construire le paquet de recette
         run: |
           cd "$STAGING_BUILD"
-          npm ci --no-audit --no-fund
+          npm install --no-audit --no-fund
           npm run copy-libs
           node ci/rules.mjs
           CI=true npx cap add android

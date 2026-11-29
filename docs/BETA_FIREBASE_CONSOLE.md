@@ -19,7 +19,7 @@ Référence d’audit : branche `siteteam` après fusion de la PR #368, commit `
 1. Dans Firebase Console, ouvrir le projet actuellement utilisé par SiteTeam et Chantier. Dans **Paramètres du projet → Général**, relever l’ID projet. Dans **Utilisateurs et autorisations**, relever les propriétaires et les comptes techniques.
 2. Ouvrir **Firestore Database → Règles**, copier la version active dans un dossier privé et relever sa date. Faire de même dans **Storage → Règles** pour le bucket actif. Comparer aux fichiers `docs/firebase/*.rules` du commit candidat. Si un écart concerne aussi Chantier, le consigner avant toute publication. Conserver l’état précédent pour restauration. Cette étape se fait intégralement en lecture seule.
 3. Ouvrir **Authentication → Mode de connexion** et relever les fournisseurs activés, puis **Authentication → Utilisateurs** pour identifier l’UID de l’administrateur autorisé. Ne consigner aucun email personnel, jeton ou code dans l’issue.
-4. Ouvrir **Firestore Database → Utilisation**, **Storage → Utilisation** et **Utilisation et facturation**. Relever le plan, les lectures/écritures, le stockage, le trafic et le budget. Dans Google Cloud Console, vérifier **IAM et administration → Quotas et limites système**, **Facturation → Budgets et alertes**, puis les rapports du projet. Les alertes de budget signalent la dépense. Prévoir des seuils d’alerte et examiner une montée en charge sur données fictives avant d’inviter des utilisateurs. Le plafond Storage par objet des règles et les limites Packs de l’application se contrôlent séparément.
+4. Ouvrir **Firestore Database → Utilisation**, **Storage → Utilisation** et **Utilisation et facturation**. Relever le plan, les lectures/écritures, le stockage, le trafic et le budget. Dans Google Cloud Console, vérifier **IAM et administration → Quotas et limites système**, **Facturation → Budgets et alertes**, puis les rapports du projet. Les alertes de budget signalent la dépense. Prévoir des seuils d’alerte et examiner une montée en charge sur données fictives avant d’inviter des utilisateurs. Le plafond Storage par objet des règles (moins de 50 Mio sur les fichiers de projet) et les limites Packs de l’application se contrôlent séparément.
 
 ## 2. Préparer le projet de recette
 
@@ -39,7 +39,7 @@ Depuis le commit contenant le script, préparer un dossier vide distinct. Suivre
 git archive HEAD | tar -x -C /chemin/vers/copie-recette
 node ci/prepare-staging.mjs /chemin/vers/profil-recette.json /chemin/vers/copie-recette
 cd /chemin/vers/copie-recette
-npm ci
+npm install --no-audit --no-fund
 npm run copy-libs
 node ci/rules.mjs
 npx cap add android
