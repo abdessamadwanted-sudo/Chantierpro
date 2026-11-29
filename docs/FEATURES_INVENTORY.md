@@ -1,5 +1,6 @@
 # FEATURES_INVENTORY — inventaire fonctionnel réel de SiteTeam
 
+
 ## Audit #350 — hydratation des fichiers (lot indépendant)
 
 Les téléchargements à la demande et ceux de la synchronisation utilisent désormais une transaction IndexedDB unique pour vérifier que le fichier existe toujours, que sa révision, son projet et ses références distantes n'ont pas changé, et qu'aucun blob local n'est déjà présent. L'écriture et la mise à jour des drapeaux sont atomiques. Les lectures à la demande relisent l'état courant après le transfert. Tests ajoutés dans ci/db-test.mjs : succès, suppression, modification, transfert, changement de référence et blob local déjà présent. CI et Android réel à vérifier. Ce lot ne corrige ni les uploads, ni la purge du cache, ni la réutilisation éventuelle d'un identifiant supprimé avec exactement les mêmes métadonnées. PR #349 inchangée.
@@ -316,3 +317,7 @@ Barre latérale des niveaux dans le lecteur PDF lui-même, niveaux non importés
 
 ### Calage par point commun (en validation)
 Le projet réel utilise par défaut un point homologue A par niveau. Le premier plan fixe l'origine et l'échelle papier commune, saisie une seule fois (1:N, conversion depuis les points PDF). Les autres plans se placent par translation sur le même point à leur altitude. Même échelle papier et orientation indispensables; vérifier un second repère indépendant, car le mode ne déduit ni rotation ni déformation. Si échelle/orientation diffèrent, choisir le mode avancé deux points; le changement de méthode exige confirmation et recalage des plans, sans supprimer fichiers ni repères. Les sessions PDF Stack historiques restent en deux points. Persistance locale de la méthode et de l'échelle, compatibilité des sauvegardes précédentes. Tests unitaires et navigateur ajoutés. Le dernier scénario de navigation PDF avait échoué (zoom transféré et sélecteur CSS du bouton 3D); correctifs en validation. Pas de validation sur les PDF du chantier ni sur Android réel.
+
+## Activation des codes pack
+
+Le Pack Manager existant active et consomme les codes pack dans un même lot Firestore, vérifié côté serveur. Voir [préparation de la bêta privée](BETA_PRIVATE_READINESS.md).

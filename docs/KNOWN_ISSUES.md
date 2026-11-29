@@ -1,5 +1,6 @@
 # KNOWN_ISSUES — SiteTeam
 
+
 ## Audit #350 — hydratation des fichiers (lot indépendant)
 
 Les téléchargements à la demande et ceux de la synchronisation utilisent désormais une transaction IndexedDB unique pour vérifier que le fichier existe toujours, que sa révision, son projet et ses références distantes n'ont pas changé, et qu'aucun blob local n'est déjà présent. L'écriture et la mise à jour des drapeaux sont atomiques. Les lectures à la demande relisent l'état courant après le transfert. Tests ajoutés dans ci/db-test.mjs : succès, suppression, modification, transfert, changement de référence et blob local déjà présent. CI et Android réel à vérifier. Ce lot ne corrige ni les uploads, ni la purge du cache, ni la réutilisation éventuelle d'un identifiant supprimé avec exactement les mêmes métadonnées. PR #349 inchangée.
@@ -98,3 +99,7 @@ Le projet réel utilise par défaut un point homologue A par niveau. Le premier 
 
 
 Voir `STORAGE_READINESS.md` pour les limites de l'inventaire de stockage et les prochaines étapes de préparation à la charge (28/11/2026).
+
+## Activation des codes pack
+
+Les anciens APK activent et consomment les codes séparément. Le nouveau chemin nécessite la mise en service coordonnée des règles Firestore et du client. Voir [préparation de la bêta privée](BETA_PRIVATE_READINESS.md).
