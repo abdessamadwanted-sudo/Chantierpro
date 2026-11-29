@@ -207,6 +207,14 @@ const Sync = (() => {
   // exécute fn sur la liste avec N envois en parallèle (plus rapide qu'un par un)
   async function pool(list, n, fn) { let i = 0; await Promise.all(Array.from({ length: Math.min(n, list.length) }, async () => { while (i < list.length) { const k = i++; await fn(list[k], k); } })); }
 
+  // ---------- préparation légère des envois ----------
+  const uploadMeta = ({record,hasLocal,localBytes,localMime}) => ({...record, hasLocal, localBytes, mime:record.mime || localMime || ''});
+  const photoSig = f => { const sz = f.ssize || f.localBytes || 0; return sz && f.createdAt ? sz + '|' + f.createdAt : ''; };
+  const duplicatePhoto = (f, paths, inTable) => f.role === 'photo' && !paths.map[f.id] && !f.grp && !!photoSig(f) && inTable.has(photoSig(f));
+  const driveNeeded = (f, path, duplicate) => !f.bgq && !f.prep && !duplicate &&
+    ((f.hasLocal && (!f.driveId || f.drivePath !== path)) || (!f.hasLocal && f.driveId && f.drivePath && f.drivePath !== path));
+  const cloudNeeded = f => !!(f.hasLocal && f.projectId && (!f.sref || f.ssize !== f.localBytes) && !f.cloudSkip);
+  const metaOfFile = f => { const {blob, ...record} = f; return uploadMeta({record,hasLocal:!!blob,localBytes:blob ? blob.size || 0 : 0,localMime:blob && blob.type}); };
   // ---------- espace sur le téléphone ----------
   // keep : 'all' = tout garder · 'plans' = plans + photos des 7 derniers jours · 'min' = seulement les plans · 'cloud' = rien (tout dans Drive)
   const keepMode = () => LS.get('keep', 'plans');
@@ -297,20 +305,27 @@ const Sync = (() => {
       // v1.0.47 : projets sans aucun fichier dans Drive → rangement intelligent directement (les autres : « Réorganiser Drive » avec aperçu)
       if (!window.__v2chk) try { window.__v2chk = 1; const F0 = await DB.fileMetadata(), inD = new Set(F0.filter(f => f.hasDrive).map(f => f.projectId)); for (const pr of await DB.all('projects')) if (pr.driveV2 == null && !inD.has(pr.id)) { pr.driveV2 = true; await DB.put('projects', pr); } } catch (e) { console.warn('v2', e); }
       const paths = await buildPaths();
-      const files = await DB.all('files');
+      const files = hasDrive() ? (await DB.fileSyncRecords()).map(uploadMeta) : [];
       // v1.0.189 : une photo « copie » (même taille et même date de prise) déjà rangée dans un tableau de réception / bétonnage
       // n'est plus envoyée dans « 10 - Photos » (et sa copie déjà envoyée est mise à la corbeille)
-      const sigOf = (f) => { const sz = f.ssize || (f.blob && f.blob.size) || 0; return sz && f.createdAt ? sz + '|' + f.createdAt : ''; };
-      const inTable = new Set(files.filter(f => paths.map[f.id] && f.role === 'photo').map(sigOf).filter(Boolean));
-      const isDup = (f) => f.role === 'photo' && !paths.map[f.id] && !f.grp && !!sigOf(f) && inTable.has(sigOf(f));
+      const inTable = new Set(files.filter(f => paths.map[f.id] && f.role === 'photo').map(photoSig).filter(Boolean));
+      const isDup = f => duplicatePhoto(f, paths, inTable);
       for (const f of files.filter(x => isDup(x) && x.driveId)) { try { await call('push', { records: [{ _store: 'gen', id: 'dup:' + f.id + ':' + Date.now(), driveId: f.driveId, _deleted: true, updatedAt: Date.now() }] }); } catch (e) {} }
       // v1.0.84 : fichiers déjà envoyés (mémorisés à part, légers) : on ne les renvoie pas même si l'écriture de la base a échoué
-      try { const sm = JSON.parse(localStorage.getItem('sync.sent') || '{}'); for (const f of files) { const x = sm[f.id]; if (x && !f.driveId) { f.driveId = x.d; f.drivePath = x.p; } } } catch (e) {}
-      const todo = !hasDrive() ? [] : files.filter(f => !f.bgq && !f.prep && !isDup(f)).filter(f => (f.blob && (!f.driveId || f.drivePath !== JSON.stringify(pathFor(f, paths)))) || (!f.blob && f.driveId && f.drivePath && f.drivePath !== JSON.stringify(pathFor(f, paths))));
+      let sm = {}; try { sm = JSON.parse(localStorage.getItem('sync.sent') || '{}') || {}; } catch (e) {}
+      const restoreDrive = f => { const x = sm[f.id]; if (x && !f.driveId) { f.driveId = x.d; f.drivePath = x.p; } };
+      for (const f of files) restoreDrive(f);
+      const todo = files.filter(f => driveNeeded(f, JSON.stringify(pathFor(f, paths)), isDup(f))).map(f => f.id);
       let i = 0; if (todo.length) tr(`envoi de ${todo.length} fichier(s)`);
       // v1.0.83 : un fichier à la fois (moins de pointes de mémoire) ; le blob est relâché après envoi
-      await pool(todo, 1, async (f) => {
-        const pth = pathFor(f, paths), key = JSON.stringify(pth);
+      await pool(todo, 1, async id => {
+        // Un seul Blob à la fois ; relire les données courantes sans téléchargement implicite.
+        const f = await _get('files', id);
+        if (!f) return;
+        const revision = f.updatedAt;
+        restoreDrive(f);
+        const pth = pathFor(f, paths), key = JSON.stringify(pth), meta = metaOfFile(f);
+        if (!hasDrive() || !driveNeeded(meta, key, isDup(meta))) return;
         let res = null;
         if (handoff && !f.driveId && f.role === 'photo') return;   // application passée en arrière-plan : le téléphone s'en charge
         inflight.add(f.id);
@@ -322,9 +337,12 @@ const Sync = (() => {
           if (!res && !f.blob) return;
           if (!res && f.blob && f.blob.size > 4194304) tr(`envoi ${f.name || f.role || 'fichier'} (${mb(f)})`);
           if (!res) res = await lim(call('upload', { path: pth.segs, name: pth.name, mime: f.mime || f.blob.type, blob: f.blob }), ms);
-          f.driveId = res.id; f.drivePath = key;
+          // Ne pas réécrire un enregistrement supprimé ou modifié pendant le transfert.
+          const current = await _get('files', id);
+          if (!current || current.updatedAt !== revision) { fails.push(`${pth.name} : fichier modifié pendant l'envoi, nouvel essai nécessaire`); return; }
           try { const sm = JSON.parse(localStorage.getItem('sync.sent') || '{}'); sm[f.id] = { d: res.id, p: key }; localStorage.setItem('sync.sent', JSON.stringify(sm)); } catch (e) {}
-          await DB.put('files', f);
+          current.driveId = res.id; current.drivePath = key;
+          await DB.put('files', current);
           if (f.blob && f.blob.size > 1048576) { f.blob = null; await new Promise(r => setTimeout(r, 300)); }   // libère la mémoire (rechargé depuis Drive si besoin)
         } catch (e) { fails.push(`${pth.name} : ${e.message || e}`); }
         finally { inflight.delete(f.id); i++; setStatus('sync', `Envoi vers Drive ${i}/${todo.length}`); }
@@ -333,23 +351,36 @@ const Sync = (() => {
       if (cloudOn()) {
         // v1.0.111 : reprise — chaque envoi réussi est noté tout de suite dans « sync.cloud » (même si l'écriture de la base échoue ou que l'appli se ferme)
         let cs = {}; try { cs = JSON.parse(localStorage.getItem('sync.cloud') || '{}'); } catch (e) {}
-        for (const f of files) { const x = cs[f.id]; if (x && (!f.sref || f.sref !== x.s) && (!f.blob || x.z === f.blob.size)) { f.sref = x.s; f.ssize = x.z; } }
+        const restoreCloud = (f, hasLocal, localBytes) => { const x = cs && cs[f.id]; if (x && (!f.sref || f.sref !== x.s) && (!hasLocal || x.z === localBytes)) { f.sref = x.s; f.ssize = x.z; } };
         // v1.0.176 : si Cloud Storage ne répond pas (envois qui expirent), on arrête après 2 échecs de suite et on ne réessaie pas à chaque ouverture : pause de 6 h (sauf envoi manuel)
         const pauseTil = (LS.get('cloudPause', 0) || 0), paused = !force && Date.now() < pauseTil;
-        const up = paused ? [] : files.filter(f => f.blob && f.projectId && (!f.sref || f.ssize !== f.blob.size) && !f.cloudSkip && Team.canCloud(f, 2));
+        // Refaire l'inventaire après Drive : le Blob local existe encore même si
+        // le worker Drive a libéré sa référence JS. Les deux destinations restent indépendantes.
+        const up = paused ? [] : (await DB.fileSyncRecords()).map(uploadMeta).filter(f => {
+          restoreCloud(f, f.hasLocal, f.localBytes);
+          return cloudNeeded(f) && Team.canCloud(f, 2);
+        }).map(f => f.id);
         let cfail = 0, stopped = false;
         let k = 0;
         // un fichier à la fois : moins de pointes de réseau et de mémoire (les PDF de plans sont lourds)
-        await pool(up, 1, async (f) => {
-          if (stopped) return;
-          try { const r = await Team.cloudUpload(f); cfail = 0; f.sref = r.sref; f.ssize = r.ssize;
+        await pool(up, 1, async id => {
+          if (stopped || !cloudOn()) return;
+          const f = await _get('files', id);
+          if (!f) return;
+          const revision = f.updatedAt;
+          restoreCloud(f, !!f.blob, f.blob ? f.blob.size || 0 : 0);
+          if (!cloudNeeded(metaOfFile(f)) || !Team.canCloud(f, 2)) return;
+          try { const r = await Team.cloudUpload(f); cfail = 0;
+            const current = await _get('files', id);
+            if (!current || current.updatedAt !== revision) { fails.push(`${f.name || 'fichier'} : fichier modifié pendant l'envoi, nouvel essai nécessaire`); return; }
             try { const m = JSON.parse(localStorage.getItem('sync.cloud') || '{}'); m[f.id] = { s: r.sref, z: r.ssize }; localStorage.setItem('sync.cloud', JSON.stringify(m)); } catch (e) {}
-            await DB.put('files', f); }
-          catch (e) { cfail++; if (cfail >= 2 && !stopped) { stopped = true; LS.set('cloudPause', Date.now() + 6 * 3600 * 1000); fails.push('Cloud Storage ne répond pas : envoi des fichiers partagés suspendu 6 h (relancez avec « Envoyer » dans Stockage)'); } else if (!stopped) fails.push(`${f.name || 'fichier'} : ${e.message || e.code || e}`); if (/trop lourd/.test(String(e.message))) { f.cloudSkip = true; await DB.putRaw('files', f); } }
+            current.sref = r.sref; current.ssize = r.ssize;
+            await DB.put('files', current); }
+          catch (e) { cfail++; if (cfail >= 2 && !stopped) { stopped = true; LS.set('cloudPause', Date.now() + 6 * 3600 * 1000); fails.push('Cloud Storage ne répond pas : envoi des fichiers partagés suspendu 6 h (relancez avec « Envoyer » dans Stockage)'); } else if (!stopped) fails.push(`${f.name || 'fichier'} : ${e.message || e.code || e}`); if (/trop lourd/.test(String(e.message))) { const current = await _get('files', id); if (current && current.updatedAt === revision) { current.cloudSkip = true; await DB.putRaw('files', current); } } }
           finally { k++; setStatus('sync', `Envoi des fichiers ${k}/${up.length}`); }
         });
       }
-      // Libérer les références des files d'envoi avant la réception des métadonnées et des fichiers.
+      // Libérer les listes légères avant la réception des métadonnées et des fichiers.
       todo.length = 0; files.length = 0;
       // 2) envoyer les données modifiées (tableaux, pins, tâches…)
       try { if (typeof SuivisPerso !== 'undefined') await SuivisPerso.rattraper(); } catch (e) { console.warn('suivis', e); }
@@ -446,10 +477,15 @@ const Sync = (() => {
   async function scriptVer() { const c = cfg(); if (!c) return 0; if (c.mode === 'g') return SCRIPT_VER; try { const r = await call('ping', {}); c.ver = r.ver || 1; LS.set('cfg', c); return c.ver; } catch (e) { return c.ver || 0; } }
   async function weeklyCheck(manual) {
     if ((await scriptVer()) < SCRIPT_VER) { LS.set('chkAt', Date.now()); if (manual) alertBox('Mettez d\'abord à jour le script Google (Synchronisation › « Mettre à jour le script »).'); return null; }
-    const files = (await DB.all('files')).filter(f => f.driveId), miss = [];
+    const files = (await DB.fileSyncRecords()).map(x => x.record).filter(f => f.driveId), miss = [];
     for (let i = 0; i < files.length; i += 150) { const r = await call('check', { ids: files.slice(i, i + 150).map(f => f.driveId) }); miss.push(...(r.missing || [])); }
     let fixed = 0, lost = 0;
-    for (const f of files) if (miss.includes(f.driveId)) { if (f.blob) { f.driveId = null; f.drivePath = null; await DB.putRaw('files', f); fixed++; } else lost++; }
+    const missingIds = new Set(miss);
+    for (const candidate of files) if (missingIds.has(candidate.driveId)) {
+      const f = await _get('files', candidate.id);
+      if (!f || f.driveId !== candidate.driveId) continue;
+      if (f.blob) { f.driveId = null; f.drivePath = null; await DB.putRaw('files', f); fixed++; } else lost++;
+    }
     const res = { at: Date.now(), n: files.length, fixed, lost }; LS.set('chk', res); LS.set('chkAt', Date.now());
     if (fixed) schedule(1000);
     if (manual || fixed || lost) toast(fixed || lost ? `☁ Contrôle Drive : ${fixed} fichier(s) renvoyé(s)${lost ? ` · ${lost} introuvable(s)` : ''}` : `☁ Contrôle Drive ✓ : ${files.length} fichiers bien rangés`, { ms: 4000 });

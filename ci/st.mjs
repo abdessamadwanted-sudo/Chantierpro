@@ -49,6 +49,28 @@ const log = (...a) => { const s = a.map(x => typeof x === 'string' ? x : JSON.st
   const types=q.firestoreQuota({code:'resource-exhausted'})&&q.firestoreQuota({code:'firestore/resource-exhausted'})&&q.firestoreQuota({message:'Quota exceeded.'})&&!q.firestoreQuota({code:'permission-denied'})&&!q.firestoreQuota({name:'QuotaExceededError',message:'Disk full'});
   log('errors v1.0.347',blocked&&manual&&durations&&expiry&&cleared&&types?[]:['temporisation quota Firestore']);
 }
+// Phase 2b : les critères historiques d'envoi travaillent sur des métadonnées, jamais sur les Blob.
+{
+  const src = fs.readFileSync('www/js/sync.js','utf8');
+  const code = src.slice(src.indexOf('  const uploadMeta = '),src.indexOf('  // ---------- espace sur le téléphone ----------'));
+  const sandbox = {};
+  vm.createContext(sandbox);
+  vm.runInContext(code+'\n globalThis.uploadTest={uploadMeta,photoSig,duplicatePhoto,driveNeeded,cloudNeeded,metaOfFile};',sandbox);
+  const q=sandbox.uploadTest;
+  const local=q.uploadMeta({record:{id:'f',role:'photo',projectId:'p',createdAt:12},hasLocal:true,localBytes:9,localMime:'image/jpeg'});
+  const remote={...local,hasLocal:false,driveId:'d',drivePath:'old'};
+  const table=new Set(['9|12']), paths={map:{}};
+  const results=[
+    !('blob' in local)&&local.mime==='image/jpeg'&&q.photoSig(local)==='9|12',
+    q.duplicatePhoto(local,paths,table)&&!q.duplicatePhoto({...local,grp:'g'},paths,table)&&!q.duplicatePhoto(local,{map:{f:{}}},table),
+    q.driveNeeded(local,'new',false)&&!q.driveNeeded(local,'new',true)&&!q.driveNeeded({...local,bgq:true},'new',false)&&!q.driveNeeded({...local,prep:true},'new',false),
+    q.driveNeeded(remote,'new',false)&&!q.driveNeeded(remote,'old',false)&&!q.driveNeeded({...local,hasLocal:false},'new',false),
+    q.cloudNeeded(local)&&!q.cloudNeeded(remote)&&!q.cloudNeeded({...local,sref:'s',ssize:9})&&q.cloudNeeded({...local,sref:'s',ssize:8})&&!q.cloudNeeded({...local,cloudSkip:true}),
+    q.metaOfFile({id:'f',blob:{size:8,type:'application/pdf'}}).mime==='application/pdf',
+    !src.includes("DB.all('files')")
+  ];
+  log('errors stockage phase 2b',results.every(Boolean)?[]:['critères upload léger '+JSON.stringify(results)]);
+}
 const URL = 'http://127.0.0.1:8765/?emu=1';
 const b = await chromium.launch();
 async function newUser(tag) {
