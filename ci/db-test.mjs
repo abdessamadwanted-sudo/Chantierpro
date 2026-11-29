@@ -120,6 +120,19 @@ const cases = [
       await DB.delRaw('projects', p.id);
     }
   }],
+  ['contrôle Drive : préserve une référence modifiée et une copie distante seule', async () => {
+    const f = await DB.put('files', { projectId: 'controle', driveId: 'ancienne', blob: new Blob(['photo']) });
+    const snapshot = { ...f };
+    await DB.put('files', { ...f, driveId: 'nouvelle' });
+    if (await DB.recheckMissingDriveFile(snapshot) !== 'changed') return false;
+    const current = await DB.get('files', f.id);
+    if (current.driveId !== 'nouvelle' || await DB.recheckMissingDriveFile(current) !== 'requeued') return false;
+    const local = await DB.get('files', f.id);
+    if (local.driveId || await local.blob.text() !== 'photo') return false;
+    const remoteOnly = await DB.put('files', { projectId: 'controle', driveId: 'seule' });
+    return await DB.recheckMissingDriveFile(remoteOnly) === 'unavailable' &&
+      (await DB.get('files', remoteOnly.id)).driveId === 'seule';
+  }],
   ['restauration : archive tronquée, collision et remplacement sans tombstone périmé', async () => {
     const p = await DB.put('projects', { name: 'Avant restauration' });
     const f = await DB.put('files', { projectId: p.id, blob: new Blob(['original']) });
