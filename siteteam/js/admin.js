@@ -327,13 +327,18 @@
 
   // ---------- codes pack ----------
   const PREFIX = { basic: 'BAS', pro: 'PRO', business: 'BUS', enterprise: 'ENT' };
-  async function makeCode({ plan, days, maxUses, validDays, note, svc, svcLabel, email }) {
+  async function makeCode({ plan, days, maxUses, validDays, note, svc, svcLabel, email, beta = false }) {
+    email = String(email || '').trim().toLowerCase();
+    if (beta && (!/^[^ @]+@[^ @]+[.][^ @]+$/.test(email) || !Number.isInteger(+validDays) || +validDays < 1 || +validDays > 30)) {
+      throw new Error('Indiquez un e-mail et une validité de 1 à 30 jours pour le code bêta.');
+    }
     const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', rnd = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => A[b % A.length]).join('');
     for (let i = 0; i < 5; i++) {
       const code = `${PREFIX[plan] || 'SIT'}-${rnd()}`, ref = db.collection('packCodes').doc(code);
       if ((await ref.get()).exists) continue;
-      await ref.set({ plan, days: Math.max(0, +days || 0), maxUses: Math.max(1, +maxUses || 1), uses: 0, usedBy: [], status: 'valide', note: note || '',
+      await ref.set({ plan, days: Math.max(0, +days || 0), maxUses: beta ? 1 : Math.max(1, +maxUses || 1), uses: 0, usedBy: [], status: 'valide', note: note || '',
         ...(svc ? { svc, svcLabel: svcLabel || svc } : {}),
+        ...(beta ? { beta: true } : {}),
         // v1.0.3xx : anti-partage — code réservé à cet email seul (vide = utilisable par n'importe quel compte, comme avant)
         ...((email || '').trim() ? { email: String(email).trim().toLowerCase() } : {}),
         expiresAt: +validDays > 0 ? firebase.firestore.Timestamp.fromMillis(Date.now() + validDays * 864e5) : null, createdAt: ts(), by: auth.currentUser.uid });
@@ -355,12 +360,13 @@
         <label>Service autonome précis (optionnel — vide = pack Individuel/Organisation, jamais un service)<input name="svc" placeholder="Ex : aut_2 (clé du service, voir la demande)"></label>
         <label>Nom du service à afficher (optionnel)<input name="svclabel" placeholder="Ex : Qualité"></label>
         <label>Réservé à un email précis (optionnel — anti-partage : vide = n'importe quel compte peut l'utiliser)<input name="email" type="email" placeholder="Ex : client@email.com"></label>
+        <label><input name="beta" type="checkbox"> Code bêta individuel (e-mail vérifié, une utilisation)</label>
         <div class="btns"><button class="btn" data-a="mk">Créer le code</button></div></div>
       <div class="card">${L.length ? L.map(c => `<div class="row" data-c="${esc(c.code)}"><div class="t grow"><b>${esc(c.code)}</b><small>${esc(codeTxt(c))}${c.note ? ' · ' + esc(c.note) : ''}${c.expiresAt ? ' · valable jusqu\'au ' + esc(dt(c.expiresAt)) : ''}</small></div>
         <span class="pill ${c.status !== 'valide' ? 'bad' : (c.uses || 0) >= c.maxUses ? '' : 'ok'}">${c.status !== 'valide' ? 'Annulé' : (c.uses || 0) >= c.maxUses ? 'Utilisé' : 'Valide'}</span></div>`).join('') : '<div class="empty">Aucun code</div>'}</div>`;
     const v = (n) => $(`[name=${n}]`, M).value;
     ($('[data-a=mk]', M)||{}).onclick = async () => {
-      try { const code = await makeCode({ plan: v('plan'), days: v('days'), maxUses: v('max'), validDays: v('valid'), note: v('note').trim(), svc: v('svc').trim(), svcLabel: v('svclabel').trim(), email: v('email').trim() }); D.at = 0; await load(true); codes(M); codeCard(code); }
+      try { const code = await makeCode({ plan: v('plan'), days: v('days'), maxUses: v('max'), validDays: v('valid'), note: v('note').trim(), svc: v('svc').trim(), svcLabel: v('svclabel').trim(), email: v('email').trim(), beta: $('[name=beta]', M).checked }); D.at = 0; await load(true); codes(M); codeCard(code); }
       catch (e) { fail(e); }
     };
     $$('[data-c]', M).forEach(r => r.onclick = () => codeCard(r.dataset.c));
