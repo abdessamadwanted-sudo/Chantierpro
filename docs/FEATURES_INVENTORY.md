@@ -116,7 +116,7 @@ création d'invitation par un non-admin, écriture de tâche par un rôle en lec
 | Planning | — | — | — | — | **Absent** sur SiteTeam (un `planning.js` existe sur `main` seulement) | — |
 | Gestion administrative | — | — | — | — | **Absent** | — |
 | Synchronisation | Firestore (données) + Drive (fichiers) | sync.js, team.js | Pastille de synchro, Paramètres | toutes | Fonctionnel (testé : synchro Firestore) | Voir KNOWN_ISSUES (IndexedDB) |
-| Sauvegarde .chantier | Export/import d'un projet complet | backup.js, app.js | Paramètres ; Accueil › ⋮ › Restaurer | toutes | Fonctionnel (non testé auto) | — |
+| Sauvegarde .chantier | Export/import de projets, fichiers et éléments métier | backup.js, app.js | Paramètres ; Accueil › ⋮ › Restaurer | toutes | Restauration ZIP testée avec deux profils Chromium | Essai Drive et Android réel requis |
 | Import depuis Chantier | Récupérer les projets de l'app Chantier | team.js (`importChantier`) | Réglages | Drive de Chantier | Fonctionnel (non testé auto) | — |
 | Langues | FR / العربية / EN | i18n.js | Menu › Langue | — | Fonctionnel (non testé auto) | Traduction par remplacement de libellés |
 | Emploi & carrière | Recherche d'offres, dossier de candidature | career.js | — | — | **Présent dans le dépôt mais non chargé** (absent de index.html, aucun appel à `openCareer`) | À retirer ou à relier |

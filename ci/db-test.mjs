@@ -107,6 +107,19 @@ const cases = [
     return !edited && !current.sref && await current.blob.text() === 'après' &&
       !deleted && !await DB.get('files', file.id);
   }],
+  ['sauvegarde d’espace : refuse un fichier distant absent', async () => {
+    const p = await DB.put('projects', { name: 'Projet incomplet' });
+    await DB.putRaw('files', { id: 'backup-remote-missing', projectId: p.id, driveId: 'fictif' });
+    try {
+      await Backup.buildAllBlob();
+      return false;
+    } catch (e) {
+      return /fichier distant/.test(e.message);
+    } finally {
+      await DB.delRaw('files', 'backup-remote-missing');
+      await DB.delRaw('projects', p.id);
+    }
+  }],
   ['fichier (Blob) enregistré puis relu', async () => {
     const f = await DB.putRaw('files', { id: 'blob1', projectId: 'x', blob: new Blob([new Uint8Array(200000)], { type: 'image/jpeg' }) });
     const r = await DB.all('files'); const g = r.find(x => x.id === 'blob1');
@@ -141,7 +154,40 @@ for (const [name, fn] of cases) {
   try { const ok = await pg.evaluate(fn); if (ok) log('OK   ' + name); else { fails++; log('FAIL ' + name); } }
   catch (e) { fails++; log('FAIL ' + name + ' :: ' + String(e.message || e).split('\n')[0]); }
 }
-log(`\n${fails ? fails + ' ÉCHEC(S)' : 'TOUT OK'} — ${cases.length} vérifications`);
+try {
+  const source = await (await b.newContext()).newPage();
+  const target = await (await b.newContext()).newPage();
+  for (const page of [source, target]) {
+    await page.goto('http://127.0.0.1:8765/?emu=1');
+    await page.waitForFunction(() => typeof Backup !== 'undefined');
+  }
+  const archive = await source.evaluate(async () => {
+    await DB.putRaw('projects', { id: 'backup-test', name: 'Restauration bêta' });
+    await DB.putRaw('items', { id: 'backup-item', projectId: 'backup-test', kind: 'mat', title: 'Matériel témoin' });
+    await DB.putRaw('files', {
+      id: 'backup-file', projectId: 'backup-test', mime: 'application/pdf',
+      blob: new Blob(['document témoin'], { type: 'application/pdf' }),
+    });
+    return [...new Uint8Array(await (await Backup.buildAllBlob()).arrayBuffer())];
+  });
+  const restored = await target.evaluate(async bytes => {
+    if (await DB.get('projects', 'backup-test')) return false;
+    const archive = new Blob([Uint8Array.from(bytes)], { type: 'application/zip' });
+    const preview = await Backup.inspect(archive);
+    const p = await Backup.importFile(archive);
+    const f = await DB.get('files', 'backup-file');
+    const item = await DB.get('items', 'backup-item');
+    return p.name === 'Restauration bêta' && preview.counts.items === 1 &&
+      item?.title === 'Matériel témoin' && f?.blob.type === 'application/pdf' &&
+      await f.blob.text() === 'document témoin';
+  }, archive);
+  if (!restored) throw new Error('Contenu restauré différent de la sauvegarde');
+  log('OK   archive réelle : projet, fichier et élément métier restaurés dans un autre profil Chromium');
+} catch (e) {
+  fails++;
+  log('FAIL archive réelle :: ' + e.message.split('\n')[0]);
+}
+log(`\n${fails ? fails + ' ÉCHEC(S)' : 'TOUT OK'} — ${cases.length + 1} vérifications`);
 fs.writeFileSync(O + '/db-test.txt', out.join('\n') + '\n');
 await b.close();
 process.exit(fails ? 1 : 0);

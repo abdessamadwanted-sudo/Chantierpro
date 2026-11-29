@@ -106,3 +106,7 @@ Voir `STORAGE_READINESS.md` pour les limites de l'inventaire de stockage et les 
 ## Activation des codes pack
 
 Les anciens APK activent et consomment les codes séparément. Le nouveau chemin nécessite la mise en service coordonnée des règles Firestore et du client. Voir [préparation de la bêta privée](BETA_PRIVATE_READINESS.md).
+
+## Restauration de sauvegarde avant la bêta
+
+Les nouvelles archives contiennent les éléments métier du magasin `items`. Les archives antérieures peuvent ne pas les contenir. La création d’une nouvelle archive d’espace s’interrompt si un fichier distant référencé reste indisponible. Le test restaure un ZIP dans un profil Chromium neuf. La restauration par-dessus une base synchronisée, les interruptions d’import, les archives réelles sur Drive et la recette Android restent à vérifier.
