@@ -617,6 +617,21 @@ try {
   await F.pg.waitForTimeout(1500); await shot(F.pg, '80_docs_partenaire');
   log('F classements', await F.pg.evaluate(() => [...document.querySelectorAll('.st-doc')].filter(b => !/^0 /.test(b.querySelector('small').textContent)).map(b => b.querySelector('b').textContent + ' : ' + b.querySelector('small').textContent)));
   log('H supprime le plan → fichier retiré du cloud', await H.pg.evaluate(async (id) => { const sref = (await DB.peek('files', id)).sref; await DB.del('files', id); await Sync.run({ force: true }); try { await firebase.storage().ref(sref).getMetadata(); return 'encore présent'; } catch (e) { return e.code; } }, fid));
+  // ---- v1.0.353 : les transferts parallèles conservent leurs octets respectifs.
+  const versioned = await H.pg.evaluate(async pid => {
+    const input = { id: 'plan-concurrent-fictif', projectId: pid, mime: 'text/plain' };
+    const [a, b] = await Promise.all([
+      Team.cloudUpload({ ...input, blob: new Blob(['version-a']) }),
+      Team.cloudUpload({ ...input, blob: new Blob(['version-b']) }),
+    ]);
+    try {
+      return a.sref !== b.sref && await (await Team.cloudDownload(a)).text() === 'version-a' &&
+        await (await Team.cloudDownload(b)).text() === 'version-b';
+    } finally {
+      await Promise.all([Team.cloudRemove(a.sref), Team.cloudRemove(b.sref)]);
+    }
+  }, vPid);
+  log('errors v1.0.353', versioned ? [] : ['Deux transferts ont perdu leur référence ou leurs octets']);
   log('errors v1.0.20', [...H.errs, ...F.errs]);
   // ---- v1.0.23 : intégration des changements de ChatGPT (services spécialisés, validation, version)
   log('versions comparées', await H.pg.evaluate(() => [verCmp('1.0.10', '1.0.9') > 0, verCmp('1.0.22', '1.0.22') === 0, verCmp('1.0.2', '1.0.10') < 0]));

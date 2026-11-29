@@ -1117,7 +1117,12 @@ const Team = (() => {
   const cloudCfg = () => LS.get('cloud') || { on: false, maxMb: 50 };
   const cloudOn = () => !!(S.ready && st && S.cid && cloudCfg().on && (myPlan().storageGb || 0) > 0);
   const canCloud = (f, n = 1) => !!(f && f.projectId && canProject(f.projectId) && lvlFor('files', f.projectId) >= n);
-  const cloudPath = (f) => `companies/${(sharedOf(f.projectId) || {}).cid || S.cid}/projects/${f.projectId}/files/${f.id}`;
+  function cloudPath(f) {
+    const cid = sharedOf(f.projectId)?.cid || S.cid;
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    const version = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+    return `companies/${cid}/projects/${f.projectId}/files/vobj_${version}`;
+  }
   async function cloudUpload(f) {
     if (!f.blob) throw new Error('fichier absent du téléphone');
     if (f.blob.size > cloudCfg().maxMb * 1048576) throw new Error(`fichier trop lourd (plus de ${cloudCfg().maxMb} Mo)`);

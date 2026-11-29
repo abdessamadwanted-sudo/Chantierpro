@@ -110,3 +110,7 @@ Les anciens APK activent et consomment les codes séparément. Le nouveau chemin
 ## Restauration de sauvegarde avant la bêta
 
 Les nouvelles archives contiennent les éléments métier du magasin `items`. Les archives antérieures peuvent ne pas les contenir. La création d’une nouvelle archive d’espace s’interrompt si un fichier distant référencé reste indisponible. Le test restaure un ZIP dans un profil Chromium neuf. La restauration par-dessus une base synchronisée, les interruptions d’import, les archives réelles sur Drive et la recette Android restent à vérifier.
+
+### Objets Cloud orphelins
+
+Un arrêt après un nouvel envoi Cloud et avant l’enregistrement local de sa référence peut laisser un objet sans document associé. Le client réutilise une référence de reprise lorsqu’elle a été journalisée. Les objets sans référence connue sont conservés en l’absence d’une réconciliation serveur validée. Leur volume et le coût de stockage restent à mesurer avant une montée en charge.
