@@ -68,6 +68,27 @@ const log = (...a) => { const s = a.map(x => typeof x === 'string' ? x : JSON.st
   const types=q.firestoreQuota({code:'resource-exhausted'})&&q.firestoreQuota({code:'firestore/resource-exhausted'})&&q.firestoreQuota({message:'Quota exceeded.'})&&!q.firestoreQuota({code:'permission-denied'})&&!q.firestoreQuota({name:'QuotaExceededError',message:'Disk full'});
   log('errors v1.0.347',blocked&&manual&&durations&&expiry&&cleared&&types?[]:['temporisation quota Firestore']);
 }
+// ---- v1.0.354 : une clé Apps Script historique ne déclenche aucune requête.
+{
+  const src = fs.readFileSync('www/js/sync.js', 'utf8');
+  const store = new Map([['sync.cfg', JSON.stringify({ url: 'https://example.test', key: 'fictif' })]]);
+  let requests = 0;
+  const sandbox = {
+    localStorage: { getItem: k => store.get(k), setItem: (k, v) => store.set(k, v) },
+    GDrive: { call: async () => { requests++; return true; } },
+  };
+  vm.createContext(sandbox);
+  const conf = src.slice(src.indexOf('  const LS ='), src.indexOf('  const QUOTA_KEY'));
+  const cfg = src.slice(src.indexOf('  // L’ancien accès'), src.indexOf('  const teamOn'));
+  const call = src.slice(src.indexOf('  async function call('), src.indexOf('  // ---------- rangement'));
+  vm.runInContext(conf + cfg + call + '\nglobalThis.driveTest={hasDrive,call};', sandbox);
+  let blocked = false;
+  try { await sandbox.driveTest.call('ping'); } catch (e) { blocked = true; }
+  const disabled = blocked && !sandbox.driveTest.hasDrive() && requests === 0;
+  store.set('sync.cfg', JSON.stringify({ mode: 'g' }));
+  const oauth = sandbox.driveTest.hasDrive() && await sandbox.driveTest.call('ping') && requests === 1;
+  log('errors v1.0.354', disabled && oauth ? [] : ['Confinement des clés Drive historiques']);
+}
 const URL = 'http://127.0.0.1:8765/?emu=1';
 const b = await chromium.launch();
 async function newUser(tag) {

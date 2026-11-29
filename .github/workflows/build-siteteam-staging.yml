@@ -1,0 +1,61 @@
+name: APK SiteTeam Recette
+
+on:
+  pull_request:
+    branches: [siteteam]
+    paths:
+      - .github/workflows/build-siteteam-staging.yml
+      - ci/prepare-staging.mjs
+      - ci/fixtures/staging-firebase.json
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Préparer une copie isolée avec un profil fictif
+        run: |
+          dossier="$RUNNER_TEMP/siteteam-recette"
+          mkdir "$dossier"
+          git archive HEAD | tar -x -C "$dossier"
+          node ci/prepare-staging.mjs ci/fixtures/staging-firebase.json "$dossier"
+          for f in "$dossier"/www/js/*.js; do node --check "$f"; done
+          node -e 'const c = require(process.argv[1]); if (c.server.hostname !== "siteteam-staging.localhost") process.exit(1)' "$dossier/capacitor.config.json"
+          echo "STAGING_BUILD=$dossier" >> "$GITHUB_ENV"
+      - name: Construire le paquet de recette
+        run: |
+          cd "$STAGING_BUILD"
+          npm install --no-audit --no-fund
+          npm run copy-libs
+          node ci/rules.mjs
+          CI=true npx cap add android
+          sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />#' android/app/src/main/AndroidManifest.xml
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+      - name: Vérifier l’identité du paquet et sa signature
+        run: |
+          mkdir staging-artifact
+          cp "$STAGING_BUILD/android/app/build/outputs/apk/debug/app-debug.apk" staging-artifact/SiteTeam-staging.apk
+          cd staging-artifact
+          build_tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          paquet=$("$build_tools/aapt2" dump packagename SiteTeam-staging.apk)
+          test "$paquet" = com.siteteam.app.staging
+          "$build_tools/apksigner" verify --print-certs SiteTeam-staging.apk > certs.txt
+          sha256sum SiteTeam-staging.apk > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SiteTeam-staging-profil-fictif
+          path: staging-artifact/
+          retention-days: 14

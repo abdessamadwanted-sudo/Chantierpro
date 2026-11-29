@@ -114,3 +114,7 @@ Les nouvelles archives contiennent les éléments métier du magasin `items`. Le
 ### Objets Cloud orphelins
 
 Un arrêt après un nouvel envoi Cloud et avant l’enregistrement local de sa référence peut laisser un objet sans document associé. Le client réutilise une référence de reprise lorsqu’elle a été journalisée. Les objets sans référence connue sont conservés en l’absence d’une réconciliation serveur validée. Leur volume et le coût de stockage restent à mesurer avant une montée en charge.
+
+### Drive collectif et recette privée
+
+La synchronisation SiteTeam n’utilise plus les configurations Apps Script historiques. Les réglages conservés et les fichiers déjà stockés ne sont pas supprimés. Avant une bêta, le propriétaire doit sauvegarder les fichiers distants concernés, publier les règles SiteTeam validées et archiver les déploiements collectifs encore actifs sans interrompre Chantier. Le mode Google personnel conserve les droits accordés par Google. Voir [la procédure Firebase et Android](BETA_FIREBASE_CONSOLE.md).
