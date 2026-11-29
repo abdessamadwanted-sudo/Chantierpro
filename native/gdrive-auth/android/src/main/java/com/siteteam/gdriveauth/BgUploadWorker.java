@@ -179,16 +179,8 @@ public class BgUploadWorker extends Worker {
         return id;
     }
 
-    private String rootId() throws Exception {
-        String id = sp().getString("root", "");
-        if (id != null && !id.isEmpty()) return id;
-        id = findOrCreate("root", "SiteTeam");
-        sp().edit().putString("root", id).apply();
-        return id;
-    }
-
-    private String folderFor(JSONArray segs) throws Exception {
-        String f = rootId();
+    private String folderFor(JSONArray segs, String rootId) throws Exception {
+        String f = rootId;
         for (int i = 0; i < segs.length(); i++) f = findOrCreate(f, segs.getString(i));
         return f;
     }
@@ -201,12 +193,14 @@ public class BgUploadWorker extends Worker {
 
     /** Envoi « reprise possible » : demande d'une adresse d'envoi, puis le fichier en un flux. */
     private String upload(JSONObject m, File bin) throws Exception {
+        String rootId = m.optString("rootId", "");
+        if (rootId.isEmpty()) throw new Fatal("Destination d’origine inconnue, reprise dans l’application");
         for (int attempt = 0; attempt < 2; attempt++) {
-            String folder = folderFor(m.getJSONArray("segs"));
+            String folder = folderFor(m.getJSONArray("segs"), rootId);
             String mime = m.optString("mime", "image/jpeg");
             JSONObject meta = new JSONObject(); meta.put("name", m.optString("name", "photo.jpg")); meta.put("mimeType", mime); meta.put("parents", new JSONArray().put(folder));
             Resp s = http("POST", UP + "?uploadType=resumable&fields=id", "application/json; charset=UTF-8", meta.toString().getBytes("UTF-8"), null, mime, bin.length());
-            if (s.code == 404 && attempt == 0) { forgetFolders(); sp().edit().putString("root", "").apply(); continue; }   // dossier supprimé dans Drive : on le recrée
+            if (s.code == 404 && attempt == 0) { forgetFolders(); continue; }   // dossier supprimé dans Drive : on le recrée
             if (s.code >= 500 || s.code == 429 || (s.code == 403 && s.body.contains("ateLimit"))) throw new Exception("Drive " + s.code);
             if (s.code >= 400 || s.location == null) throw new Fatal("Drive " + s.code);
             Resp r = http("PUT", s.location, mime, null, bin, null, 0);

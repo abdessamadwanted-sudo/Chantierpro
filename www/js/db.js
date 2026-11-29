@@ -265,6 +265,36 @@ const DB = (() => {
         return true;
       });
     },
+    async queueDriveFile(snapshot, job, path) {
+      const result = await mutateFile(snapshot.id, f => {
+        if (!f.blob || f.bgq || f.prep || f.driveId || transferChanged(f, snapshot) ||
+            f.blob.size !== snapshot.blob?.size || f.blob.type !== snapshot.blob?.type) return false;
+        f.bgq = path;
+        f.bgJob = job;
+        f.bgRev = f.updatedAt ?? null;
+        return true;
+      });
+      return result.applied;
+    },
+    async settleDriveFile(snapshot, driveId) {
+      let uploaded = false;
+      const result = await mutateFile(snapshot.id, f => {
+        if (!f.bgq || f.bgJob !== snapshot.bgJob || f.bgq !== snapshot.bgq) return false;
+        uploaded = !!(driveId && f.bgJob && f.bgRev === (f.updatedAt ?? null) && f.blob && !f.driveId);
+        if (uploaded) {
+          f.driveId = driveId;
+          f.drivePath = f.bgq;
+          f.updatedAt = Math.max(Date.now(), (f.updatedAt || 0) + 1);
+        }
+        delete f.bgq;
+        delete f.bgAt;
+        delete f.bgJob;
+        delete f.bgRev;
+        return true;
+      });
+      if (result.applied && uploaded) changed('files');
+      return result.applied;
+    },
     async recheckMissingDriveFile(snapshot) {
       let unavailable = false;
       const result = await mutateFile(snapshot.id, f => {

@@ -120,6 +120,21 @@ const cases = [
       await DB.delRaw('projects', p.id);
     }
   }],
+  ['WorkManager : le résultat reste lié à la file et à la révision locale', async () => {
+    const f = await DB.put('files', { projectId: 'native', role: 'photo', blob: new Blob(['original']) });
+    if (!await DB.queueDriveFile(f, 'job-natif-1', 'dossier')) return false;
+    const queued = await DB.get('files', f.id);
+    if (await DB.settleDriveFile({ ...queued, bgJob: 'autre-job' }, 'mauvaise-référence')) return false;
+    await DB.putRaw('files', { ...queued, updatedAt: queued.updatedAt + 1, blob: new Blob(['modifié']) });
+    if (!await DB.settleDriveFile(queued, 'ancienne-référence')) return false;
+    const current = await DB.get('files', f.id);
+    if (current.driveId || current.bgq || await current.blob.text() !== 'modifié') return false;
+    if (!await DB.queueDriveFile(current, 'job-natif-2', 'dossier')) return false;
+    const next = await DB.get('files', f.id);
+    if (!await DB.settleDriveFile(next, 'référence-courante')) return false;
+    const sent = await DB.get('files', f.id);
+    return sent.driveId === 'référence-courante' && !sent.bgq;
+  }],
   ['contrôle Drive : préserve une référence modifiée et une copie distante seule', async () => {
     const f = await DB.put('files', { projectId: 'controle', driveId: 'ancienne', blob: new Blob(['photo']) });
     const snapshot = { ...f };
