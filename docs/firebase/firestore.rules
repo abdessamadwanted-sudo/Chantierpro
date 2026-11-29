@@ -43,7 +43,8 @@ service cloud.firestore {
     function pc(code) { return get(/databases/$(db)/documents/packCodes/$(code)).data; }
     function codeOk(code) {
       return code is string && exists(/databases/$(db)/documents/packCodes/$(code)) && pc(code).status == 'valide' && pc(code).uses < pc(code).maxUses
-        && !(request.auth.uid in pc(code).usedBy) && (pc(code).get('expiresAt', null) == null || pc(code).expiresAt > request.time);
+        && !(request.auth.uid in pc(code).usedBy) && (pc(code).get('expiresAt', null) == null || pc(code).expiresAt > request.time)
+        && (!pc(code).get('beta', false) || request.auth.token.get('email_verified', false) == true);
     }
     // v1.0.3xx : accès par service autonome — un code lié à un service précis (packCodes.svc) n'ouvre QUE ce service
     // (companies.kind == 'service' && companies.svcKey == packCodes.svc) ; un code « pack » sans svc n'ouvre jamais
@@ -146,9 +147,21 @@ service cloud.firestore {
         && (pc(code).get('email', null) == null || pc(code).email == request.auth.token.get('email', '').lower());
     }
     match /packCodes/{code} {
-      allow get: if signed();
-      allow list, create, delete: if licOwner();
-      allow update: if licOwner() || (signed() && resource.data.status == 'valide' && resource.data.uses < resource.data.maxUses
+      allow get: if signed() && (licOwner() || resource == null || !resource.data.get('beta', false)
+        || resource.data.email == request.auth.token.get('email', '').lower());
+      allow list, delete: if licOwner();
+      allow create: if licOwner() && (!request.resource.data.get('beta', false) ||
+        (request.resource.data.get('email', '') is string && request.resource.data.email.matches('^[^ @]+@[^ @]+[.][^ @]+$')
+          && request.resource.data.email == request.resource.data.email.lower()
+          && request.resource.data.maxUses == 1 && request.resource.data.uses == 0
+          && request.resource.data.usedBy == [] && request.resource.data.status == 'valide'
+          && request.resource.data.expiresAt is timestamp && request.resource.data.expiresAt > request.time
+          && request.resource.data.expiresAt <= request.time + duration.value(30, 'd')));
+      allow update: if (licOwner() &&
+        ((!resource.data.get('beta', false) && !request.resource.data.get('beta', false)) ||
+          (resource.data.get('beta', false) && request.resource.data.status == 'revoque'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']))))
+        || (signed() && resource.data.status == 'valide' && resource.data.uses < resource.data.maxUses
         && !(request.auth.uid in resource.data.usedBy)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uses', 'usedBy', 'lastUsedAt', 'lastUsedCid'])
         && request.resource.data.lastUsedAt == request.time

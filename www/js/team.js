@@ -418,7 +418,8 @@ service cloud.firestore {
     function pc(code) { return get(/databases/$(db)/documents/packCodes/$(code)).data; }
     function codeOk(code) {
       return code is string && exists(/databases/$(db)/documents/packCodes/$(code)) && pc(code).status == 'valide' && pc(code).uses < pc(code).maxUses
-        && !(request.auth.uid in pc(code).usedBy) && (pc(code).get('expiresAt', null) == null || pc(code).expiresAt > request.time);
+        && !(request.auth.uid in pc(code).usedBy) && (pc(code).get('expiresAt', null) == null || pc(code).expiresAt > request.time)
+        && (!pc(code).get('beta', false) || request.auth.token.get('email_verified', false) == true);
     }
     // v1.0.3xx : accès par service autonome — un code lié à un service précis (packCodes.svc) n'ouvre QUE ce service
     // (companies.kind == 'service' && companies.svcKey == packCodes.svc) ; un code « pack » sans svc n'ouvre jamais
@@ -521,9 +522,21 @@ service cloud.firestore {
         && (pc(code).get('email', null) == null || pc(code).email == request.auth.token.get('email', '').lower());
     }
     match /packCodes/{code} {
-      allow get: if signed();
-      allow list, create, delete: if licOwner();
-      allow update: if licOwner() || (signed() && resource.data.status == 'valide' && resource.data.uses < resource.data.maxUses
+      allow get: if signed() && (licOwner() || resource == null || !resource.data.get('beta', false)
+        || resource.data.email == request.auth.token.get('email', '').lower());
+      allow list, delete: if licOwner();
+      allow create: if licOwner() && (!request.resource.data.get('beta', false) ||
+        (request.resource.data.get('email', '') is string && request.resource.data.email.matches('^[^ @]+@[^ @]+[.][^ @]+$')
+          && request.resource.data.email == request.resource.data.email.lower()
+          && request.resource.data.maxUses == 1 && request.resource.data.uses == 0
+          && request.resource.data.usedBy == [] && request.resource.data.status == 'valide'
+          && request.resource.data.expiresAt is timestamp && request.resource.data.expiresAt > request.time
+          && request.resource.data.expiresAt <= request.time + duration.value(30, 'd')));
+      allow update: if (licOwner() &&
+        ((!resource.data.get('beta', false) && !request.resource.data.get('beta', false)) ||
+          (resource.data.get('beta', false) && request.resource.data.status == 'revoque'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']))))
+        || (signed() && resource.data.status == 'valide' && resource.data.uses < resource.data.maxUses
         && !(request.auth.uid in resource.data.usedBy)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uses', 'usedBy', 'lastUsedAt', 'lastUsedCid'])
         && request.resource.data.lastUsedAt == request.time
@@ -1028,7 +1041,7 @@ const Team = (() => {
     if ((C.uses || 0) >= (C.maxUses || 1)) throw new Error('Ce code a déjà été utilisé le nombre de fois prévu');
     // v1.0.3xx : anti-partage — code réservé à l'email de la personne qui l'a demandé/payé (vérifié aussi côté
     // serveur par codePlanOk, ceci n'est qu'un message clair avant d'essayer)
-    if (C.email && C.email !== (S.user.email || '').toLowerCase()) throw new Error(`Ce code est réservé à un autre compte (${C.email})`);
+    if (C.email && C.email !== (S.user.email || '').toLowerCase()) throw new Error('Ce code est réservé à un autre compte');
     return C;
   }
   const codeSub = (C) => C.days > 0 ? { planStatus: 'essai', trialEndsAt: firebase.firestore.Timestamp.fromMillis(Date.now() + C.days * 864e5) } : { planStatus: 'actif' };
@@ -1047,7 +1060,22 @@ const Team = (() => {
     const r = await formSheet('Code pack', [{ name: 'code', label: 'Code reçu de SiteTeam', placeholder: 'Ex : PRO-7K2M9Q' }], { okLabel: 'Vérifier' });
     if (!r || !r.code) return null;
     const ld = loading('Vérification du code…');
-    try { const C = await readPackCode(r.code); ld.close(); return C; } catch (e) { ld.close(); alertBox(e.message || errMsg(e)); return null; }
+    try {
+      const C = await readPackCode(r.code);
+      if (!C?.beta) { ld.close(); return C; }
+      await withTimeout(S.user.reload());
+      if (S.user.emailVerified) {
+        await withTimeout(S.user.getIdToken(true));
+        ld.close();
+        return C;
+      }
+      ld.close();
+      if (await confirmBox('Confirmez votre adresse e-mail avant d’activer ce code bêta.', 'Envoyer le lien de confirmation')) {
+        await withTimeout(S.user.sendEmailVerification());
+        await alertBox('Ouvrez le lien reçu par e-mail, puis saisissez de nouveau le code bêta.');
+      }
+      return null;
+    } catch (e) { ld.close(); alertBox(e.message || errMsg(e)); return null; }
   }
   // espace déjà créé : l'administrateur passe au pack du code
   async function applyPackCode() {
