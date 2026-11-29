@@ -286,6 +286,66 @@ const DB = (() => {
       return out;
     },
     onChange: null,
+    async restoreProject(project, records, expectedRevision) {
+      const db = await open();
+      const stores = STORES.filter(store => store !== 'projects' && store !== 'tomb');
+      const imported = Object.fromEntries(stores.map(store => [store, records.get(store) || new Map()]));
+      const saved = await new Promise((resolve, reject) => {
+        const tx = db.transaction([...STORES, 'fflags'], 'readwrite');
+        const projects = tx.objectStore('projects'), tomb = tx.objectStore('tomb'), flags = tx.objectStore('fflags');
+        const read = projects.get(project.id);
+        let error;
+        const abort = message => { error = new Error(message); tx.abort(); };
+        const now = Date.now();
+        tx.onabort = () => reject(error || tx.error || new DOMException('Restauration annulée', 'AbortError'));
+        tx.oncomplete = () => resolve(project);
+        read.onsuccess = () => {
+          const old = read.result;
+          if ((old ? old.updatedAt ?? null : undefined) !== expectedRevision) {
+            abort('Le projet a changé depuis la confirmation. Relancez la restauration.');
+            return;
+          }
+          projects.put({ ...project, name: String(project.name || '').trim() ? project.name : old?.name,
+            createdAt: project.createdAt || now, updatedAt: now });
+          tomb.delete('projects:' + project.id);
+          for (const store of stores) {
+            const target = tx.objectStore(store);
+            const incoming = imported[store];
+            const cursor = target.index('projectId').openCursor(project.id);
+            cursor.onsuccess = () => {
+              const row = cursor.result;
+              if (!row) return;
+              const item = row.value;
+              if (!incoming.has(item.id)) {
+                tomb.put({ id: store + ':' + item.id, store, rid: item.id, projectId: project.id,
+                  kind: item.kind || null, driveId: item.driveId || null, sref: item.sref || null, at: now });
+                row.delete();
+                if (store === 'files') flags.delete(item.id);
+              }
+              row.continue();
+            };
+            for (const item of incoming.values()) {
+              const existing = target.get(item.id);
+              existing.onsuccess = () => {
+                if (existing.result && existing.result.projectId !== project.id) {
+                  abort('Un enregistrement de la sauvegarde appartient à un autre projet.');
+                  return;
+                }
+                target.put({ ...item, createdAt: item.createdAt || now, updatedAt: now });
+                tomb.delete(store + ':' + item.id);
+                if (store === 'files') {
+                  const flag = flagsOf(item);
+                  if (hasFlag(flag)) flags.put(flag);
+                  else flags.delete(item.id);
+                }
+              };
+            }
+          }
+        };
+      });
+      changed('projects');
+      return saved;
+    },
     async deleteProject(projectId) {
       for (const s of STORES) {
         if (s === 'projects' || s === 'tomb') continue;

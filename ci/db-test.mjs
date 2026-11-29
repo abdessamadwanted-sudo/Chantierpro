@@ -120,6 +120,31 @@ const cases = [
       await DB.delRaw('projects', p.id);
     }
   }],
+  ['restauration : archive tronquée, collision et remplacement sans tombstone périmé', async () => {
+    const p = await DB.put('projects', { name: 'Avant restauration' });
+    const f = await DB.put('files', { projectId: p.id, blob: new Blob(['original']) });
+    const foreign = await DB.put('items', { projectId: 'autre', name: 'intact' });
+    const archive = (...rows) => new Blob([
+      JSON.stringify({ app: 'chantier', v: 1 }), '\n',
+      ...rows.flatMap(row => [typeof row === 'string' ? row : JSON.stringify(row), '\n']),
+    ]);
+    const project = { s: 'projects', d: { ...p, name: 'Après restauration' } };
+    const file = { s: 'files', d: { ...f, blob: { __b64: 'bm91dmVhdQ==', type: 'text/plain' } } };
+    for (const invalid of [
+      archive(project, file, '{'),
+      archive(project, file, { s: 'items', d: { ...foreign, projectId: p.id } }),
+    ]) {
+      try { await Backup.importFile(invalid, null, { replaceAll: true }); return false; }
+      catch (e) {}
+      if ((await DB.get('projects', p.id)).name !== p.name || await (await DB.get('files', f.id)).blob.text() !== 'original') return false;
+    }
+    await DB.del('files', f.id);
+    await Backup.importFile(archive(project, file), null, { replaceAll: true });
+    return (await DB.get('projects', p.id)).name === 'Après restauration' &&
+      await (await DB.get('files', f.id)).blob.text() === 'nouveau' &&
+      (await DB.get('items', foreign.id)).projectId === 'autre' &&
+      !await DB.get('tomb', 'files:' + f.id);
+  }],
   ['fichier (Blob) enregistré puis relu', async () => {
     const f = await DB.putRaw('files', { id: 'blob1', projectId: 'x', blob: new Blob([new Uint8Array(200000)], { type: 'image/jpeg' }) });
     const r = await DB.all('files'); const g = r.find(x => x.id === 'blob1');

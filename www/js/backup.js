@@ -118,35 +118,56 @@ const Backup = (() => {
   }
   // only (optionnel) : Set d'identifiants de projets à restaurer ; les autres de la sauvegarde sont ignorés
   async function importFile(file, onProgress, { replaceAll = false, only = null } = {}) {
-    let header = null, project = null, n = 0, last = null;
-    const db = DB, ctx = {};
+    let header = null, selected = null;
+    const projects = new Map(), ctx = {};
     const sig = new Uint8Array(await file.slice(0, 2).arrayBuffer()), isZip = sig[0] === 0x50 && sig[1] === 0x4b;
     let src;
     if (isZip) { await loadScript('vendor/fflate.min.js'); src = zipLines(new Uint8Array(await file.arrayBuffer()), ctx); } else src = lines(file);
     for await (const line of src) {
       const obj = JSON.parse(line);
       if (!header) {
-        if (obj.app !== 'chantier') throw new Error('Ce fichier n\'est pas une sauvegarde SiteTeam / Chantier');
+        if (obj?.app !== 'chantier') throw new Error('Ce fichier n’est pas une sauvegarde SiteTeam / Chantier');
         header = obj; continue;
       }
       if (obj.s === 'projects') {
-        project = obj.d;
-        if (only && !only.has(project.id)) { project = null; continue; }
-        const existing = await db.get('projects', project.id);
-        if (existing) {
-          if (!replaceAll) { const ok = await confirmBox(`« ${project.name} » existe déjà sur ce téléphone. Le remplacer par la sauvegarde ?`, 'Remplacer'); if (!ok) return null; }
-          await db.deleteProject(project.id);
-        }
-        await db.put('projects', project);
-        last = project;
+        const project = obj.d;
+        if (typeof project?.id !== 'string' || !project.id) throw new Error('Identifiant de projet manquant dans la sauvegarde');
+        selected = null;
+        if (only && !only.has(project.id)) continue;
+        if (projects.has(project.id)) throw new Error('Projet en double dans la sauvegarde');
+        selected = { project, records: new Map() };
+        projects.set(project.id, selected);
         continue;
       }
-      if (!project || !STORES.includes(obj.s)) continue;
-      if (obj.d.blob && obj.d.blob.__zip) obj.d.blob = ctx.blob ? ctx.blob(obj.d.blob.__zip, obj.d.blob.type) : null;
-      await db.put(obj.s, decode(obj.d));
-      n++; onProgress && onProgress(n);
+      if (!selected || !STORES.includes(obj.s)) continue;
+      const item = obj.d;
+      if (typeof item?.id !== 'string' || !item.id || item.projectId !== selected.project.id) {
+        throw new Error('L’archive contient un enregistrement sans projet correspondant');
+      }
+      if (item.blob?.__zip) {
+        item.blob = ctx.blob?.(item.blob.__zip, item.blob.type);
+        if (!item.blob) throw new Error('Un fichier attendu manque dans l’archive');
+      }
+      if (!selected.records.has(obj.s)) selected.records.set(obj.s, new Map());
+      const group = selected.records.get(obj.s);
+      if (group.has(item.id)) throw new Error('Enregistrement en double dans la sauvegarde');
+      group.set(item.id, decode(item));
     }
-    if (!last) throw new Error(only ? 'Aucun des projets choisis n\'est dans cette sauvegarde' : 'Sauvegarde vide ou incomplète');
+    if (!projects.size) throw new Error(only ? 'Aucun des projets choisis n’est dans cette sauvegarde' : 'Sauvegarde vide ou incomplète');
+    for (const entry of projects.values()) {
+      const existing = await DB.get('projects', entry.project.id);
+      entry.revision = existing ? existing.updatedAt ?? null : undefined;
+      if (existing && !replaceAll) {
+        const ok = await confirmBox(`« ${entry.project.name} » existe déjà sur ce téléphone. Le remplacer par la sauvegarde ?`, 'Remplacer');
+        if (!ok) return null;
+      }
+    }
+    let last, n = 0;
+    for (const { project, records, revision } of projects.values()) {
+      last = await DB.restoreProject(project, records, revision);
+      for (const group of records.values()) n += group.size;
+      if (onProgress) onProgress(n);
+    }
     return last;
   }
 
