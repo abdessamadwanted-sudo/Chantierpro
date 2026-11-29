@@ -5,7 +5,14 @@ import vm from 'node:vm';
 import { fakeDrive } from './fake-drive.mjs';
 import { verifySpaceSwitch } from './switch-space.test.mjs';
 const O = 'ci-out'; fs.mkdirSync(O, { recursive: true });
-const log = (...a) => { const s = a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' '); console.log(s); fs.appendFileSync(O + '/log.txt', s + '\n'); };
+const log = (...a) => {
+  const label = a[0];
+  const assertionFailed = typeof label === 'string' && label.startsWith('errors ') && Array.isArray(a[1]) && a[1].length;
+  const details = a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' ');
+  const line = assertionFailed ? 'FAIL assertion ' + details : details;
+  console.log(line);
+  fs.appendFileSync(O + '/log.txt', line + '\n');
+};
 // ---- Phase 1 bêta : le profil de secours est lié au compte sur appareil partagé.
 {
   const src = fs.readFileSync('www/js/team.js', 'utf8');
@@ -1896,7 +1903,9 @@ try {
     const o = {}, wait = (n) => new Promise(r => setTimeout(r, n)), title = () => { const e = document.querySelector('.fullpage .pv-h1'); return e ? e.title : ''; };
     const dots = document.querySelector('.pv-dots'); o.idle = !dots.classList.contains('pick') && getComputedStyle(dots).opacity === '0';
     document.querySelector('.fullpage .pv-h1').click(); await wait(80);
-    const bs = [...document.querySelectorAll('.pv-dots.pick .pd-v b')]; o.list = bs.length >= 2 && bs.some(b => b.classList.contains('on')) && bs.map(b => b.textContent).join() === 'R+1,RDC';
+    const bs = [...document.querySelectorAll('.pv-dots.pick .pd-v b')]; const labels = bs.map(b => b.textContent.trim());
+    o.list = labels.includes('R+1') && labels.includes('RDC') && labels.indexOf('R+1') < labels.lastIndexOf('RDC') &&
+      bs.some(b => b.classList.contains('on') && b.textContent.trim() === 'RDC');
     o.touch = getComputedStyle(document.querySelector('.pv-dots .pd-v')).pointerEvents === 'auto';
     bs.find(b => b.textContent === 'R+1').click(); let blank = 0, two = 0;   // échantillonnage : à aucun instant l'écran ne doit être sans plan visible
     for (let i = 0; i < 60; i++) { const fp = [...document.querySelectorAll('.fullpage')]; if (!fp.some(x => x.style.visibility !== 'hidden')) blank++; if (fp.length === 2) two++; await wait(10); }
@@ -1930,12 +1939,17 @@ try {
     await DB.put('links', { id: 'cc1', projectId: p.id, planId: a.id, kind: 'planlink', shape: 'point', x: 60, y: 100, rot: 90, fileId: f.id, name: 'Coupe cc1', color: '#1e88e5', items: [] });
     await openPlanViewer(a, planCtx(() => {})); await w(1000);
     const o = {}; const g = () => document.querySelector('.fullpage .g-links');
-    o.eye = !!g().querySelector('circle[r="17"] ~ g path[d^="M1 12s4-8"]'); o.name = g().textContent.includes('Coupe cc1');
+    o.eye = !!g().querySelector('circle[r="17"] ~ g path[d^="M1 12s4-8"]');
+    const viewer = document.querySelector('.fullpage .viewer');
+    const initial = g().querySelector('circle[r="17"]').getBoundingClientRect();
+    for (let i = 0; i < 21; i++) viewer.dispatchEvent(new WheelEvent('wheel', { cancelable: true, deltaY: -1, clientX: initial.x + initial.width / 2, clientY: initial.y + initial.height / 2 }));
+    await w(250);
+    o.name = g().textContent.includes('Coupe cc1');
     const sc = () => { const t = g().querySelector('g[transform^="translate(60"]').getAttribute('transform'); return +t.match(/scale\(([\d.e-]+)\)/)[1]; };
     const s1 = sc(); o.s1 = s1 > 0;
-    const vw = document.querySelector('.fullpage .pv-viewer, .fullpage [class*=viewer]');
+    const capture = viewer.setPointerCapture; viewer.setPointerCapture = () => {}; // événements synthétiques sans pointeur attribué par Chromium
     // copie : appui long sur le symbole → menu → Copier → toucher ailleurs
-    const sv = document.querySelector('.fullpage svg'); const r = g().querySelector('circle[r="17"]').getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const r = g().querySelector('circle[r="17"]').getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     const tgt = document.elementFromPoint(cx, cy);
     tgt.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 7, clientX: cx, clientY: cy, pointerType: 'touch', isPrimary: true })); await w(800);
     o.menu = [...document.querySelectorAll('.sheet .opt, .sheet button')].some(b => /Copier/.test(b.textContent));
@@ -1943,7 +1957,8 @@ try {
     o.bar = !!document.querySelector('.pv-copy');
     const ex = document.elementFromPoint(cx + 80, cy + 40);
     for (const t of ['pointerdown', 'pointerup']) ex.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: 8, clientX: cx + 80, clientY: cy + 40, pointerType: 'touch', isPrimary: true })); await w(600);
-    const all = (await DB.all('links')).filter(l => l.kind === 'planlink' && l.name === 'Coupe cc1');
+    viewer.setPointerCapture = capture;
+    const all = (await DB.all('links')).filter(l => l.planId === a.id && l.kind === 'planlink' && l.name === 'Coupe cc1');
     o.copy = all.length === 2 && all[0].fileId === all[1].fileId && all[0].rot === all[1].rot && all[0].id !== all[1].id;
     for (const l of all) await DB.del('links', l.id); await DB.del('files', f.id); document.querySelectorAll('.fullpage').forEach(x => x.remove()); return o; } catch (e) { return { err: String(e.message || e) }; } });
   log('v1.0.264 [coupe : œil + nom, copier]', tCc);
@@ -1978,11 +1993,15 @@ try {
     const gT = Fichiers.group(mine, 'type'); o.gType = gT.map(g => g.key).join() === 'ARCH,STR,' && gT[0].rows.length === 2;
     o.gDate = Fichiers.group(mine, 'date')[0].rows.length === 4;
     const root = document.createElement('div'); root.style.cssText = 'position:fixed;inset:0;overflow:auto;z-index:99999;background:#fff'; document.body.appendChild(root); App.fi = { q: '', open: {} };
+    const inheritedFileView = localStorage.getItem('fi.view'); localStorage.setItem('fi.view', 'niv');
     await Fichiers.render(root); o.ui = root.querySelector('.fi-tot').textContent.includes('Mo') || root.querySelector('.fi-tot').textContent.includes('Ko');
-    o.hdr = [...root.querySelectorAll('.fi-gh')].some(b => b.textContent.includes('RDC') && b.textContent.includes('2') && /Ko/.test(b.textContent));
+    const header = root.querySelector('[data-k=nivRDC] .fi-gh i');
+    const expectedRdc = Fichiers.group(C.rows, 'niv').find(g => g.key === 'RDC');
+    o.hdr = !!header && header.textContent === expectedRdc.rows.length + ' · ' + mbTxt(expectedRdc.size);
     root.querySelector('[data-v=type]').click(); await new Promise(r => setTimeout(r, 150)); o.chip = !!root.querySelector('[data-v=type].on') && [...root.querySelectorAll('.fi-gh')].some(b => b.textContent.includes('Architecture'));
     root.querySelector('.fi-gh').click(); o.open = !!root.querySelector('.fi-g.open .fi-r'); o.size = [...root.querySelectorAll('.fi-r em')].some(e => /Ko/.test(e.textContent));
     const q = root.querySelector('.fi-q'); q.value = 'cps'; q.dispatchEvent(new Event('input')); await new Promise(r => setTimeout(r, 450)); o.search = root.querySelectorAll('.fi-r, .fi-g').length >= 1 && !root.textContent.includes('Archi R+2');
+    if (inheritedFileView === null) localStorage.removeItem('fi.view'); else localStorage.setItem('fi.view', inheritedFileView);
     o.sizeTxt = /Ko|Mo/.test(await Fichiers.size(pid)); o.sec = !!SECTIONS.fichiers && DR_GROUPS[0][2].includes('fichiers');
     root.remove(); return o; } catch (e) { return { err: String(e.message || e) + ' ' + String(e.stack || '').split('\n')[1] }; } });
   log('v1.0.263 [Fichiers : tailles, niveaux, types]', tFi);
@@ -1997,14 +2016,14 @@ try {
     o.denied = (await Studio.open()) === null;
     const sup = Team.isSuper; Team.isSuper = () => true;
     const st = await Studio.open(); Team.isSuper = sup;
-    o.open = !!st && !!document.querySelector('.sd-pg') && document.querySelectorAll('.sd-n').length === 3 && document.querySelector('.sd-warn').textContent.includes('simulation');
+    o.open = !!st && !!document.querySelector('.sd-pg') && Array.from(st.el.querySelectorAll('.sd-n'), n => n.dataset.n).join() === M.kids('root').map(n => n.id).join() && document.querySelector('.sd-warn').textContent.includes('simulation');
     st.show('org0'); o.org = document.querySelectorAll('.sd-n').length >= 4 && /PTB/.test(document.querySelector('.sd-list').textContent);
     st.show('legacy_ptb'); o.legacy = !!document.querySelector('[data-a=real]') && !!document.querySelector('[data-a=setreal]') && /existant/.test(document.querySelector('.sd-insp').textContent);
     st.show('aut_5'); o.leaf = /prête pour développement/.test(document.body.textContent) || document.querySelectorAll('.sd-n').length > 0;
     const before = JSON.stringify(Team.plan()); document.querySelector('[data-s=pack]').value = 'Enterprise'; document.querySelector('[data-s=pack]').dispatchEvent(new Event('change')); o.sim = st.state.pack === 'Enterprise' && JSON.stringify(Team.plan()) === before;
     document.querySelector('.sd-q').value = 'Laboratoire'; document.querySelector('.sd-q').dispatchEvent(new Event('input')); o.search = document.querySelectorAll('.sd-n').length > 1;
     goBack(); o.backSearch = document.querySelector('.sd-q').value === ''; goBack(); goBack(); goBack(); goBack(); goBack(); goBack(); goBack(); goBack(); o.closed = !document.querySelector('.sd-pg');
-    const st2 = (Team.isSuper = () => true, await Studio.open()); Team.isSuper = sup; st2.show('org0_size2'); st2.close(); const st3 = (Team.isSuper = () => true, await Studio.open()); Team.isSuper = sup; document.querySelector('[data-a=resume]').click(); o.resume = document.querySelector('.sd-t').textContent === 'Grande'; st3.close();
+    const st2 = (Team.isSuper = () => true, await Studio.open()); Team.isSuper = sup; st2.show('org0_size2'); st2.close(); const st3 = (Team.isSuper = () => true, await Studio.open()); Team.isSuper = sup; document.querySelector('[data-a=resume]').click(); o.resume = st3.state.cur === 'org0_size2' && st3.el.querySelector('.sd-t').textContent === M.byId.get('org0_size2').label; st3.close();
     return o; } catch (e) { return { err: String(e.message || e) + ' ' + String(e.stack || '').split('\n')[1] }; } });
   log('v1.0.276 [Architecture Studio]', tSd);
   log('errors v1.0.276 studio', !tSd.err && ['cat','path','count','find','status','alias','alias2','alias3','denied','open','org','legacy','leaf','sim','search','backSearch','closed','resume'].every(k => tSd[k]) ? [] : ['v1.0.276 studio ' + JSON.stringify(tSd)]);
@@ -2012,7 +2031,7 @@ try {
     const man = { modules: [{ id: 'a', label: 'A', zipMin: 'Pro', children: ['x', 'y'], mods: ['m1'] }, { id: 'b', label: 'B', zipMin: 'Basic', children: [], mods: ['m1', 'm2'] }, { id: 'c', label: 'C', zipMin: 'Pro', children: [], mods: [] }, { id: 'd', label: 'D', zipMin: 'Pro', children: [], mods: ['zz'] }] };
     const R = Catalog.compute(man, { basic: ['m2'], pro: ['m1', 'm2'], business: '*', enterprise: '*' });
     o.calc = R[0].codeMin === 'pro' && !R[0].diff && R[1].codeMin === 'pro' && R[1].diff === true && R[2].status === 'verifier' && R[2].codeMin === null && R[3].codeMin === 'business' && R[0].children.length === 2;
-    const L = await Catalog.live(); o.live = L.length === 11 && L.every(r => r.label) && L.find(r => r.id === 'documents').codeMin === 'basic' && L.find(r => r.id === 'laboratoire').status === 'verifier';
+    const L = await Catalog.live(); o.live = L.length === 11 && L.every(r => r.label) && L.find(r => r.id === 'documents').codeMin === 'pro' && L.find(r => r.id === 'laboratoire').status === 'verifier';
     const D = Catalog.dashboard(L, 'pro', { reception: 2, forms: 0, constats: 0, hse: 4, plans: 1, photos: 0, files: 0, rapports: 0, equipe: 0, pointage: 0 });
     o.dash = D.length === 3 && D.some(d => d.id === 'qualite' && d.level === 2) && D.some(d => d.id === 'documents' && d.level === 1) && D.some(d => d.id === 'hse' && d.level === 4) && !D.some(d => d.id === 'laboratoire') && Catalog.dashboard(L, 'basic', { hse: 4 }).length === 0 && Team.roleList().length > 5 && !!Team.roleList()[0].perms;
     o.table = /Pack \(code\)/.test(Catalog.table(L)); return o; } catch (e) { return { err: String(e.message || e) }; } });
@@ -2055,7 +2074,8 @@ try {
     return o; } catch (e) { return { err: String(e.message || e) + ' ' + String(e.stack || '').split('\n')[1] }; } });
   log('v1.0.277 [Feature Matrix]', tMx);
   log('errors v1.0.277 matrix', !tMx.err && ['rows','over','level','inPack','live','table','node'].every(k => tMx[k]) ? [] : ['v1.0.277 matrix ' + JSON.stringify(tMx)]);
-  const tPkx = await A.pg.evaluate(async () => { try { const o = {}; document.querySelectorAll('.fullpage,.lightbox,.sheet-bg').forEach(x => x.remove());
+  const tPkx = await A.pg.evaluate(async () => { const opened = [PLANS.business.open, PLANS.enterprise.open]; try {
+    PLANS.business.open = false; PLANS.enterprise.open = false; const o = {}; document.querySelectorAll('.fullpage,.lightbox,.sheet-bg').forEach(x => x.remove());
     // v1.0.? : écran désormais obligatoire à chaque démarrage pour le Super Admin — plus de case « ne plus me
     // demander » ni de mémorisation de session ; seules conditions : prêt + Super Admin.
     const ok = { ready: true, isSuper: true };
@@ -2080,17 +2100,26 @@ try {
       Team.ensurePackAccount = async (k) => { calledWith = k; return null; };   // null = pas de vraie bascule/reload, juste vérifier le pack visé
       Team.switchTo = async () => { switchCalled = true; };
       try {
-        const card = document.querySelector('.st-offer[data-offer=pro]');
+        const card = document.querySelector('.st-offer[data-offer=business]');
         card.querySelector('.st-of-h').click();   // zone neutre de la carte (ni bouton, ni Outils inclus)
         // v1.0.? : retour visuel immédiat (avant tout appel réseau) — l'overlay doit déjà être là, synchrone, au tap
         const ldEl = document.querySelector('.loading');
-        o.tapLoadingFeedback = !!ldEl && /Entrée dans/.test(ldEl.textContent) && /Pro/.test(ldEl.textContent);
+        o.tapLoadingFeedback = !!ldEl && /Entrée dans/.test(ldEl.textContent) && /Business/.test(ldEl.textContent);
         await new Promise(r => setTimeout(r, 50));
-        o.tapWhole = calledWith === 'pro' && !switchCalled;
+        o.tapWhole = calledWith === 'business' && !switchCalled;
         calledWith = null;
         const details = card.querySelector('details'); details.querySelector('summary').click();
         await new Promise(r => setTimeout(r, 50));
         o.tapDetailsNoTrigger = calledWith === null && details.open === true;
+        document.querySelector('.st-offer[data-offer=pro] .st-of-h').click();
+        await new Promise(r => setTimeout(r, 150));
+        const options = [...document.querySelectorAll('.sheet .opt')];
+        const individual = options.find(b => b.textContent.includes('Pro Individuel'));
+        const autonomous = options.some(b => b.textContent.includes('Pro Service autonome'));
+        const noPrematureSwitch = calledWith === null && !switchCalled;
+        individual?.click();
+        await new Promise(r => setTimeout(r, 300));
+        o.proChoice = !!individual && autonomous && noPrematureSwitch && calledWith === 'pro' && !switchCalled;
       } finally { Team.ensurePackAccount = origEns; Team.switchTo = origSwitch; }
     }
     // v1.0.? : après un choix de pack RÉUSSI sur cet écran, la prochaine invite « Choisir le pack » (celle du
@@ -2120,13 +2149,14 @@ try {
     o.all = !sessionStorage.getItem('st.preview'); o.studioAll = !!document.querySelector('.sd-pg') && document.querySelector('[data-s=pack]').value === 'Enterprise';
     Team.isSuper = sup; document.querySelectorAll('.fullpage').forEach(x => x.remove());
     PackPick.setWanted(false); o.off = PackPick.wanted() === false; PackPick.setWanted(true); o.on = PackPick.wanted() === true;
-    return o; } catch (e) { return { err: String(e.message || e) + ' ' + String(e.stack || '').split('\n')[1] }; } });
+    return o; } catch (e) { return { err: String(e.message || e) + ' ' + String(e.stack || '').split('\n')[1] }; } finally { [PLANS.business.open, PLANS.enterprise.open] = opened; } });
   log('v1.0.278 [Choix du pack]', tPkx);
-  log('errors v1.0.278 pack', !tPkx.err && ['ask','cards','locks','onFromAcc','noSuper','open','lockIcon','lockBtn','tapWhole','tapLoadingFeedback','tapDetailsNoTrigger','skipFlagSet','skipOnce','skipConsumed','all','studioAll','off','on'].every(k => tPkx[k]) ? [] : ['v1.0.278 pack ' + JSON.stringify(tPkx)]);
+  log('errors v1.0.278 pack', !tPkx.err && ['ask','cards','locks','onFromAcc','noSuper','open','lockIcon','lockBtn','tapWhole','tapLoadingFeedback','tapDetailsNoTrigger','proChoice','skipFlagSet','skipOnce','skipConsumed','all','studioAll','off','on'].every(k => tPkx[k]) ? [] : ['v1.0.278 pack ' + JSON.stringify(tPkx)]);
   // v1.0.? : comptes de test par pack — création idempotente, sans cliquer sur une carte (Team.switchTo recharge la page : non testable dans ce bloc évaluate ; à vérifier manuellement, voir docs/FEATURES_INVENTORY.md)
   // Enterprise : PAS un nouveau compte — doit toujours résoudre vers le compte d'origine réel (Team.cid() au moment du tout premier appel, avant toute création de compte pack), jamais vers un id créé pour un autre pack.
-  const tPkAcc = await A.pg.evaluate(async () => { try { const o = {};
-    const sup = Team.isSuper; Team.isSuper = () => true;
+  await SA.pg.goto(URL);
+  await SA.pg.waitForFunction(() => typeof Team !== 'undefined' && Team.ready() && Team.isSuper());
+  const tPkAcc = await SA.pg.evaluate(async () => { try { const o = {};
     const home = Team.cid();   // avant tout appel : aucun compte pack n'existe encore, donc Team.cid() est forcément le compte d'origine
     const cid1 = await Team.ensurePackAccount('pro'); o.created = typeof cid1 === 'string' && cid1.length > 0;
     const cid2 = await Team.ensurePackAccount('pro'); o.idempotent = cid2 === cid1;   // pas de 2e compte créé au 2e appel
@@ -2135,8 +2165,9 @@ try {
     const ent1 = await Team.ensurePackAccount('enterprise'); o.entHome = ent1 === home && ent1 !== cid1;   // résout vers le compte d'origine, jamais un nouveau compte ni celui de « pro »
     const ent2 = await Team.ensurePackAccount('enterprise'); o.entIdempotent = ent2 === ent1;
     o.entInAcc = Team.packAccounts().enterprise === home;
-    Team.isSuper = () => false; o.notSuper = await Team.ensurePackAccount('basic') === null; Team.isSuper = sup;
+    o.notSuper = false; // renseigné ci-dessous avec une vraie session membre
     return o; } catch (e) { return { err: String(e.message || e) + ' ' + String(e.stack || '').split('\n')[1] }; } });
+  tPkAcc.notSuper = await A.pg.evaluate(async () => !Team.isSuper() && await Team.ensurePackAccount('basic') === null);
   log('v1.0.? [comptes de pack]', tPkAcc);
   log('errors v1.0.? comptes de pack', !tPkAcc.err && ['created', 'idempotent', 'remembered', 'badPlan', 'entHome', 'entIdempotent', 'entInAcc', 'notSuper'].every(k => tPkAcc[k]) ? [] : ['v1.0.? comptes de pack ' + JSON.stringify(tPkAcc)]);
   // v1.0.? : mises à jour figées par pack (Centre de contrôle, config/app.verByPack) — fonction pure packPinnedVersion()
@@ -2345,7 +2376,7 @@ try {
   log('v1.0.177 [groupe Tableaux]', tTg); log('errors v1.0.177 groupe', tTg.g ? [] : ['v1.0.177 groupe']);
   const tBt = await A.pg.evaluate(async () => { const a = await fetch('js/app.js').then(x => x.text()), p = await fetch('js/photoq.js').then(x => x.text()); return { mem: a.includes('performance.memory') && a.includes('pile d\'appels'), pq: p.includes('}, 25000)') }; });
   log('v1.0.177 [démarrage : mémoire, pile, photos différées]', tBt); log('errors v1.0.177 demarrage', tBt.mem && tBt.pq ? [] : ['v1.0.177 demarrage']);
-  const tFl = await A.pg.evaluate(async () => { const v = await fetch('js/viewer.js').then(x => x.text()); return { f: v.includes('mkScale !== st.scale') && v.includes("stage.style.willChange = 'transform';   // v1.0.177") && v.includes('> 6e6') }; });
+  const tFl = await A.pg.evaluate(async () => { const v = await fetch('js/viewer.js').then(x => x.text()); return { f: v.includes('mkScale !== st.scale') && v.includes("stage.style.willChange = 'transform';   // v1.0.177") && /> \(navigator\.deviceMemory && navigator\.deviceMemory <= 2 \? 3e6 : 6e6\)/.test(v) }; });
   log('v1.0.177 [plan fluide]', tFl); log('errors v1.0.177 fluide', tFl.f ? [] : ['v1.0.177 fluide']);
   const t82 = await A.pg.evaluate(() => ({ db: typeof DB.get === 'function' }));
   log('v1.0.82 [démarrage : synchro différée, IndexedDB réessaie]', t82); log('errors v1.0.82', t82.db ? [] : ['v1.0.82']);
@@ -3180,15 +3211,17 @@ try {
   // (Travaux/Études/Finance/Organisation) disparaissent, puisque la société EST ce service ; uniquement pour
   // kind:'service' & svcKey:'aut_0' ; tout autre compte garde l'écran standard.
   const vSvq = await A.pg.evaluate(async () => { const o = {}; try { const p = App.project, origCompany = Team.company;
-    Team.company = () => ({ name: 'Service Qualité Test', kind: 'service', svcKey: 'aut_0' });
+    Team.company = () => ({ name: 'Service Qualité Test', kind: 'service', svcKey: 'aut_0', plan: 'pro' });
     const root = document.createElement('div'); root.style.display = 'none'; document.body.appendChild(root);
+    sessionStorage.removeItem('st.preview');
     ST.renderProjectTools(root);
     o.adm = !!root.querySelector('[data-qs=adm]'); o.ter = !!root.querySelector('[data-qs=ter]'); o.com = !!root.querySelector('[data-qs=com]');
     o.noStdGroups = !root.querySelector('[data-g=trav]') && !root.querySelector('[data-g=etu]') && !root.querySelector('[data-g=fin]');
     root.remove();
-    Team.company = origCompany; App.project = p;
+    Team.company = () => ({ ...origCompany(), kind: 'org', svcKey: '', plan: 'basic' }); App.project = p;
     const root2 = document.createElement('div'); root2.style.display = 'none'; document.body.appendChild(root2);
-    ST.renderProjectTools(root2); o.standardAfter = !root2.querySelector('[data-qs=adm]') && (!!root2.querySelector('[data-g]'));
+    ST.renderProjectTools(root2); o.standardAfter = !root2.querySelector('[data-g=sq]') && !!root2.querySelector('[data-g=outils]');
+    Team.company = origCompany;
     root2.remove();
   } catch (e) { o.err = String(e.message || e); } return o; });
   log('service autonome Qualité (volets Administratif/Terrain/Commun)', vSvq);
@@ -3199,9 +3232,10 @@ try {
   const vSvqBasic = await A.pg.evaluate(async () => { const o = {}; try { const p = App.project, origCompany = Team.company;
     Team.company = () => ({ name: 'Service Qualité Basic Test', kind: 'service', svcKey: 'aut_0', plan: 'basic' });
     const root = document.createElement('div'); root.style.display = 'none'; document.body.appendChild(root);
+    sessionStorage.removeItem('st.preview');
     ST.renderProjectTools(root);
     o.noShellBasic = !root.querySelector('[data-g=sq]') && !root.querySelector('[data-qs=adm]');
-    o.stdGroupsBasic = !!root.querySelector('[data-g=qual]');
+    o.stdGroupsBasic = !!root.querySelector('[data-g=outils]') && !root.querySelector('.st-qa');
     root.remove();
     Team.company = () => ({ name: 'Service Qualité Pro Test', kind: 'service', svcKey: 'aut_0', plan: 'pro' });
     const root2 = document.createElement('div'); root2.style.display = 'none'; document.body.appendChild(root2);
@@ -3218,9 +3252,10 @@ try {
   const vSvqAll = await A.pg.evaluate(async () => { const o = {}; try { const p = App.project, origCompany = Team.company;
     const cases = { aut_1: 'hse', aut_2: 'travaux', aut_5: 'etu', aut_10: 'fin', aut_12: 'topo', aut_13: 'labo' };
     for (const [svcKey, shellK] of Object.entries(cases)) {
-      Team.company = () => ({ name: 'Service Test', kind: 'service', svcKey });
+      Team.company = () => ({ name: 'Service Test', kind: 'service', svcKey, plan: 'pro' });
       const root = document.createElement('div'); root.style.display = 'none'; document.body.appendChild(root);
-      ST.renderProjectTools(root);
+      sessionStorage.removeItem('st.preview');
+    ST.renderProjectTools(root);
       o[svcKey] = { acc: !!root.querySelector(`[data-g="sv-${shellK}"]`), adm: !!root.querySelector('[data-qs$=adm]'), ter: !!root.querySelector('[data-qs$=ter]'),
         noStdGroups: !root.querySelector('[data-g=trav]') && !root.querySelector('[data-g=etu]') && !root.querySelector('[data-g=fin]'), noDup: root.querySelectorAll(`[data-g="sv-${shellK}"]`).length === 1 };
       root.remove();
@@ -3234,11 +3269,12 @@ try {
   // sans catégorie générique ; ST.INTERVENANTS/ST.SVC_SHELLS doivent être exposés (team.js/packpick.js en dépendent).
   const vSvqIv = await A.pg.evaluate(async () => { const o = {}; try { const p = App.project, origCompany = Team.company;
     o.exported = Array.isArray(ST.INTERVENANTS) && ST.INTERVENANTS.length > 0 && Array.isArray(ST.SVC_SHELLS) && ST.SVC_SHELLS.length > 0;
-    Team.company = () => ({ name: 'BET Test', kind: 'service', svcKey: 'iv_bet' });
+    Team.company = () => ({ name: 'BET Test', kind: 'service', svcKey: 'iv_bet', plan: 'pro' });
     const root = document.createElement('div'); root.style.display = 'none'; document.body.appendChild(root);
+    sessionStorage.removeItem('st.preview');
     ST.renderProjectTools(root);
     const betI = ST.INTERVENANTS.find(I => I.k === 'bet');
-    o.allSubSvc = betI.services.every(S => !!root.querySelector(`[data-g="sv-${S.k}"]`));
+    o.allSubSvc = betI.services.every(S => root.querySelectorAll(`.st-ptools-p > details[data-sg="${S.k}"]`).length === 1);
     o.noStdGroups = !root.querySelector('[data-g=trav]') && !root.querySelector('[data-g=etu]') && !root.querySelector('[data-g=fin]');
     root.remove();
     Team.company = origCompany; App.project = p;
@@ -3663,5 +3699,6 @@ try {
   await D.pg.fill('[name=email]', 'topo@test.ma'); await D.pg.fill('[name=pw]', 'secret123'); await D.pg.click('[data-a=go]'); await D.pg.waitForTimeout(2500);
   log('D relogin', await D.pg.evaluate(() => document.querySelector('.sheet h3') ? document.querySelector('.sheet h3').textContent : 'pas de message'));
   log('errors', [...A.errs, ...B.errs, ...C.errs, ...D.errs]);
+  log('FIN PARCOURS SITETEAM');
 } catch (e) { log('FAIL', e.message.slice(0, 300)); try { for (const x of [A, B, C, D]) if (x) { log('ERRS', x.errs); await shot(x.pg, 'zz_fail_' + Math.random().toString(36).slice(2, 6)); } } catch (e2) {} }
 await b.close();
