@@ -1,0 +1,25 @@
+# Préparation de la bêta privée SiteTeam
+
+## Activation des codes pack
+
+Le Pack Manager et le Super Admin existants restent les points d’émission et de révocation. Pour la cohorte pilote, émettre un code par collègue, avec son adresse, une échéance positive et une seule utilisation. Un code existant conserve les conditions définies à son émission. Le destinataire est comparé à l’adresse du jeton Auth. La vérification de possession de la boîte mail sur le parcours d’inscription reste à valider.
+
+L’activation et la consommation sont dans le même lot Firestore. Les règles vérifient l’état avant et après, l’adresse réservée, l’expiration, le pack ou service et le document espace ciblé. Le reçu de consommation comporte le compteur, l’utilisateur, l’heure serveur et l’espace. Une révocation après consommation requiert aussi le retrait de l’accès dans l’espace concerné. Les identifiants de codes restent des secrets d’activation à exclure des journaux de vérification et des captures de production.
+
+## Compatibilité et mise en service
+
+- Comparer les exports des règles Firestore et Storage réellement publiées aux fichiers régénérés du commit candidat. Vérifier les blocs Chantier `licences` et `suivi`. Conserver les exports antérieurs et identifier leur révision.
+- Valider les règles et le client ensemble sur un projet Firebase de test distinct ou en émulateurs. L’APK historique écrit l’activation et la consommation séparément. Les nouvelles règles refusent ces écritures. Les anciennes règles refusent le nouveau champ de consommation du lot atomique. Les usages ordinaires avec les anciens APK sont à vérifier avant la bascule.
+- Suspendre l’émission et l’activation de nouveaux codes pendant la fenêtre de bascule. Le propriétaire valide la PR de publication groupée et coordonne l’installation de la version avec la mise en place des règles. Vérifier l’usage d’un code pilote, son refus après consommation et les opérations ordinaires Chantier, puis rouvrir les activations.
+- Si la bascule échoue, suspendre les activations et suivre la procédure OTA/APK. Une restauration des anciennes règles réintroduirait la consommation séparée. Maintenir la suspension jusqu’au rétablissement du couple client/règles et conserver les consommations déjà enregistrées.
+
+## Preuves requises avant les invitations
+
+| Domaine | Preuve attendue |
+| --- | --- |
+| Données | Sauvegarde réelle et restauration vérifiée sur un autre appareil, migrations sur une copie, OTA et retour arrière |
+| Fichiers | Transferts Drive et Cloud concurrents, mise hors ligne, arrêt, reprise, changement d’espace, remplacement et suppression multi-appareils |
+| Identité | Inscription, récupération et continuité de l’UID, espace personnel, révocation et changement de compte sur appareil partagé |
+| Isolation | Refus Firestore et Storage entre comptes et organisations, droits Drive vérifiés indépendamment |
+| Exploitation | Règles déployées comparées, test Android réel par le propriétaire, mémoire avec PDF A0, volumes IndexedDB et coût Firebase |
+| Publication | CI verte, publication groupée autorisée et validée, démarrage avec cinq collègues après validation du propriétaire |
