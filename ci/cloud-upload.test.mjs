@@ -12,6 +12,7 @@ function fixture(cancel) {
   const context = vm.createContext({
     S: { user: { uid: 'fictif' } },
     cloudCfg: () => ({ maxMb: 1 }),
+    transferEndpoint: null,
     cloudPath: () => 'objet-fictif',
     st: { ref: () => ({ put: () => task }) },
     setTimeout: callback => { expire = callback; return 1; },

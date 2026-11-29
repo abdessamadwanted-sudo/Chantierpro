@@ -1,0 +1,95 @@
+import { randomUUID } from 'node:crypto';
+import { Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { coordinates, mayTransfer } from './access.mjs';
+
+export const maxBytes = 50 * 1024 * 1024 - 1;
+
+export function createHandler({ verify, readAccess, bucket, origins }) {
+  return async function handle(req, res) {
+    const origin = req.headers.origin;
+    const send = (status, body) => {
+      res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      res.end(body === undefined ? undefined : JSON.stringify(body));
+    };
+    try {
+      if (origin && !origins.has(origin)) return send(403);
+      if (origin) {
+        res.setHeader('access-control-allow-origin', origin);
+        res.setHeader('vary', 'Origin');
+      }
+      if (req.method === 'OPTIONS' && origin) {
+        res.setHeader('access-control-allow-methods', 'GET, POST, DELETE');
+        res.setHeader('access-control-allow-headers', 'Authorization, Content-Type');
+        return send(204);
+      }
+      const token = /^Bearer ([A-Za-z0-9_.-]+)$/.exec(req.headers.authorization ?? '')?.[1];
+      if (!token) return send(401);
+      const identity = await verify(token).catch(() => null);
+      if (!identity?.uid || !/^[A-Za-z0-9_-]{1,128}$/.test(identity.uid)) return send(401);
+
+      const path = /^\/v1\/objects\/(.+)$/.exec(req.url)?.[1];
+      const target = path && coordinates(path);
+      const write = req.method === 'POST' && target && !target.fid;
+      const operation = write ? 'write' : req.method === 'GET' ? 'read' : req.method === 'DELETE' ? 'delete' : '';
+      if (!target || !operation || (!write && !target.fid)) return send(404);
+
+      const access = await readAccess(identity.uid, target);
+      const service = access.host?.svcKey || null;
+      const input = { ...target, uid: identity.uid, service, operation, mod: 'files' };
+      if (!mayTransfer(access, input, Date.now())) return send(403);
+
+      if (write) {
+        const length = Number(req.headers['content-length']);
+        if (Number.isFinite(length) && (length < 1 || length > maxBytes)) return send(413);
+        const sref = path + '/vobj_' + randomUUID().replaceAll('-', '');
+        const file = bucket.file(sref);
+        let received = 0;
+        const limit = new Transform({
+          transform(chunk, _encoding, next) {
+            received += chunk.length;
+            if (received > maxBytes) return next(Object.assign(new Error('taille'), { status: 413 }));
+            next(null, chunk);
+          },
+          flush(next) {
+            next(received ? null : Object.assign(new Error('fichier vide'), { status: 400 }));
+          },
+        });
+        // Garder la réponse HTTP disponible si le flux dépasse la limite.
+        req.pipe(limit);
+        try {
+          await pipeline(limit, file.createWriteStream({
+            resumable: false,
+            metadata: { contentType: 'application/octet-stream', metadata: { service: service ?? '', module: 'files' } },
+            preconditionOpts: { ifGenerationMatch: 0 },
+          }), { signal: AbortSignal.timeout(175_000) });
+        } finally {
+          req.unpipe(limit);
+        }
+        return send(201, { sref, ssize: received });
+      }
+
+      const file = bucket.file(path);
+      const [meta] = await file.getMetadata();
+      const registered = meta.metadata;
+      if (registered?.module && (registered.module !== 'files' || registered.service !== (service ?? ''))) return send(403);
+      // L’objet historique reste au même chemin. La génération interdit de toucher un remplacement concurrent.
+      const version = bucket.file(path, { generation: meta.generation });
+      if (operation === 'delete') {
+        await version.delete({ ifGenerationMatch: meta.generation });
+        return send(204);
+      }
+      res.writeHead(200, {
+        'content-type': 'application/octet-stream',
+        'cache-control': 'no-store',
+        'x-content-type-options': 'nosniff',
+        'content-disposition': 'attachment',
+      });
+      await pipeline(version.createReadStream(), res, { signal: AbortSignal.timeout(175_000) });
+    } catch (error) {
+      if (res.headersSent || res.destroyed) return res.destroy();
+      const status = error?.status ?? Number(error?.code);
+      return send([400, 404, 412, 413].includes(status) ? status : 503);
+    }
+  };
+}

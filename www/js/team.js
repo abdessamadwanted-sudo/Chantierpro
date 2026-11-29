@@ -1124,7 +1124,24 @@ const Team = (() => {
   }
   // ---------- fichiers partagés (Cloud Storage) : activés par le Super Admin (config/services.storage), jamais sans son accord ----------
   const cloudCfg = () => LS.get('cloud') || { on: false, maxMb: 50 };
-  const cloudOn = () => !!(S.ready && st && S.cid && cloudCfg().on && (myPlan().storageGb || 0) > 0);
+  const transferEndpoint = null;  // renseigné uniquement dans un build de recette dédié
+  async function cloudTransfer(method, path, body) {
+    const user = auth?.currentUser;
+    if (!user || S.user?.uid !== user.uid) throw new Error('Session de transfert absente');
+    const token = await user.getIdToken();
+    if (auth.currentUser?.uid !== user.uid || S.user?.uid !== user.uid) throw new Error('Session de transfert modifiée');
+    const response = await fetch(transferEndpoint + '/v1/objects/' + path, {
+      method, body, headers: { Authorization: 'Bearer ' + token }, redirect: 'error',
+      signal: AbortSignal.timeout(180000),
+    });
+    if (!response.ok) {
+      const error = new Error('Transfert refusé (' + response.status + ')');
+      if (response.status === 404) error.code = 'storage/object-not-found';
+      throw error;
+    }
+    return response;
+  }
+  const cloudOn = () => !!(S.ready && (st || transferEndpoint) && S.cid && cloudCfg().on && (myPlan().storageGb || 0) > 0);
   const canCloud = (f, n = 1) => !!(f && f.projectId && canProject(f.projectId) && lvlFor('files', f.projectId) >= n);
   function cloudPath(f) {
     const cid = sharedOf(f.projectId)?.cid || S.cid;
@@ -1136,6 +1153,10 @@ const Team = (() => {
     if (!f.blob) throw new Error('fichier absent du téléphone');
     if (f.blob.size > cloudCfg().maxMb * 1048576) throw new Error(`fichier trop lourd (plus de ${cloudCfg().maxMb} Mo)`);
     const path = cloudPath(f);
+    if (transferEndpoint) {
+      const response = await cloudTransfer('POST', path.slice(0, path.lastIndexOf('/')), f.blob);
+      return response.json();
+    }
     const task = st.ref(path).put(f.blob, { contentType: f.mime || f.blob.type || 'application/octet-stream', customMetadata: { by: S.user.uid, name: String(f.name || '').slice(0, 200) } });
     let timedOut = false;
     const timer = setTimeout(() => {
@@ -1153,6 +1174,10 @@ const Team = (() => {
     return { sref: path, ssize: f.blob.size };
   }
   async function cloudDownload(f) {
+    if (transferEndpoint) {
+      const response = await cloudTransfer('GET', f.sref);
+      return new Blob([await response.blob()], { type: f.mime || 'application/octet-stream' });
+    }
     const url = await withTimeout(st.ref(f.sref).getDownloadURL(), 20000), type = f.mime || 'application/octet-stream';
     const H = window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform() && Capacitor.Plugins && Capacitor.Plugins.CapacitorHttp;
     if (H) {   // téléphone : requête native (pas de restriction CORS)
@@ -1164,7 +1189,7 @@ const Team = (() => {
     const r = await withTimeout(fetch(url), 180000); if (!r.ok) throw new Error('téléchargement refusé (' + r.status + ')');
     const b = await r.blob(); return b.type ? b : new Blob([b], { type });
   }
-  async function cloudRemove(sref) { if (st && sref) { try { await st.ref(sref).delete(); } catch (e) { if (e.code !== 'storage/object-not-found') console.warn('cloud del', e); } } }
+  async function cloudRemove(sref) { if ((st || transferEndpoint) && sref) { try { if (transferEndpoint) await cloudTransfer('DELETE', sref); else await st.ref(sref).delete(); } catch (e) { if (e.code !== 'storage/object-not-found') console.warn('cloud del', e); } } }
   // projets partagés par d'autres organisations (companies/{moi}/shared)
   const isFirestoreQuota = e => !!e && (String(e.code || '').split('/').pop() === 'resource-exhausted' || /quota exceeded|resource exhausted/i.test(String(e.message || e)));
   async function loadShared(strictQuota = false) {
