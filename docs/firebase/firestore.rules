@@ -100,7 +100,7 @@ service cloud.firestore {
     function partOf(cid, pid, o) { return get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/partners/$(o)).data; }
     function pOk(cid, pid, mod, n) {
       let o = wsOf();
-      return signed() && o != '' && o != cid && okUser() && live(cid) && exists(/databases/$(db)/documents/companies/$(o)/members/$(request.auth.uid))
+      return signed() && o != '' && o != cid && isMem(o) && live(o) && live(cid)
         && exists(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/partners/$(o))
         && partOf(cid, pid, o).get('status', '') == 'actif' && partOf(cid, pid, o).mods.get(mod, 0) >= n
         && memOf(o, request.auth.uid).perms.get(mod, 0) >= n

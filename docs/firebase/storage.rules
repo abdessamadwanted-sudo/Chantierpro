@@ -7,7 +7,16 @@ service firebase.storage {
     function lv(p, n) { return p.get('files', 0) >= n || p.get('plans', 0) >= n || p.get('photos', 0) >= n; }
     // compte bloqué / organisation suspendue par le Super Admin : plus d'accès aux fichiers
     function okUser() { let u = /databases/(default)/documents/users/$(request.auth.uid); return !firestore.exists(u) || firestore.get(u).data.get('blocked', false) != true; }
-    function live(cid) { let c = /databases/(default)/documents/companies/$(cid); return !firestore.exists(c) || firestore.get(c).data.get('planStatus', '') != 'suspendu'; }
+    function live(cid) {
+      let c = /databases/(default)/documents/companies/$(cid);
+      let d = firestore.get(c).data;
+      return firestore.exists(c) && d.get('planStatus', '') != 'suspendu'
+        && (d.get('accessUntil', null) == null || d.accessUntil > request.time);
+    }
+    function memLive(cid) {
+      let m = mem(cid);
+      return m.get('until', null) == null || m.until > request.time;
+    }
     function projectTeamOk(cid, pid) {
       let p = firestore.get(/databases/(default)/documents/companies/$(cid)/projects/$(pid)).data;
       return p.get('teamEnabled', false) == false || request.auth.uid in p.get('teamUids', []);
@@ -17,12 +26,12 @@ service firebase.storage {
       return c.get('teamsVersion', 0) != 1 || c.get('plan', 'basic') in ['basic', 'pro', 'personnel'] || mem(cid).admin == true || projectTeamOk(cid, pid);
     }
     function ownOk(cid, pid, n) {
-      return signed() && firestore.exists(memPath(cid)) && okUser() && live(cid) && (mem(cid).get('until', null) == null || mem(cid).until > request.time) && (mem(cid).admin == true || mem(cid).allProjects == true || pid in mem(cid).projects) && teamAllowed(cid, pid) && lv(mem(cid).perms, n);
+      return signed() && firestore.exists(memPath(cid)) && okUser() && live(cid) && memLive(cid) && (mem(cid).admin == true || mem(cid).allProjects == true || pid in mem(cid).projects) && teamAllowed(cid, pid) && lv(mem(cid).perms, n);
     }
     function partOk(cid, pid, n) {
       let o = firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.get('companyId', '');
       let pp = /databases/(default)/documents/companies/$(cid)/projects/$(pid)/partners/$(o);
-      return signed() && o != '' && o != cid && okUser() && live(cid) && firestore.exists(memPath(o)) && firestore.exists(pp)
+      return signed() && o != '' && o != cid && okUser() && live(cid) && firestore.exists(memPath(o)) && memLive(o) && firestore.exists(pp)
         && firestore.get(pp).data.get('status', '') == 'actif' && lv(firestore.get(pp).data.mods, n) && lv(mem(o).perms, n)
         && (mem(o).allProjects == true || pid in mem(o).projects);
     }

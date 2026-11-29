@@ -304,6 +304,36 @@ await t('fichiers : REFUS pour un membre sans droit fichiers', () => assertFails
 await t('fichiers : REFUS d\'envoi sans droit fichiers', () => assertFails(F6('m6', 'x1').put(BYTES)));
 await t('fichiers : le partenaire lit le fichier', () => assertSucceeds(F6('pm7', 'plan1').getMetadata()));
 await t('fichiers : le partenaire envoie un fichier (Modifier)', () => assertSucceeds(F6('pm7', 'note1').put(BYTES, { contentType: 'application/pdf' })));
+const updateFixture = (path, patch) => env.withSecurityRulesDisabled(ctx => ctx.firestore().doc(path).update(patch));
+const expired = new Date(Date.now() - 864e5);
+for (const [label, path, patch, restore] of [
+  ['adhésion partenaire expirée', 'companies/c7/members/pm7', { until: expired }, { until: null }],
+  ['espace titulaire expiré', 'companies/c6', { accessUntil: expired }, { accessUntil: null }],
+]) {
+  await t(`partenaire : accès révoqué dans Firestore et Storage — ${label}`, async () => {
+    await updateFixture(path, patch);
+    try {
+      await assertFails(P6(pm7).get());
+      await assertFails(F6('pm7', 'plan1').getMetadata());
+      await assertFails(F6('pm7', 'note1').put(BYTES));
+      const titularRead = F6('own6', 'plan1').getMetadata();
+      await (path === 'companies/c6' ? assertFails(titularRead) : assertSucceeds(titularRead));
+    } finally {
+      await updateFixture(path, restore);
+    }
+    await assertSucceeds(P6(pm7).get());
+    await assertSucceeds(F6('pm7', 'plan1').getMetadata());
+  });
+}
+await t('partenaire : Firestore refuse une organisation partenaire suspendue', async () => {
+  await updateFixture('companies/c7', { planStatus: 'suspendu' });
+  try {
+    await assertFails(P6(pm7).get());
+  } finally {
+    await updateFixture('companies/c7', { planStatus: 'essai' });
+  }
+  await assertSucceeds(P6(pm7).get());
+});
 await t('fichiers : REFUS pour un membre du partenaire sans ce projet', () => assertFails(F6('px7', 'plan1').getMetadata()));
 await t('fichiers : REFUS pour une organisation étrangère', () => assertFails(F6('ad8', 'plan1').getMetadata()));
 await t('fichiers : REFUS sans compte', () => assertFails(F6(null, 'plan1').getMetadata()));

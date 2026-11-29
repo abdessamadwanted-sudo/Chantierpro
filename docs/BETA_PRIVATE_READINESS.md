@@ -23,3 +23,11 @@ L’activation et la consommation sont dans le même lot Firestore. Les règles 
 | Isolation | Refus Firestore et Storage entre comptes et organisations, droits Drive vérifiés indépendamment |
 | Exploitation | Règles déployées comparées, test Android réel par le propriétaire, mémoire avec PDF A0, volumes IndexedDB et coût Firebase |
 | Publication | CI verte, publication groupée autorisée et validée, démarrage avec cinq collègues après validation du propriétaire |
+
+## Autorisations Storage et quotas en recette Firebase
+
+Le [service Storage autorise deux documents Firestore au maximum par évaluation de règle](https://firebase.google.com/docs/storage/security/rules-conditions#enhance_with_cloud_firestore). Les règles actuelles peuvent consulter l’utilisateur, l’adhésion, l’organisation, le projet ou le partenariat selon le chemin. L’émulateur accepte des cas qui dépassent deux documents. Valider lecture, envoi et suppression avec un titulaire, un membre et un partenaire sur le vrai bucket de recette avant activation.
+
+Les règles candidates appliquent l’expiration d’adhésion du partenaire et de l’espace titulaire avec les documents déjà consultés. Firestore vérifie aussi la disponibilité de l’organisation partenaire. Le même contrôle Storage demande une autre représentation des droits. Prévoir des droits effectifs calculés côté serveur dans un document par utilisateur et projet, avec révocation cohérente, ou un service d’autorisation qui transmet les fichiers après vérification des droits. Garder le stockage partagé hors du périmètre bêta tant que ses accès positifs et négatifs ne sont pas confirmés sur le service réel.
+
+Les limites de nombre de membres et de projets des Packs sont contrôlées dans l’interface par le parcours qui les applique. Le volume en Go du Pack est indicatif. Les règles Storage imposent une taille strictement inférieure à 50 Mio par objet de projet. Avant de promettre un quota global par organisation, mesurer l’usage réel et prévoir un contrôle serveur par réservation et écriture validée.
