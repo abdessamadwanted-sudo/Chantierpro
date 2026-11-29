@@ -48,6 +48,11 @@ replace('www/js/gdrive.js', 'const available = () => !!plug();', 'const availabl
 replace('www/js/gdrive.js', '  async function token(interactive = false, force = false) {',
   "  async function token(interactive = false, force = false) {\n    throw new Error('Drive désactivé en recette');");
 stop('www/js/sync.js', '  const cfg = () => {', 'null');
+const nativeDrive = 'native/gdrive-auth/android/src/main/java/com/siteteam/gdriveauth/GDriveAuthPlugin.java';
+for (const method of ['authorize', 'clearToken']) {
+  const signature = '    public void ' + method + '(PluginCall call) {';
+  replace(nativeDrive, '    @PluginMethod\n' + signature, signature);
+}
 for (const call of [
   'async function checkUpdate(manual = false) {', 'async function pinnedUpdate(ver, cur, manual) {',
   'async function otaInstall(rel, ld) {', 'async function otaBoot() {', 'async function installUpdate() {',
