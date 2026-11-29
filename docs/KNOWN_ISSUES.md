@@ -1,5 +1,9 @@
 # KNOWN_ISSUES — SiteTeam
 
+## Audit #350 — hydratation des fichiers (lot indépendant)
+
+Les téléchargements à la demande et ceux de la synchronisation utilisent désormais une transaction IndexedDB unique pour vérifier que le fichier existe toujours, que sa révision, son projet et ses références distantes n'ont pas changé, et qu'aucun blob local n'est déjà présent. L'écriture et la mise à jour des drapeaux sont atomiques. Les lectures à la demande relisent l'état courant après le transfert. Tests ajoutés dans ci/db-test.mjs : succès, suppression, modification, transfert, changement de référence et blob local déjà présent. CI et Android réel à vérifier. Ce lot ne corrige ni les uploads, ni la purge du cache, ni la réutilisation éventuelle d'un identifiant supprimé avec exactement les mêmes métadonnées. PR #349 inchangée.
+
 ## Audit #350 — F1 : attente du run actif (correctif en validation)
 
 Le second `Sync.run()` ne rend plus la main avant le run actif. `Team.switchTo()` réserve la
