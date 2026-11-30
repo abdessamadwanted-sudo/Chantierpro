@@ -994,6 +994,22 @@ await t('Tableaux Qualité : lecture déléguée sans écriture et refus des aut
   await assertFails(registerRef(qAdmin).get({ source: 'server' }));
   await assertFails(registerRow(other).get({ source: 'server' }));
 });
+const terrainRegister = (db, zone = 'zone-02') => qualityRows(db, q2id, zone).parent.collection('registers').doc('s_terrain');
+const terrainSchema = rev => ({ schema: '{"nom":"Finitions"}', by: q2id, at: firebase.firestore.FieldValue.serverTimestamp(), rev });
+await t('Tableaux terrain : le titulaire crée et modifie son modèle personnel dans la zone autorisée', async () => {
+  await assertSucceeds(terrainRegister(q2).set(terrainSchema(1)));
+  await assertSucceeds(terrainRegister(q2).set(terrainSchema(2)));
+  await assertFails(terrainRegister(q2).set(terrainSchema(2)));
+  await assertFails(terrainRegister(q2, 'hors-zone').set(terrainSchema(1)));
+});
+await t('Tableaux terrain : la lecture des modèles et lignes reste réservée au titulaire', async () => {
+  const row = db => terrainRegister(db).collection('rows').doc('d_finition');
+  await assertSucceeds(row(q2).set(officeRow(1, q2id)));
+  await assertFails(row(qDirector).get({ source: 'server' }));
+  await assertFails(row(q1).get({ source: 'server' }));
+  await assertFails(terrainRegister(qAdmin).get({ source: 'server' }));
+  await assertFails(terrainRegister(other).get({ source: 'server' }));
+});
 log(`\n${fails ? fails + ' ÉCHEC(S)' : 'TOUT OK'} — ${out.length} vérifications`);
 fs.writeFileSync(O + '/rules-test.txt', out.join('\n') + '\n');
 

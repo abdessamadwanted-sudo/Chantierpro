@@ -2,7 +2,7 @@
 
 ## Suivi technique professionnel · limites de recette
 
-L’administration des habilitations est disponible dans l’organigramme des organisations autorisées. Les dépôts de pièces privées exigent un service de transfert validé. Le motif métier de correction, les onglets Terrain, la génération de PV et la validation Android de la capture, le Gantt individuel, les fonctions GED avancées et la migration des tableaux historiques restent à traiter. La validation Firebase, Cloud Run et Android réel s’inscrit dans #354. Voir [les lots restant à traiter](QUALITY_SPACES_V3_STAGING.md#lots-suivants).
+L’administration des habilitations est disponible dans l’organigramme des organisations autorisées. Les dépôts de pièces privées exigent un service de transfert validé. Le motif métier de correction, la génération de PV et la validation Android de la capture, le Gantt individuel, les fonctions GED avancées et la migration des tableaux historiques restent à traiter. La validation Firebase, Cloud Run et Android réel s’inscrit dans #354. Voir [les lots restant à traiter](QUALITY_SPACES_V3_STAGING.md#lots-suivants).
 
 ## Cache de synchronisation
 

@@ -78,6 +78,13 @@ const seed = async () => env.withSecurityRulesDisabled(async ctx => {
         rows: [{ id: 'row-' + actor.node, zone: actor.zone, element: actor.item, niv: 'RDC', status: 'pending' }],
       });
     }
+    if (actor === accounts[1]) {
+      batch.set(ref.collection('qualityReceptionMembers').doc(actor.uid).collection('zones').doc(actor.zone)
+        .collection('receptions').doc('2026-11-28-bet'), {
+        id: '2026-11-28-bet', projectId, type: 'Bétonnage', date: '2026-11-28',
+        rows: [{ id: 'row-beton', zone: actor.zone, element: 'Dalle béton fictive', niv: 'RDC', classe: 'B30', status: 'progress' }],
+      });
+    }
   }
   await batch.commit();
 });
@@ -210,6 +217,46 @@ try {
     Team.qualityFileTransfer = window.cameraProof.transfer;
   });
   console.log('Déclenchement caméra et transmission de la catégorie photo vérifiés avec capture fictive.');
+
+  await t2.getByRole('button', { name: 'Tableaux personnalisés', exact: true }).click();
+  const terrain = t2.locator('.qr-reception');
+  await terrain.getByRole('button', { name: 'Créer un tableau' }).click();
+  await t2.getByLabel('Nom du tableau').fill('Suivi des finitions');
+  await t2.getByRole('button', { name: 'Définir les colonnes', exact: true }).click();
+  await t2.getByLabel('Nom de la colonne').fill('Ouvrage');
+  await t2.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  await t2.getByRole('button', { name: 'Enregistrer le tableau', exact: true }).click();
+  await terrain.getByRole('button', { name: 'Ajouter une ligne' }).click();
+  await t2.getByLabel('Ouvrage', { exact: true }).fill('Finition fictive');
+  await t2.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  await terrain.getByRole('cell', { name: 'Finition fictive' }).waitFor();
+  await terrain.getByRole('button', { name: 'Modifier le tableau', exact: true }).click();
+  await t2.getByRole('button', { name: 'Renommer le tableau', exact: true }).click();
+  await t2.getByLabel('Nouveau nom').fill('Finitions par zone');
+  await t2.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await terrain.locator('select option:checked').filter({ hasText: 'Finitions par zone' }).waitFor({ state: 'attached' });
+  await terrain.getByRole('button', { name: 'Modifier le tableau', exact: true }).click();
+  await t2.getByRole('button', { name: 'Ajouter une colonne', exact: true }).click();
+  await t2.getByLabel('Nom de la colonne').fill('Étage');
+  assert.equal(await t2.getByLabel('Obligatoire ?').count(), 0);
+  await t2.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  await terrain.getByRole('columnheader', { name: 'Étage' }).waitFor();
+  await terrain.getByRole('cell', { name: 'Finition fictive' }).waitFor();
+  await t2.screenshot({ path: screenshots + '/14-suivi-terrain-personnalise.png' });
+  await t2.getByRole('button', { name: 'Retour au Suivi technique', exact: true }).click();
+  await terrain.getByText('Contrôle fictif', { exact: true }).waitFor();
+  assert.deepEqual(await terrain.locator('table.rec th').allTextContents(), standardHeaders);
+  await terrain.getByRole('button', { name: 'Tableaux', exact: true }).click();
+  await terrain.getByRole('button', { name: 'Bétonnage', exact: true }).click();
+  await firstDay(t2).click();
+  await terrain.locator('table.rec th').filter({ hasText: /^Classe béton$/ }).waitFor();
+  await terrain.getByRole('cell', { name: 'B30', exact: true }).waitFor();
+  await t2.screenshot({ path: screenshots + '/15-betonnage-grille-existante.png' });
+  await terrain.getByRole('button', { name: 'Tableaux', exact: true }).click();
+  await terrain.locator('[data-k=reception]').click();
+  await terrain.locator('[data-k=reception].on').waitFor();
+
+
 
   const direction = await openWorkspace(accounts[2], 1024);
   await direction.locator('[data-a=quality-receptions]').click();
@@ -398,7 +445,7 @@ try {
   await bureau.getByLabel('Visa', { exact: true }).fill('Attente de retour');
   await choose(bureau, 'Ajouter');
   await office.getByRole('cell', { name: 'Attente de retour' }).waitFor();
-  await office.getByRole('button', { name: 'Modifier' }).click();
+  await office.getByRole('button', { name: 'Modifier', exact: true }).click();
   await bureau.getByLabel('Visa', { exact: true }).fill('Retour reçu');
   await choose(bureau, 'Enregistrer');
   await office.getByRole('cell', { name: 'Retour reçu' }).waitFor();
@@ -415,7 +462,7 @@ try {
   await delegated.getByRole('button', { name: 'Tableaux', exact: true }).click();
   await delegated.locator('[data-reg-select]').selectOption({ label: 'Registre des visas fictifs' });
   await delegated.getByRole('cell', { name: 'Retour reçu' }).waitFor();
-  assert.equal(await delegated.locator('[data-reg-row]').count(), 0);
+  assert.equal(await delegated.locator('[data-reg-row], [data-reg-edit]').count(), 0);
   assert.equal(await direction.evaluate(() => Team.uid()), accounts[2].uid);
   await direction.screenshot({ path: screenshots + '/12-bureau-delegue.png' });
   await bureau.getByRole('button', { name: 'Synthèse', exact: true }).click();

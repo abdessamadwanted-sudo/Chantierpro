@@ -500,12 +500,14 @@ const QualityReceptions = (() => {
     const root = $('.qr-panel', panel.el);
     if (!root) { panel.close(); return; }
 
-    let generation = 0, saving = false, activeScope = '', activeDay = null, kind = 'Ferraillage';
-    const filters = {}, pageSizes = new Map();
+    let generation = 0, saving = false, activeScope = '', activeDay = null, kind = 'Ferraillage', custom = false;
+    const filters = {}, pageSizes = new Map(), registerViews = new Map();
+    let activeRegisters = null;
     const scopeLabel = table => (table.uid === ctx.uid ? 'Mon tableau' :
       Team.members().find(m => m.uid === table.uid)?.name || 'Collaborateur') + ' · ' + table.zone;
     const reset = (message) => {
       generation++;
+      activeRegisters = null;
       root.textContent = message;
     };
     const offline = () => reset('Connexion nécessaire pour vérifier le périmètre.');
@@ -531,9 +533,12 @@ const QualityReceptions = (() => {
         const available = tables.filter(table => !table.denied);
         const table = available.find(item => scopeKey(item.uid, item.zone) === activeScope) || available[0];
         activeScope = table ? scopeKey(table.uid, table.zone) : '';
+        const personal = !!table && table.uid === ctx.uid;
+        if (!personal) custom = false;
         root.innerHTML = `<header><div><b>${esc(view)}</b><span>${esc(project.name || '')}</span></div>
           <div><button type="button" class="qr-refresh">Actualiser</button>
-            ${!member ? '<button type="button" class="qr-refresh" data-a="quality-shared">Ouvrir un tableau partagé</button>' : ''}</div></header>
+            ${!member ? '<button type="button" class="qr-refresh" data-a="quality-shared">Ouvrir un tableau partagé</button>' : ''}
+            ${personal ? `<button type="button" class="qr-refresh" data-a="terrain-registers">${icon(custom ? 'back' : 'grid')} ${custom ? 'Retour au Suivi technique' : 'Tableaux personnalisés'}</button>` : ''}</div></header>
           ${available.length > 1 ? `<label class="qr-select">Tableau · zone<select data-qr-scope>${available.map(item =>
             `<option value="${esc(scopeKey(item.uid, item.zone))}">${esc(scopeLabel(item))}</option>`).join('')}</select></label>` : ''}
           ${tables.some(item => item.denied) ? '<p>Une affectation a changé ou n’est plus accessible.</p>' : ''}
@@ -542,6 +547,8 @@ const QualityReceptions = (() => {
         if (refreshButton) refreshButton.onclick = refresh;
         const sharedButton = $('[data-a=quality-shared]', root);
         if (sharedButton) sharedButton.onclick = () => openShared(project);
+        const registerButton = $('[data-a=terrain-registers]', root);
+        if (registerButton) registerButton.onclick = () => { custom = !custom; refresh(); };
         const select = $('[data-qr-scope]', root);
         if (select) {
           select.value = activeScope;
@@ -551,7 +558,19 @@ const QualityReceptions = (() => {
         if (!content) return;
         if (!table) { content.textContent = 'Aucun tableau dans ce périmètre.'; return; }
 
-        const owner = table.uid === ctx.uid && Team.lvl('reception') >= 2;
+        const owner = personal && Team.lvl('reception') >= 2;
+        if (custom) {
+          const viewState = registerViews.get(activeScope) || { id: '' };
+          registerViews.set(activeScope, viewState);
+          const registers = receptionRef(ctx, ctx.uid, table.zone).parent.collection('registers');
+          activeRegisters = registers;
+          content.classList.add('qv-office', 'qv-glass-menu');
+          content.innerHTML = `<b>Zone · ${esc(table.zone)}</b><div data-office-registers></div>`;
+          const host = $('[data-office-registers]', content);
+          await renderRegisters(host, project, ctx, registers, owner, viewState,
+            () => request === generation && sameContext() && navigator.onLine && !document.hidden, refresh);
+          return;
+        }
         const day = table.days.find(item => item.ref.path === activeDay);
         const perform = async task => {
           if (saving || !sameContext() || !navigator.onLine) return;
@@ -631,7 +650,13 @@ const QualityReceptions = (() => {
     // Ne conserver aucune réception dans IndexedDB ou dans la sauvegarde de l'application.
     const stopAuth = firebase.auth().onAuthStateChanged(user => { if (user?.uid !== ctx.uid) panel.close(); });
     const visibility = () => { if (document.hidden) reset('Vérification des accès…'); else refresh(); };
-    const timer = setInterval(() => { if (!document.hidden) refresh(); }, 60_000);
+    const timer = setInterval(async () => {
+      if (document.hidden) return;
+      const registers = activeRegisters;
+      if (!registers || !sameContext() || !navigator.onLine) { refresh(); return; }
+      try { await registers.limit(1).get({ source: 'server' }); }
+      catch { if (sameContext() && activeRegisters === registers) reset('Tableaux indisponibles. Vérifiez les droits du projet.'); }
+    }, 60_000);
     document.addEventListener('visibilitychange', visibility);
     window.addEventListener('offline', offline);
     window.addEventListener('online', refresh);
@@ -743,14 +768,36 @@ const QualityReceptions = (() => {
     return null;
   }
 
-  async function renderRegisters(root, project, ctx, uid, owner, view, current, refresh) {
-    const registers = officeRegisters(ctx, uid);
+  async function editRegister(model, valid) {
+    const choice = await menu('Modifier le tableau', [
+      { value: 'name', label: 'Renommer le tableau', icon: 'edit' },
+      ...(model.champs.length < 16 ? [{ value: 'add', label: 'Ajouter une colonne', icon: 'plus' }] : []),
+      ...model.champs.map((field, index) => ({ value: index, label: 'Renommer la colonne « ' + field.libelle + ' »', icon: 'edit' })),
+    ], { quality: true });
+    if (choice == null || !valid()) return null;
+    const updated = { ...model, champs: [...model.champs], version: model.version + 1 };
+    if (choice === 'add') {
+      const field = await SuivisPerso.colForm(null, new Set(model.champs.map(column => column.id)), true, true);
+      if (!field || !valid()) return null;
+      updated.champs.push(field);
+    } else {
+      const value = choice === 'name' ? model.nom : model.champs[choice].libelle;
+      const form = await formSheet(choice === 'name' ? 'Renommer le tableau' : 'Renommer la colonne',
+        [{ name: 'name', label: 'Nouveau nom', value }], { quality: true });
+      if (!form?.name || !valid()) return null;
+      if (choice === 'name') updated.nom = form.name;
+      else updated.champs[choice] = { ...model.champs[choice], libelle: form.name };
+    }
+    return DocumentStudio.modele(updated);
+  }
+
+  async function renderRegisters(root, project, ctx, registers, owner, view, current, refresh) {
     const snap = await registers.orderBy('at', 'desc').limit(100).get({ source: 'server' });
     if (!current()) return;
     const list = snap.docs.flatMap(doc => {
       try {
-        const parsed = JSON.parse(doc.data().schema);
-        return [DocumentStudio.modele({ ...parsed, ...SuivisPerso.ctxOf(project), id: doc.id })];
+        const saved = doc.data(), parsed = JSON.parse(saved.schema);
+        return [{ ...DocumentStudio.modele({ ...parsed, ...SuivisPerso.ctxOf(project), id: doc.id }), rev: saved.rev || 1 }];
       } catch { return []; }
     });
     const model = list.find(entry => entry.id === view.id);
@@ -767,10 +814,10 @@ const QualityReceptions = (() => {
     root.innerHTML = `<label>Tableau<select data-reg-select><option value="">Choisir un tableau</option>
       ${list.map(item => `<option value="${esc(item.id)}">${esc(item.nom)}</option>`).join('')}</select></label>
       ${owner ? `<div class="qv-office-nav"><button class="btn small" data-reg-new>${icon('plus')} Créer un tableau</button>
-        ${model ? '<button class="btn ghost small" data-reg-row="">Ajouter une ligne</button>' : ''}</div>` : ''}
-      ${model ? `<div class="rec-wrap"><table class="rec"><thead><tr><th>Date</th>
-        ${model.champs.map(field => `<th>${esc(field.libelle)}</th>`).join('')}
-        ${owner ? '<th>Actions</th>' : ''}</tr></thead><tbody>
+        ${model ? '<button class="btn ghost small" data-reg-edit>Modifier le tableau</button><button class="btn ghost small" data-reg-row="">Ajouter une ligne</button>' : ''}</div>` : ''}
+      ${model ? `<div class="rec-wrap"><table class="rec"><thead><tr><th scope="col">Date</th>
+        ${model.champs.map(field => `<th scope="col">${esc(field.libelle)}</th>`).join('')}
+        ${owner ? '<th scope="col">Actions</th>' : ''}</tr></thead><tbody>
         ${data.map(row => `<tr><td>${esc(fmtDate(row.jour))}</td>${model.champs.map(field => {
           const value = row.valeurs[field.id];
           return `<td>${esc(typeof value === 'boolean' ? (value ? 'Oui' : 'Non') : (value ?? ''))}</td>`;
@@ -784,8 +831,22 @@ const QualityReceptions = (() => {
       try {
         const next = await buildRegister(project, current);
         if (!next || !current()) return;
-        await registers.doc(next.id).set({ schema: JSON.stringify(next), by: ctx.uid, at: firebase.firestore.FieldValue.serverTimestamp() });
+        await registers.doc(next.id).set({ schema: JSON.stringify(next), rev: 1, by: ctx.uid, at: firebase.firestore.FieldValue.serverTimestamp() });
         view.id = next.id;
+        await refresh();
+      } catch (error) { if (current()) toast(error.message || 'Tableau indisponible.'); }
+    };
+    const edit = $('[data-reg-edit]', root);
+    if (edit) edit.onclick = async () => {
+      try {
+        const updated = await editRegister(model, current);
+        if (!updated || !current()) return;
+        const ref = registers.doc(model.id);
+        await firebase.firestore().runTransaction(async tx => {
+          const stored = await tx.get(ref);
+          if (!stored.exists || (stored.data().rev || 1) !== model.rev) throw new Error('Tableau modifié ailleurs. Rechargez-le.');
+          tx.update(ref, { schema: JSON.stringify(updated), rev: model.rev + 1, by: ctx.uid, at: firebase.firestore.FieldValue.serverTimestamp() });
+        });
         await refresh();
       } catch (error) { if (current()) toast(error.message || 'Tableau indisponible.'); }
     };
@@ -796,7 +857,8 @@ const QualityReceptions = (() => {
         if (!current()) throw new Error('Ce tableau doit être rouvert pour confirmer les droits.');
         const ref = rows.doc(row.id);
         await firebase.firestore().runTransaction(async tx => {
-          const stored = await tx.get(ref);
+          const [stored, latestModel] = await Promise.all([tx.get(ref), tx.get(registers.doc(model.id))]);
+          if (!latestModel.exists || (latestModel.data().rev || 1) !== model.rev) throw new Error('Tableau modifié ailleurs. Rechargez-le.');
           if ((stored.exists ? stored.data().rev : 0) !== (existing?.rev || 0)) throw new Error('Ligne modifiée ailleurs. Rechargez le tableau.');
           tx.set(ref, { values: JSON.stringify(row.valeurs), day: row.jour, rev: (existing?.rev || 0) + 1,
             by: ctx.uid, at: firebase.firestore.FieldValue.serverTimestamp() });
@@ -900,7 +962,7 @@ const QualityReceptions = (() => {
         });
         $$('[data-office-tab]', root).forEach(button => button.onclick = () => { tab = button.dataset.officeTab; refresh(); });
         const registerRoot = $('[data-office-registers]', root);
-        if (registerRoot) { await renderRegisters(registerRoot, project, ctx, uid, owner, register, current, refresh); return; }
+        if (registerRoot) { await renderRegisters(registerRoot, project, ctx, officeRegisters(ctx, uid), owner, register, current, refresh); return; }
         const more = $('[data-office-more]', root);
         if (more) more.onclick = () => { limitByModule[tool.mod] += 100; refresh(); };
         const picker = $('[data-office-filter]', root);

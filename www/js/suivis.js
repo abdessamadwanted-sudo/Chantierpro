@@ -90,12 +90,12 @@
 
 
   // ---------- colonne : création / modification (l'identifiant ne change jamais : les valeurs déjà saisies sont gardées) ----------
-  async function colForm(c, taken, quality = false) {
+  async function colForm(c, taken, quality = false, optional = false) {
     const r = await formSheet(c ? 'Modifier la colonne' : 'Nouvelle colonne', [
       { name: 'libelle', label: 'Nom de la colonne', placeholder: 'Ex. Code finition', value: c ? c.libelle : '' },
       { name: 'type', label: 'Type', type: 'select', options: TYPES.map(([v, l]) => ({ value: v, label: l })), value: c ? c.type : 'texte' },
       { name: 'options', label: 'Choix possibles (séparés par des virgules, pour le type « Liste »)', placeholder: 'ST01, ST02, ST03', value: c && c.options ? c.options.join(', ') : '' },
-      { name: 'obligatoire', label: 'Obligatoire ?', type: 'select', options: [{ value: 'non', label: 'Non' }, { value: 'oui', label: 'Oui' }], value: c && c.obligatoire ? 'oui' : 'non' },
+      ...(!optional ? [{ name: 'obligatoire', label: 'Obligatoire ?', type: 'select', options: [{ value: 'non', label: 'Non' }, { value: 'oui', label: 'Oui' }], value: c && c.obligatoire ? 'oui' : 'non' }] : []),
     ], { okLabel: c ? 'Enregistrer' : 'Ajouter', quality });
     if (!r || !String(r.libelle || '').trim()) return null;
     const o = { id: c ? c.id : unique(slug(r.libelle), taken), libelle: r.libelle.trim().slice(0, 160), type: r.type, obligatoire: r.obligatoire === 'oui' };
