@@ -74,9 +74,24 @@ function notice(message) {
   feedbackTimer = setTimeout(() => { $('#status').textContent = ''; }, 3600);
 }
 
+function showSelectValues(root) {
+  for (const select of root.querySelectorAll('select')) {
+    const shell = document.createElement('span');
+    const value = document.createElement('span');
+    shell.className = 'select-shell';
+    value.setAttribute('aria-hidden', 'true');
+    const refresh = () => { value.textContent = select.selectedOptions[0]?.textContent ?? ''; };
+    refresh();
+    select.replaceWith(shell);
+    shell.append(value, select);
+    select.addEventListener('change', refresh);
+  }
+}
+
 function dialog(title, content) {
   $('#panel-title').textContent = title;
   $('#panel-content').innerHTML = content;
+  showSelectValues($('#panel-content'));
   if (!$('#panel').open) $('#panel').showModal();
 }
 
@@ -195,6 +210,7 @@ function render() {
     `<a href="#${id}"${id === screen ? ' aria-current="page"' : ''}><span class="nav-icon" aria-hidden="true">${iconFor(id)}</span>${title}</a>`).join('');
   $('#context').textContent = `${data.org} · ${data.service}`;
   $('#view').innerHTML = views[screen]();
+  showSelectValues($('#view'));
 }
 
 const descriptions = {
