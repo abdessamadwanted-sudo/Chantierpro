@@ -2,7 +2,7 @@
 
 ## Suivi technique professionnel · limites de recette
 
-Les habilitations restent provisionnées sur données fictives. Les pièces, le motif métier de correction, les onglets personnalisés et la migration des tableaux historiques restent à traiter. La recette sur appareils et Firebase Staging dédiés s’inscrit dans #354. Voir [les lots restant à traiter](QUALITY_SPACES_V3_STAGING.md#lots-suivants).
+L’administration des habilitations est disponible dans l’organigramme de recette. Les nouveaux dépôts de pièces, le motif métier de correction, les onglets personnalisés et la migration des tableaux historiques restent à traiter. La recette sur appareils et Firebase Staging dédiés s’inscrit dans #354. Voir [les lots restant à traiter](QUALITY_SPACES_V3_STAGING.md#lots-suivants).
 
 ## Cache de synchronisation
 

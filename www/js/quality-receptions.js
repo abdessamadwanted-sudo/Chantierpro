@@ -14,9 +14,104 @@ const QualityReceptions = (() => {
     return { uid, cid, ref };
   }
 
+  function scopeCollection(ctx) { return ctx.ref.collection('qualityReceptionScopes'); }
+
   async function scope(ctx) {
-    const doc = await ctx.ref.collection('qualityReceptionScopes').doc(ctx.uid).get({ source: 'server' });
-    return doc.data();
+    const ref = scopeCollection(ctx), options = { source: 'server' };
+    const [doc, delegates] = await Promise.all([
+      ref.doc(ctx.uid).get(options),
+      ref.where('reviewerUid', '==', ctx.uid).get(options),
+    ]);
+    const own = doc.data();
+    const supervised = Object.assign(Object.create(null), own?.supervised);
+    for (const delegate of delegates.docs) {
+      const data = delegate.data();
+      if (data.zones.length) supervised[delegate.id] = data;
+    }
+    return own || Object.keys(supervised).length ? { ...own, supervised } : null;
+  }
+
+  function glass(project) {
+    return QUALITY_RECEPTION_STAGING && App.project?.id === project?.id && Team.ready() &&
+      !Team.sharedOf(project.id) && (Team.me()?.service === 'qualite' ||
+        (Team.isAdmin() && ST.configuredServices().includes('qualite')));
+  }
+
+  function canManage(project, member) {
+    const plan = Team.company()?.plan;
+    return QUALITY_RECEPTION_STAGING && App.project?.id === project?.id && Team.ready() &&
+      Team.isAdmin() && !Team.sharedOf(project.id) && ['enterprise', 'business'].includes(plan)
+      && (member?.service === 'qual' || member?.service === 'qualite' || tmRoleOf(roleOfMember(member)).s === 'qualite');
+  }
+
+  async function manage(project, member) {
+    if (!canManage(project, member)) return;
+    const cid = Team.cid(), actor = Team.uid();
+    const ref = firebase.firestore().collection('companies').doc(cid).collection('projects').doc(project.id)
+      .collection('qualityReceptionScopes');
+    const members = Team.members().filter(person => (person.service || tmRoleOf(person.role).s) === 'qualite');
+    const label = person => person.name || person.email || person.uid;
+    try {
+      const linked = await ref.where('nodeId', '==', member.id).get({ source: 'server' });
+      if (linked.size > 1) throw new Error('Plusieurs comptes sont liés à cette fiche. Contactez l’administrateur de recette.');
+      const current = linked.docs[0];
+      const selected = current?.id || await menu('Compte à affecter', members.map(person => ({
+        value: person.uid, label: label(person), icon: 'user',
+      })), { quality: true });
+      if (!selected) return;
+      const doc = current || await ref.doc(selected).get({ source: 'server' });
+      const saved = doc.data() || {};
+      if (saved.nodeId && saved.nodeId !== member.id) throw new Error('Ce compte est déjà lié à une autre fiche.');
+      const zones = [...new Set([...String(project.zones || '').split(/[,;\n]+/), ...(project.avZones || []), ...(saved.zones || [])]
+        .map(zone => typeof zone === 'string' ? zone.trim() : String(zone?.name || '').trim())
+        .filter(zone => zone && !zone.includes('/')))].sort();
+      const reviewers = members.filter(person => person.uid !== selected && (person.perms?.reception || 0) >= 1);
+      const panel = sheet(`<div class="form qv-assignment">
+        <p>${esc(label(members.find(person => person.uid === selected) || { uid: selected }))}</p>
+        <fieldset><legend>Zones du tableau personnel</legend>
+          ${zones.map(zone => `<label><input type="checkbox" name="zone" value="${esc(zone)}" ${(saved.zones || []).includes(zone) ? 'checked' : ''}> ${esc(zone)}</label>`).join('') || '<p>Ajoutez d’abord les zones dans le projet.</p>'}
+        </fieldset>
+        <label>Responsable délégué<select name="reviewer"><option value="">Aucun</option>${reviewers.map(person =>
+          `<option value="${esc(person.uid)}">${esc(label(person))}</option>`).join('')}</select></label>
+        <label><input type="checkbox" name="review"> Autoriser la validation</label>
+        <details><summary>Historique des affectations</summary>
+          ${[...(saved.history || []), ...(saved.last ? [saved.last] : [])].reverse().map(event => `<p>${esc(event.at.toDate().toLocaleString('fr-FR'))} · ${esc(event.zones.join(', ') || 'Affectation retirée')}</p>`).join('') || '<p>Aucune modification enregistrée.</p>'}
+        </details>
+        <button type="button" class="btn" data-a="quality-save">Enregistrer</button>
+        </div>`, { title: 'Affectation Qualité', onMount: el => el.classList.add('qv-glass-menu') });
+      const reviewer = $('[name=reviewer]', panel.el), review = $('[name=review]', panel.el), save = $('[data-a=quality-save]', panel.el);
+      if (!reviewer || !review || !save) return;
+      reviewer.value = saved.reviewerUid || '';
+      review.checked = saved.review === true;
+      const updateReview = () => {
+        review.disabled = !reviewers.some(person => person.uid === reviewer.value && person.perms.reception >= 3);
+        if (review.disabled) review.checked = false;
+      };
+      reviewer.onchange = updateReview;
+      updateReview();
+      save.onclick = async () => {
+        if (!canManage(project, member) || Team.cid() !== cid || Team.uid() !== actor) return;
+        const picked = $$('[name=zone]:checked', panel.el).map(zone => zone.value);
+        const change = { zones: picked, nodeId: member.id, reviewerUid: picked.length ? reviewer.value : '',
+          review: !!(picked.length && reviewer.value && review.checked) };
+        save.disabled = true;
+        try {
+          await firebase.firestore().runTransaction(async tx => {
+            const prior = (await tx.get(doc.ref)).data() || {};
+            if ((prior.revision || 0) !== (saved.revision || 0)) throw new Error('Affectation modifiée. Rouvrez la fiche.');
+            tx.set(doc.ref, { ...change, revision: (prior.revision || 0) + 1,
+              supervised: prior.supervised || {},
+              last: { ...change, uid: actor, at: firebase.firestore.FieldValue.serverTimestamp() },
+              history: prior.last ? [...prior.history, prior.last] : [],
+            });
+          });
+          panel.close();
+          toast('Affectation enregistrée');
+        } catch (error) {
+          toast(error.code === 'permission-denied' ? 'Affectation refusée par le serveur.' : (error.message || 'Enregistrement impossible'));
+        } finally { save.disabled = false; }
+      };
+    } catch (error) { toast(error.message || 'Affectations indisponibles'); }
   }
 
   function assigned(scopeData, uid, nodeId) {
@@ -37,7 +132,13 @@ const QualityReceptions = (() => {
     if (!ctx) return false;
     try {
       const data = await scope(ctx);
-      return !!data && (!nodeId || assigned(data, ctx.uid, nodeId).length === 1);
+      if (!data || !nodeId) return !!data;
+      const matches = assigned(data, ctx.uid, nodeId);
+      if (matches.length !== 1) return false;
+      const [uid, grant] = matches[0];
+      const checks = await Promise.all((grant.zones || []).map(zone => receptionRef(ctx, uid, zone).limit(1)
+        .get({ source: 'server' }).then(() => true, () => false)));
+      return checks.includes(true);
     } catch {
       return false;
     }
@@ -150,6 +251,164 @@ const QualityReceptions = (() => {
     });
   }
 
+  async function exportDay(project, day, verify) {
+    const choice = await menu('Exporter le tableau', [
+      { value: 'pdf', label: 'Exporter en PDF', icon: 'report' },
+      { value: 'csv', label: 'Exporter en CSV', icon: 'grid' },
+    ], { quality: true });
+    if (!choice || !verify()) return;
+    const fresh = (await day.ref.get({ source: 'server' })).data();
+    if (!fresh || fresh.deleted || !verify()) return;
+    if (choice === 'pdf') await receptionPdf(project, fresh, { tableOnly: true });
+    if (choice === 'csv') await receptionCsv(project, fresh, { tableOnly: true });
+  }
+
+  async function shareDay(ctx, day, zone, project, verify) {
+    const old = day.data.sharing || {};
+    const members = Team.members().filter(person => person.uid !== ctx.uid
+      && person.service === 'qualite' && (person.perms?.reception || 0) >= 1);
+    const input = await formSheet('Partage interne du tableau', [{
+      type: 'select', name: 'recipient', label: 'Collaborateur autorisé', value: old.last?.uid || '',
+      options: [{ value: '', label: 'Retirer le partage' }, ...members.map(person => ({
+        value: person.uid, label: person.name || person.email || person.uid,
+      }))],
+    }], { okLabel: 'Appliquer' });
+    if (!input || !verify()) return;
+    await firebase.firestore().runTransaction(async tx => {
+      const fresh = (await tx.get(day.ref)).data();
+      const sharing = fresh?.sharing;
+      if (!fresh || fresh.deleted || (sharing?.history?.length || 0) !== (old.history?.length || 0) ||
+          (sharing?.last?.uid || '') !== (old.last?.uid || '') || !verify()) throw new Error('Le partage a changé.');
+      tx.update(day.ref, { sharing: {
+        last: { uid: input.recipient, by: ctx.uid, at: firebase.firestore.FieldValue.serverTimestamp() },
+        history: sharing ? [...sharing.history, sharing.last] : [],
+      } });
+    });
+    if (!input.recipient || !verify()) return;
+    // Référence de tableau, authentification et autorisation Firestore requises à chaque lecture.
+    const reference = 'STQV1:' + encodeURIComponent(JSON.stringify([ctx.cid, project.id, ctx.uid, zone, day.ref.id]));
+    const view = sheet(`<div class="form"><label>Référence du tableau<input readonly name="quality-share-ref" value="${esc(reference)}"></label>
+      <button type="button" class="btn" data-copy-quality>Copier la référence</button></div>`, { title: 'Tableau partagé' });
+    const copy = $('[data-copy-quality]', view.el);
+    if (copy) copy.onclick = async () => {
+      try { await navigator.clipboard.writeText(reference); toast('Référence copiée'); }
+      catch { $('[name=quality-share-ref]', view.el)?.select(); }
+    };
+  }
+
+  function sharedEntry(project) {
+    return context(project) ? `<button class="btn ghost" data-a="quality-shared">${icon('team')} Ouvrir un tableau partagé</button>` : '';
+  }
+
+  async function openShared(project) {
+    const ctx = context(project);
+    if (!ctx) return;
+    const input = await formSheet('Ouvrir un tableau partagé', [{ name: 'reference', label: 'Référence du tableau' }], { okLabel: 'Ouvrir' });
+    if (!input?.reference) return;
+    try {
+      if (!input.reference.startsWith('STQV1:') || input.reference.length > 1800) throw new Error('Référence invalide');
+      const [cid, pid, owner, zone, id] = JSON.parse(decodeURIComponent(input.reference.slice(6)));
+      if (cid !== ctx.cid || pid !== project.id ||
+          ![owner, zone, id].every(value => typeof value === 'string' && value.length && !value.includes('/'))) throw new Error('Référence invalide');
+      const fresh = (await receptionRef(ctx, owner, zone).doc(id).get({ source: 'server' })).data();
+      const same = () => {
+        const active = context(project);
+        return active?.cid === cid && active?.uid === ctx.uid;
+      };
+      if (!fresh || fresh.deleted || fresh.sharing?.last?.uid !== ctx.uid || !same() || !navigator.onLine) throw new Error('Partage indisponible');
+      const panel = sheet(`<div class="qr-panel"><p>${esc(recDateLabel(fresh.date))} · ${esc(zone)}</p>
+        <div class="rec-wrap">${receptionGrid(project, fresh, { scoped: true })}</div></div>`, { title: 'Tableau partagé · Lecture seule' });
+      const close = () => panel.close();
+      const onVisibility = () => { if (document.hidden) close(); };
+      const interval = setInterval(async () => {
+        try {
+          const current = (await receptionRef(ctx, owner, zone).doc(id).get({ source: 'server' })).data();
+          if (!same() || current?.sharing?.last?.uid !== ctx.uid || current.deleted) close();
+        } catch { close(); }
+      }, 30_000);
+      const auth = firebase.auth().onAuthStateChanged(user => { if (user?.uid !== ctx.uid) close(); });
+      window.addEventListener('offline', close);
+      document.addEventListener('visibilitychange', onVisibility);
+      panel.onClose = () => {
+        clearInterval(interval);
+        auth();
+        window.removeEventListener('offline', close);
+        document.removeEventListener('visibilitychange', onVisibility);
+      };
+    } catch { toast('Ce partage est indisponible avec ce compte ou dans ce projet.'); }
+  }
+
+  function referenceSource(ctx, kind) {
+    return ctx.ref.collection('m').doc(kind).collection('r');
+  }
+
+  async function openReference(ctx, kind, target, verify) {
+    if (!verify()) return;
+    const source = (await referenceSource(ctx, kind).doc(kind + '__' + target).get({ source: 'server' })).data();
+    if (!source || source.deleted || source.store !== kind || source.projectId !== ctx.ref.id || !verify()) {
+      throw new Error('Ce document a été retiré ou n’est plus accessible.');
+    }
+    const local = await DB.get(kind, target);
+    if (!verify()) return;
+    if (!local || local.deleted || local.projectId !== source.projectId || local.updatedAt !== source.updatedAt) {
+      throw new Error('Synchronisez la dernière version du projet avant d’ouvrir cette référence.');
+    }
+    if (kind === 'plans') return openPlanViewer(local, planCtx(() => {}));
+    if (!local.blob) throw new Error('Ce fichier doit être téléchargé depuis les documents du projet.');
+    return openFileRecord(local, local.name);
+  }
+
+  async function references(ctx, day, editable, verify) {
+    const links = day.ref.collection('qualityReferences');
+    const data = await links.orderBy('at', 'desc').get({ source: 'server' });
+    if (!verify()) return;
+    const options = data.docs.map((doc, index) => {
+      const link = doc.data(), type = link.kind === 'plans' ? 'Plan du projet' : 'Pièce du projet';
+      return { label: type + ' · ' + link.at.toDate().toLocaleDateString('fr-FR') + (link.removedAt ? ' · Retiré' : ''),
+        value: index, icon: link.kind === 'plans' ? 'layers' : 'file' };
+    });
+    if (editable) options.unshift({ label: 'Associer un plan ou une pièce', value: 'add', icon: 'plus' });
+    if (!options.length) return toast('Aucune référence associée.');
+    const choice = await menu('Plans et pièces du tableau', options, { quality: true });
+    if (!verify() || choice == null) return;
+    if (choice === 'add') {
+      const kind = await menu('Type de référence', [
+        { value: 'plans', label: 'Plan existant du projet', icon: 'layers' },
+        { value: 'files', label: 'Pièce existante du projet', icon: 'file' },
+      ], { quality: true });
+      if (!kind || !verify()) return;
+      const records = await referenceSource(ctx, kind).where('store', '==', kind).get({ source: 'server' });
+      if (!verify()) return;
+      const list = records.docs.map(doc => doc.data()).filter(row => !row.deleted && row.projectId === ctx.ref.id);
+      if (!list.length) return toast('Aucun élément accessible dans le projet.');
+      const target = await menu('Associer un élément', list.map(row => {
+        let title = '';
+        try { title = JSON.parse(row.data).name || ''; } catch {}
+        return { value: row.id, label: title || row.id, icon: kind === 'plans' ? 'layers' : 'file' };
+      }), { quality: true });
+      if (!target || !verify()) return;
+      await links.add({ kind, target, by: ctx.uid, at: firebase.firestore.FieldValue.serverTimestamp() });
+      toast('Référence associée');
+      return;
+    }
+    const linkDoc = data.docs[choice], link = linkDoc.data();
+    if (link.removedAt) return toast('Référence retirée le ' + link.removedAt.toDate().toLocaleDateString('fr-FR'));
+    const action = await menu('Référence du tableau', [
+      { label: 'Ouvrir', value: 'open', icon: 'folder' },
+      ...(editable ? [{ label: 'Retirer du tableau', value: 'remove', icon: 'close' }] : []),
+    ], { quality: true });
+    if (!verify()) return;
+    if (action === 'remove') {
+      await linkDoc.ref.update({ removedAt: firebase.firestore.FieldValue.serverTimestamp(), removedBy: ctx.uid });
+      toast('Référence retirée');
+    }
+    if (action === 'open') {
+      const current = (await linkDoc.ref.get({ source: 'server' })).data();
+      if (!current || current.removedAt) return toast('Référence retirée');
+      return openReference(ctx, link.kind, link.target, verify);
+    }
+  }
+
   function open(project, member = null) {
     const ctx = context(project);
     if (!ctx) return;
@@ -189,13 +448,16 @@ const QualityReceptions = (() => {
         const table = available.find(item => scopeKey(item.uid, item.zone) === activeScope) || available[0];
         activeScope = table ? scopeKey(table.uid, table.zone) : '';
         root.innerHTML = `<header><div><b>${esc(view)}</b><span>${esc(project.name || '')}</span></div>
-          <button type="button" class="qr-refresh">Actualiser</button></header>
+          <div><button type="button" class="qr-refresh">Actualiser</button>
+            ${!member ? '<button type="button" class="qr-refresh" data-a="quality-shared">Ouvrir un tableau partagé</button>' : ''}</div></header>
           ${available.length > 1 ? `<label class="qr-select">Tableau · zone<select data-qr-scope>${available.map(item =>
             `<option value="${esc(scopeKey(item.uid, item.zone))}">${esc(scopeLabel(item))}</option>`).join('')}</select></label>` : ''}
           ${tables.some(item => item.denied) ? '<p>Une affectation a changé ou n’est plus accessible.</p>' : ''}
           <div class="qr-reception"></div>`;
         const refreshButton = $('.qr-refresh', root);
         if (refreshButton) refreshButton.onclick = refresh;
+        const sharedButton = $('[data-a=quality-shared]', root);
+        if (sharedButton) sharedButton.onclick = () => openShared(project);
         const select = $('[data-qr-scope]', root);
         if (select) {
           select.value = activeScope;
@@ -243,7 +505,17 @@ const QualityReceptions = (() => {
         content.innerHTML = `<button type="button" class="btn ghost" data-qr-back>${icon('back')} Tableaux</button>
           <h4>${esc(recTitle(kindOf(day.data)))} · ${esc(recDateLabel(day.data.date))}</h4>
           <div class="rec-wrap">${receptionGrid(project, day.data, { scoped: true, editable })}</div>
-          ${workflowHTML(day, table, ctx.uid, actions)}`;
+          ${workflowHTML(day, table, ctx.uid, actions)}
+          <button type="button" class="btn small ghost" data-a="quality-references">${icon('file')} Plans et pièces</button>
+          ${owner ? '<div class="qr-workflow"><button type="button" class="btn small ghost" data-a="quality-export">Exporter</button>'
+            + '<button type="button" class="btn small ghost" data-a="quality-share">Partager en interne</button></div>' : ''}`;
+        const online = () => navigator.onLine && sameContext();
+        const linked = $('[data-a=quality-references]', content);
+        if (linked) linked.onclick = () => perform(() => references(ctx, day, owner, online));
+        const exportButton = $('[data-a=quality-export]', content);
+        if (exportButton) exportButton.onclick = () => perform(() => exportDay(project, day, online));
+        const shareButton = $('[data-a=quality-share]', content);
+        if (shareButton) shareButton.onclick = () => perform(() => shareDay(ctx, day, table.zone, project, online));
         const back = $('[data-qr-back]', content);
         if (back) back.onclick = () => { activeDay = null; refresh(); };
         if (editable) {
@@ -277,5 +549,5 @@ const QualityReceptions = (() => {
     };
     refresh();
   }
-  return { entry, canOpen, open };
+  return { entry, sharedEntry, openShared, canOpen, glass, canManage, manage, open };
 })();

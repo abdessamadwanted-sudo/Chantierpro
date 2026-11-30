@@ -22,6 +22,8 @@
   const mesMissions = (m) => [...(m.missions || [])].sort((a, b) => (retard(b) - retard(a)) || ordre(a, b));
 
   function professionalPanel(root, project) {
+    const shared = $('[data-a=quality-shared]', root);
+    if (shared) shared.onclick = () => QualityReceptions.openShared(project);
     const button = $('[data-a=quality-receptions]', root);
     if (button) QualityReceptions.canOpen(project).then(allowed => {
       if (!allowed || !button.isConnected) return;
@@ -32,7 +34,7 @@
 
   async function render(root) {
     const p = App.project, m = meOf(p), W = (typeof esc === 'function');
-    const professional = QualityReceptions.entry(p);
+    const professional = QualityReceptions.entry(p) + QualityReceptions.sharedEntry(p);
     if (!m) {
       root.innerHTML = `<div class="pagehead"><h2>Mon espace</h2><p>${esc(p.name || '')}</p></div>${professional}
         <div class="me-ask"><b>Qui êtes-vous dans l'organigramme ?</b><small>Choisissez votre nom une seule fois : vos missions et vos responsabilités s'affichent ensuite ici.</small>

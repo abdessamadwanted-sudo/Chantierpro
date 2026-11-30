@@ -12,6 +12,7 @@ const accounts = [
   { name: 'Technicien 01', email: 'qv3-t01@example.test', role: 'techqualite', node: 'node-t01', zone: 'zone-01', item: 'Dalle Z01' },
   { name: 'Technicien 02', email: 'qv3-t02@example.test', role: 'techqualite', node: 'node-t02', zone: 'zone-02', item: 'Voile Z02' },
   { name: 'Directrice Qualité', email: 'qv3-direction@example.test', role: 'dirqualite', node: 'node-dir' },
+  { name: 'Gestionnaire de recette', email: 'qv3-admin@example.test', role: 'dirqualite', node: 'node-gestion', admin: true },
 ];
 
 const runId = Date.now().toString(36);
@@ -27,7 +28,7 @@ for (const actor of accounts) {
 
 const companyId = 'qv3-company-' + runId, projectId = 'qv3-project-' + runId;
 const project = {
-  id: projectId, name: 'Projet fictif · Béton et coffrage', type: 'batiment',
+  id: projectId, name: 'Projet fictif · Béton et coffrage', type: 'batiment', zones: 'zone-01\nzone-02\nzone-03',
   team: accounts.map(actor => ({ id: actor.node, name: actor.name, poste: actor.zone ? 'tsq' : 'dirq',
     service: 'qualite', branche: 'chantier', parent: actor.zone ? 'node-dir' : '__none' })),
 };
@@ -44,14 +45,17 @@ const seed = async () => env.withSecurityRulesDisabled(async ctx => {
   batch.set(ref.collection('m').doc('projet').collection('r').doc('projects__' + projectId),
     { store: 'projects', id: projectId, projectId, data: JSON.stringify(project),
       updatedAt: Date.now(), srv: new Date() });
+  const attachment = { id: 'qv-piece-test', projectId, updatedAt: 42, name: 'Pièce justificative fictive.png', mime: 'image/png' };
+  batch.set(ref.collection('m').doc('files').collection('r').doc('files__' + attachment.id),
+    { id: attachment.id, store: 'files', projectId, deleted: false, updatedAt: attachment.updatedAt, data: JSON.stringify(attachment) });
   for (const actor of accounts) {
     batch.set(db.collection('users').doc(actor.uid), { companyId, workspaces, personalCid: 'fictif-' + actor.uid });
     batch.set(company.collection('members').doc(actor.uid), {
-      name: actor.name, role: actor.role, service: 'qualite', allProjects: true, projects: [], admin: false,
-      perms: { projet: 1, equipe: 1, reception: actor.zone ? 2 : 3 },
+      name: actor.name, role: actor.role, service: 'qualite', allProjects: true, projects: [], admin: !!actor.admin,
+      perms: { projet: 1, equipe: 1, files: 1, plans: 1, reception: actor.zone ? 2 : 3 },
     });
-    batch.set(ref.collection('qualityReceptionScopes').doc(actor.uid), actor.zone
-      ? { zones: [actor.zone] }
+    batch.set(ref.collection('qualityReceptionScopes').doc(actor.uid), actor.zone || actor.admin
+      ? { zones: actor.zone ? [actor.zone] : [] }
       : { zones: [], supervised: Object.fromEntries(accounts.filter(row => row.zone)
         .map(row => [row.uid, { nodeId: row.node, zones: [row.zone], review: true }])) });
     if (actor.zone) {
@@ -212,7 +216,88 @@ try {
   await firstDay(t1).waitFor();
   assert.equal(await t1.locator('.qr-reception .prow').count(), 1);
   assert.equal(await t1.getByText('26/11/2026', { exact: true }).count(), 0);
-  console.log('Qualité V3 : deux tableaux personnels isolés, création et édition, consultation hiérarchique, soumission, correction, validation, historique, hors ligne et captures vérifiés.');
+  await firstDay(t1).click();
+  await t1.getByRole('button', { name: 'Exporter', exact: true }).click();
+  const downloadCsv = t1.waitForEvent('download');
+  await t1.getByRole('button', { name: 'Exporter en CSV', exact: true }).click();
+  const csv = await downloadCsv;
+  assert.match(csv.suggestedFilename(), /\.csv$/);
+  const csvPath = await csv.path();
+  const { readFile } = await import('node:fs/promises');
+  const csvText = await readFile(csvPath, 'utf8');
+  assert.match(csvText, /Dalle Z01/);
+  assert.doesNotMatch(csvText, /Voile Z02/);
+  await t1.getByRole('button', { name: 'Exporter', exact: true }).click();
+  const downloadPdf = t1.waitForEvent('download');
+  await t1.getByRole('button', { name: 'Exporter en PDF', exact: true }).click();
+  const pdf = await downloadPdf;
+  assert.match(pdf.suggestedFilename(), /\.pdf$/);
+  assert.equal((await readFile(await pdf.path())).subarray(0, 4).toString(), '%PDF');
+
+  const selectShare = async recipient => {
+    await t1.getByRole('button', { name: 'Partager en interne' }).click();
+    await t1.getByLabel('Collaborateur autorisé').selectOption(recipient);
+    await t1.getByRole('button', { name: 'Appliquer', exact: true }).click();
+  };
+  await selectShare(accounts[1].uid);
+  const ref = t1.locator('[name=quality-share-ref]');
+  await ref.waitFor();
+  const reference = await ref.inputValue();
+  await t1.evaluate(() => BackStack.pop()?.());
+  const useShare = async () => {
+    await t2.locator('.qr-panel [data-a=quality-shared]').click();
+    await t2.getByLabel('Référence du tableau').fill(reference);
+    await t2.getByRole('button', { name: 'Ouvrir', exact: true }).click();
+  };
+  await useShare();
+  await t2.getByText('Tableau partagé · Lecture seule', { exact: true }).waitFor();
+  await t2.screenshot({ path: screenshots + '/08-partage-interne.png' });
+  await t2.evaluate(() => BackStack.pop()?.());
+  await selectShare('');
+  await t1.getByRole('button', { name: 'Partager en interne' }).waitFor();
+  await useShare();
+  await t2.getByText('Ce partage est indisponible avec ce compte ou dans ce projet.').waitFor();
+
+  await t1.evaluate(async () => {
+    const bytes = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jpiUAAAAASUVORK5CYII='), c => c.charCodeAt(0));
+    await DB.putRaw('files', { id: 'qv-piece-test', projectId: App.project.id, updatedAt: 42,
+      name: 'Pièce justificative fictive.png', mime: 'image/png', blob: new Blob([bytes], { type: 'image/png' }) });
+  });
+  const choose = (page, label) => page.getByRole('button', { name: label, exact: true }).click();
+  await choose(t1, 'Plans et pièces');
+  await choose(t1, 'Associer un plan ou une pièce');
+  await choose(t1, 'Pièce existante du projet');
+  await choose(t1, 'Pièce justificative fictive.png');
+  await t1.getByText('Référence associée', { exact: true }).waitFor();
+  await choose(t1, 'Plans et pièces');
+  await t1.locator('.qv-glass-menu .opt').filter({ hasText: 'Pièce du projet' }).click();
+  await choose(t1, 'Ouvrir');
+  await t1.locator('.lightbox').waitFor();
+  await t1.evaluate(() => BackStack.pop()?.());
+  await choose(t1, 'Plans et pièces');
+  await t1.locator('.qv-glass-menu .opt').filter({ hasText: 'Pièce du projet' }).click();
+  await choose(t1, 'Retirer du tableau');
+  await t1.getByText('Référence retirée', { exact: true }).waitFor();
+  const admin = await openWorkspace(accounts[3], true, 390);
+  await admin.evaluate(async () => {
+    App.section = 'org';
+    await renderSection();
+    await orgFiche(App.project, App.project.team.find(row => row.id === 'node-t02'), false, () => {}, () => {});
+  });
+  await admin.getByRole('button', { name: 'Affectation Qualité', exact: true }).click();
+  await admin.locator('.qv-glass-menu .opt').filter({ hasText: 'Technicien 02' }).click();
+  const form = admin.locator('.qv-assignment');
+  await form.getByLabel('zone-02', { exact: true }).uncheck();
+  await form.getByLabel('zone-03', { exact: true }).check();
+  await form.getByLabel('Responsable délégué').selectOption(accounts[2].uid);
+  await form.getByLabel('Autoriser la validation').check();
+  await admin.screenshot({ path: screenshots + '/07-organigramme-affectation.png' });
+  await form.getByRole('button', { name: 'Enregistrer' }).click();
+  await form.waitFor({ state: 'detached' });
+  await reloadScope(t2);
+  await t2.getByText('Aucun tableau pour le moment.', { exact: false }).waitFor();
+  assert.equal(await t2.getByText('Poteau personnel T02', { exact: true }).count(), 0);
+  console.log('Qualité V3 : deux tableaux personnels isolés, création et édition, consultation hiérarchique, soumission, correction, validation, historique, réaffectation, hors ligne et captures vérifiés.');
 } finally {
   await browser.close();
   await env.cleanup();

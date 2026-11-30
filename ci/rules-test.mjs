@@ -810,6 +810,76 @@ qEvents = await qHistory(q1);
 await t('Qualité V3 : la direction valide une soumission dans son périmètre', () => assertSucceeds(qReception(qDirector).update(qState(qDirId, 'valide', 4, qEvents))));
 qEvents = await qHistory(q1);
 await t('Qualité V3 : la réception validée garde sa décision finale', () => assertFails(qReception(qDirector).update(qState(qDirId, 'a_corriger', 5, qEvents))));
+const qShare = (receiver, history = [], by = q1id) => ({ sharing: {
+  last: { uid: receiver, by, at: firebase.firestore.FieldValue.serverTimestamp() }, history,
+} });
+await t('Qualité V3 : l’organisation externe ne peut pas être destinataire', () =>
+  assertFails(qReception(q1).update(qShare(OTHER.uid))));
+await t('Qualité V3 : un destinataire ne peut pas s’attribuer un partage', () =>
+  assertFails(qReception(q2).update(qShare(q2id, [], q2id))));
+await t('Qualité V3 : le titulaire partage un seul tableau avec un compte nommé', () =>
+  assertSucceeds(qReception(q1).update(qShare(q2id))));
+await t('Qualité V3 : le destinataire peut relire le tableau par sa référence', () =>
+  assertSucceeds(qReception(q2).get({ source: 'server' })));
+await t('Qualité V3 : un partage ne permet pas de lister les tableaux du titulaire', () =>
+  assertFails(qualityRows(q2, q1id, 'zone-01').get({ source: 'server' })));
+await t('Qualité V3 : l’administrateur non destinataire ne lit pas le tableau', () =>
+  assertFails(qReception(qAdmin).get({ source: 'server' })));
+await t('Qualité V3 : le destinataire ne modifie pas un tableau reçu', () =>
+  assertFails(qReception(q2).update({ date: '2026-11-29' })));
+const qSharedBefore = (await qReception(q1).get({ source: 'server' })).data().sharing.last;
+await t('Qualité V3 : le titulaire peut retirer le partage', () =>
+  assertSucceeds(qReception(q1).update(qShare('', [qSharedBefore]))));
+await t('Qualité V3 : une ancienne référence ne rend plus le tableau après retrait', () =>
+  assertFails(qReception(q2).get({ source: 'server' })));
+const qLink = db => qReception(db).collection('qualityReferences').doc('ref-1');
+const qLinkRecord = kind => ({ kind, target: 'fichier-1', by: q1id, at: firebase.firestore.FieldValue.serverTimestamp() });
+await env.withSecurityRulesDisabled(c => qualityProject(c.firestore()).collection('m').doc('files').collection('r').doc('files__fichier-1')
+  .set({ store: 'files', id: 'fichier-1', projectId: 'pilot', deleted: false }));
+await t('Qualité V3 : le titulaire a besoin aussi du droit Fichiers', () => assertFails(qLink(q1).set(qLinkRecord('files'))));
+await env.withSecurityRulesDisabled(c => qualityCompany(c.firestore()).collection('members').doc(q1id).update({ 'perms.files': 1 }));
+await t('Qualité V3 : une pièce hors projet ou absente ne peut pas être référencée', () =>
+  assertFails(qLink(q1).set({ ...qLinkRecord('files'), target: 'ailleurs' })));
+await t('Qualité V3 : le titulaire rattache une référence du projet dont il a le droit de lecture', () =>
+  assertSucceeds(qLink(q1).set(qLinkRecord('files'))));
+await t('Qualité V3 : un autre technicien ne lit pas les liens du tableau', () =>
+  assertFails(qLink(q2).get({ source: 'server' })));
+await t('Qualité V3 : une référence seule ne permet pas d’ouvrir le document source', () =>
+  assertFails(qualityProject(qDirector).collection('m').doc('files').collection('r').doc('files__fichier-1').get({ source: 'server' })));
+await t('Qualité V3 : une référence ne peut pas être remplacée par une autre', () =>
+  assertFails(qLink(q1).update({ target: 'autre' })));
+await t('Qualité V3 : le retrait conserve la référence dans l’historique', () =>
+  assertSucceeds(qLink(q1).update({ removedBy: q1id, removedAt: firebase.firestore.FieldValue.serverTimestamp() })));
+await t('Qualité V3 : le titulaire ne peut pas effacer la trace', () => assertFails(qLink(q1).delete()));
+const qAdminId = 'quality-admin';
+const qScopePatch = (uid, state, revision, history = []) => ({ ...state, revision, history,
+  last: { ...state, uid, at: firebase.firestore.FieldValue.serverTimestamp() } });
+const qAssigned = { nodeId: 'n1', reviewerUid: qDirId, review: true, zones: ['zone-01'] };
+await t('Qualité V3 : le technicien ne gère pas les affectations', () =>
+  assertFails(qualityGrant(q1, q1id).set(qScopePatch(q1id, qAssigned, 1))));
+await t('Qualité V3 : le technicien ne liste pas les affectations de l’organisation', () =>
+  assertFails(qualityProject(q1).collection('qualityReceptionScopes').get({ source: 'server' })));
+await t('Qualité V3 : le responsable délégué ne change pas une affectation', () =>
+  assertFails(qualityGrant(qDirector, q1id).set(qScopePatch(qDirId, qAssigned, 1))));
+await t('Qualité V3 : l’administrateur peut consulter la fiche d’affectation', () =>
+  assertSucceeds(qualityGrant(qAdmin, q1id).get({ source: 'server' })));
+await t('Qualité V3 : l’administrateur ne délègue pas une validation à un membre sans niveau Valider', () =>
+  assertFails(qualityGrant(qAdmin, q1id).set(qScopePatch(qAdminId, { ...qAssigned, reviewerUid: q2id }, 1))));
+await t('Qualité V3 : l’administrateur enregistre la délégation dans l’organigramme', () =>
+  assertSucceeds(qualityGrant(qAdmin, q1id).set(qScopePatch(qAdminId, qAssigned, 1))));
+await t('Qualité V3 : le responsable liste ses seules délégations', () =>
+  assertSucceeds(qualityProject(qDirector).collection('qualityReceptionScopes').where('reviewerUid', '==', qDirId).get({ source: 'server' })));
+await t('Qualité V3 : le droit de validation se lit dans l’affectation administrée', () =>
+  assertSucceeds(qualityRows(qDirector, q1id, 'zone-01').get({ source: 'server' })));
+const qPreviousAssignment = (await qualityGrant(qAdmin, q1id).get({ source: 'server' })).data();
+const qRetired = { ...qAssigned, reviewerUid: '', review: false, zones: [] };
+await t('Qualité V3 : une révision ancienne ne peut pas retirer une affectation', () =>
+  assertFails(qualityGrant(qAdmin, q1id).set(qScopePatch(qAdminId, qRetired, 1))));
+await t('Qualité V3 : retrait historisé par l’administrateur', () =>
+  assertSucceeds(qualityGrant(qAdmin, q1id).set(qScopePatch(qAdminId, qRetired, 2, [qPreviousAssignment.last]))));
+await t('Qualité V3 : une délégation historique ne rétablit pas un accès retiré', () =>
+  assertFails(qualityRows(qDirector, q1id, 'zone-01').get({ source: 'server' })));
+await t('Qualité V3 : une trace d’affectation retirée ne peut pas être supprimée', () => assertFails(qualityGrant(qAdmin, q1id).delete()));
 await env.withSecurityRulesDisabled(c => qualityGrant(c.firestore(), q1id).delete());
 await t('Qualité V3 : suppression de l’affectation, accès personnel révoqué', () => assertFails(qualityRows(q1, q1id, 'zone-01').get()));
 await t('Qualité V3 : suppression de l’affectation, accès hiérarchique révoqué', () => assertFails(qualityRows(qDirector, q1id, 'zone-01').get()));

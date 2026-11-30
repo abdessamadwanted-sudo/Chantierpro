@@ -4445,3 +4445,74 @@ html.th-net .sv-dayr .rec-wrap { background: #fff; }
 .qr-reception > h4 { margin: 12px 0 8px; }
 .qr-reception .fab { position: static; margin: 12px 0 0 auto; }
 .qr-reception .qr-history > summary { cursor: pointer; }
+
+/* Premium Glass Qualité, limité aux vues réelles activées dans la recette. */
+:where(.qv-org, .qv-reception, .qv-service, .qv-glass-menu) {
+  --qv-surface: #14283f;
+  --qv-raised: #1a3956;
+  --qv-border: #3a6385;
+  --qv-text: #eff8ff;
+  --qv-muted: #b1cde4;
+  --qv-accent: #64d9ed;
+  --qv-focus: #72d5ff;
+  --qv-glass: linear-gradient(144deg, rgb(28 53 79 / 95%), rgb(17 36 57 / 94%));
+  --qv-shadow: 0 8px 22px rgb(4 14 29 / 25%);
+}
+html.th-net :where(.qv-org, .qv-reception, .qv-service, .qv-glass-menu) {
+  --qv-surface: #f1f8ff;
+  --qv-raised: #e0f0ff;
+  --qv-border: #9fbfdb;
+  --qv-text: #102a44;
+  --qv-muted: #355776;
+  --qv-accent: #075780;
+  --qv-focus: #1468bd;
+  --qv-glass: linear-gradient(144deg, rgb(255 255 255 / 93%), rgb(224 242 255 / 95%));
+  --qv-shadow: 0 6px 18px rgb(29 68 112 / 12%);
+}
+.qv-org .og-bar, .qv-org .og-br, .qv-org .og-vp,
+.qv-reception .kseg, .qv-reception .search, .qv-reception .fsel,
+.qv-reception .mcard, .qv-service .st-tcat-h, .qv-service .st-qs > summary,
+.qv-glass-menu {
+  background-color: var(--qv-surface);
+  background-image: var(--qv-glass);
+  border: 1px solid var(--qv-border);
+  border-radius: 16px;
+  color: var(--qv-text);
+  box-shadow: var(--qv-shadow);
+}
+.qv-org .og-bar, .qv-org .og-br { padding: 10px; gap: 8px; }
+.qv-org .og-vp { min-height: 280px; }
+.qv-org .og-hint, .qv-org .og-bar small, .qv-reception .fsel small,
+.qv-service .st-node-copy small, .qv-service .st-qs small { color: var(--qv-muted); }
+.qv-reception .folder-head, .qv-reception .kseg .on, .qv-org .og-br .on {
+  background: linear-gradient(132deg, #102238, #145e9d);
+  color: #fff;
+}
+.qv-service .st-tcat-h .st-node-icon, .qv-service .st-qs-ic, .qv-reception .folder-head .fh-ic {
+  color: #e7fbff;
+  background: linear-gradient(145deg, #075aab, #087d96);
+  border: 1px solid #72c8f4;
+  box-shadow: inset 0 1px rgb(255 255 255 / 30%), 0 5px 12px #0b59a647;
+}
+.qv-glass-menu .opt, .qv-assignment select, .qr-select select {
+  min-height: 44px;
+  border: 1px solid var(--qv-border, var(--line));
+  border-radius: 13px;
+  background: var(--qv-raised, var(--card));
+  color: var(--qv-text, var(--text));
+}
+.qv-glass-menu .opt { margin: 5px 0; }
+.qv-assignment fieldset { padding: 10px 12px; border: 1px solid var(--qv-border); border-radius: 13px; }
+.qv-assignment input[type=checkbox] { accent-color: #0874ff; width: auto; }
+.qv-assignment details { padding: 8px 0; }
+:is(.qv-org, .qv-service, .qv-reception, .qv-glass-menu) :is(button, input, select, summary):focus-visible {
+  outline: 2px solid var(--qv-focus);
+  outline-offset: 2px;
+}
+@supports (backdrop-filter: blur(8px)) {
+  .qv-glass-menu { backdrop-filter: blur(8px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .qv-service .st-chev, .qv-reception .fh-chev { transition: transform 160ms ease-out; }
+  .qv-glass-menu .opt { transition: background-color 160ms ease-out; }
+}

@@ -114,6 +114,8 @@ async function sharePhotos(ids, text, base = 'pv') {
 
 async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
   const p = scope?.project || App.project, view = scope?.filters || App;
+  const glass = !!scope || QualityReceptions.glass(p);
+  root.classList.toggle('qv-reception', glass);
   const redraw = (next = kind) => renderReceptions(root, next, scope);
   const openDay = scope?.open || openReceptionDay;
   // v1.0.34 : PV de réception réservés au service Qualité (bibliothèque du service) ; les autres gardent le programme de bétonnage
@@ -166,7 +168,7 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
     const list = f === 'niv' ? nivs : zonesL, cur = f === 'niv' ? nivF : zoneF;
     const v = await menu(f === 'niv' ? 'Filtrer par niveau' : 'Filtrer par zone', [
       { label: f === 'niv' ? 'Tous les niveaux' : 'Toutes les zones', icon: cur ? 'layers' : 'check', value: '__all' },
-      ...list.map(x => ({ label: f === 'niv' ? x : 'Zone ' + x, icon: cur === x ? 'check' : (f === 'niv' ? 'layers' : 'pin'), value: x }))]);
+      ...list.map(x => ({ label: f === 'niv' ? x : 'Zone ' + x, icon: cur === x ? 'check' : (f === 'niv' ? 'layers' : 'pin'), value: x }))], { quality: glass });
     if (v == null) return;
     (f === 'niv' ? view.recNiv : view.recZone)[kind] = v === '__all' ? '' : v;
     redraw();
@@ -698,7 +700,7 @@ function openReceptionDay(day, opts = {}) {
 // ---------- Exports ----------
 function receptionText(p, day) { return recMessage(p, day, day.rows); }
 
-async function receptionPdf(p, day) {
+async function receptionPdf(p, day, { tableOnly = false } = {}) {
   const ld = loading('Création du PDF…');
   try {
     const K = kindOf(day);
@@ -761,7 +763,7 @@ async function receptionPdf(p, day) {
     if (isBeton(K)) R.text(`Total : ${rows.length} élément(s) · ${ok} bétonné(s) · ${rows.filter(r => r.status === 'progress').length} en cours`, { size: 10, bold: true, gap: 4 });
     else R.text(`Total : ${rows.length} élément(s) · ${ok} ${stLabel(K, 'ok').toLowerCase()}(s) · ${rs} ${stLabel(K, 'reserve').toLowerCase()} · ${rows.length - ok - rs} ${stLabel(K, 'pending').toLowerCase()}(s)`, { size: 10, bold: true, gap: 4 });
     // photos
-    const withPh = rows.filter(r => (r.photoIds || []).length || (r.retourIds || []).length || r.croquisId);
+    const withPh = tableOnly ? [] : rows.filter(r => (r.photoIds || []).length || (r.retourIds || []).length || r.croquisId);
     if (withPh.length) {
       R.text('Photos', { size: 12, bold: true, gap: 2 });
       for (const r of withPh) {
@@ -782,7 +784,7 @@ async function receptionPdf(p, day) {
       }
     }
     // PV du jour
-    if ((day.pvIds || []).length) {
+    if (!tableOnly && (day.pvIds || []).length) {
       doc.addPage(); R.header();
       R.text(`PV du jour — ${fmtDate(day.date)}`, { size: 13, bold: true, gap: 3 });
       for (const id of day.pvIds) {
@@ -793,13 +795,19 @@ async function receptionPdf(p, day) {
       }
     }
     R.finish();
-    await sharePdf(doc, `${safeName(recTitle(K))}_${day.date}.pdf`);
+    const fileName = `${safeName(recTitle(K))}_${day.date}.pdf`;
+    if (tableOnly) await shareBlob(doc.output('blob'), fileName, { ask: false });
+    else await sharePdf(doc, fileName);
   } catch (e) { console.error(e); alertBox('Erreur PDF : ' + (e.message || e)); }
   finally { ld.close(); }
 }
 
-async function receptionCsv(p, day) {
-  const q = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
+async function receptionCsv(p, day, { tableOnly = false } = {}) {
+  const q = (value) => {
+    const text = String(value ?? '');
+    const cell = tableOnly && /^[\s]*[=+@-]/.test(text) ? "'" + text : text;
+    return `"${cell.replace(/"/g, '""')}"`;
+  };
   const K = kindOf(day);
   const B = isBeton(K);
   const lines = [[p.pdfTitle || p.name], [recTitle(K), '', '', '', `Date ${recDateLabel(day.date)}`], ['Zone', 'NIV', recColHead(K), ...(B ? ['Classe béton'] : []), 'Statut', ...(B ? [] : ['PV', 'Réceptionné avec']), 'Observation'],

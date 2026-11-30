@@ -424,10 +424,13 @@ service cloud.firestore {
             && (colleague.get('until', null) == null || colleague.until > request.time)
             && (!exists(profile) || get(profile).data.get('blocked', false) != true)
             && (colleague.get('allProjects', false) || pid in colleague.get('projects', []))
-            && (!teamsOn(cid) || project.get('teamEnabled', false) == false || uid in project.get('teamUids', []));
+            && (co(cid).get('teamsVersion', 0) != 1 || project.get('teamEnabled', false) == false || uid in project.get('teamUids', []));
         }
         function qualityDelegation(uid) {
-          return qualityScope(request.auth.uid).get('supervised', {}).get(uid, {});
+          let target = qualityScope(uid);
+          return target.get('revision', 0) > 0
+            ? (target.reviewerUid == request.auth.uid ? target : {})
+            : qualityScope(request.auth.uid).get('supervised', {}).get(uid, {});
         }
         function qualityReceptionAccess(uid, zone) {
           return signed() && qualityReceptionReader()
@@ -497,16 +500,91 @@ service cloud.firestore {
                  && next.rows == current.rows.concat([next.rows[index]]))
                 || (index < current.rows.size() && qualityReplaceRow(current.rows, next.rows, index, next.rows[index])));
         }
+        function qualityScopeAdmin() {
+          let member = mem(cid);
+          let profile = get(/databases/$(db)/documents/users/$(request.auth.uid)).data;
+          let company = co(cid);
+          let project = get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)).data;
+          return member.admin == true && (member.get('until', null) == null || member.until > request.time)
+            && profile.get('companyId', '') == cid && profile.get('blocked', false) != true
+            && project.get('deleted', false) == false && company.get('plan', '') in ['business', 'enterprise'] && coLive(company);
+        }
+        function qualityScopeWrite(uid, previous) {
+          let next = request.resource.data;
+          let history = previous.get('history', []);
+          let event = next.last;
+          return next.keys().hasOnly(['zones', 'nodeId', 'reviewerUid', 'review', 'revision', 'last', 'history', 'supervised'])
+            && next.get('supervised', {}) == previous.get('supervised', {})
+            && next.nodeId is string && next.nodeId.size() > 0 && next.nodeId.size() <= 128
+            && next.zones is list && next.zones.size() <= 80 && next.zones.toSet().size() == next.zones.size()
+            && next.reviewerUid is string && next.reviewerUid != uid && next.review is bool
+            && (next.reviewerUid != '' || next.review == false)
+            && (next.zones.size() == 0 ? next.reviewerUid == '' :
+                qualityActiveColleague(uid) && (next.reviewerUid == '' || qualityActiveColleague(next.reviewerUid)
+                  && memOf(cid, next.reviewerUid).get('perms', {}).get('reception', 0) >= (next.review ? 3 : 1)))
+            && next.revision is int && next.revision == previous.get('revision', 0) + 1
+            && event == {'uid':request.auth.uid, 'at':request.time, 'zones':next.zones, 'nodeId':next.nodeId,
+                         'reviewerUid':next.reviewerUid, 'review':next.review}
+            && next.history == (previous.get('revision', 0) == 0 ? [] : history.concat([previous.last]));
+        }
         match /qualityReceptionScopes/{uid} {
-          allow get: if signed() && uid == request.auth.uid && qualityReceptionReader();
+          allow get: if signed() && (qualityScopeAdmin() || uid == request.auth.uid && qualityReceptionReader());
+          allow list: if signed() && (qualityScopeAdmin() || qualityReceptionReader()
+            && resource.data.reviewerUid == request.auth.uid);
+          allow create: if signed() && qualityScopeAdmin() && qualityScopeWrite(uid, {});
+          allow update: if signed() && qualityScopeAdmin() && qualityScopeWrite(uid, resource.data);
+        }
+        function qualityShareWrite(uid) {
+          let old = resource.data.get('sharing', {});
+          let next = request.resource.data.get('sharing', {});
+          let current = next.get('last', {});
+          return uid == request.auth.uid && lvl(cid, 'reception') >= 2
+            && resource.data.get('deleted', false) == false
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sharing'])
+            && next.keys().hasOnly(['last', 'history']) && current.keys().hasOnly(['uid', 'by', 'at'])
+            && current.by == request.auth.uid && current.at == request.time && current.uid is string && current.uid != uid
+            && next.history == (old.get('last', {}) == {} ? [] : old.history.concat([old.last]))
+            && (current.uid == '' || qualityActiveColleague(current.uid)
+                && memOf(cid, current.uid).get('perms', {}).get('reception', 0) >= 1);
+        }
+        function qualitySharedReception(uid, zone) {
+          return signed() && resource.data.get('deleted', false) == false
+            && resource.data.get('sharing', {}).get('last', {}).get('uid', '') == request.auth.uid
+            && qualityReceptionReader() && qualityActiveColleague(uid) && zone in qualityScope(uid).get('zones', []);
+        }
+        function qualityReferenceTarget(link) {
+          let recordId = link.kind + '__' + link.target;
+          let record = get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/m/$(link.kind)/r/$(recordId)).data;
+          return record.get('deleted', false) == false && record.projectId == pid && record.store == link.kind && record.id == link.target;
+        }
+        function qualityReferenceCreate() {
+          let link = request.resource.data;
+          return link.keys().hasOnly(['kind', 'target', 'by', 'at'])
+            && link.kind in ['plans', 'files'] && lvl(cid, link.kind) >= 1
+            && link.target is string && link.target.matches('[a-zA-Z0-9_-]{1,128}')
+            && link.by == request.auth.uid && link.at == request.time && qualityReferenceTarget(link);
         }
         match /qualityReceptionMembers/{uid}/zones/{zone}/receptions/{rid} {
           allow get, list: if qualityReceptionAccess(uid, zone);
+          allow get: if qualitySharedReception(uid, zone);
           allow create: if qualityReceptionAccess(uid, zone) && uid == request.auth.uid
             && lvl(cid, 'reception') >= 2 && qualityCreateDay(rid);
           allow update: if qualityReceptionAccess(uid, zone)
-            && (qualityWorkflowUpdate(uid)
+            && (qualityShareWrite(uid) || qualityWorkflowUpdate(uid)
               || (uid == request.auth.uid && lvl(cid, 'reception') >= 2 && qualityContentUpdate(zone)));
+          match /qualityReferences/{linkId} {
+            function activeDay() {
+              let day = get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityReceptionMembers/$(uid)/zones/$(zone)/receptions/$(rid)).data;
+              return day.get('deleted', false) == false;
+            }
+            allow get, list: if qualityReceptionAccess(uid, zone) && activeDay();
+            allow create: if qualityReceptionAccess(uid, zone) && uid == request.auth.uid
+              && lvl(cid, 'reception') >= 2 && activeDay() && qualityReferenceCreate();
+            allow update: if qualityReceptionAccess(uid, zone) && uid == request.auth.uid
+              && lvl(cid, 'reception') >= 2 && activeDay() && !('removedAt' in resource.data)
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['removedAt', 'removedBy'])
+              && request.resource.data.removedAt == request.time && request.resource.data.removedBy == request.auth.uid;
+          }
         }
         // organisations partenaires du projet : entrée par code « partenaire » (administrateur du partenaire), gérées par le titulaire ou le mandataire
         match /partners/{o} {
