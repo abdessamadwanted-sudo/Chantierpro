@@ -851,6 +851,14 @@ await t('Qualité V3 : une référence ne peut pas être remplacée par une autr
 await t('Qualité V3 : le retrait conserve la référence dans l’historique', () =>
   assertSucceeds(qLink(q1).update({ removedBy: q1id, removedAt: firebase.firestore.FieldValue.serverTimestamp() })));
 await t('Qualité V3 : le titulaire ne peut pas effacer la trace', () => assertFails(qLink(q1).delete()));
+const qUpload = db => qReception(db).collection('qualityUploads').doc('vobj_fictif');
+await env.withSecurityRulesDisabled(c => qUpload(c.firestore()).set({ filename: 'preuve.pdf', sref: 'privé' }));
+await t('Qualité V3 : le titulaire autorisé lit les métadonnées de ses pièces privées', () =>
+  assertSucceeds(qUpload(q1).get({ source: 'server' })));
+await t('Qualité V3 : un autre technicien ne lit pas les métadonnées de la pièce', () =>
+  assertFails(qUpload(q2).get({ source: 'server' })));
+await t('Qualité V3 : les métadonnées binaires sont écrites exclusivement par le service de transfert', () =>
+  assertFails(qUpload(q1).update({ sref: 'écrasement' })));
 const qAdminId = 'quality-admin';
 const qScopePatch = (uid, state, revision, history = []) => ({ ...state, revision, history,
   last: { ...state, uid, at: firebase.firestore.FieldValue.serverTimestamp() } });

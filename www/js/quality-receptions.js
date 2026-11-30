@@ -409,6 +409,43 @@ const QualityReceptions = (() => {
     }
   }
 
+  async function privateFiles(day, table, editable, verify) {
+    const target = { projectId: day.data.projectId, owner: table.uid, zone: table.zone, dayId: day.ref.id };
+    const links = day.ref.collection('qualityUploads');
+    const data = await links.orderBy('at', 'desc').limit(100).get({ source: 'server' });
+    if (!verify()) return;
+    const options = data.docs.map((doc, index) => {
+      const file = doc.data();
+      return { value: index, label: file.filename + (file.removedAt ? ' · Retirée' : ''), icon: 'file' };
+    });
+    if (editable) options.unshift({ value: 'upload', label: 'Ajouter un fichier privé', icon: 'plus' });
+    if (!options.length) return toast('Aucun fichier privé.');
+    const choice = await menu('Pièces privées du tableau', options, { quality: true });
+    if (!verify() || choice == null) return;
+    if (choice === 'upload') {
+      const [file] = await pickFiles({ accept: 'application/pdf,image/*', multiple: false });
+      if (!file || !verify()) return;
+      await Team.qualityFileTransfer('POST', target, file);
+      toast('Pièce privée ajoutée');
+      return;
+    }
+    const file = data.docs[choice].data();
+    if (file.removedAt) return toast('Pièce retirée le ' + file.removedAt.toDate().toLocaleDateString('fr-FR'));
+    const action = await menu('Pièce privée', [
+      { value: 'get', label: 'Télécharger', icon: 'file' },
+      ...(editable ? [{ value: 'delete', label: 'Retirer la pièce', icon: 'close' }] : []),
+    ], { quality: true });
+    if (!verify()) return;
+    if (action === 'delete' && await confirmBox('Retirer cette pièce du tableau ?', 'Retirer') && verify()) {
+      await Team.qualityFileTransfer('DELETE', target, file.sref);
+      toast('Pièce privée retirée');
+    }
+    if (action === 'get') {
+      const blob = await Team.qualityFileTransfer('GET', target, file.sref);
+      if (verify()) await shareBlob(blob, file.filename, { ask: false });
+    }
+  }
+
   function open(project, member = null) {
     const ctx = context(project);
     if (!ctx) return;
@@ -507,11 +544,14 @@ const QualityReceptions = (() => {
           <div class="rec-wrap">${receptionGrid(project, day.data, { scoped: true, editable })}</div>
           ${workflowHTML(day, table, ctx.uid, actions)}
           <button type="button" class="btn small ghost" data-a="quality-references">${icon('file')} Plans et pièces</button>
+          ${Team.qualityFilesAvailable() && Team.lvl('files') >= 1 ? '<button type="button" class="btn small ghost" data-a="quality-private-files">Pièces privées</button>' : ''}
           ${owner ? '<div class="qr-workflow"><button type="button" class="btn small ghost" data-a="quality-export">Exporter</button>'
             + '<button type="button" class="btn small ghost" data-a="quality-share">Partager en interne</button></div>' : ''}`;
         const online = () => navigator.onLine && sameContext();
         const linked = $('[data-a=quality-references]', content);
         if (linked) linked.onclick = () => perform(() => references(ctx, day, owner, online));
+        const privateButton = $('[data-a=quality-private-files]', content);
+        if (privateButton) privateButton.onclick = () => perform(() => privateFiles(day, table, editable && Team.lvl('files') >= 2, online));
         const exportButton = $('[data-a=quality-export]', content);
         if (exportButton) exportButton.onclick = () => perform(() => exportDay(project, day, online));
         const shareButton = $('[data-a=quality-share]', content);

@@ -572,6 +572,10 @@ service cloud.firestore {
           allow update: if qualityReceptionAccess(uid, zone)
             && (qualityShareWrite(uid) || qualityWorkflowUpdate(uid)
               || (uid == request.auth.uid && lvl(cid, 'reception') >= 2 && qualityContentUpdate(zone)));
+          match /qualityUploads/{uploadId} {
+            allow get, list: if qualityReceptionAccess(uid, zone) && lvl(cid, 'files') >= 1
+              && get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityReceptionMembers/$(uid)/zones/$(zone)/receptions/$(rid)).data.get('deleted', false) == false;
+          }
           match /qualityReferences/{linkId} {
             function activeDay() {
               let day = get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityReceptionMembers/$(uid)/zones/$(zone)/receptions/$(rid)).data;

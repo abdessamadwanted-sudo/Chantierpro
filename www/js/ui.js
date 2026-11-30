@@ -252,6 +252,7 @@ function pickFiles({ accept = 'image/*', multiple = true, capture = false } = {}
     if (capture) inp.setAttribute('capture', 'environment');
     inp.style.display = 'none';
     inp.onchange = () => { resolve([...inp.files]); inp.remove(); };
+    inp.oncancel = () => { resolve([]); inp.remove(); };
     document.body.appendChild(inp);
     inp.click();
   });

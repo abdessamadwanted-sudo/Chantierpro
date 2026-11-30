@@ -25,7 +25,7 @@ const refs = ['users/' + uid, path, path + '/members/' + uid, project, project +
   scope, scope + '/members/' + uid].map(value => db.doc(value));
 const settings = db.doc('config/services');
 const previousSettings = await settings.get();
-let proc, client;
+let proc, client, reviewer;
 try {
   await Promise.all([
     refs[0].set({ companyId: org }), refs[1].set({ kind: 'service', svcKey: 'aut_0', plan: 'pro' }),
@@ -42,8 +42,8 @@ try {
   await delay(800);
   client = connect('http://127.0.0.1:' + port);
   await once(client, 'connect');
-  const request = (method, object, body) => new Promise((resolve, reject) => {
-    const req = client.request({ ':method': method, ':path': '/v1/objects/' + object, authorization: 'Bearer ' + authResult.idToken });
+  const request = (method, object, body, token = authResult.idToken, headers = {}) => new Promise((resolve, reject) => {
+    const req = client.request({ ':method': method, ':path': '/v1/objects/' + object, authorization: 'Bearer ' + token, ...headers });
     let status, data = '';
     req.on('response', headers => { status = headers[':status']; });
     req.on('data', chunk => { data += chunk; });
@@ -72,15 +72,56 @@ try {
   assert.equal((await request('GET', scopedRef)).status, 403);
   await refs[6].set({ organizationId: org, perms: { files: 2 } });
   assert.equal((await request('DELETE', scopedRef)).status, 204);
+  const sub = '2026-11-30-rec', zone = 'Zone A', hex = Buffer.from(zone).toString('hex');
+  const day = db.doc(project + '/qualityReceptionMembers/' + uid + '/zones/' + zone + '/receptions/' + sub);
+  const subjectScope = db.doc(project + '/qualityReceptionScopes/' + uid);
+  reviewer = await auth.createUser({ email: 'quality-reviewer-' + nonce + '@example.invalid', password });
+  const reviewerProfile = db.doc('users/' + reviewer.uid);
+  const reviewerMember = db.doc(path + '/members/' + reviewer.uid);
+  refs.push(day, subjectScope, reviewerProfile, reviewerMember);
+  await Promise.all([
+    refs[1].set({ kind: 'org', plan: 'enterprise' }),
+    refs[2].set({ service: 'qualite', allProjects: true, perms: { files: 2, reception: 2 } }),
+    reviewerProfile.set({ companyId: org }),
+    reviewerMember.set({ service: 'qualite', allProjects: true, perms: { files: 1, reception: 1 } }),
+    day.set({ date: '2026-11-30', rows: [] }),
+    subjectScope.set({ zones: [zone], revision: 1, reviewerUid: reviewer.uid }),
+  ]);
+  const loginReview = await fetch('http://127.0.0.1:9101/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake-api-key', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: reviewer.email, password, returnSecureToken: true }),
+  });
+  assert.equal(loginReview.status, 200);
+  const reviewToken = (await loginReview.json()).idToken;
+  const piece = project + '/qualityReceptionFiles/' + uid + '/' + hex + '/' + sub;
+  const nameHeader = { 'x-siteteam-filename': encodeURIComponent('Pièce fictive.pdf') };
+  assert.equal((await request('POST', piece, 'privé', reviewToken, nameHeader)).status, 403);
+  const uploaded = await request('POST', piece, 'preuve privée', undefined, nameHeader);
+  assert.equal(uploaded.status, 201, uploaded.data);
+  const privateRef = JSON.parse(uploaded.data).sref;
+  const registry = day.collection('qualityUploads').doc(privateRef.split('/').at(-1));
+  refs.push(registry);
+  assert.equal((await registry.get()).data().filename, 'Pièce fictive.pdf');
+  assert.deepEqual(await request('GET', privateRef), { status: 200, data: 'preuve privée' });
+  assert.deepEqual(await request('GET', privateRef, undefined, reviewToken), { status: 200, data: 'preuve privée' });
+  await subjectScope.update({ reviewerUid: '' });
+  assert.equal((await request('GET', privateRef, undefined, reviewToken)).status, 403);
+  await day.update({ workflow: { last: { state: 'soumis' } } });
+  assert.equal((await request('POST', piece, 'tardif', undefined, nameHeader)).status, 403);
+  assert.equal((await request('DELETE', privateRef)).status, 403);
+  await day.update({ workflow: { last: { state: 'a_corriger' } } });
+  assert.equal((await request('DELETE', privateRef)).status, 204);
+  assert.ok((await registry.get()).data().removedAt);
+  assert.equal((await request('GET', privateRef)).status, 403);
   await settings.update({ storage: false });
   assert.equal((await request('POST', scoped, 'stockage désactivé')).status, 403);
   await auth.updateUser(uid, { disabled: true });
   assert.equal((await request('GET', sref)).status, 401);
-  console.log('HTTP/2 et Admin SDK : envoi, lecture, expiration, cloisonnement des services, suppression et compte désactivé vérifiés.');
+  console.log('HTTP/2 et Admin SDK : envoi, lecture, expiration, cloisonnement des services, suppression, compte désactivé et pièces privées du tableau vérifiés.');
 } finally {
   client?.destroy();
   proc?.kill();
-  await Promise.all([...refs.map(ref => ref.delete()), auth.deleteUser(uid),
+  await Promise.all([...refs.map(ref => ref.delete()), auth.deleteUser(uid), reviewer ? auth.deleteUser(reviewer.uid) : null,
     previousSettings.exists ? settings.set(previousSettings.data()) : settings.delete()]);
   await deleteApp(app);
 }

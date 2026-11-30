@@ -2,7 +2,7 @@
 
 ## Suivi technique professionnel · Staging
 
-Le pilote Qualité ajoute des tableaux personnels Réception et Bétonnage, avec les filtres et la grille existants de `reception.js`. `quality-receptions.js` gère la création et la saisie nominatives, la consultation depuis l’organigramme et le circuit de validation. Le pilote comprend l’affectation administrable, le partage nominatif, les exports PDF/CSV et les références à des plans ou pièces existants. Les règles et le parcours sont testés sur émulateur et Chromium. Voir [la recette Qualité V3](QUALITY_SPACES_V3_STAGING.md).
+Le pilote Qualité ajoute des tableaux personnels Réception et Bétonnage, avec les filtres et la grille existants de `reception.js`. `quality-receptions.js` gère la création et la saisie nominatives, la consultation depuis l’organigramme et le circuit de validation. Le pilote comprend l’affectation administrable, le partage nominatif, les exports PDF/CSV et les références à des plans ou pièces existants. Le service de transfert de recette prend en charge les pièces privées avec registre nominatif et retrait. Les règles et le parcours sont testés sur émulateur et Chromium. Voir [la recette Qualité V3](QUALITY_SPACES_V3_STAGING.md).
 
 ## Cache de synchronisation
 

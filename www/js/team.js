@@ -947,6 +947,10 @@ service cloud.firestore {
           allow update: if qualityReceptionAccess(uid, zone)
             && (qualityShareWrite(uid) || qualityWorkflowUpdate(uid)
               || (uid == request.auth.uid && lvl(cid, 'reception') >= 2 && qualityContentUpdate(zone)));
+          match /qualityUploads/{uploadId} {
+            allow get, list: if qualityReceptionAccess(uid, zone) && lvl(cid, 'files') >= 1
+              && get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityReceptionMembers/$(uid)/zones/$(zone)/receptions/$(rid)).data.get('deleted', false) == false;
+          }
           match /qualityReferences/{linkId} {
             function activeDay() {
               let day = get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityReceptionMembers/$(uid)/zones/$(zone)/receptions/$(rid)).data;
@@ -1319,7 +1323,7 @@ const Team = (() => {
   // ---------- fichiers partagés (Cloud Storage) : activés par le Super Admin (config/services.storage), jamais sans son accord ----------
   const cloudCfg = () => LS.get('cloud') || { on: false, maxMb: 50 };
   const transferEndpoint = null;  // renseigné uniquement dans un build de recette dédié
-  async function cloudTransfer(method, path, body) {
+  async function cloudTransfer(method, path, body, headers = {}) {
     const user = auth?.currentUser, cid = S.cid;
     if (!user || !cid || S.user?.uid !== user.uid) throw new Error('Session de transfert absente');
     const current = () => auth.currentUser?.uid === user.uid && S.user?.uid === user.uid && S.cid === cid;
@@ -1329,7 +1333,7 @@ const Team = (() => {
     const timer = setTimeout(() => controller.abort(), 180000);
     try {
       const response = await fetch(transferEndpoint + '/v1/objects/' + path, {
-        method, body, headers: { Authorization: 'Bearer ' + token }, redirect: 'error', signal: controller.signal,
+        method, body, headers: { ...headers, Authorization: 'Bearer ' + token }, redirect: 'error', signal: controller.signal,
       });
       if (!response.ok) {
         const error = new Error('Transfert refusé (' + response.status + ')');
@@ -1346,6 +1350,27 @@ const Team = (() => {
     }
   }
   const cloudOn = () => !!(S.ready && (st || transferEndpoint) && S.cid && cloudCfg().on && (myPlan().storageGb || 0) > 0);
+  const qualityFilesAvailable = () => !!transferEndpoint && cloudOn();
+  function qualityFileBase(projectId, owner, zone, dayId) {
+    const hex = Array.from(new TextEncoder().encode(zone), byte => byte.toString(16).padStart(2, '0')).join('');
+    if (hex.length > 120) throw new Error('Le nom de zone est trop long pour les pièces privées.');
+    return `companies/${S.cid}/projects/${projectId}/qualityReceptionFiles/${owner}/${hex}/${dayId}`;
+  }
+  async function qualityFileTransfer(method, target, fileOrRef) {
+    if (!qualityFilesAvailable() || !canProject(target.projectId) || sharedOf(target.projectId)) {
+      throw new Error('Le transfert privé est indisponible.');
+    }
+    const base = qualityFileBase(target.projectId, target.owner, target.zone, target.dayId);
+    if (method === 'POST') {
+      const file = fileOrRef;
+      const filename = file.name.replace(/[\\/\x00-\x1f]/g, '-').trim().slice(0, 120);
+      if (!filename || !file.size || file.size > cloudCfg().maxMb * 1048576) throw new Error('Nom ou taille de pièce invalide.');
+      return cloudTransfer(method, base, file, { 'X-SiteTeam-Filename': encodeURIComponent(filename) });
+    }
+    const id = fileOrRef?.slice(base.length + 1);
+    if (!/^vobj_[a-f0-9]{32}$/.test(id || '') || fileOrRef !== base + '/' + id) throw new Error('Référence de pièce invalide.');
+    return cloudTransfer(method, fileOrRef);
+  }
   const canCloud = (f, n = 1) => !!(f && f.projectId && canProject(f.projectId) && lvlFor('files', f.projectId) >= n);
   function cloudPath(f) {
     const cid = sharedOf(f.projectId)?.cid || S.cid;
@@ -3408,7 +3433,7 @@ const Team = (() => {
     createEntreprise, requestEntService, unlockEntService, entUnlockSuper, entSvcKeys, entHasSvc, entHasAll, ENT_ALL, attach: att, isOwner, deleteEspace, workspaces: () => S.workspaces || [], shared: () => S.shared || [], cid: () => S.cid,
     profil: () => S.profil || {}, planState: () => planStateOf(S.company), collabFlow, isCollab, canValidateForm, svcOpen,
     openProjectShares, claimShare, openPartners, renderHistory, sharedOf, joinWithCode,
-    cloudOn, canCloud, cloudUpload, cloudDownload, cloudRemove, cloudCfg, storageRules: STORAGE_RULES,
+    cloudOn, canCloud, qualityFilesAvailable, qualityFileTransfer, cloudUpload, cloudDownload, cloudRemove, cloudCfg, storageRules: STORAGE_RULES,
     appCfg, flag, FLAG_DEFS, FLAG_DEFAULT, flagCfg, allFlags, pack: packNow, applyFlags, isOff, featInfo, featGate, checkAnnonces, requestPack, logError, reportIssue, applyPackCode, isFree, askPoste,
     ready: () => S.ready, me: () => S.me, uid: () => S.user && S.user.uid, company: () => S.company, members: () => S.members, rules: FIRESTORE_RULES,
   };

@@ -118,3 +118,25 @@ test('les routes authentifiées transfèrent un objet, contrôlent chaque requê
   assert.equal((await fetch(base + scopedRef.replace('aut_0', 'aut_1'), { headers })).status, 403);
   assert.ok(calls.every(uid => uid === 'a'));
 });
+
+test('les pièces d’un tableau restent bornées au titulaire et à la délégation courante', () => {
+  const organization = { kind: 'org', plan: 'enterprise' };
+  const person = { service: 'qualite', allProjects: true, perms: { files: 2, reception: 2 } };
+  const scope = { zones: ['Zone A'], revision: 1, reviewerUid: 'chef' };
+  const data = { ...access, host: organization, active: organization, member: person, owner: person,
+    targetScope: scope, attachment: { sref: 'fictif' }, day: {} };
+  const payload = { cid: 'org', pid: 'project', mod: 'files', operation: 'write',
+    quality: { subject: 'a', zone: 'Zone A', rid: '2026-11-30-rec' }, uid: 'a' };
+  assert.equal(mayTransfer(data, payload, 1000), true);
+  assert.equal(mayTransfer({ ...data, day: { workflow: { last: { state: 'soumis' } } } }, payload, 1000), false);
+  assert.equal(mayTransfer(data, { ...payload, uid: 'chef' }, 1000), false);
+  const read = { ...payload, operation: 'read', uid: 'chef', fid: 'vobj_fictif' };
+  assert.equal(mayTransfer(data, read, 1000), true);
+  assert.equal(mayTransfer({ ...data, ownerProfile: { blocked: true } }, read, 1000), false);
+  assert.equal(mayTransfer({ ...data, targetScope: { ...scope, reviewerUid: '' },
+    actorScope: { supervised: { a: { zones: ['Zone A'] } } } }, read, 1000), false);
+  assert.equal(mayTransfer({ ...data, attachment: { removedAt: 1 } }, read, 1000), false);
+  assert.equal(mayTransfer({ ...data, attachment: null }, read, 1000), false);
+  assert.equal(mayTransfer(data, { ...read, uid: 'autre' }, 1000), false);
+  assert.equal(mayTransfer({ ...data, user: { companyId: 'autre' } }, read, 1000), false);
+});
