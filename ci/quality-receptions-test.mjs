@@ -56,8 +56,8 @@ const seed = async () => env.withSecurityRulesDisabled(async ctx => {
         .map(row => [row.uid, { nodeId: row.node, zones: [row.zone], review: true }])) });
     if (actor.zone) {
       batch.set(ref.collection('qualityReceptionMembers').doc(actor.uid).collection('zones').doc(actor.zone)
-        .collection('receptions').doc('reception-' + actor.node), {
-        id: 'reception-' + actor.node, projectId, type: 'Ferraillage', date: '2026-11-28',
+        .collection('receptions').doc('2026-11-28-rec'), {
+        id: '2026-11-28-rec', projectId, type: 'Ferraillage', date: '2026-11-28',
         rows: [{ id: 'row-' + actor.node, zone: actor.zone, element: actor.item, niv: 'RDC', status: 'pending' }],
       });
     }
@@ -104,26 +104,67 @@ try {
   assert.equal(await baseline.locator('.qr-entry').count(), 0, 'Accès dormant dans le profil standard');
   await baseline.screenshot({ path: screenshots + '/01-avant-espace-standard.png' });
 
+  await baseline.evaluate(async () => {
+    await DB.putRaw('receptions', { id: 'shared-demo', projectId: App.project.id, type: 'Ferraillage', date: '2026-11-28',
+      rows: [{ id: 'shared-row', zone: 'Générale', niv: 'RDC', element: 'Ouvrage fictif partagé', status: 'ok' }] });
+    App.section = 'reception';
+    applyTheme('siteteam-dark');
+    await renderSection();
+  });
+  await baseline.locator('#recBody .mcard .prow').first().waitFor();
+  await baseline.screenshot({ path: screenshots + '/01b-avant-suivi-technique.png' });
+  await baseline.locator('#recBody .mcard .prow').first().click();
+  const standardGrid = baseline.locator('.fullpage table.rec');
+  await standardGrid.waitFor();
+  const standardHeaders = await standardGrid.locator('th').allTextContents();
+  assert.ok(standardHeaders.includes('Observation'));
+  assert.equal(await standardGrid.locator('[data-a=paste]').count(), 1);
+
+  const firstDay = page => page.locator('.qr-reception .mcard .prow').first();
   const t1 = await openWorkspace(accounts[0], true, 360);
+  await t1.evaluate(() => applyTheme('siteteam-dark'));
   await t1.locator('.qr-entry').click();
+  await firstDay(t1).waitFor();
+  await t1.locator('.qr-reception .search input').waitFor();
+  assert.equal(await t1.locator('.qr-reception .fbar .fsel').count(), 2);
+  assert.equal(await t1.locator('.qr-reception .kseg [data-k]').count(), 2);
+  await t1.screenshot({ path: screenshots + '/02-apres-technicien-01.png' });
+  const month = t1.locator('.qr-reception .mcard .folder-head').first();
+  await month.click();
+  assert.equal(await firstDay(t1).count(), 0);
+  await month.click();
+  await firstDay(t1).click();
+  await t1.locator('.qr-reception table.rec').waitFor();
+  assert.deepEqual(await t1.locator('.qr-reception table.rec th').allTextContents(), standardHeaders);
   await t1.getByText('Dalle Z01', { exact: true }).waitFor();
   assert.equal(await t1.getByText('Voile Z02', { exact: true }).count(), 0);
-  await t1.screenshot({ path: screenshots + '/02-apres-technicien-01.png' });
-  await t1.locator('.qr-zone summary').click();
-  assert.equal(await t1.locator('.qr-zone').getAttribute('open'), null);
   await t1.context().setOffline(true);
   await t1.getByText('Connexion nécessaire pour vérifier le périmètre.').waitFor();
   assert.equal(await t1.getByText('Dalle Z01', { exact: true }).count(), 0);
 
   const t2 = await openWorkspace(accounts[1], true);
   await t2.locator('.qr-entry').click();
+  await firstDay(t2).click();
   await t2.getByText('Voile Z02', { exact: true }).waitFor();
   assert.equal(await t2.getByText('Dalle Z01', { exact: true }).count(), 0);
+  await t2.getByRole('button', { name: 'Tableaux', exact: true }).click();
+  await t2.getByRole('button', { name: 'Nouveau tableau' }).click();
+  await t2.getByLabel('Date du tableau').fill('2026-11-26');
+  await t2.getByRole('button', { name: 'Créer', exact: true }).click();
+  await t2.getByRole('button', { name: 'Ajouter une ligne', exact: true }).click();
+  await t2.getByLabel('Ouvrage', { exact: true }).fill('Poteau personnel T02');
+  await t2.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await t2.getByText('Poteau personnel T02', { exact: true }).click();
+  await t2.getByLabel('Observation', { exact: true }).fill('Contrôle fictif');
+  await t2.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await t2.locator('.qr-reception table.rec').getByText('Contrôle fictif', { exact: true }).waitFor();
+  await t2.screenshot({ path: screenshots + '/02b-tableau-personnel-T02.png' });
 
   const direction = await openWorkspace(accounts[2], true, 1024);
   await direction.locator('.qr-entry').click();
   await direction.getByText('Vue consolidée', { exact: true }).waitFor();
-  assert.equal(await direction.locator('.qr-zone').count(), 2);
+  await direction.locator('[data-qr-scope]').waitFor();
+  assert.equal(await direction.locator('[data-qr-scope] option').count(), 2);
   await direction.screenshot({ path: screenshots + '/03-apres-direction.png' });
   await direction.evaluate(async () => {
     BackStack.pop()?.();
@@ -134,6 +175,8 @@ try {
   });
   await direction.locator('.og-f .qr-entry').click();
   await direction.getByText('Consultation · Technicien 01', { exact: true }).waitFor();
+  await firstDay(direction).click();
+  await direction.getByText('Dalle Z01', { exact: true }).waitFor();
   assert.equal(await direction.getByText('Voile Z02', { exact: true }).count(), 0);
   assert.equal(await direction.evaluate(() => firebase.auth().currentUser.uid), accounts[2].uid);
   await direction.evaluate(() => applyTheme('siteteam-dark'));
@@ -165,7 +208,11 @@ try {
   await reloadScope(t1);
   await t1.getByText('Validé', { exact: true }).waitFor();
   assert.equal(await t1.locator('[data-qr-action]').count(), 0);
-  console.log('Qualité V3 : deux comptes isolés, consultation hiérarchique, soumission, correction, validation, historique, hors ligne et captures vérifiés.');
+  await t1.getByRole('button', { name: 'Tableaux', exact: true }).click();
+  await firstDay(t1).waitFor();
+  assert.equal(await t1.locator('.qr-reception .prow').count(), 1);
+  assert.equal(await t1.getByText('26/11/2026', { exact: true }).count(), 0);
+  console.log('Qualité V3 : deux tableaux personnels isolés, création et édition, consultation hiérarchique, soumission, correction, validation, historique, hors ligne et captures vérifiés.');
 } finally {
   await browser.close();
   await env.cleanup();

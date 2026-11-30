@@ -820,8 +820,8 @@ service cloud.firestore {
         function qualityWorkflowUpdate(uid) {
           let previous = resource.data.get('workflow', {});
           let current = previous.get('last', {});
-          let next = request.resource.data.workflow;
-          let event = next.last;
+          let next = request.resource.data.get('workflow', {});
+          let event = next.get('last', {});
           return resource.data.get('deleted', false) == false
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['workflow'])
             && next.keys().hasOnly(['last', 'history'])
@@ -829,14 +829,59 @@ service cloud.firestore {
             && event.uid == request.auth.uid && event.at == request.time
             && event.revision is int && event.revision == current.get('revision', 0) + 1
             && next.history == (current == {} ? [] : previous.history.concat([current]))
+            && (event.state != 'soumis' || resource.data.rows.size() > 0)
             && qualityTransition(uid, current.get('state', 'brouillon'), event.state);
+        }
+        function qualityCreateDay(rid) {
+          let day = request.resource.data;
+          return day.keys().hasOnly(['id', 'projectId', 'date', 'type', 'rows', 'contentRev'])
+            && day.projectId == pid && day.id == rid
+            && day.date is string && day.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+            && day.type in ['Ferraillage', 'Bétonnage']
+            && rid == day.date + (day.type == 'Bétonnage' ? '-bet' : '-rec')
+            && day.rows == [] && day.contentRev == 0;
+        }
+        function qualityRowFields() {
+          return ['id', 'zone', 'niv', 'element', 'status', 'obs', 'avec', 'classe'];
+        }
+        function qualityText(text, limit) { return text is string && text.size() <= limit; }
+        function qualityRowData(row, zone) {
+          return qualityText(row.id, 80) && row.id.size() > 0 && row.zone == zone
+            && qualityText(row.niv, 80) && qualityText(row.element, 160) && row.element.size() > 0
+            && qualityText(row.obs, 2000) && qualityText(row.avec, 160) && qualityText(row.classe, 32)
+            && row.status in ['pending', 'ok', 'reserve', 'progress'];
+        }
+        function qualityReplaceRow(rows, next, index, row) {
+          let oldRow = rows[index];
+          let unchanged = rows.removeAll([oldRow]);
+          return oldRow.id == row.id && row.diff(oldRow).affectedKeys().hasOnly(qualityRowFields())
+            && next.size() == rows.size() && unchanged.size() == rows.size() - 1
+            && next.removeAll([row]) == unchanged && (next.removeAll([row])).size() == next.size() - 1;
+        }
+        function qualityContentUpdate(zone) {
+          let current = resource.data;
+          let next = request.resource.data;
+          let index = next.contentIndex;
+          let state = current.get('workflow', {}).get('last', {}).get('state', 'brouillon');
+          return current.get('deleted', false) == false && state in ['brouillon', 'a_corriger']
+            && next.diff(current).affectedKeys().hasOnly(['rows', 'contentRev', 'contentIndex'])
+            && next.contentRev is int && next.contentRev == current.get('contentRev', 0) + 1
+            && index is int && index >= 0 && index < next.rows.size()
+            && qualityRowData(next.rows[index], zone)
+            && ((index == current.rows.size() && next.rows[index].keys().hasOnly(qualityRowFields())
+                 && next.rows == current.rows.concat([next.rows[index]]))
+                || (index < current.rows.size() && qualityReplaceRow(current.rows, next.rows, index, next.rows[index])));
         }
         match /qualityReceptionScopes/{uid} {
           allow get: if signed() && uid == request.auth.uid && qualityReceptionReader();
         }
         match /qualityReceptionMembers/{uid}/zones/{zone}/receptions/{rid} {
           allow get, list: if qualityReceptionAccess(uid, zone);
-          allow update: if qualityReceptionAccess(uid, zone) && qualityWorkflowUpdate(uid);
+          allow create: if qualityReceptionAccess(uid, zone) && uid == request.auth.uid
+            && lvl(cid, 'reception') >= 2 && qualityCreateDay(rid);
+          allow update: if qualityReceptionAccess(uid, zone)
+            && (qualityWorkflowUpdate(uid)
+              || (uid == request.auth.uid && lvl(cid, 'reception') >= 2 && qualityContentUpdate(zone)));
         }
         // organisations partenaires du projet : entrée par code « partenaire » (administrateur du partenaire), gérées par le titulaire ou le mandataire
         match /partners/{o} {

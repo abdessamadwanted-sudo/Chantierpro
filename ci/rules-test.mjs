@@ -733,7 +733,7 @@ await env.withSecurityRulesDisabled(async (c) => {
     });
   }
   await qualityGrant(db, q1id).set({ zones: ['zone-01'] });
-  await qualityGrant(db, q2id).set({ zones: ['zone-02'] });
+  await qualityGrant(db, q2id).set({ zones: ['zone-01', 'zone-02'] });
   await qualityGrant(db, qDirId).set({ zones: [], supervised: { [q1id]: { nodeId: 'n1', zones: ['zone-01'], review: true } } });
   for (const uid of ['quality-admin', 'quality-other-service', 'quality-other-project']) {
     await qualityGrant(db, uid).set({ zones: [], supervised: { [q1id]: { zones: ['zone-01'] } } });
@@ -769,6 +769,25 @@ const qHistory = async db => {
   const workflow = (await qReception(db).get()).data().workflow;
   return [...workflow.history, workflow.last];
 };
+const qPersonalDay = (db, uid = q1id, zone = 'zone-01') => qualityRows(db, uid, zone).doc('2026-11-28-rec');
+const draft = { id: '2026-11-28-rec', projectId: 'pilot', date: '2026-11-28', type: 'Ferraillage', rows: [], contentRev: 0 };
+const privateRow = { id: 'ouvr1', zone: 'zone-01', niv: 'RDC', element: 'Muret', status: 'pending', obs: '', avec: '', classe: '' };
+const rowPatch = (row, revision) => ({ rows: [row], contentRev: revision, contentIndex: 0 });
+await t('Qualité V3 : un technicien crée son tableau unique avec le format existant', () => assertSucceeds(qPersonalDay(q1).set(draft)));
+await t('Qualité V3 : même date et même type ne recréent pas le tableau', () => assertFails(qPersonalDay(q1).set(draft)));
+await t('Qualité V3 : T02 ne crée pas un tableau au nom de T01', () => assertFails(qPersonalDay(q2).set(draft)));
+await t('Qualité V3 : T02 crée son propre tableau pour la même date, le même type et la même zone', () => assertSucceeds(qPersonalDay(q2, q2id).set(draft)));
+await t('Qualité V3 : un tableau du même jour et de la même zone reste privé', () => assertFails(qPersonalDay(q1, q2id).get()));
+await t('Qualité V3 : création refusée dans une zone non affectée', () => assertFails(qPersonalDay(q1, q1id, 'zone-02').set(draft)));
+await t('Qualité V3 : ni la date ni le type ne peuvent contourner l’identifiant du tableau', () => assertFails(qPersonalDay(q1).set({ ...draft, type: 'Bétonnage' })));
+await t('Qualité V3 : une journée vide ne se soumet pas', () => assertFails(qPersonalDay(q1).update(qState(q1id, 'soumis', 1))));
+await t('Qualité V3 : un ajout de ligne ne peut pas référencer une autre zone', () => assertFails(qPersonalDay(q1).update(rowPatch({ ...privateRow, zone: 'zone-02' }, 1))));
+await t('Qualité V3 : le titulaire ajoute une ligne normale dans son tableau', () => assertSucceeds(qPersonalDay(q1).update(rowPatch(privateRow, 1))));
+await t('Qualité V3 : le titulaire modifie une ligne, sans changer son identité', () => assertSucceeds(qPersonalDay(q1).update(rowPatch({ ...privateRow, obs: 'Contrôle prévu' }, 2))));
+await t('Qualité V3 : le responsable délégué ne peut pas modifier la ligne du technicien', () => assertFails(qPersonalDay(qDirector).update(rowPatch({ ...privateRow, obs: 'Non autorisé' }, 3))));
+await t('Qualité V3 : l’édition d’une ligne ne peut pas injecter une pièce ou un lien', () => assertFails(qPersonalDay(q1).update(rowPatch({ ...privateRow, pvIds: ['fixture-non-autorisée'] }, 3))));
+await t('Qualité V3 : une ligne peut être soumise après édition', () => assertSucceeds(qPersonalDay(q1).update(qState(q1id, 'soumis', 1))));
+await t('Qualité V3 : une journée soumise ne peut plus être éditée', () => assertFails(qPersonalDay(q1).update(rowPatch(privateRow, 3))));
 await t('Qualité V3 : un membre ne valide pas son propre brouillon', () => assertFails(qReception(q1).update(qState(q1id, 'valide', 1))));
 await t('Qualité V3 : le directeur ne valide pas une réception non soumise', () => assertFails(qReception(qDirector).update(qState(qDirId, 'valide', 1))));
 await t('Qualité V3 : T02 ne soumet pas la réception de T01', () => assertFails(qReception(q2).update(qState(q2id, 'soumis', 1))));

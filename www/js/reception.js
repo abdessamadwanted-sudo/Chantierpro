@@ -112,31 +112,33 @@ async function sharePhotos(ids, text, base = 'pv') {
   } catch (e) { if (!/cancel/i.test(String(e?.message))) alertBox('Envoi impossible : ' + (e.message || e)); }
 }
 
-async function renderReceptions(root, kind = 'Ferraillage') {
-  const p = App.project;
+async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
+  const p = scope?.project || App.project, view = scope?.filters || App;
+  const redraw = (next = kind) => renderReceptions(root, next, scope);
+  const openDay = scope?.open || openReceptionDay;
   // v1.0.34 : PV de réception réservés au service Qualité (bibliothèque du service) ; les autres gardent le programme de bétonnage
-  const noRec = typeof Team !== 'undefined' && Team.svcLib && Team.svcLib() && !Team.canSection('reception');
+  const noRec = !scope && typeof Team !== 'undefined' && Team.svcLib && Team.svcLib() && !Team.canSection('reception');
   if (noRec && kind === 'Ferraillage') { kind = 'Bétonnage'; App.section = 'beton'; }
-  if (kind === 'Ferraillage') { try { const n = await carryPending(p.id); if (n) { const u = carryPending.undo; toast(`↪ ${n} ouvrage(s) non réceptionné(s) reporté(s) au lendemain`, { action: 'Annuler', onAction: async () => { await u(); toast('Report annulé ✓'); renderSection(); } }); } } catch (e) { console.warn('report', e); } }
-  if (App.recTab && App.recTab.pid === p.id && typeof SuivisTabs !== 'undefined' && await SuivisTabs.render(root, p, kind)) return;   // onglet « suivi personnalisé »
-  const all = (await DB.byProject('receptions', p.id)).filter(d => kindOf(d) === kind).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  App.recSearch = App.recSearch || {}; App.openMonths = App.openMonths || {};
-  const q = (App.recSearch[kind] || '').trim().toLowerCase();
-  App.recNiv = App.recNiv || {}; const nivF = App.recNiv[kind] || '';
+  if (!scope && kind === 'Ferraillage') { try { const n = await carryPending(p.id); if (n) { const u = carryPending.undo; toast(`↪ ${n} ouvrage(s) non réceptionné(s) reporté(s) au lendemain`, { action: 'Annuler', onAction: async () => { await u(); toast('Report annulé ✓'); renderSection(); } }); } } catch (e) { console.warn('report', e); } }
+  if (!scope && App.recTab && App.recTab.pid === p.id && typeof SuivisTabs !== 'undefined' && await SuivisTabs.render(root, p, kind)) return;   // onglet « suivi personnalisé »
+  const all = (scope ? scope.days : await DB.byProject('receptions', p.id)).filter(d => kindOf(d) === kind).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  view.recSearch = view.recSearch || {}; view.openMonths = view.openMonths || {};
+  const q = (view.recSearch[kind] || '').trim().toLowerCase();
+  view.recNiv = view.recNiv || {}; const nivF = view.recNiv[kind] || '';
   const nivs = [...new Set(all.flatMap(d => d.rows.map(r => (r.niv || '').trim()).filter(Boolean)))].sort((a, b) => { const ia = NIVEAUX.findIndex(n => n.toLowerCase() === a.toLowerCase()), ib = NIVEAUX.findIndex(n => n.toLowerCase() === b.toLowerCase()); return ((ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib)) || a.localeCompare(b); });
-  App.recZone = App.recZone || {}; const zoneF = App.recZone[kind] || '';
+  view.recZone = view.recZone || {}; const zoneF = view.recZone[kind] || '';
   const zonesL = [...new Set(all.flatMap(d => d.rows.map(r => String(r.zone || '').trim()).filter(Boolean)))].sort((a, b) => (parseFloat(a) - parseFloat(b)) || a.localeCompare(b));
   const match = (r) => (!nivF || (r.niv || '').trim() === nivF) && (!zoneF || String(r.zone || '').trim() === zoneF);
-  App.recPv = App.recPv || {}; const pvF = !isBeton(kind) && App.recPv[kind];
+  view.recPv = view.recPv || {}; const pvF = !isBeton(kind) && view.recPv[kind];
   const nMiss = isBeton(kind) ? 0 : all.reduce((a, d) => a + d.rows.filter(pvMissing).length, 0);
-  const tba = $('#tbActions');
+  const tba = scope ? null : $('#tbActions');
   if (tba) tba.innerHTML = `<button class="iconbtn" data-a="sync" title="Google Sheets">${icon('grid')}</button>`;
 
   const nPvAll = nMiss;
-  const svTabs = typeof SuivisTabs !== 'undefined' ? await SuivisTabs.tabsHtml(p) : '';   // onglets des suivis personnalisés
+  const svTabs = !scope && typeof SuivisTabs !== 'undefined' ? await SuivisTabs.tabsHtml(p) : '';   // onglets des suivis personnalisés
   root.innerHTML = `<div class="kseg ${svTabs ? 'sv' : ''} ${noRec && !svTabs ? 'solo' : ''}"><button class="${!isBeton(kind) ? 'on' : ''}" data-k="reception" ${noRec ? 'hidden' : ''}>${icon('layers')} Réception${nPvAll ? ` <i>${nPvAll}</i>` : ''}</button><button class="${isBeton(kind) ? 'on' : ''}" data-k="beton">${icon('calendar')} Bétonnage</button>${svTabs}</div>
-    ${isBeton(kind) ? decofBanner(p, all) : ''}
-    <div class="search">${icon('search')}<input placeholder="Rechercher un ouvrage (ex : CR 77, voile…)" value="${esc(App.recSearch[kind] || '')}"></div>
+    ${!scope && isBeton(kind) ? decofBanner(p, all) : ''}
+    <div class="search">${icon('search')}<input placeholder="Rechercher un ouvrage (ex : CR 77, voile…)" value="${esc(view.recSearch[kind] || '')}"></div>
     <div class="fbar">
       <button class="fsel ${nivF ? 'on' : ''}" data-f="niv"><small>Niveau</small><b>${esc(nivF || 'Tous')}</b>${icon('chevdown')}</button>
       <button class="fsel ${zoneF ? 'on' : ''}" data-f="zone"><small>Zone</small><b>${esc(zoneF ? 'Zone ' + zoneF : 'Toutes')}</b>${icon('chevdown')}</button>
@@ -144,28 +146,30 @@ async function renderReceptions(root, kind = 'Ferraillage') {
     </div>
     ${!isBeton(kind) && (nMiss || pvF) ? `<div class="chips niv"><button class="chip pvchip ${pvF ? 'on' : ''}" data-a="pvf">🔔 PV non reçus <b>${nMiss}</b></button></div>` : ''}
     <div id="recBody"></div>`;
-  $$('.kseg [data-k]', root).forEach(b => b.onclick = () => { if (App.section !== b.dataset.k) { App.section = b.dataset.k; renderSection(); } });
-  if (typeof SuivisTabs !== 'undefined') SuivisTabs.bind(root, p);
+  $$('.kseg [data-k]', root).forEach(b => b.onclick = () => { if (scope) return scope.switchKind(b.dataset.k === 'beton' ? 'Bétonnage' : 'Ferraillage'); if (App.section !== b.dataset.k) { App.section = b.dataset.k; renderSection(); } });
+  if (!scope && typeof SuivisTabs !== 'undefined') SuivisTabs.bind(root, p);
   // barre de partage unique (suit le tableau choisi)
-  const sb = document.createElement('div'); sb.className = 'sharebar';
-  sb.innerHTML = `<button data-sb>${icon('share')} Partager ${isBeton(kind) ? 'le bétonnage' : 'la réception'}…</button>`;
-  root.appendChild(sb);
-  ($('[data-sb]', sb)||{}).onclick = async () => {
-    if (!all.length) return toast('Aucun tableau');
-    const d = await menu('Quel jour ?', all.slice(0, 12).map(x => ({ label: `${fmtDate(x.date)} · ${x.rows.filter(r => r.element).length} élément(s)`, icon: 'calendar', value: x.id })));
-    if (d) shareDayMenu(p, all.find(x => x.id === d));
-  };
-  const pvb = $('[data-a=pvf]', root); if (pvb) pvb.onclick = () => { App.recPv[kind] = !pvF; renderReceptions(root, kind); };
+  if (!scope) {
+    const sb = document.createElement('div'); sb.className = 'sharebar';
+    sb.innerHTML = `<button data-sb>${icon('share')} Partager ${isBeton(kind) ? 'le bétonnage' : 'la réception'}…</button>`;
+    root.appendChild(sb);
+    ($('[data-sb]', sb)||{}).onclick = async () => {
+      if (!all.length) return toast('Aucun tableau');
+      const d = await menu('Quel jour ?', all.slice(0, 12).map(x => ({ label: `${fmtDate(x.date)} · ${x.rows.filter(r => r.element).length} élément(s)`, icon: 'calendar', value: x.id })));
+      if (d) shareDayMenu(p, all.find(x => x.id === d));
+    };
+  }
+  const pvb = $('[data-a=pvf]', root); if (pvb) pvb.onclick = () => { view.recPv[kind] = !pvF; redraw(); };
   $$('[data-f]', root).forEach(b => b.onclick = async () => {
     const f = b.dataset.f;
-    if (f === 'clear') { App.recNiv[kind] = ''; App.recZone[kind] = ''; return renderReceptions(root, kind); }
+    if (f === 'clear') { view.recNiv[kind] = ''; view.recZone[kind] = ''; return redraw(); }
     const list = f === 'niv' ? nivs : zonesL, cur = f === 'niv' ? nivF : zoneF;
     const v = await menu(f === 'niv' ? 'Filtrer par niveau' : 'Filtrer par zone', [
       { label: f === 'niv' ? 'Tous les niveaux' : 'Toutes les zones', icon: cur ? 'layers' : 'check', value: '__all' },
       ...list.map(x => ({ label: f === 'niv' ? x : 'Zone ' + x, icon: cur === x ? 'check' : (f === 'niv' ? 'layers' : 'pin'), value: x }))]);
     if (v == null) return;
-    (f === 'niv' ? App.recNiv : App.recZone)[kind] = v === '__all' ? '' : v;
-    renderReceptions(root, kind);
+    (f === 'niv' ? view.recNiv : view.recZone)[kind] = v === '__all' ? '' : v;
+    redraw();
   });
   const body = $('#recBody', root);
 
@@ -174,10 +178,10 @@ async function renderReceptions(root, kind = 'Ferraillage') {
     for (const d of all) d.rows.forEach(r => { if (pvMissing(r) && match(r) && (!q || fuzzyHas(`${r.element} ${r.zone} ${r.niv} ${r.avec}`, q))) hits.push({ d, r }); });
     // regroupés par jour de réception, repliables
     const days = []; for (const h of hits) { let g = days.find(x => x.d.id === h.d.id); if (!g) days.push(g = { d: h.d, l: [] }); g.l.push(h); }
-    App.pvOpen = App.pvOpen || {};
-    if (days.length && !Object.keys(App.pvOpen).length) App.pvOpen[days[0].d.id] = true;
+    view.pvOpen = view.pvOpen || {};
+    if (days.length && !Object.keys(view.pvOpen).length) view.pvOpen[days[0].d.id] = true;
     body.innerHTML = hits.length ? `<div class="section-label">${hits.length} PV pas encore reçu(s) · ${days.length} jour(s)</div>
-      ${days.map(g => { const open = !!App.pvOpen[g.d.id], n = daysSince(g.d.date);
+      ${days.map(g => { const open = !!view.pvOpen[g.d.id], n = daysSince(g.d.date);
         return `<div class="pvday ${open ? 'open' : ''}">
           <button class="pvday-h" data-day="${g.d.id}"><span class="daybox"><b>${(g.d.date || '').slice(8, 10)}</b><small>${MONTHS[+(g.d.date || '0-01').slice(5, 7) - 1].slice(0, 3)}</small></span>
             <div class="grow"><div class="t">${fmtDate(g.d.date)}</div><div class="s">${g.l.length} PV à récupérer · <span style="color:${n >= 3 ? '#ef4444' : '#f59e0b'}">${n ? 'attente ' + n + ' j' : 'aujourd\'hui'}</span></div></div>
@@ -185,20 +189,20 @@ async function renderReceptions(root, kind = 'Ferraillage') {
           ${open ? `<div class="pvday-b">${g.l.map(({ r }) => { const i = hits.findIndex(h => h.r === r);
             return `<div class="row pvrow" data-h="${i}"><div class="grow"><div class="title wrap">${r.zone ? 'Zone ' + esc(r.zone) + ' · ' : ''}${r.niv ? esc(r.niv) + ' — ' : ''}${esc(r.element)}</div>
               ${r.avec ? `<div class="sub">avec ${esc(r.avec)}</div>` : ''}</div>
-              <button class="btn small" data-ok="${i}" style="flex:none">${icon('check')} Reçu</button></div>`; }).join('')}
-            ${g.l.length > 1 ? `<button class="pvday-all" data-allday="${g.d.id}">${icon('check')} Tous les PV du ${fmtDate(g.d.date)} reçus</button>` : ''}</div>` : ''}
+              ${scope ? '' : `<button class="btn small" data-ok="${i}" style="flex:none">${icon('check')} Reçu</button>`}</div>`; }).join('')}
+            ${!scope && g.l.length > 1 ? `<button class="pvday-all" data-allday="${g.d.id}">${icon('check')} Tous les PV du ${fmtDate(g.d.date)} reçus</button>` : ''}</div>` : ''}
         </div>`; }).join('')}`
       : `<div class="empty">Tous les PV ont été reçus 👍</div>`;
-    $$('[data-day]', body).forEach(h => h.onclick = () => { const id = h.dataset.day; App.pvOpen[id] = !App.pvOpen[id]; renderReceptions(root, kind); });
+    $$('[data-day]', body).forEach(h => h.onclick = () => { const id = h.dataset.day; view.pvOpen[id] = !view.pvOpen[id]; redraw(); });
     $$('[data-allday]', body).forEach(btn => btn.onclick = async () => {
       const g = days.find(x => x.d.id === btn.dataset.allday);
       if (!await confirmBox(`Marquer les ${g.l.length} PV du ${fmtDate(g.d.date)} comme reçus ?`, 'Oui, reçus')) return;
-      g.l.forEach(({ r }) => { r.pvRecu = true; }); await DB.put('receptions', g.d); toast('PV marqués reçus'); renderReceptions(root, kind);
+      g.l.forEach(({ r }) => { r.pvRecu = true; }); await DB.put('receptions', g.d); toast('PV marqués reçus'); redraw();
     });
     $$('[data-h]', body).forEach(el => el.onclick = async (e) => {
       const { d, r } = hits[+el.dataset.h];
-      if (e.target.closest('[data-ok]')) { r.pvRecu = true; await DB.put('receptions', d); toast('PV marqué reçu'); return renderReceptions(root, kind); }
-      await openReceptionDay(d, { focus: r.id }); renderReceptions(root, kind);
+      if (!scope && e.target.closest('[data-ok]')) { r.pvRecu = true; await DB.put('receptions', d); toast('PV marqué reçu'); return redraw(); }
+      await openDay(d, { focus: r.id }); if (!scope) redraw();
     });
   } else if (q || nivF || zoneF) {
     // Résultats de recherche : où et quand l'ouvrage a été réceptionné
@@ -208,27 +212,27 @@ async function renderReceptions(root, kind = 'Ferraillage') {
       <div class="row" data-h="${i}"><span class="rs" style="background:${(REC_STATUS[r.status] || REC_STATUS.pending).color};min-width:74px;text-align:center">${stLabel(kind, r.status)}</span>
         <div class="grow"><div class="title wrap">${esc(r.element)}</div>
         <div class="sub">📅 ${fmtDate(d.date)}${r.zone ? ' · Zone ' + esc(r.zone) : ''}${r.niv ? ' · ' + esc(r.niv) : ''}${r.classe ? ' · ' + esc(r.classe) : ''}${r.avec ? ' · avec ' + esc(r.avec) : ''}${!isBeton(kind) && r.status !== 'pending' ? (r.pvRecu ? ' · <span style="color:#22c55e">PV reçu</span>' : ' · <span style="color:#ef4444">PV manquant</span>') : ''}${r.obs ? `<br><span style="color:${r.status === 'reserve' ? '#f59e0b' : 'var(--muted)'}">${esc(r.obs)}</span>` : ''}</div></div>
-${!isBeton(kind) ? `<button class="btn ghost small cp-bet" data-cp="${i}" title="Copier vers le bétonnage">→ Béton</button>` : ''}</div>`).join('')}</div>`
+${!scope && !isBeton(kind) ? `<button class="btn ghost small cp-bet" data-cp="${i}" title="Copier vers le bétonnage">→ Béton</button>` : ''}</div>`).join('')}</div>`
       : `<div class="empty">Aucun ouvrage trouvé${q ? ` pour « ${esc(q)} »` : ''}${nivF ? ` au niveau ${esc(nivF)}` : ''}${zoneF ? ` en zone ${esc(zoneF)}` : ''}.</div>`;
     $$('[data-h]', body).forEach(el => el.onclick = async (e) => {
       const { d, r } = hits[+el.dataset.h];
-      if (e.target.closest('[data-cp]')) { e.stopPropagation(); return copyToBeton(d.projectId, [r]); }
-      if (e.target.closest('[data-sh]')) return shareRow(p, d, r);
-      await openReceptionDay(d, { focus: r.id }); renderReceptions(root, kind);
+      if (!scope && e.target.closest('[data-cp]')) { e.stopPropagation(); return copyToBeton(d.projectId, [r]); }
+      if (!scope && e.target.closest('[data-sh]')) return shareRow(p, d, r);
+      await openDay(d, { focus: r.id }); if (!scope) redraw();
     });
   } else if (!all.length) {
-    body.innerHTML = `<div class="empty">Aucun tableau pour le moment.<br>Appuyez sur <b>+</b> pour créer le tableau du jour.</div>`;
+    body.innerHTML = `<div class="empty">Aucun tableau pour le moment.${!scope ? '<br>Appuyez sur <b>+</b> pour créer le tableau du jour.' : scope.create ? '<br>Appuyez sur <b>+</b> pour créer un tableau.' : ''}</div>`;
   } else {
     // Mois repliables → jours
     const months = [...new Set(all.map(d => (d.date || '').slice(0, 7)))];
     const curM = todayISO().slice(0, 7);
     for (const m of months) {
       const key = kind + m;
-      if (App.openMonths[key] === undefined) App.openMonths[key] = m === months[0] || m === curM;
+      if (view.openMonths[key] === undefined) view.openMonths[key] = m === months[0] || m === curM;
       const ds = all.filter(d => (d.date || '').slice(0, 7) === m);
       const nEl = ds.reduce((a, d) => a + d.rows.filter(r => r.element).length, 0), nRs = ds.reduce((a, d) => a + d.rows.filter(r => r.status === (isBeton(kind) ? 'progress' : 'reserve')).length, 0);
       const card = document.createElement('div'); card.className = 'card mcard';
-      const open = App.openMonths[key];
+      const open = view.openMonths[key];
       const mPv = isBeton(kind) ? 0 : ds.reduce((a, d) => a + d.rows.filter(pvMissing).length, 0);
       card.innerHTML = `<div class="folder-head"><span class="fh-ic">${icon('calendar')}</span>
         <div class="grow"><div class="title">${monthLabel(m)}</div><div class="sub">${mPv ? `<span class="mpv">🔔 ${mPv} PV</span> · ` : ''}${ds.length} jour(s) · ${nEl} élément(s)${nRs ? ` · <span style="color:${isBeton(kind) ? '#3b82f6' : '#f59e0b'}">${nRs} ${isBeton(kind) ? 'en cours' : 'réserve(s)'}</span>` : ''}</div></div>
@@ -236,17 +240,25 @@ ${!isBeton(kind) ? `<button class="btn ghost small cp-bet" data-cp="${i}" title=
         ${open ? `<div class="plan-rows">${ds.map(d => {
           const n = d.rows.filter(r => r.element).length, ok = d.rows.filter(r => r.status === 'ok').length, rs = d.rows.filter(r => r.status === (isBeton(kind) ? 'progress' : 'reserve')).length, np = d.rows.filter(pvMissing).length;
           const tag = isBeton(kind) ? `<span style="color:#15803d">${ok} bétonné(s)</span>` : np ? `<span class="tpv">🔔 ${np} PV non reçu${np > 1 ? 's' : ''}</span>` : (ok ? '<span class="tok">✓ PV complets</span>' : '');
-          return `<div class="prow" data-id="${d.id}"><span class="daybox"><b>${(d.date || '').slice(8, 10)}</b><small>${MONTHS[+(d.date || '0-01').slice(5, 7) - 1].slice(0, 3)}</small></span>
+          return `<div class="prow" data-id="${esc(d.id)}"><span class="daybox"><b>${(d.date || '').slice(8, 10)}</b><small>${MONTHS[+(d.date || '0-01').slice(5, 7) - 1].slice(0, 3)}</small></span>
             <div class="nm"><div style="font-size:16px">${fmtDate(d.date)}</div><div style="font-size:13px;color:var(--muted);margin-top:2px">${n} élément(s)${tag ? ' · ' + tag : ''}${rs ? ` · <span style="color:${isBeton(kind) ? '#3b82f6' : '#f59e0b'}">${rs} ${isBeton(kind) ? 'en cours' : 'réserve(s)'}</span>` : ''}${d.syncedAt ? ' · ☁' : ''}</div></div>${icon('chevright')}</div>`;
         }).join('')}</div>` : ''}`;
       body.appendChild(card);
-      ($('.folder-head', card)||{}).onclick = () => { App.openMonths[key] = !open; renderReceptions(root, kind); };
-      $$('.prow[data-id]', card).forEach(r => r.onclick = async () => { await openReceptionDay(ds.find(d => d.id === r.dataset.id)); renderReceptions(root, kind); });
+      ($('.folder-head', card)||{}).onclick = () => { view.openMonths[key] = !open; redraw(); };
+      $$('.prow[data-id]', card).forEach(r => r.onclick = async () => { await openDay(ds.find(d => d.id === r.dataset.id)); if (!scope) redraw(); });
     }
   }
-  const dcb = $('[data-a=decof]', root); if (dcb) dcb.onclick = async () => { await openDecof(p); renderReceptions(root, kind); };
+  const dcb = $('[data-a=decof]', root); if (dcb) dcb.onclick = async () => { await openDecof(p); redraw(); };
   const inp = $('.search input', root);
-  inp.oninput = () => { App.recSearch[kind] = inp.value; clearTimeout(inp._t); inp._t = setTimeout(() => renderReceptions(root, kind).then(() => { const i = $('.search input', root); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }), 250); };
+  inp.oninput = () => { view.recSearch[kind] = inp.value; clearTimeout(inp._t); inp._t = setTimeout(() => redraw().then(() => { const i = $('.search input', root); if (!i || !i.isConnected) return; i.focus(); i.setSelectionRange(i.value.length, i.value.length); }), 250); };
+  if (scope) {
+    if (scope.create) {
+      fab(root, () => scope.create(kind));
+      const add = $('.fab', root);
+      if (add) add.setAttribute('aria-label', 'Nouveau tableau');
+    }
+    return;
+  }
   ($('[data-a=sync]')||{}).onclick = () => sheetsSetup();
   fab(root, async () => {
     const t0 = todayISO();
@@ -261,7 +273,7 @@ ${!isBeton(kind) ? `<button class="btn ghost small cp-bet" data-cp="${i}" title=
       if (!r || !r.date) return; today = r.date;
     }
     const existing = all.find(d => d.date === today);
-    if (existing) { toast(`Le tableau du ${fmtDate(today)} existe déjà`); await openReceptionDay(existing); return renderReceptions(root, kind); }
+    if (existing) { toast(`Le tableau du ${fmtDate(today)} existe déjà`); await openDay(existing); return redraw(); }
     let rows = [];
     const last = all.find(d => (d.date || '') < today);
     if (last && last.rows.some(r => r.status !== 'ok' && r.element)) {
@@ -270,8 +282,8 @@ ${!isBeton(kind) ? `<button class="btn ghost small cp-bet" data-cp="${i}" title=
       if (v === 'yes') rows = last.rows.filter(r => r.status !== 'ok' && r.element).map(r => ({ ...r, id: DB.uid(), status: 'pending', photoIds: [], retourIds: [], liftedAt: null, pvRecu: false, obs: r.status === 'reserve' ? `Réserve du ${recDateLabel(last.date).slice(0, 5)} : ${r.obs || ''}` : r.obs }));
     }
     const d = await DB.put('receptions', { projectId: p.id, date: today, type: kind, rows });
-    App.openMonths[kind + today.slice(0, 7)] = true;
-    await openReceptionDay(d); renderReceptions(root, kind);
+    view.openMonths[kind + today.slice(0, 7)] = true;
+    await openDay(d); redraw();
   });
 }
 
@@ -316,6 +328,30 @@ async function carryPending(projectId) {
   } : null;
   return moved;
 }
+// Même grille et mêmes colonnes pour le tableau projet et le tableau individuel.
+function receptionGrid(p, day, { moveSel = -1, selId = null, scoped = false, editable = false } = {}) {
+  const K = kindOf(day);
+  const [PH1, PH2] = photoLabels(K);
+  const NC = isBeton(K) ? 11 : 13;
+  return `<table class="rec">
+    <thead>
+      <tr><th>Zone</th><th>NIV</th><th class="el">${recColHead(K)}</th><th class="pinh" title="Placer sur le plan">📍</th>${isBeton(K) ? '<th>Classe béton</th>' : '<th class="pvh">PV</th><th class="ix">Ind. coff.</th><th class="ix">Ind. fer.</th>'}<th>Statut</th>${isBeton(K) ? '' : '<th>Réceptionné avec</th>'}<th class="ob">Observation</th><th>${PH1}</th><th>${PH2}</th><th>Croquis</th>${isBeton(K) ? '<th>Décoffrage</th>' : ''}</tr>
+    </thead>
+    <tbody>
+      ${day.rows.map((r, i) => `<tr data-i="${i}" class="st-${esc(r.status)} ${moveSel === i ? 'moving' : ''} ${selId && r.id === selId ? 'sel' : ''} ${!isBeton(K) && r.element && r.status !== 'pending' && !r.pvLivre ? 'pv-nl' : ''}">
+        <td class="c">${esc(r.zone)}</td><td class="c">${esc(r.niv)}</td><td class="el">${esc(r.element)}</td><td class="c pinc">${!scoped && r.element ? `<button class="rc-pin ${r.pinId ? 'on' : ''}" data-rpin="${i}" title="${r.pinId ? 'Voir sur le plan' : 'Placer sur le plan'}">📍</button>` : ''}</td>${isBeton(K) ? `<td class="c">${esc(r.classe || '')}</td>` : `<td class="c pvc">${scoped ? (r.element && r.status !== 'pending' ? (pvRec(r) ? 'Reçu' : 'Non reçu') : '') : pvCell(r, i)}</td><td class="c ix">${r.repFrom ? '<span class="rep-b">✗ Reporté</span>' : ''}${indCell(r.indCof, r.indCofD)}</td><td class="c ix">${indCell(r.indFer, r.indFerD)}</td>`}
+        <td class="c">${r.status === 'ok' ? '' : `<span class="rs" style="background:${(REC_STATUS[r.status] || REC_STATUS.pending).color}">${r.status === 'reserve' ? resLabel(K) : r.status === 'progress' ? 'En cours' : 'Attente'}</span>`}${r.status === 'reserve' && r.liftedAt ? `<br><span class="rs" style="background:#16a34a;margin-top:4px">${liftLabel(K)} ${recDateLabel(r.liftedAt).slice(0, 5)}</span>` : ''}</td>
+${isBeton(K) ? '' : `<td class="c">${esc(r.avec || '')}</td>`}
+        <td class="ob">${esc(r.obs)}</td>
+        <td class="c ph">${(r.photoIds || []).length ? `📷 ${r.photoIds.length}` : ''}${(r.anomIds || []).length ? ` <span class="an">⚠ ${r.anomIds.length}</span>` : ''}</td>
+        <td class="c ph">${(r.retourIds || []).length ? `📷 ${r.retourIds.length}` : ''}</td>
+        <td class="c ph sk">${!scoped && r.croquisId ? `<img data-sk="${r.croquisId}" alt="✏️">` : ''}</td>${isBeton(K) ? `<td class="c">${decofCell(p, day, r)}</td>` : ''}</tr>`).join('')}
+      ${scoped ? (editable ? `<tr class="addrow"><td colspan="${NC}"><div class="addrow-in"><button type="button" data-a="add">${icon('plus')} Ajouter une ligne</button></div></td></tr>` : '') :
+       `<tr class="addrow"><td colspan="${NC}"><div class="addrow-in"><button data-a="add">${icon('plus')} Ajouter une ligne</button><button data-a="paste">${icon('edit')} Coller un texte</button><span class="hint-lp">Appui long sur une ligne pour la déplacer</span></div></td></tr>`}
+    </tbody>
+  </table>`;
+}
+
 function openReceptionDay(day, opts = {}) {
   let focusId = opts.focus || null; const hlId = opts.focus || null;   // surlignage gardé jusqu'à la fermeture
   return new Promise(async (resolve) => {
@@ -335,10 +371,8 @@ function openReceptionDay(day, opts = {}) {
         const R = pz.w.getBoundingClientRect(), mx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - R.left, my = (e.touches[0].clientY + e.touches[1].clientY) / 2 - R.top;
         RZ = nz; el.style.setProperty('--rz', RZ.toFixed(3)); pz.w.scrollLeft = (pz.w.scrollLeft + mx) * k - mx; pz.w.scrollTop = (pz.w.scrollTop + my) * k - my; }, { passive: false });
       el.addEventListener('touchend', (e) => { if (pz && e.touches.length < 2) { pz = null; try { localStorage.setItem('rec.zoom', RZ.toFixed(3)); } catch (er) {} } }); }
-    const NC = isBeton(K) ? 11 : 13;   // v1.0.78 : colonne 📍 dédiée
     let NAMES = [];
     DB.byProject('receptions', day.projectId).then(l => { NAMES = [...new Set(l.flatMap(d => d.rows.map(r => (r.avec || '').trim()).filter(Boolean)))]; });
-    const [PH1, PH2] = photoLabels(K);
     // Fusionne les photos des PV du jour en un seul PDF (une page A4 par photo)
     // PDF du jour : les photos (déjà en JPEG) sont copiées telles quelles dans le PDF → rapide, sans réencodage
     async function mergePv() {
@@ -394,22 +428,7 @@ function openReceptionDay(day, opts = {}) {
         <div class="rec-sum"><span><b>${n}</b> éléments</span><span style="color:#22c55e"><b>${ok}</b> ${isBeton(K) ? 'bétonnés' : 'réceptionnés'}</span><span style="color:${isBeton(K) ? '#60a5fa' : '#f59e0b'}"><b>${rs}</b> ${isBeton(K) ? 'en cours' : 'réserves'}</span>${n - ok - rs ? `<span style="color:var(--muted)"><b>${n - ok - rs}</b> ${isBeton(K) ? 'non bétonné(s)' : 'en attente'}</span>` : ''}${!isBeton(K) && day.rows.some(pvMissing) ? `<span style="color:#ef4444"><b>${day.rows.filter(pvMissing).length}</b> PV non reçu(s)</span>` : ''}${!isBeton(K) && day.rows.some(x => x.element && x.status !== 'pending' && !x.pvLivre) ? `<span style="color:#f59e0b"><b>${day.rows.filter(x => x.element && x.status !== 'pending' && !x.pvLivre).length}</b> non livré(s)</span>` : ''}</div>
         <div class="rec-info"><b>${fmtDate(day.date)}</b><span class="rp">${esc(p.pdfTitle || p.name)}</span><span class="rt">${recTitle(K)} (post jour)</span>${day.date !== todayISO() ? `<button class="kswitch ktoday" data-a="today">📅 Aujourd'hui</button>` : ''}<button class="kswitch kur" data-a="undo" title="Annuler" ${hpos > 0 ? '' : 'disabled'}>↶</button><button class="kswitch kur" data-a="redo" title="Rétablir" ${hpos < hist.length - 1 ? '' : 'disabled'}>↷</button><button class="kswitch ksort" data-a="sort">⇅ Trier</button><button class="kswitch" data-ks>${icon(isBeton(K) ? 'layers' : 'calendar')} ${isBeton(K) ? 'Réception' : 'Bétonnage'} du ${fmtDate(day.date).slice(0, 5)}</button></div>
         <div class="rec-wrap">
-          <table class="rec">
-            <thead>
-              <tr><th>Zone</th><th>NIV</th><th class="el">${recColHead(K)}</th><th class="pinh" title="Placer sur le plan">📍</th>${isBeton(K) ? '<th>Classe béton</th>' : '<th class="pvh">PV</th><th class="ix">Ind. coff.</th><th class="ix">Ind. fer.</th>'}<th>Statut</th>${isBeton(K) ? '' : '<th>Réceptionné avec</th>'}<th class="ob">Observation</th><th>${PH1}</th><th>${PH2}</th><th>Croquis</th>${isBeton(K) ? '<th>Décoffrage</th>' : ''}</tr>
-            </thead>
-            <tbody>
-              ${day.rows.map((r, i) => `<tr data-i="${i}" class="st-${r.status} ${moveSel === i ? 'moving' : ''} ${selId && r.id === selId ? 'sel' : ''} ${!isBeton(K) && r.element && r.status !== 'pending' && !r.pvLivre ? 'pv-nl' : ''}">
-                <td class="c">${esc(r.zone)}</td><td class="c">${esc(r.niv)}</td><td class="el">${esc(r.element)}</td><td class="c pinc">${r.element ? `<button class="rc-pin ${r.pinId ? 'on' : ''}" data-rpin="${i}" title="${r.pinId ? 'Voir sur le plan' : 'Placer sur le plan'}">📍</button>` : ''}</td>${isBeton(K) ? `<td class="c">${esc(r.classe || '')}</td>` : `<td class="c pvc">${pvCell(r, i)}</td><td class="c ix">${r.repFrom ? '<span class="rep-b">✗ Reporté</span>' : ''}${indCell(r.indCof, r.indCofD)}</td><td class="c ix">${indCell(r.indFer, r.indFerD)}</td>`}
-                <td class="c">${r.status === 'ok' ? '' : `<span class="rs" style="background:${(REC_STATUS[r.status] || REC_STATUS.pending).color}">${r.status === 'reserve' ? resLabel(K) : r.status === 'progress' ? 'En cours' : 'Attente'}</span>`}${r.status === 'reserve' && r.liftedAt ? `<br><span class="rs" style="background:#16a34a;margin-top:4px">${liftLabel(K)} ${recDateLabel(r.liftedAt).slice(0, 5)}</span>` : ''}</td>
-${isBeton(K) ? '' : `<td class="c">${esc(r.avec || '')}</td>`}
-                <td class="ob">${esc(r.obs)}</td>
-                <td class="c ph">${(r.photoIds || []).length ? `📷 ${r.photoIds.length}` : ''}${(r.anomIds || []).length ? ` <span class="an">⚠ ${r.anomIds.length}</span>` : ''}</td>
-                <td class="c ph">${(r.retourIds || []).length ? `📷 ${r.retourIds.length}` : ''}</td>
-                <td class="c ph sk">${r.croquisId ? `<img data-sk="${r.croquisId}" alt="✏️">` : ''}</td>${isBeton(K) ? `<td class="c">${decofCell(p, day, r)}</td>` : ''}</tr>`).join('')}
-              <tr class="addrow"><td colspan="${NC}"><div class="addrow-in"><button data-a="add">${icon('plus')} Ajouter une ligne</button><button data-a="paste">${icon('edit')} Coller un texte</button><span class="hint-lp">Appui long sur une ligne pour la déplacer</span></div></td></tr>
-            </tbody>
-          </table>
+          ${receptionGrid(p, day, { moveSel, selId })}
           ${!isBeton(K) && n && typeof openRecBox === 'function' ? `<div class="rec-dplans"><button data-a="dayplans">📚 Plans des ouvrages du jour <b>${n}</b>${icon('chevright')}</button><label><input type="checkbox" data-a="dpshow" ${(() => { try { return localStorage.getItem('plans.daybox') === '1'; } catch (e) { return false; } })() ? 'checked' : ''}> Afficher aussi dans Plans</label></div>` : ''}
           ${isBeton(K) ? '' : `<div class="pv-day">
             <div class="pv-h">${icon('report')} PV du jour <span>${(day.pvIds || []).length || ''}</span></div>

@@ -4414,16 +4414,14 @@ html.th-net .sv-dayr .rec-wrap { background: #fff; }
 }
 .qr-entry[hidden] { display: none; }
 .qr-entry span { flex: 1; }
-.qr-entry svg, .qr-zone svg { width: 20px; height: 20px; flex: none; }
-.qr-entry:focus-visible, .qr-zone summary:focus-visible { outline: 2px solid #0874ff; outline-offset: 2px; }
+.qr-entry svg { width: 20px; height: 20px; flex: none; }
+.qr-entry:focus-visible { outline: 2px solid #0874ff; outline-offset: 2px; }
 .qr-panel {
-  --qr-text: #eaf7ff; --qr-secondary: #b7d8f4;
-  --qr-surface: #102238; --qr-line: #315978;
+  --qr-secondary: #b7d8f4;
   padding: 4px 14px 16px; overflow-wrap: anywhere;
 }
 .th-net .qr-panel {
-  --qr-text: #102238; --qr-secondary: #335c80;
-  --qr-surface: #f0f8ff; --qr-line: #b5cde3;
+  --qr-secondary: #335c80;
 }
 .qr-panel header {
   display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px;
@@ -4431,22 +4429,6 @@ html.th-net .sv-dayr .rec-wrap { background: #fff; }
   background: linear-gradient(120deg, #08111f 0%, #17324c 43%, #0754bc 80%, #00647d 100%);
 }
 .qr-panel header span { display: block; margin-top: 4px; font-size: .9rem; color: #d5edff; }
-.qr-zone {
-  margin-top: 12px; border: 1px solid var(--qr-line); border-radius: 14px;
-  color: var(--qr-text); background: var(--qr-surface);
-}
-.qr-zone summary {
-  display: flex; align-items: center; gap: 8px; min-height: 44px;
-  padding: 10px 14px; cursor: pointer; list-style: none;
-}
-.qr-zone summary::-webkit-details-marker { display: none; }
-.qr-zone summary svg:last-child { margin-left: auto; }
-.qr-zone[open] summary svg:last-child { transform: rotate(180deg); }
-.qr-zone section { padding: 8px 14px; border-top: 1px solid var(--qr-line); }
-.qr-zone h4 { margin: 4px 0; }
-.qr-zone ul { list-style: none; padding: 0; margin: 0; }
-.qr-zone li { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 6px 0; }
-.qr-zone li small { color: var(--qr-secondary); }
 .qr-refresh {
   min-height: 44px; padding: 0 12px; border: 1px solid #91d1fb; border-radius: 10px;
   font-weight: 600; background: #102238; color: #fff;
@@ -4457,3 +4439,9 @@ html.th-net .sv-dayr .rec-wrap { background: #fff; }
 .qr-workflow .btn { min-height: 44px; }
 .qr-history > summary { min-height: 44px; padding: 6px 0; font-size: .9rem; }
 .qr-history ol { margin: 0 0 8px; padding-left: 1rem; font-size: .85rem; }
+.qr-select { display: grid; gap: 6px; margin: 12px 0; }
+.qr-reception { margin-top: 12px; min-width: 0; }
+.qr-reception .rec-wrap { max-width: 100%; max-height: 55dvh; padding-bottom: 0; }
+.qr-reception > h4 { margin: 12px 0 8px; }
+.qr-reception .fab { position: static; margin: 12px 0 0 auto; }
+.qr-reception .qr-history > summary { cursor: pointer; }

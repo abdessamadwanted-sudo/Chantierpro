@@ -2,7 +2,7 @@
 
 ## Suivi technique professionnel · Staging
 
-Le pilote Qualité ajoute une vue nominative, une consultation hiérarchique depuis l’organigramme et un circuit de soumission, renvoi et validation dans `quality-receptions.js`. Les états, l’historique et les autorisations sont testés sous émulateur et Chromium. Voir [la recette Qualité V3](QUALITY_SPACES_V3_STAGING.md).
+Le pilote Qualité ajoute des tableaux personnels Réception et Bétonnage, avec les filtres et la grille existants de `reception.js`. `quality-receptions.js` gère la création et la saisie nominatives, la consultation depuis l’organigramme et le circuit de validation. Les états, l’historique et les autorisations sont testés sous émulateur et Chromium. Voir [la recette Qualité V3](QUALITY_SPACES_V3_STAGING.md).
 
 ## Cache de synchronisation
 
