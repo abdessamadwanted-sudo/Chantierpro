@@ -144,9 +144,7 @@ try {
   assert.equal(await t1.getByRole('button', { name: 'Valider', exact: true }).count(), 0);
   await t1.screenshot({ path: screenshots + '/05-soumission-technicien.png' });
 
-  const reloadScope = async page => {
-    await page.evaluate(() => window.dispatchEvent(new Event('online')));
-  };
+  const reloadScope = page => page.getByRole('button', { name: 'Actualiser', exact: true }).click();
   await reloadScope(direction);
   await direction.getByRole('button', { name: 'Renvoyer pour correction' }).click();
   await direction.getByText('À corriger', { exact: true }).waitFor();

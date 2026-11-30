@@ -148,9 +148,12 @@ const QualityReceptions = (() => {
         if (request !== generation || !sameContext() || !navigator.onLine) return;
         const view = member ? `Consultation · ${member.name || 'Collaborateur'}` : assignments.length > 1 ? 'Vue consolidée' : 'Mon périmètre';
         const actions = [];
-        root.innerHTML = `<header><b>${esc(view)}</b><span>${esc(project.name || '')}</span></header>
+        root.innerHTML = `<header><div><b>${esc(view)}</b><span>${esc(project.name || '')}</span></div>
+          <button type="button" class="qr-refresh">Actualiser</button></header>
           ${tables.some(table => table.denied) ? '<p>Une affectation a changé ou n’est plus accessible.</p>' : ''}
           ${tables.filter(table => table.days.length).map(table => section(table, ctx.uid, actions)).join('') || '<p>Aucune réception affectée.</p>'}`;
+        const refreshButton = $('.qr-refresh', root);
+        if (refreshButton) refreshButton.onclick = refresh;
         $$('[data-qr-action]', root).forEach(button => {
           button.disabled = saving;
           button.onclick = async () => {
