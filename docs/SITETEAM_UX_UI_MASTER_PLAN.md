@@ -1,0 +1,18 @@
+# SiteTeam — plan directeur UX/UI
+
+Proposition à valider par le propriétaire. Priorité au Service Qualité, à la lisibilité sur chantier et au réemploi de l’identité et des composants actuels. Les prototypes sont autonomes, avec données fictives en mémoire. Ils servent à discuter hiérarchie, transitions et contraintes avant toute adaptation de `www/`.
+
+- [Design System et navigation](siteteam-design/DESIGN_SYSTEM.md)
+- [Prototype interactif](siteteam-design/index.html) — ouvrir `docs/siteteam-design/index.html` dans un navigateur depuis le dépôt.
+- [Rôles et parcours Qualité](SITETEAM_QUALITY_MASTER_PLAN.md)
+- [Lots d’implémentation à valider](SITETEAM_IMPLEMENTATION_BACKLOG.md)
+
+## Expériences prioritaires
+
+L’utilisateur arrive sur l’action pertinente pour son poste avec le projet, l’organisation et l’état de synchronisation toujours reconnaissables. Parcours terrain technicien : choisir zone → contrôle du jour → ouvrir l’indice valide → enregistrer une preuve hors ligne → soumettre après reprise. Parcours chef : trier la file → voir preuve et indice → décider ou demander correction → réaffecter. Parcours directeur : choisir projet → ouvrir organigramme → ajouter ou sélectionner le poste et son N+1 → attribuer périmètre → inviter ou affecter → consulter l’historique. L’ingénieur travaille entre plans, essais et actions correctives. Le Document Controller suit diffusion, version, corbeille et archives. L’administratif suit échéances, invitations et exports.
+
+Adaptation responsive : rail et fiche latérale sur grand écran, rail replié sur tablette et navigation horizontale compacte sur téléphone. Sur téléphone, une fiche d’équipe se lit sous l’organigramme avec retour explicite. Toute action de graphe doit aussi être possible via une liste et le clavier. Les actions critiques sont visibles et distinctes des menus secondaires. Le mode clair doit rester lisible en extérieur, le mode sombre sert le contraste et l’usage nocturne. Le poste et le pack modifient le contenu et l’accès, en conservant les mêmes repères d’interaction.
+
+## Atelier de validation propriétaire
+
+Faire exécuter les trois parcours ci-dessus sans assistance, puis ouvrir une fiche document, une révision de plan et une réunion simulée. Tester le choix des packs, le changement de contexte, l’aperçu Super Admin et les raccourcis. Relever abandons, retours inattendus, libellés ambigus et heures d’observation. Valider explicitation des verrous et attributions par rôle avant de détailler les maquettes. Sur Android modeste, mesurer ensuite réactivité et mémoire avec un vrai projet fictif volumineux. Seuls des composants validés passeront en lot A3/Q1. L’ordre de navigation, la palette, le comportement du graphe et les libellés commerciaux restent des propositions.

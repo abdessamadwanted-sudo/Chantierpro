@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SiteTeam · Prototype Qualité</title>
+<link rel="stylesheet" href="prototype.css">
+<script defer src="prototype.js"></script>
+</head>
+<body>
+<a class="skip" href="#view">Aller au contenu</a>
+<div class="layout">
+  <aside class="rail">
+    <a class="brand" href="#dashboard"><span class="mark">S</span><strong>SiteTeam</strong></a>
+    <nav id="nav" aria-label="Navigation du prototype"></nav>
+    <p class="rail-note">Données fictives · Prototype</p>
+  </aside>
+  <div class="main">
+    <header class="bar">
+      <div class="context"><small>Espace de travail</small><strong id="context">Atelier Atlas · Qualité</strong></div>
+      <button class="quiet" id="theme" type="button">Mode clair</button>
+    </header>
+    <main id="view" tabindex="-1"></main>
+  </div>
+</div>
+<dialog id="panel"><h2 id="panel-title"></h2><div id="panel-content"></div><form method="dialog"><button class="quiet">Fermer</button></form></dialog>
+<div id="status" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
