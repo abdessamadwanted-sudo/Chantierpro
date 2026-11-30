@@ -385,13 +385,22 @@ const QualityReceptions = (() => {
     const data = await links.orderBy('at', 'desc').get({ source: 'server' });
     if (!verify()) return;
     const evidence = dayEvidence[purpose];
-    const options = data.docs.flatMap((doc, index) => {
-      const link = doc.data();
-      if ((link.purpose || '') !== purpose) return [];
+    const selected = data.docs.map((doc, index) => ({ link: doc.data(), index }))
+      .filter(({ link }) => (link.purpose || '') === purpose);
+    const options = await Promise.all(selected.map(async ({ link, index }) => {
       const type = evidence?.name || (link.kind === 'plans' ? 'Plan du projet' : 'Pièce du projet');
-      return [{ label: type + ' · ' + link.at.toDate().toLocaleDateString('fr-FR') + (link.removedAt ? ' · Retiré' : ''),
-        value: index, icon: evidence?.icon || (link.kind === 'plans' ? 'layers' : 'file') }];
-    });
+      let name = '';
+      if (evidence && !link.removedAt) {
+        try {
+          const source = await referenceSource(ctx, 'files').doc('files__' + link.target).get({ source: 'server' });
+          const file = projectRecord(source, ctx, { store: 'files' }, link.target);
+          if (file?.name) name = ' · ' + file.name;
+        } catch { /* La référence reste repérable sans exposer le nom d’une source indisponible. */ }
+      }
+      return { label: type + name + ' · ' + link.at.toDate().toLocaleDateString('fr-FR') + (link.removedAt ? ' · Retiré' : ''),
+        value: index, icon: evidence?.icon || (link.kind === 'plans' ? 'layers' : 'file') };
+    }));
+    if (!verify()) return;
     if (openPrivate) options.unshift({ label: 'Gérer les pièces privées du jour', value: 'private', icon: 'file' });
     if (editable) options.unshift({ label: evidence ? 'Associer un fichier du projet' : 'Associer un plan ou une pièce', value: 'add', icon: 'plus' });
     if (!options.length) return toast('Aucune référence associée.');
@@ -674,7 +683,7 @@ const QualityReceptions = (() => {
       const records = await (cursor ? base.startAfter(cursor) : base).get({ source: 'server' });
       if (!current()) return null;
       const options = records.docs.flatMap(doc => {
-        const id = doc.data().id, record = officeRecord(doc, ctx, tool, id);
+        const id = doc.data().id, record = projectRecord(doc, ctx, tool, id);
         return !record || exclude.has(id) ? [] : [{ value: id, label: record.title || record.name || id, icon: tool.icon }];
       });
       if (records.size === 100) options.push({ value: next, label: 'Éléments suivants', icon: 'chevright' });
@@ -703,7 +712,7 @@ const QualityReceptions = (() => {
     } catch (error) { if (current()) toast(error.code === 'permission-denied' ? 'Affectation refusée ou déjà enregistrée.' : 'Tâche indisponible.'); }
   }
 
-  function officeRecord(snapshot, ctx, tool, id) {
+  function projectRecord(snapshot, ctx, tool, id) {
     const record = snapshot.data();
     if (!record || record.deleted || record.store !== tool.store || record.id !== id || record.projectId !== ctx.ref.id) return null;
     try { return JSON.parse(record.data); } catch { return null; }
@@ -849,7 +858,7 @@ const QualityReceptions = (() => {
           const refs = await officeRefs(ctx, uid, tool).orderBy('at', 'desc').limit(limit + 1).get({ source: 'server' });
           const entries = await Promise.all(refs.docs.slice(0, limit).map(async ref => {
             const snapshot = await referenceSource(ctx, tool.store).doc(tool.store + '__' + ref.id).get({ source: 'server' });
-            return { id: ref.id, record: officeRecord(snapshot, ctx, tool, ref.id) };
+            return { id: ref.id, record: projectRecord(snapshot, ctx, tool, ref.id) };
           }));
           return { ...tool, entries, more: refs.size > limit };
         }));

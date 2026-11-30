@@ -182,7 +182,7 @@ try {
     await t2.getByRole('button', { name: filename, exact: true }).click();
     await t2.getByText('Référence associée', { exact: true }).waitFor();
     await t2.getByRole('button', { name: button, exact: true }).click();
-    await t2.locator('.qv-glass-menu .opt').filter({ hasText: button }).waitFor();
+    await t2.locator('.qv-glass-menu .opt').filter({ hasText: filename }).waitFor();
     await t2.evaluate(() => BackStack.pop()?.());
   }
 
