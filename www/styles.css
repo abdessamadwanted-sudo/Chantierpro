@@ -4447,7 +4447,7 @@ html.th-net .sv-dayr .rec-wrap { background: #fff; }
 .qr-reception .qr-history > summary { cursor: pointer; }
 
 /* Premium Glass Qualité, limité aux vues réelles activées dans la recette. */
-:where(.qv-org, .qv-reception, .qv-service, .qv-glass-menu) {
+:where(.qv-org, .qv-reception, .qv-service, .qv-glass-menu, .qv-docs, .qv-profile) {
   --qv-surface: #14283f;
   --qv-raised: #1a3956;
   --qv-border: #3a6385;
@@ -4458,7 +4458,7 @@ html.th-net .sv-dayr .rec-wrap { background: #fff; }
   --qv-glass: linear-gradient(144deg, rgb(28 53 79 / 95%), rgb(17 36 57 / 94%));
   --qv-shadow: 0 8px 22px rgb(4 14 29 / 25%);
 }
-html.th-net :where(.qv-org, .qv-reception, .qv-service, .qv-glass-menu) {
+html.th-net :where(.qv-org, .qv-reception, .qv-service, .qv-glass-menu, .qv-docs, .qv-profile) {
   --qv-surface: #f1f8ff;
   --qv-raised: #e0f0ff;
   --qv-border: #9fbfdb;
@@ -4472,6 +4472,8 @@ html.th-net :where(.qv-org, .qv-reception, .qv-service, .qv-glass-menu) {
 .qv-org .og-bar, .qv-org .og-br, .qv-org .og-vp,
 .qv-reception .kseg, .qv-reception .search, .qv-reception .fsel,
 .qv-reception .mcard, .qv-service .st-tcat-h, .qv-service .st-qs > summary,
+.qv-docs :is(.qd-card, .qd-rub, .qd-tabs button),
+.qv-profile :is(.me-card, .me-pick, .me-kpi > div, .me-acc, .me-ms, .me-doc),
 .qv-glass-menu {
   background-color: var(--qv-surface);
   background-image: var(--qv-glass);
@@ -4484,7 +4486,7 @@ html.th-net :where(.qv-org, .qv-reception, .qv-service, .qv-glass-menu) {
 .qv-org .og-vp { min-height: 280px; }
 .qv-org .og-hint, .qv-org .og-bar small, .qv-reception .fsel small,
 .qv-service .st-node-copy small, .qv-service .st-qs small { color: var(--qv-muted); }
-.qv-reception .folder-head, .qv-reception .kseg .on, .qv-org .og-br .on {
+.qv-reception .folder-head, .qv-reception .kseg .on, .qv-org .og-br .on, .qv-docs .qd-tabs .on {
   background: linear-gradient(132deg, #102238, #145e9d);
   color: #fff;
 }
@@ -4503,9 +4505,15 @@ html.th-net :where(.qv-org, .qv-reception, .qv-service, .qv-glass-menu) {
 }
 .qv-glass-menu .opt { margin: 5px 0; }
 .qv-assignment fieldset { padding: 10px 12px; border: 1px solid var(--qv-border); border-radius: 13px; }
-.qv-assignment input[type=checkbox] { accent-color: #0874ff; width: auto; }
+.qv-assignment .qv-check {
+  flex-direction: row; align-items: center; min-height: 44px; gap: 10px; color: var(--qv-text);
+}
+.qv-assignment .qv-check input { accent-color: #0874ff; width: 18px; height: 18px; margin: 0; }
+.qv-docs .qd-bar i, .qv-profile .me-av { background: linear-gradient(145deg, #075aab, #087d96); }
+.qv-profile .me-av { color: #fff; }
+.qv-docs .qd-card small, .qv-profile .me-card small { color: var(--qv-muted); }
 .qv-assignment details { padding: 8px 0; }
-:is(.qv-org, .qv-service, .qv-reception, .qv-glass-menu) :is(button, input, select, summary):focus-visible {
+:is(.qv-org, .qv-service, .qv-reception, .qv-glass-menu, .qv-docs, .qv-profile) :is(button, input, select, summary):focus-visible {
   outline: 2px solid var(--qv-focus);
   outline-offset: 2px;
 }

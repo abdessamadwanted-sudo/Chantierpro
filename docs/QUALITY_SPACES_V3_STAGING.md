@@ -36,7 +36,7 @@ La transaction compare la révision et ajoute au journal l’auteur, l’heure s
 
 ## Partage, exports et références existantes
 
-- Le titulaire partage un tableau avec un compte Qualité nommé du même projet. Le destinataire ouvre la référence dans **Mon espace** avec sa propre session. Firestore autorise uniquement la lecture de ce tableau et vérifie les affectations actives. Le retrait invalide la référence pour les nouvelles lectures. Une vue ouverte se ferme hors ligne, au passage en arrière-plan ou au prochain contrôle (30 secondes).
+- Le titulaire partage un tableau avec un compte Qualité nommé du même projet. Le destinataire ouvre la référence dans **Mon espace** avec sa propre session. Firestore autorise uniquement la lecture de ce tableau et vérifie les affectations actives. Le retrait invalide la référence pour les nouvelles lectures. Le titulaire retrouve les partages et les retraits récents dans l’historique du tableau. Une vue ouverte se ferme hors ligne, au passage en arrière-plan ou au prochain contrôle (30 secondes).
 - Le titulaire peut exporter son tableau en PDF ou CSV après relecture serveur. Les moteurs d’export historiques sont réutilisés. L’export personnel porte sur les lignes du tableau et les cellules CSV susceptibles de déclencher une formule sont neutralisées. Sur Android, l’export utilise le sélecteur natif existant. Un fichier exporté reste sous la responsabilité de son destinataire.
 - **Plans et pièces** rattache des éléments déjà synchronisés du projet par identifiant stable. Firestore vérifie l’existence de la source et le droit Plans ou Fichiers lors de l’association. À l’ouverture, le client relit la référence et la source côté serveur, puis vérifie la version locale. Aucun binaire n’est copié. Le titulaire peut retirer l’association, dont la trace reste consultable. Le partage nominatif du tableau n’inclut aucune référence ou pièce.
 
@@ -50,7 +50,7 @@ La CI construit le paquet avec un profil fictif qui laisse le bouton indisponibl
 
 ## Premium Glass
 
-La palette Bleu Nuit, Bleu Électrique et Cyan des deux références est appliquée aux composants réels du Service Qualité en Staging. Elle couvre les volets de service, l’organigramme et ses fiches, les filtres et groupes mensuels du Suivi technique, ainsi que les menus de recette concernés. Le thème clair et sombre utilise les couleurs du mode actif. Les animations de chevrons suivent la préférence de mouvement et les surfaces conservent un fond lisible sans flou. Les autres volets, routes et thèmes restent disponibles.
+La palette Bleu Nuit, Bleu Électrique et Cyan des deux références est appliquée aux composants réels du Service Qualité en Staging. Elle couvre les volets de service, l’organigramme et ses fiches, les filtres et groupes mensuels du Suivi technique, « Mon espace », les cartes de la Documentation Qualité existante et les menus de recette concernés. Le thème clair et sombre utilise les couleurs du mode actif. Les animations de chevrons suivent la préférence de mouvement et les surfaces conservent un fond lisible sans flou. Les autres volets, routes et thèmes restent disponibles.
 
 ## Soumission et validation
 

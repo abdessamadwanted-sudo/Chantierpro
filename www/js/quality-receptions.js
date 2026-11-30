@@ -32,14 +32,14 @@ const QualityReceptions = (() => {
   }
 
   function glass(project) {
-    return QUALITY_RECEPTION_STAGING && App.project?.id === project?.id && Team.ready() &&
+    return QUALITY_RECEPTION_STAGING && !!project && App.project?.id === project.id && Team.ready() &&
       !Team.sharedOf(project.id) && (Team.me()?.service === 'qualite' ||
         (Team.isAdmin() && ST.configuredServices().includes('qualite')));
   }
 
   function canManage(project, member) {
     const plan = Team.company()?.plan;
-    return QUALITY_RECEPTION_STAGING && App.project?.id === project?.id && Team.ready() &&
+    return QUALITY_RECEPTION_STAGING && !!project && App.project?.id === project.id && Team.ready() &&
       Team.isAdmin() && !Team.sharedOf(project.id) && ['enterprise', 'business'].includes(plan)
       && (member?.service === 'qual' || member?.service === 'qualite' || tmRoleOf(roleOfMember(member)).s === 'qualite');
   }
@@ -66,16 +66,20 @@ const QualityReceptions = (() => {
         .map(zone => typeof zone === 'string' ? zone.trim() : String(zone?.name || '').trim())
         .filter(zone => zone && !zone.includes('/')))].sort();
       const reviewers = members.filter(person => person.uid !== selected && (person.perms?.reception || 0) >= 1);
+      const nameOf = uid => label(Team.members().find(person => person.uid === uid) || { uid });
+      const timeline = [...(saved.history || []), ...(saved.last ? [saved.last] : [])].reverse();
       const panel = sheet(`<div class="form qv-assignment">
         <p>${esc(label(members.find(person => person.uid === selected) || { uid: selected }))}</p>
         <fieldset><legend>Zones du tableau personnel</legend>
-          ${zones.map(zone => `<label><input type="checkbox" name="zone" value="${esc(zone)}" ${(saved.zones || []).includes(zone) ? 'checked' : ''}> ${esc(zone)}</label>`).join('') || '<p>Ajoutez d’abord les zones dans le projet.</p>'}
+          ${zones.map(zone => `<label class="qv-check"><input type="checkbox" name="zone" value="${esc(zone)}" ${(saved.zones || []).includes(zone) ? 'checked' : ''}> ${esc(zone)}</label>`).join('') || '<p>Ajoutez d’abord les zones dans le projet.</p>'}
         </fieldset>
         <label>Responsable délégué<select name="reviewer"><option value="">Aucun</option>${reviewers.map(person =>
           `<option value="${esc(person.uid)}">${esc(label(person))}</option>`).join('')}</select></label>
-        <label><input type="checkbox" name="review"> Autoriser la validation</label>
+        <label class="qv-check"><input type="checkbox" name="review"> Autoriser la validation</label>
         <details><summary>Historique des affectations</summary>
-          ${[...(saved.history || []), ...(saved.last ? [saved.last] : [])].reverse().map(event => `<p>${esc(event.at.toDate().toLocaleString('fr-FR'))} · ${esc(event.zones.join(', ') || 'Affectation retirée')}</p>`).join('') || '<p>Aucune modification enregistrée.</p>'}
+          ${timeline.map(event => `<p>${esc(event.at.toDate().toLocaleString('fr-FR'))} · ${esc(nameOf(event.uid))}<br>
+            ${esc(event.zones.join(', ') || 'Affectation retirée')}${event.reviewerUid ? ' · ' + esc(nameOf(event.reviewerUid)) +
+            (event.review ? ' · Validation' : ' · Lecture') : ''}</p>`).join('') || '<p>Aucune modification enregistrée.</p>'}
         </details>
         <button type="button" class="btn" data-a="quality-save">Enregistrer</button>
         </div>`, { title: 'Affectation Qualité', onMount: el => el.classList.add('qv-glass-menu') });
@@ -261,6 +265,17 @@ const QualityReceptions = (() => {
     if (!fresh || fresh.deleted || !verify()) return;
     if (choice === 'pdf') await receptionPdf(project, fresh, { tableOnly: true });
     if (choice === 'csv') await receptionCsv(project, fresh, { tableOnly: true });
+  }
+
+  function shareHistory(day) {
+    const sharing = day.data.sharing;
+    if (!sharing?.last) return '';
+    return `<details class="qr-history"><summary>Historique du partage</summary><ol>
+      ${[...sharing.history, sharing.last].map(event => {
+        const recipient = Team.members().find(person => person.uid === event.uid);
+        const label = event.uid ? 'Partagé avec ' + (recipient?.name || recipient?.email || event.uid) : 'Partage retiré';
+        return `<li>${esc(label)} · ${esc(event.at.toDate().toLocaleString('fr-FR'))}</li>`;
+      }).join('')}</ol></details>`;
   }
 
   async function shareDay(ctx, day, zone, project, verify) {
@@ -546,7 +561,8 @@ const QualityReceptions = (() => {
           <button type="button" class="btn small ghost" data-a="quality-references">${icon('file')} Plans et pièces</button>
           ${Team.qualityFilesAvailable() && Team.lvl('files') >= 1 ? '<button type="button" class="btn small ghost" data-a="quality-private-files">Pièces privées</button>' : ''}
           ${owner ? '<div class="qr-workflow"><button type="button" class="btn small ghost" data-a="quality-export">Exporter</button>'
-            + '<button type="button" class="btn small ghost" data-a="quality-share">Partager en interne</button></div>' : ''}`;
+            + '<button type="button" class="btn small ghost" data-a="quality-share">Partager en interne</button></div>'
+            + shareHistory(day) : ''}`;
         const online = () => navigator.onLine && sameContext();
         const linked = $('[data-a=quality-references]', content);
         if (linked) linked.onclick = () => perform(() => references(ctx, day, owner, online));

@@ -1115,6 +1115,7 @@ const ST = (() => {
   const DOC_CATS = [['paq', 'PAQ — Plan d\'assurance qualité', '📘'], ['proc', 'Procédures', '📑'], ['pc', 'Plans de contrôle', '🗂️'], ['ft', 'Fiches techniques et agréments', '🧾'],
     ['pv', 'PV de réception', '✅'], ['labo', 'Rapports d\'essais labo', '🧪'], ['nc', 'NC et actions correctives', '⚠️'], ['visa', 'Visas', '🖋️'], ['audit', 'Audits', '🔍'], ['autre', 'Divers', '📎'], ['archive', 'Archives', '🗄️']];
   async function renderDocs(root) {
+    root.classList.toggle('qv-docs', QualityReceptions.glass(App.project));
     if (!App.docCat && App.docView !== 'type' && window.QualiteDocs && Team.flag('qdocs')) return QualiteDocs.render(root);   // v1.0.2xx : par partie d'ouvrage (par défaut)
     const pid = App.project.id, all = (await DB.byProject('files', pid)).filter(f => f.role === 'doc' && f.docCat), cat = App.docCat;
     const canW = Team.lvl('files') >= 2, inCat = (k) => all.filter(f => k === 'archive' ? f.archived : (!f.archived && f.docCat === k));

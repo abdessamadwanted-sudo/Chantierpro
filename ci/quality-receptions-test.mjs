@@ -106,6 +106,7 @@ try {
   await seed();
   const baseline = await openWorkspace(accounts[0], false, 360);
   assert.equal(await baseline.locator('.qr-entry').count(), 0, 'Accès dormant dans le profil standard');
+  assert.equal(await baseline.evaluate(() => stVisual('qualite')[0]), '#c084fc');
   await baseline.screenshot({ path: screenshots + '/01-avant-espace-standard.png' });
 
   await baseline.evaluate(async () => {
@@ -126,6 +127,8 @@ try {
 
   const firstDay = page => page.locator('.qr-reception .mcard .prow').first();
   const t1 = await openWorkspace(accounts[0], true, 360);
+  await t1.locator('#content.qv-profile').waitFor();
+  assert.equal(await t1.evaluate(() => stVisual('qualite')[0]), '#0874ff');
   await t1.evaluate(() => applyTheme('siteteam-dark'));
   await t1.locator('.qr-entry').click();
   await firstDay(t1).waitFor();
@@ -203,7 +206,7 @@ try {
   await direction.getByRole('button', { name: 'Valider', exact: true }).click();
   await direction.getByText('Validé', { exact: true }).waitFor();
   await direction.getByText('Historique de validation', { exact: true }).click();
-  const history = await direction.locator('.qr-history li').allTextContents();
+  const history = await direction.locator('.qr-history', { hasText: 'Historique de validation' }).locator('li').allTextContents();
   assert.equal(history.length, 4);
   assert.ok(history[1].includes('À corriger · Moi'));
   assert.ok(history[3].includes('Validé · Moi'));
@@ -257,6 +260,8 @@ try {
   await t1.getByRole('button', { name: 'Partager en interne' }).waitFor();
   await useShare();
   await t2.getByText('Ce partage est indisponible avec ce compte ou dans ce projet.').waitFor();
+  await t1.getByText('Historique du partage', { exact: true }).click();
+  await t1.getByText(/Partage retiré ·/).waitFor();
 
   await t1.evaluate(async () => {
     const bytes = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jpiUAAAAASUVORK5CYII='), c => c.charCodeAt(0));
@@ -297,6 +302,13 @@ try {
   await reloadScope(t2);
   await t2.getByText('Aucun tableau pour le moment.', { exact: false }).waitFor();
   assert.equal(await t2.getByText('Poteau personnel T02', { exact: true }).count(), 0);
+  await t1.evaluate(async () => {
+    BackStack.pop()?.();
+    App.section = 'docq';
+    await renderSection();
+  });
+  await t1.locator('#content.qv-docs').waitFor();
+  await t1.screenshot({ path: screenshots + '/09-documentation-qualite.png' });
   console.log('Qualité V3 : deux tableaux personnels isolés, création et édition, consultation hiérarchique, soumission, correction, validation, historique, réaffectation, hors ligne et captures vérifiés.');
 } finally {
   await browser.close();

@@ -89,7 +89,11 @@ const ST_EXTERNAL_THEME = {
  'topo.impl':['#22d3ee','st_station','Implantations'], 'topo.rel':['#4ade80','st_map','Relevés'],
  'topo.asb':['#38bdf8','layers','Récolement'], 'at.suivi':['#4ade80','st_chart','Suivi technique']
 };
-const stVisual = (k, fallback='#60a5fa') => ST_SERVICE_THEME[k] || ST_EXTERNAL_THEME[k] || [fallback,'grid','Outils métier'];
+const stVisual = (k, fallback='#60a5fa') => {
+  const theme = ST_SERVICE_THEME[k] || ST_EXTERNAL_THEME[k] || [fallback, 'grid', 'Outils métier'];
+  return typeof QUALITY_RECEPTION_STAGING !== 'undefined' && QUALITY_RECEPTION_STAGING &&
+    (k === 'qualite' || k === 'qual') ? ['#0874ff', theme[1], theme[2]] : theme;
+};
 const stOrgVisual = (k) => ST_ORG_THEME[k] || (k==='at'?['#4ade80','net']:['#94a3b8','st_building']);
 // Branches métier : sous-services de présentation rattachés aux clés d'abonnement existantes.
  // Ne crée ni droit, ni abonnement supplémentaire, ni nouvelle clé Firestore.

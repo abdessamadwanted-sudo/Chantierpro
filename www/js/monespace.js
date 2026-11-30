@@ -34,6 +34,7 @@
 
   async function render(root) {
     const p = App.project, m = meOf(p), W = (typeof esc === 'function');
+    root.classList.toggle('qv-profile', QualityReceptions.glass(p));
     const professional = QualityReceptions.entry(p) + QualityReceptions.sharedEntry(p);
     if (!m) {
       root.innerHTML = `<div class="pagehead"><h2>Mon espace</h2><p>${esc(p.name || '')}</p></div>${professional}
