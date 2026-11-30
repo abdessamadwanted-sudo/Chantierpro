@@ -80,7 +80,7 @@ try {
   const reviewerMember = db.doc(path + '/members/' + reviewer.uid);
   refs.push(day, subjectScope, reviewerProfile, reviewerMember);
   await Promise.all([
-    refs[1].set({ kind: 'org', plan: 'enterprise' }),
+    refs[1].set({ kind: 'org', plan: 'enterprise', qualityV3: true }),
     refs[2].set({ service: 'qualite', allProjects: true, perms: { files: 2, reception: 2 } }),
     reviewerProfile.set({ companyId: org }),
     reviewerMember.set({ service: 'qualite', allProjects: true, perms: { files: 1, reception: 1 } }),
@@ -104,6 +104,10 @@ try {
   assert.equal((await registry.get()).data().filename, 'Pièce fictive.pdf');
   assert.deepEqual(await request('GET', privateRef), { status: 200, data: 'preuve privée' });
   assert.deepEqual(await request('GET', privateRef, undefined, reviewToken), { status: 200, data: 'preuve privée' });
+  await refs[1].update({ qualityV3: false });
+  assert.equal((await request('GET', privateRef)).status, 403);
+  await refs[1].update({ qualityV3: true });
+  assert.equal((await request('GET', privateRef)).status, 200);
   await subjectScope.update({ reviewerUid: '' });
   assert.equal((await request('GET', privateRef, undefined, reviewToken)).status, 403);
   await day.update({ workflow: { last: { state: 'soumis' } } });

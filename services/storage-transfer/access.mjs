@@ -31,7 +31,7 @@ function qualityAccess(data, input, now, min) {
   const { uid, cid, pid, operation, quality, fid } = input;
   const { subject, zone } = quality;
   const limited = host.teamsVersion === 1 && project.teamEnabled === true;
-  if (user.companyId !== cid || !['business', 'enterprise'].includes(host.plan) || member.service !== 'qualite' ||
+  if (user.companyId !== cid || host.qualityV3 !== true || !['business', 'enterprise'].includes(host.plan) || member.service !== 'qualite' ||
       host.modsOff?.includes('reception') || host.modsOff?.includes('files') || !level(member.perms, 'reception', min) ||
       !day || day.deleted || !targetScope?.zones?.includes(zone) ||
       (!member.admin && (!assigned(member, pid) || limited && !project.teamUids?.includes(uid)))) return false;

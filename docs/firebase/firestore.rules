@@ -253,7 +253,8 @@ service cloud.firestore {
     match /companies/{cid} {
       // v1.0.45 : « accès sur code uniquement » (config/app.inviteOnly) — plus de nouvel espace sans le Super Admin ; « allowed » ne se donne que par lui
       // v1.0.55 : le Super Admin peut créer l'espace personnel d'un compte (Centre de contrôle › « Créer son espace »)
-      allow create: if (!cid.matches('^perso_.*') || (signed() && cid == 'perso_' + request.resource.data.ownerUid && request.resource.data.get('kind','') == 'perso'))
+      allow create: if !request.resource.data.keys().hasAny(['qualityV3'])
+        && (!cid.matches('^perso_.*') || (signed() && cid == 'perso_' + request.resource.data.ownerUid && request.resource.data.get('kind','') == 'perso'))
         && ((licOwner() && request.resource.data.get('kind', '') == 'perso') || signed() && request.resource.data.ownerUid == request.auth.uid
         && (licOwner() || (request.resource.data.get('allowed', false) == false
           && (!exists(/databases/$(db)/documents/config/app) || get(/databases/$(db)/documents/config/app).data.get('inviteOnly', false) != true)))
@@ -281,6 +282,7 @@ service cloud.firestore {
       allow delete: if signed() && resource.data.ownerUid == request.auth.uid && resource.data.get('kind','org') != 'perso' && !cid.matches('^perso_.*');
       // la formule (pack) ne change que par le Super Admin SiteTeam (plus tard : la facturation)
       allow update: if preservesPersonalIdentity(resource.data, request.resource.data)
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['qualityV3'])
           && ((isAdmin(cid) && request.resource.data.get('plan', null) == resource.data.get('plan', null)
           && request.resource.data.get('packCode', null) == resource.data.get('packCode', null)
           && request.resource.data.get('planStatus', null) == resource.data.get('planStatus', null)
@@ -394,7 +396,7 @@ service cloud.firestore {
           allow create, update: if ((isMem(cid) && canProj(cid, pid) && lvl(cid, mod) >= 2) || pOk(cid, pid, mod, 2)) && (mod != 'forms' || vOk(cid));
           allow delete: if (isMem(cid) && canProj(cid, pid) && lvl(cid, mod) >= 2) || pOk(cid, pid, mod, 2);
         }
-        // Recette Qualité : affectations nominatives et validation tracée des réceptions.
+        // Qualité V3 : affectations nominatives et validation tracée des réceptions.
         function qualityReceptionReader() {
           // Réutiliser les instantanés : les contrôles imbriqués de canProj répètent les accès
           // et épuisent le budget d’évaluation des décisions déléguées.
@@ -404,6 +406,7 @@ service cloud.firestore {
           let project = get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)).data;
           return profile.get('companyId', '') == cid && profile.get('blocked', false) != true
             && project.get('deleted', false) == false
+            && company.get('qualityV3', false) == true
             && company.get('plan', '') in ['business', 'enterprise'] && coLive(company)
             && member.get('service', '') == 'qualite'
             && (member.get('until', null) == null || member.until > request.time)
@@ -507,7 +510,8 @@ service cloud.firestore {
           let project = get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)).data;
           return member.admin == true && (member.get('until', null) == null || member.until > request.time)
             && profile.get('companyId', '') == cid && profile.get('blocked', false) != true
-            && project.get('deleted', false) == false && company.get('plan', '') in ['business', 'enterprise'] && coLive(company);
+            && project.get('deleted', false) == false && company.get('qualityV3', false) == true
+            && company.get('plan', '') in ['business', 'enterprise'] && coLive(company);
         }
         function qualityScopeWrite(uid, previous) {
           let next = request.resource.data;

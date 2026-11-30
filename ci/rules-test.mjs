@@ -741,6 +741,23 @@ await env.withSecurityRulesDisabled(async (c) => {
   await qualityRows(db, q1id, 'zone-01').doc('r1').set({ date: '2026-11-28', rows: [{ element: 'Dalle A' }] });
   await qualityRows(db, q2id, 'zone-02').doc('r2').set({ date: '2026-11-28', rows: [{ element: 'Dalle B' }] });
 });
+const setQualityV3 = enabled => env.withSecurityRulesDisabled(ctx => qualityCompany(ctx.firestore()).update({ qualityV3: enabled }));
+await t('Qualité V3 : fermé par défaut en lecture et en administration', async () => {
+  await assertFails(qualityRows(q1, q1id, 'zone-01').doc('r1').get({ source: 'server' }));
+  await assertFails(qualityGrant(qAdmin, q1id).get({ source: 'server' }));
+});
+await t('Qualité V3 : un administrateur d’organisation peut renommer son espace mais ne peut pas activer la fonction', async () => {
+  await assertSucceeds(qualityCompany(qAdmin).update({ name: 'Organisation fictive renommée' }));
+  await assertFails(qualityCompany(qAdmin).update({ qualityV3: true }));
+});
+await setQualityV3(true);
+await t('Qualité V3 : désactiver la fonction coupe les lectures puis la réactivation retrouve la donnée', async () => {
+  await setQualityV3(false);
+  try { await assertFails(qualityRows(q1, q1id, 'zone-01').doc('r1').get({ source: 'server' })); }
+  finally { await setQualityV3(true); }
+  const restored = await qualityRows(q1, q1id, 'zone-01').doc('r1').get({ source: 'server' });
+  if (restored.data().rows[0].element !== 'Dalle A') throw new Error('Réception modifiée à la réactivation');
+});
 await t('Qualité V3 : T01 lit son périmètre privé', () => assertSucceeds(qualityRows(q1, q1id, 'zone-01').get()));
 await t('Qualité V3 : T02 lit son périmètre privé', () => assertSucceeds(qualityRows(q2, q2id, 'zone-02').get()));
 await t('Qualité V3 : T01 ne lit pas une réception de T02 par adresse directe', () => assertFails(qualityRows(q1, q2id, 'zone-02').doc('r2').get()));

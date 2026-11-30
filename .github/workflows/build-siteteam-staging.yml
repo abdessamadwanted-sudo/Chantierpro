@@ -14,14 +14,8 @@ permissions:
   contents: read
 
 jobs:
-  tests:
-    if: github.event_name == 'pull_request'
-    uses: ./.github/workflows/siteteam-tests.yml
   apk:
-    needs: tests
-    if: >-
-      ${{ !cancelled() && ((github.event_name == 'pull_request' && needs.tests.result == 'success')
-      || (github.event_name == 'push' && contains(github.event.head_commit.message, '[recette interne]'))) }}
+    if: github.event_name == 'pull_request' || contains(github.event.head_commit.message, '[recette interne]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

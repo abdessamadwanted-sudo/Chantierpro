@@ -120,7 +120,7 @@ test('les routes authentifiées transfèrent un objet, contrôlent chaque requê
 });
 
 test('les pièces d’un tableau restent bornées au titulaire et à la délégation courante', () => {
-  const organization = { kind: 'org', plan: 'enterprise' };
+  const organization = { kind: 'org', plan: 'enterprise', qualityV3: true };
   const person = { service: 'qualite', allProjects: true, perms: { files: 2, reception: 2 } };
   const scope = { zones: ['Zone A'], revision: 1, reviewerUid: 'chef' };
   const data = { ...access, host: organization, active: organization, member: person, owner: person,
@@ -128,6 +128,7 @@ test('les pièces d’un tableau restent bornées au titulaire et à la déléga
   const payload = { cid: 'org', pid: 'project', mod: 'files', operation: 'write',
     quality: { subject: 'a', zone: 'Zone A', rid: '2026-11-30-rec' }, uid: 'a' };
   assert.equal(mayTransfer(data, payload, 1000), true);
+  assert.equal(mayTransfer({ ...data, host: { ...organization, qualityV3: false } }, payload, 1000), false);
   assert.equal(mayTransfer({ ...data, day: { workflow: { last: { state: 'soumis' } } } }, payload, 1000), false);
   assert.equal(mayTransfer(data, { ...payload, uid: 'chef' }, 1000), false);
   const read = { ...payload, operation: 'read', uid: 'chef', fid: 'vobj_fictif' };

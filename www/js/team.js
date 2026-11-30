@@ -91,7 +91,7 @@ const ST_EXTERNAL_THEME = {
 };
 const stVisual = (k, fallback='#60a5fa') => {
   const theme = ST_SERVICE_THEME[k] || ST_EXTERNAL_THEME[k] || [fallback, 'grid', 'Outils métier'];
-  return typeof QUALITY_RECEPTION_STAGING !== 'undefined' && QUALITY_RECEPTION_STAGING &&
+  return typeof Team !== 'undefined' && Team.qualityV3() &&
     (k === 'qualite' || k === 'qual') ? ['#0874ff', theme[1], theme[2]] : theme;
 };
 const stOrgVisual = (k) => ST_ORG_THEME[k] || (k==='at'?['#4ade80','net']:['#94a3b8','st_building']);
@@ -632,7 +632,8 @@ service cloud.firestore {
     match /companies/{cid} {
       // v1.0.45 : « accès sur code uniquement » (config/app.inviteOnly) — plus de nouvel espace sans le Super Admin ; « allowed » ne se donne que par lui
       // v1.0.55 : le Super Admin peut créer l'espace personnel d'un compte (Centre de contrôle › « Créer son espace »)
-      allow create: if (!cid.matches('^perso_.*') || (signed() && cid == 'perso_' + request.resource.data.ownerUid && request.resource.data.get('kind','') == 'perso'))
+      allow create: if !request.resource.data.keys().hasAny(['qualityV3'])
+        && (!cid.matches('^perso_.*') || (signed() && cid == 'perso_' + request.resource.data.ownerUid && request.resource.data.get('kind','') == 'perso'))
         && ((licOwner() && request.resource.data.get('kind', '') == 'perso') || signed() && request.resource.data.ownerUid == request.auth.uid
         && (licOwner() || (request.resource.data.get('allowed', false) == false
           && (!exists(/databases/$(db)/documents/config/app) || get(/databases/$(db)/documents/config/app).data.get('inviteOnly', false) != true)))
@@ -660,6 +661,7 @@ service cloud.firestore {
       allow delete: if signed() && resource.data.ownerUid == request.auth.uid && resource.data.get('kind','org') != 'perso' && !cid.matches('^perso_.*');
       // la formule (pack) ne change que par le Super Admin SiteTeam (plus tard : la facturation)
       allow update: if preservesPersonalIdentity(resource.data, request.resource.data)
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['qualityV3'])
           && ((isAdmin(cid) && request.resource.data.get('plan', null) == resource.data.get('plan', null)
           && request.resource.data.get('packCode', null) == resource.data.get('packCode', null)
           && request.resource.data.get('planStatus', null) == resource.data.get('planStatus', null)
@@ -773,7 +775,7 @@ service cloud.firestore {
           allow create, update: if ((isMem(cid) && canProj(cid, pid) && lvl(cid, mod) >= 2) || pOk(cid, pid, mod, 2)) && (mod != 'forms' || vOk(cid));
           allow delete: if (isMem(cid) && canProj(cid, pid) && lvl(cid, mod) >= 2) || pOk(cid, pid, mod, 2);
         }
-        // Recette Qualité : affectations nominatives et validation tracée des réceptions.
+        // Qualité V3 : affectations nominatives et validation tracée des réceptions.
         function qualityReceptionReader() {
           // Réutiliser les instantanés : les contrôles imbriqués de canProj répètent les accès
           // et épuisent le budget d’évaluation des décisions déléguées.
@@ -783,6 +785,7 @@ service cloud.firestore {
           let project = get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)).data;
           return profile.get('companyId', '') == cid && profile.get('blocked', false) != true
             && project.get('deleted', false) == false
+            && company.get('qualityV3', false) == true
             && company.get('plan', '') in ['business', 'enterprise'] && coLive(company)
             && member.get('service', '') == 'qualite'
             && (member.get('until', null) == null || member.until > request.time)
@@ -886,7 +889,8 @@ service cloud.firestore {
           let project = get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)).data;
           return member.admin == true && (member.get('until', null) == null || member.until > request.time)
             && profile.get('companyId', '') == cid && profile.get('blocked', false) != true
-            && project.get('deleted', false) == false && company.get('plan', '') in ['business', 'enterprise'] && coLive(company);
+            && project.get('deleted', false) == false && company.get('qualityV3', false) == true
+            && company.get('plan', '') in ['business', 'enterprise'] && coLive(company);
         }
         function qualityScopeWrite(uid, previous) {
           let next = request.resource.data;
@@ -1091,6 +1095,7 @@ const Team = (() => {
   const lvl = (mod) => lvlFor(mod, curPid());
   // réglages généraux décidés dans le panneau d'administration (config/app) : version minimale, maintenance, message, fonctions coupées
   const appCfg = () => LS.get('appCfg') || {};
+  const qualityV3 = () => S.ready && S.company?.id === S.cid && S.company.qualityV3 === true;
   // mises en service par pack : chaque fonction récente est rattachée à des packs, avec un niveau par pack —
   // « dev » : le Super Admin seul · « test » : comptes listés · « pub » : tous les comptes de ce pack ; absent = la fonction n'existe pas dans ce pack
   // réglées dans le Centre de contrôle (config/app.fp, config/app.testers), sans mise à jour de l'application
@@ -1354,7 +1359,7 @@ const Team = (() => {
     }
   }
   const cloudOn = () => !!(S.ready && (st || transferEndpoint) && S.cid && cloudCfg().on && (myPlan().storageGb || 0) > 0);
-  const qualityFilesAvailable = () => !!transferEndpoint && cloudOn();
+  const qualityFilesAvailable = () => qualityV3() && !!transferEndpoint && cloudOn();
   function qualityFileBase(projectId, owner, zone, dayId) {
     const hex = Array.from(new TextEncoder().encode(zone), byte => byte.toString(16).padStart(2, '0')).join('');
     if (hex.length > 120) throw new Error('Le nom de zone est trop long pour les pièces privées.');
@@ -2010,7 +2015,7 @@ const Team = (() => {
       if (v.blocked !== true && v.minVersion && typeof APP_VERSION === 'string' && !APP_VERSION.startsWith('__') && verLt(APP_VERSION, v.minVersion)) return gateScreen('⬆ Mise à jour requise', `Votre version (${APP_VERSION}) n'est plus autorisée. Installez la version ${v.minVersion} ou plus récente depuis les Releases GitHub.\nPour toute question : ${SUPPORT_EMAIL}`, false);
       if (v.blocked === true) gateScreen('⛔ Compte bloqué', `Ce compte a été bloqué par SiteTeam.${v.blockedWhy ? '\nMotif : ' + v.blockedWhy : ''}\nPour toute question : ${SUPPORT_EMAIL}`, false); }, (e) => console.warn('accès (profil)', e && e.code));
     fs.collection('companies').doc(cid).onSnapshot((c) => { if (c.metadata.fromCache || !c.exists || S.cid !== cid) return; const was = S.company && S.company.planStatus;
-      S.company = { ...(S.company || {}), id: c.id, ...c.data() }; LS.set('company', S.company); if (S.company.planStatus !== was || S.company.allowed === false) gate(); }, (e) => console.warn('accès (organisation)', e && e.code));
+      S.company = { ...(S.company || {}), id: c.id, ...c.data(), qualityV3: c.data().qualityV3 === true }; LS.set('company', S.company); if (S.company.planStatus !== was || S.company.allowed === false) gate(); }, (e) => console.warn('accès (organisation)', e && e.code));
   }
   async function loadProfile(uid) {
     const cached = LS.get('profile');
@@ -3438,7 +3443,7 @@ const Team = (() => {
     profil: () => S.profil || {}, planState: () => planStateOf(S.company), collabFlow, isCollab, canValidateForm, svcOpen,
     openProjectShares, claimShare, openPartners, renderHistory, sharedOf, joinWithCode,
     cloudOn, canCloud, qualityFilesAvailable, qualityFileTransfer, cloudUpload, cloudDownload, cloudRemove, cloudCfg, storageRules: STORAGE_RULES,
-    appCfg, flag, FLAG_DEFS, FLAG_DEFAULT, flagCfg, allFlags, pack: packNow, applyFlags, isOff, featInfo, featGate, checkAnnonces, requestPack, logError, reportIssue, applyPackCode, isFree, askPoste,
+    appCfg, qualityV3, flag, FLAG_DEFS, FLAG_DEFAULT, flagCfg, allFlags, pack: packNow, applyFlags, isOff, featInfo, featGate, checkAnnonces, requestPack, logError, reportIssue, applyPackCode, isFree, askPoste,
     ready: () => S.ready, me: () => S.me, uid: () => S.user && S.user.uid, company: () => S.company, members: () => S.members, rules: FIRESTORE_RULES,
   };
 })();

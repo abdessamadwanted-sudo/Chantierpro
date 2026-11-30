@@ -1,12 +1,11 @@
-// Suivi technique nominatif de recette. La fiche consultée ne change jamais l'identité Firebase.
-const QUALITY_RECEPTION_STAGING = false;
+// Suivi technique nominatif. La fiche consultée ne change jamais l'identité Firebase.
 const QualityReceptions = (() => {
   const workflowLabels = {
     brouillon: 'Brouillon', soumis: 'En attente de validation', a_corriger: 'À corriger', valide: 'Validé',
   };
 
   function context(project) {
-    if (!QUALITY_RECEPTION_STAGING || !project || App.project?.id !== project.id ||
+    if (!Team.qualityV3() || !project || App.project?.id !== project.id ||
         !Team.ready() || Team.sharedOf(project.id) || !Team.canSection('reception')) return null;
     const uid = Team.uid(), cid = Team.cid();
     if (!uid || !cid) return null;
@@ -32,14 +31,14 @@ const QualityReceptions = (() => {
   }
 
   function glass(project) {
-    return QUALITY_RECEPTION_STAGING && !!project && App.project?.id === project.id && Team.ready() &&
+    return Team.qualityV3() && !!project && App.project?.id === project.id && Team.ready() &&
       !Team.sharedOf(project.id) && (Team.me()?.service === 'qualite' ||
         (Team.isAdmin() && ST.configuredServices().includes('qualite')));
   }
 
   function canManage(project, member) {
     const plan = Team.company()?.plan;
-    return QUALITY_RECEPTION_STAGING && !!project && App.project?.id === project.id && Team.ready() &&
+    return Team.qualityV3() && !!project && App.project?.id === project.id && Team.ready() &&
       Team.isAdmin() && !Team.sharedOf(project.id) && ['enterprise', 'business'].includes(plan)
       && (member?.service === 'qual' || member?.service === 'qualite' || tmRoleOf(roleOfMember(member)).s === 'qualite');
   }

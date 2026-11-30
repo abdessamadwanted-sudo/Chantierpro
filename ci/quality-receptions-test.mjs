@@ -34,6 +34,8 @@ const project = {
 };
 
 const env = await initializeTestEnvironment({ projectId: 'siteteam', firestore: { host: '127.0.0.1', port: 8080 } });
+const setQualityV3 = enabled => env.withSecurityRulesDisabled(ctx =>
+  ctx.firestore().collection('companies').doc(companyId).update({ qualityV3: enabled }));
 const seed = async () => env.withSecurityRulesDisabled(async ctx => {
   const db = ctx.firestore(), company = db.collection('companies').doc(companyId);
   const ref = company.collection('projects').doc(projectId);
@@ -71,7 +73,7 @@ const seed = async () => env.withSecurityRulesDisabled(async ctx => {
 
 await mkdir(screenshots, { recursive: true });
 const browser = await chromium.launch();
-async function openWorkspace(actor, staging, width = 390) {
+async function openWorkspace(actor, width = 390) {
   const context = await browser.newContext({ viewport: { width, height: 844 } });
   const page = await context.newPage();
   await page.addInitScript(() => {
@@ -80,14 +82,6 @@ async function openWorkspace(actor, staging, width = 390) {
     // Les annonces fictives du parcours global restent dans l’émulateur.
     localStorage.setItem('team.annSeen', JSON.stringify(Date.now()));
   });
-  if (staging) {
-    await page.route('**/js/quality-receptions.js*', async route => {
-      const response = await route.fetch();
-      const source = await response.text();
-      assert.match(source, /const QUALITY_RECEPTION_STAGING = false;/);
-      await route.fulfill({ response, body: source.replace('const QUALITY_RECEPTION_STAGING = false;', 'const QUALITY_RECEPTION_STAGING = true;') });
-    });
-  }
   await page.goto(app);
   await page.locator('.tm-login').waitFor({ timeout: 30_000 });
   await page.locator('[name=email]').fill(actor.email);
@@ -104,7 +98,7 @@ async function openWorkspace(actor, staging, width = 390) {
 
 try {
   await seed();
-  const baseline = await openWorkspace(accounts[0], false, 360);
+  const baseline = await openWorkspace(accounts[0], 360);
   assert.equal(await baseline.locator('.qr-entry').count(), 0, 'Accès dormant dans le profil standard');
   assert.equal(await baseline.evaluate(() => stVisual('qualite')[0]), '#c084fc');
   await baseline.screenshot({ path: screenshots + '/01-avant-espace-standard.png' });
@@ -125,8 +119,13 @@ try {
   assert.ok(standardHeaders.includes('Observation'));
   assert.equal(await standardGrid.locator('[data-a=paste]').count(), 1);
 
+  await setQualityV3(true);
+  await baseline.reload();
+  await baseline.waitForFunction(() => Team.qualityV3());
+  const stored = await baseline.evaluate(() => DB.get('receptions', 'shared-demo'));
+  assert.equal(stored?.rows[0]?.element, 'Ouvrage fictif partagé', 'Le profil et la base locale existants restent utilisables après le redémarrage');
   const firstDay = page => page.locator('.qr-reception .mcard .prow').first();
-  const t1 = await openWorkspace(accounts[0], true, 360);
+  const t1 = await openWorkspace(accounts[0], 360);
   await t1.locator('#content.qv-profile').waitFor();
   assert.equal(await t1.evaluate(() => stVisual('qualite')[0]), '#0874ff');
   await t1.evaluate(() => applyTheme('siteteam-dark'));
@@ -149,7 +148,7 @@ try {
   await t1.getByText('Connexion nécessaire pour vérifier le périmètre.').waitFor();
   assert.equal(await t1.getByText('Dalle Z01', { exact: true }).count(), 0);
 
-  const t2 = await openWorkspace(accounts[1], true);
+  const t2 = await openWorkspace(accounts[1]);
   await t2.locator('.qr-entry').click();
   await firstDay(t2).click();
   await t2.getByText('Voile Z02', { exact: true }).waitFor();
@@ -167,7 +166,7 @@ try {
   await t2.locator('.qr-reception table.rec').getByText('Contrôle fictif', { exact: true }).waitFor();
   await t2.screenshot({ path: screenshots + '/02b-tableau-personnel-T02.png' });
 
-  const direction = await openWorkspace(accounts[2], true, 1024);
+  const direction = await openWorkspace(accounts[2], 1024);
   await direction.locator('.qr-entry').click();
   await direction.getByText('Vue consolidée', { exact: true }).waitFor();
   await direction.locator('[data-qr-scope]').waitFor();
@@ -283,7 +282,7 @@ try {
   await t1.locator('.qv-glass-menu .opt').filter({ hasText: 'Pièce du projet' }).click();
   await choose(t1, 'Retirer du tableau');
   await t1.getByText('Référence retirée', { exact: true }).waitFor();
-  const admin = await openWorkspace(accounts[3], true, 390);
+  const admin = await openWorkspace(accounts[3], 390);
   await admin.evaluate(async () => {
     App.section = 'org';
     await renderSection();
@@ -309,6 +308,16 @@ try {
   });
   await t1.locator('#content.qv-docs').waitFor();
   await t1.screenshot({ path: screenshots + '/09-documentation-qualite.png' });
+  await setQualityV3(false);
+  await t1.reload();
+  await t1.waitForFunction(() => Team.ready() && !Team.qualityV3());
+  const blocked = await t1.evaluate(async ({ cid, projectId, uid }) => {
+    try {
+      await firebase.firestore().doc(`companies/${cid}/projects/${projectId}/qualityReceptionMembers/${uid}/zones/zone-01/receptions/2026-11-28-rec`).get({ source: 'server' });
+      return false;
+    } catch (error) { return error.code === 'permission-denied'; }
+  }, { cid: companyId, projectId, uid: accounts[0].uid });
+  assert.equal(blocked, true, 'La désactivation révoque aussi un accès direct au tableau');
   console.log('Qualité V3 : deux tableaux personnels isolés, création et édition, consultation hiérarchique, soumission, correction, validation, historique, réaffectation, hors ligne et captures vérifiés.');
 } finally {
   await browser.close();

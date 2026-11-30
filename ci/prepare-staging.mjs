@@ -52,7 +52,6 @@ if (transferEndpoint !== undefined) {
 } else {
   replace('www/js/team.js', /const cloudOn = \(\) => [^\n]+/, 'const cloudOn = () => false;');
 }
-replace('www/js/quality-receptions.js', 'const QUALITY_RECEPTION_STAGING = false;', 'const QUALITY_RECEPTION_STAGING = true;');
 stop('www/js/team.js', '  async function importChantier() {');
 stop('www/js/reception.js', 'async function sendToSheets(p0, day) {');
 stop('www/js/reception.js', 'async function sheetsSetup() {');
