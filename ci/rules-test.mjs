@@ -709,6 +709,63 @@ await env.withSecurityRulesDisabled(c => c.firestore().collection('companies').d
 await t('accès expiré (until) : REFUS de lire le projet', () => assertFails(RT(techT, 'reserves', 'tasks', 'a1').get()));
 await env.withSecurityRulesDisabled(c => c.firestore().collection('companies').doc('cT').update({ accessUntil: new Date(Date.now() - 86400000) }));
 await t('espace expiré (accessUntil) : REFUS pour l\'administrateur aussi', () => assertFails(RT(ownT, 'reserves', 'tasks', 'a1').get()));
+// Espaces Qualité V3 : les chemins de recette ne partagent pas les ACL des tables collaboratives historiques.
+const qualityCompany = db => db.collection('companies').doc('quality-v3');
+const qualityProject = db => qualityCompany(db).collection('projects').doc('pilot');
+const qualityGrant = (db, uid) => qualityProject(db).collection('qualityReceptionScopes').doc(uid);
+const qualityRows = (db, uid, zone) => qualityProject(db).collection('qualityReceptionMembers').doc(uid)
+  .collection('zones').doc(zone).collection('receptions');
+const qualityActor = uid => env.authenticatedContext(uid).firestore();
+const q1 = qualityActor('quality-t01'), q2 = qualityActor('quality-t02');
+const qDirector = qualityActor('quality-dir'), qAdmin = qualityActor('quality-admin');
+const q1id = 'quality-t01', q2id = 'quality-t02', qDirId = 'quality-dir';
+await env.withSecurityRulesDisabled(async (c) => {
+  const db = c.firestore();
+  await qualityCompany(db).set({ plan: 'enterprise', planStatus: 'actif' });
+  await qualityProject(db).set({ teamEnabled: false });
+  for (const uid of [q1id, q2id, qDirId, 'quality-admin', 'quality-other-service', 'quality-other-project']) {
+    await db.collection('users').doc(uid).set({ companyId: 'quality-v3' });
+    await qualityCompany(db).collection('members').doc(uid).set({
+      service: uid === 'quality-other-service' ? 'travaux' : 'qualite',
+      perms: { projet: 1, reception: uid === 'quality-admin' ? 0 : 2 },
+      admin: uid === 'quality-admin', allProjects: false,
+      projects: uid === 'quality-other-project' ? ['autre'] : ['pilot'],
+    });
+  }
+  await qualityGrant(db, q1id).set({ zones: ['zone-01'] });
+  await qualityGrant(db, q2id).set({ zones: ['zone-02'] });
+  await qualityGrant(db, qDirId).set({ zones: [], supervised: { [q1id]: { nodeId: 'n1', zones: ['zone-01'] } } });
+  for (const uid of ['quality-admin', 'quality-other-service', 'quality-other-project']) {
+    await qualityGrant(db, uid).set({ zones: [], supervised: { [q1id]: { zones: ['zone-01'] } } });
+  }
+  await qualityRows(db, q1id, 'zone-01').doc('r1').set({ date: '2026-11-28', rows: [{ element: 'Dalle A' }] });
+  await qualityRows(db, q2id, 'zone-02').doc('r2').set({ date: '2026-11-28', rows: [{ element: 'Dalle B' }] });
+});
+await t('Qualité V3 : T01 lit son périmètre privé', () => assertSucceeds(qualityRows(q1, q1id, 'zone-01').get()));
+await t('Qualité V3 : T02 lit son périmètre privé', () => assertSucceeds(qualityRows(q2, q2id, 'zone-02').get()));
+await t('Qualité V3 : T01 ne lit pas une réception de T02 par adresse directe', () => assertFails(qualityRows(q1, q2id, 'zone-02').doc('r2').get()));
+await t('Qualité V3 : T02 ne liste pas les réceptions de T01', () => assertFails(qualityRows(q2, q1id, 'zone-01').get()));
+await t('Qualité V3 : T01 ne lit pas une autre zone de son propre espace', () => assertFails(qualityRows(q1, q1id, 'zone-02').get()));
+await t('Qualité V3 : le directeur lit le périmètre explicitement délégué', () => assertSucceeds(qualityRows(qDirector, q1id, 'zone-01').get()));
+await t('Qualité V3 : le directeur ne lit pas un collaborateur non délégué', () => assertFails(qualityRows(qDirector, q2id, 'zone-02').get()));
+await t('Qualité V3 : un administrateur sans droit Réception est refusé', () => assertFails(qualityRows(qAdmin, q1id, 'zone-01').get()));
+await t('Qualité V3 : le mauvais service est refusé même avec une délégation', () => assertFails(qualityRows(qualityActor('quality-other-service'), q1id, 'zone-01').get()));
+await t('Qualité V3 : un membre sans accès au projet est refusé', () => assertFails(qualityRows(qualityActor('quality-other-project'), q1id, 'zone-01').get()));
+await t('Qualité V3 : une autre organisation est refusée', () => assertFails(qualityRows(other, q1id, 'zone-01').get()));
+await t('Qualité V3 : le collaborateur ne modifie pas son périmètre en recette', () => assertFails(qualityGrant(q1, q1id).update({ zones: ['zone-01', 'zone-02'] })));
+await t('Qualité V3 : pas de modification de réception depuis le client', () => assertFails(qualityRows(q1, q1id, 'zone-01').doc('r1').update({ deleted: true })));
+await t('Qualité V3 : le directeur ne lit pas les habilitations privées du collaborateur', () => assertFails(qualityGrant(qDirector, q1id).get()));
+await t('Qualité V3 : une requête transversale ne liste aucune réception', () => assertFails(qDirector.collectionGroup('receptions').get()));
+await env.withSecurityRulesDisabled(c => c.firestore().collection('users').doc(q1id).update({ companyId: 'autre' }));
+await t('Qualité V3 : le changement d’organisation active retire l’accès', () => assertFails(qualityRows(q1, q1id, 'zone-01').get()));
+await env.withSecurityRulesDisabled(c => c.firestore().collection('users').doc(q1id).update({ companyId: 'quality-v3' }));
+await env.withSecurityRulesDisabled(c => qualityProject(c.firestore()).update({ deleted: true }));
+await t('Qualité V3 : un projet supprimé désactive la lecture de ses sous-collections', () => assertFails(qualityRows(q1, q1id, 'zone-01').get()));
+await env.withSecurityRulesDisabled(c => qualityProject(c.firestore()).update({ deleted: false }));
+await env.withSecurityRulesDisabled(c => qualityGrant(c.firestore(), q1id).delete());
+await t('Qualité V3 : suppression de l’affectation, accès personnel révoqué', () => assertFails(qualityRows(q1, q1id, 'zone-01').get()));
+await t('Qualité V3 : suppression de l’affectation, accès hiérarchique révoqué', () => assertFails(qualityRows(qDirector, q1id, 'zone-01').get()));
+
 log(`\n${fails ? fails + ' ÉCHEC(S)' : 'TOUT OK'} — ${out.length} vérifications`);
 fs.writeFileSync(O + '/rules-test.txt', out.join('\n') + '\n');
 await env.cleanup();

@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { chromium } from 'playwright';
+import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import 'firebase/compat/firestore';
+
+const emulator = 'http://127.0.0.1:9099';
+const app = 'http://127.0.0.1:8765/?emu=1';
+const screenshots = 'ci-out/quality-v3';
+const password = 'recette-fictive-354';
+const accounts = [
+  { name: 'Technicien 01', email: 'qv3-t01@example.test', role: 'techqualite', node: 'node-t01', zone: 'zone-01', item: 'Dalle Z01' },
+  { name: 'Technicien 02', email: 'qv3-t02@example.test', role: 'techqualite', node: 'node-t02', zone: 'zone-02', item: 'Voile Z02' },
+  { name: 'Directrice Qualité', email: 'qv3-direction@example.test', role: 'dirqualite', node: 'node-dir' },
+];
+
+const runId = Date.now().toString(36);
+for (const actor of accounts) {
+  actor.email = actor.email.replace('@', `-${runId}@`);
+  const response = await fetch(emulator + '/identitytoolkit.googleapis.com/v1/accounts:signUp?key=site-fictif', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: actor.email, password, returnSecureToken: true }),
+  });
+  assert.equal(response.status, 200, 'Création du compte fictif');
+  actor.uid = (await response.json()).localId;
+}
+
+const companyId = 'qv3-company-' + runId, projectId = 'qv3-project-' + runId;
+const project = {
+  id: projectId, name: 'Projet fictif · Béton et coffrage', type: 'batiment',
+  team: accounts.map(actor => ({ id: actor.node, name: actor.name, poste: actor.zone ? 'tsq' : 'dirq',
+    service: 'qualite', branche: 'chantier', parent: actor.zone ? 'node-dir' : '__none' })),
+};
+
+const env = await initializeTestEnvironment({ projectId: 'siteteam', firestore: { host: '127.0.0.1', port: 8080 } });
+const seed = async () => env.withSecurityRulesDisabled(async ctx => {
+  const db = ctx.firestore(), company = db.collection('companies').doc(companyId);
+  const ref = company.collection('projects').doc(projectId);
+  const workspaces = [{ cid: companyId, name: 'Entreprise fictive Qualité', kind: 'org' }];
+  const batch = db.batch();
+  batch.set(company, { name: workspaces[0].name, kind: 'org', orgType: 'entreprise', services: ['qualite'],
+    ownerUid: accounts[2].uid, plan: 'enterprise', planStatus: 'actif' });
+  batch.set(ref, { name: project.name, teamEnabled: false });
+  batch.set(ref.collection('m').doc('projet').collection('r').doc('projects__' + projectId),
+    { store: 'projects', id: projectId, projectId, data: JSON.stringify(project),
+      updatedAt: Date.now(), srv: new Date() });
+  for (const actor of accounts) {
+    batch.set(db.collection('users').doc(actor.uid), { companyId, workspaces, personalCid: 'fictif-' + actor.uid });
+    batch.set(company.collection('members').doc(actor.uid), {
+      name: actor.name, role: actor.role, service: 'qualite', allProjects: true, projects: [], admin: false,
+      perms: { projet: 1, equipe: 1, reception: 2 },
+    });
+    batch.set(ref.collection('qualityReceptionScopes').doc(actor.uid), actor.zone
+      ? { zones: [actor.zone] }
+      : { zones: [], supervised: Object.fromEntries(accounts.filter(row => row.zone)
+        .map(row => [row.uid, { nodeId: row.node, zones: [row.zone] }])) });
+    if (actor.zone) {
+      batch.set(ref.collection('qualityReceptionMembers').doc(actor.uid).collection('zones').doc(actor.zone)
+        .collection('receptions').doc('reception-' + actor.node), {
+        id: 'reception-' + actor.node, projectId, type: 'Ferraillage', date: '2026-11-28',
+        rows: [{ id: 'row-' + actor.node, zone: actor.zone, element: actor.item, niv: 'RDC', status: 'pending' }],
+      });
+    }
+  }
+  await batch.commit();
+});
+
+await mkdir(screenshots, { recursive: true });
+const browser = await chromium.launch();
+async function openWorkspace(actor, staging, width = 390) {
+  const context = await browser.newContext({ viewport: { width, height: 844 } });
+  const page = await context.newPage();
+  await page.addInitScript(() => { localStorage.setItem('askedName', '1'); localStorage.setItem('splash.sched', '{"mode":"off"}'); });
+  if (staging) {
+    await page.route('**/js/quality-receptions.js*', async route => {
+      const response = await route.fetch();
+      const source = await response.text();
+      assert.match(source, /const QUALITY_RECEPTION_STAGING = false;/);
+      await route.fulfill({ response, body: source.replace('const QUALITY_RECEPTION_STAGING = false;', 'const QUALITY_RECEPTION_STAGING = true;') });
+    });
+  }
+  await page.goto(app);
+  await page.locator('.tm-login').waitFor({ timeout: 30_000 });
+  await page.locator('[name=email]').fill(actor.email);
+  await page.locator('[name=pw]').fill(password);
+  await page.locator('.tm-login [data-a=go]').click();
+  await page.locator('.home2').waitFor({ timeout: 45_000 });
+  await page.evaluate(async fixture => {
+    for (const overlay of document.querySelectorAll('.sheet-bg, .firebase-emulator-warning')) overlay.remove();
+    await openProject(fixture, 'monespace');
+  }, project);
+  await page.locator('#content .pagehead').waitFor();
+  return page;
+}
+
+try {
+  await seed();
+  const baseline = await openWorkspace(accounts[0], false, 360);
+  assert.equal(await baseline.locator('.qr-entry').count(), 0, 'Accès dormant dans le profil standard');
+  await baseline.screenshot({ path: screenshots + '/01-avant-espace-standard.png' });
+
+  const t1 = await openWorkspace(accounts[0], true, 360);
+  await t1.locator('.qr-entry').click();
+  await t1.getByText('Dalle Z01', { exact: true }).waitFor();
+  assert.equal(await t1.getByText('Voile Z02', { exact: true }).count(), 0);
+  await t1.screenshot({ path: screenshots + '/02-apres-technicien-01.png' });
+  await t1.locator('.qr-zone summary').click();
+  assert.equal(await t1.locator('.qr-zone').getAttribute('open'), null);
+  await t1.context().setOffline(true);
+  await t1.getByText('Connexion nécessaire pour vérifier le périmètre.').waitFor();
+  assert.equal(await t1.getByText('Dalle Z01', { exact: true }).count(), 0);
+
+  const t2 = await openWorkspace(accounts[1], true);
+  await t2.locator('.qr-entry').click();
+  await t2.getByText('Voile Z02', { exact: true }).waitFor();
+  assert.equal(await t2.getByText('Dalle Z01', { exact: true }).count(), 0);
+
+  const direction = await openWorkspace(accounts[2], true, 1024);
+  await direction.locator('.qr-entry').click();
+  await direction.getByText('Vue consolidée', { exact: true }).waitFor();
+  assert.equal(await direction.locator('.qr-zone').count(), 2);
+  await direction.screenshot({ path: screenshots + '/03-apres-direction.png' });
+  await direction.evaluate(async () => {
+    BackStack.pop()?.();
+    App.section = 'org';
+    await renderSection();
+    const member = App.project.team.find(row => row.id === 'node-t01');
+    await orgFiche(App.project, member, false, () => {}, () => {});
+  });
+  await direction.locator('.og-f .qr-entry').click();
+  await direction.getByText('Consultation · Technicien 01', { exact: true }).waitFor();
+  assert.equal(await direction.getByText('Voile Z02', { exact: true }).count(), 0);
+  assert.equal(await direction.evaluate(() => firebase.auth().currentUser.uid), accounts[2].uid);
+  await direction.evaluate(() => applyTheme('siteteam-dark'));
+  await direction.screenshot({ path: screenshots + '/04-apres-organigramme-sombre.png' });
+  console.log('Qualité V3 : deux comptes isolés, consultation hiérarchique, accordéon, hors ligne et captures vérifiés.');
+} finally {
+  await browser.close();
+  await env.cleanup();
+}

@@ -1,0 +1,40 @@
+# Espaces Qualité V3 · premier lot de recette
+
+Ce lot ouvre un aperçu professionnel du Suivi technique en lecture seule dans **Mon espace** et dans la fiche d’un collaborateur depuis l’organigramme. Il utilise la session Firebase du lecteur. La synthèse du responsable regroupe les zones déléguées. Chaque accès depuis une fiche cible uniquement la personne sélectionnée. L’accès s’ajoute aux parcours et volets Administratif, Terrain, Commun et aux autres volets des services.
+
+## Référence Premium Glass V3
+
+| Fichier de l’archive | Constat et décision de recette |
+| --- | --- |
+| `CODEX_HANDOFF.md` | Les exemples illustrent les besoins métier. Les noms de postes, le périmètre des échantillons et les étapes proposées servent à préparer les lots. Les accès effectifs sont déterminés par les règles Firebase. |
+| `index.html` | La simulation change de profil par liste déroulante. SiteTeam conserve le compte authentifié et ouvre une consultation hiérarchique depuis la fiche existante. |
+| `style.css` | Le lot reprend le Bleu Nuit, le Bleu Électrique et le Cyan dans un panneau local, avec dégradé, icônes SVG existantes, accordéons et contraste clair/sombre. Les surfaces ont un fond sans flou pour limiter le coût de rendu Android. |
+| `app.js` | `allowed`, `scoped` et les actions en mémoire illustrent des parcours fictifs. Le filtrage client de l’exemple ne sert à aucune décision d’accès. Le panneau utilise les types, libellés, états et dates de `reception.js`. Il conserve les autres moteurs et vues historiques. |
+| `README.md` et aperçus PNG | Utiliser les scénarios de comparaison T01/T02 et Direction avec des comptes fictifs indépendants. Les captures de CI proviennent de SiteTeam dans Chromium, dans le profil standard puis avec la fonction de recette activée. |
+
+Le lot se base sur `siteteam` et applique les invariants de [la PR documentaire #374](https://github.com/abdessamadwanted-sudo/Chantierpro/pull/374). Les précédents lots Qualité sur les volets, l’organigramme et les raccourcis sont déjà intégrés. La branche Premium Glass historique est associée à [la PR #14 fermée](https://github.com/abdessamadwanted-sudo/Chantierpro/pull/14). La surface de ce lot réutilise les composants actuels et ses styles sont limités au panneau et à son bouton d’accès.
+
+## Données et autorisations du pilote
+
+- `companies/{cid}/projects/{pid}/qualityReceptionScopes/{uid}` porte les zones accordées au membre. Pour la consultation, `supervised` associe l’UID du collaborateur aux zones déléguées et à l’identifiant stable de sa fiche dans l’organigramme. Seul le titulaire authentifié peut lire son habilitation.
+- `companies/{cid}/projects/{pid}/qualityReceptionMembers/{uid}/zones/{zone}/receptions/{rid}` contient une journée de réception fictive par périmètre, au format du module d’origine. C’est la source unique du pilote. Aucun transfert de données, fichier copié, import historique ou double écriture. Le provisionnement des habilitations et des données fictives passe par le SDK Admin dans le test émulateur.
+- Les règles vérifient l’organisation active, le membre, son service Qualité, le projet, l’abonnement, le droit Réception et le périmètre nominatif. Une consultation hiérarchique exige l’intersection des zones dûment attribuées à la cible et déléguées au lecteur. Toutes les écritures clientes du pilote sont refusées. Les réceptions existantes gardent leurs chemins et règles.
+- La lecture utilise le serveur et affiche jusqu’à 30 journées par zone. Elle ne verse aucune réception dans IndexedDB ou les sauvegardes. Le panneau efface l’affichage au passage hors ligne ou en arrière-plan. Il revalide à la réouverture, au retour au premier plan et chaque minute sur la vue ouverte. Cette vue a un délai de rafraîchissement maximal d’une minute en ligne après une révocation. Les nouvelles lectures sont réévaluées côté serveur.
+- Pour les organisations Business ou Enterprise, une délégation administrée est requise même pour la direction. Un intitulé de poste ou l’administration de l’organisation ne suffisent pas. L’accès standard reste inactif dans la configuration applicative d’origine. Le script Staging active le panneau dans la copie de build dédiée.
+
+## Reproduire la recette
+
+1. Lancer les émulateurs Firebase Auth, Firestore et Storage avec `ci/firebase.json`, les règles extraites via `node ci/rules.mjs` et le projet fictif `siteteam`. Servir `www` sur le port local 8765 comme dans Tests SiteTeam.
+2. Exécuter `node ci/rules-test.mjs`, puis `node ci/quality-receptions-test.mjs`. Le second test crée trois comptes fictifs et vérifie SiteTeam avec Firebase Auth, Firestore et le navigateur.
+3. Comparer les captures `ci-out/quality-v3`. Vérifier la vue personnelle T01 à 360 px, l’isolation T02, l’accordéon, la coupure réseau, la vue consolidée, la fiche consultée en mode sombre et l’UID authentifié après consultation.
+4. Vérifier l’APK `com.siteteam.app.staging`, `SOURCE_COMMIT`, `SHA256SUMS` et les règles candidates de l’artefact de CI. Le profil fictif embarqué permet de contrôler le paquet et son démarrage. La recette authentifiée sur Android réel requiert un profil Firebase de Staging dédié, des données fictives et les validations #354. L’émulateur de cette suite est local au poste de CI.
+
+## Lots suivants
+
+| Lot | Dépendance et critères |
+| --- | --- |
+| Affectations et habilitations administrables | Réutiliser l’organigramme, les invitations et les affectations. Lier aux UID, projets et zones stables, assurer la révocation et tracer chaque modification dans le journal existant. Tester les zones qui changent, les cumuls et le dernier siège concurrent. |
+| Réceptions complètes et tableaux | Étendre le moteur journalier aux opérations autorisées, à la validation et aux exports. Vérifier report d’ouvrages, consolidation, corbeille, export et restauration avec une politique serveur applicable à chaque jour et à chaque pièce liée. Valider une stratégie de migration avant de toucher aux réceptions historiques, qui peuvent mélanger plusieurs zones. |
+| Postes administratifs, documents, planning et tâches | Appliquer les autorisations aux enregistrements et pièces, agrégats, recherche et exports. Tester les accès nominatifs et partagés, l’absence de validation technique par défaut et la conservation du hors ligne historique. |
+| Plans, annotations et calques | Garder une seule référence immuable du plan et historiser les versions de calques avec attribution. Vérifier les droits sur les annotations et objets via le transfert #373 sur Firebase et Cloud Run de recette. |
+| Cache, migration et déploiement | Valider le cloisonnement IndexedDB, les brouillons hors ligne, les suppressions, les sauvegardes et l’audit des consultations. Tester Android réel et obtenir l’accord du propriétaire ainsi que la validation de [#354](https://github.com/abdessamadwanted-sudo/Chantierpro/issues/354) avant toute ouverture. |

@@ -4404,3 +4404,45 @@ html.th-net .sv-dayr .rec-wrap { background: #fff; }
 .pp-c i{opacity:.4;font-style:normal;font-size:20px;flex:none}
 
 .cc-f{display:flex;gap:6px;margin:6px 0}.cc-f select{flex:1;min-width:0}.cc-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.cc-c{border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:2px;background:var(--card,#fff)}.cc-c small{color:#2563eb}.cc-c span{font-size:11px;opacity:.7}
+
+/* Recette Qualité. Les couleurs restent limitées au nouveau panneau et à son accès. */
+.qr-entry {
+  display: flex; align-items: center; gap: 10px; text-align: left;
+  min-height: 44px; padding: 10px 14px; margin: 12px 0;
+  border: 1px solid #398beb; border-radius: 14px; color: #fff;
+  background: linear-gradient(120deg, #102238, #0754bc 70%, #00647d);
+}
+.qr-entry[hidden] { display: none; }
+.qr-entry span { flex: 1; }
+.qr-entry svg, .qr-zone svg { width: 20px; height: 20px; flex: none; }
+.qr-entry:focus-visible, .qr-zone summary:focus-visible { outline: 2px solid #0874ff; outline-offset: 2px; }
+.qr-panel {
+  --qr-text: #eaf7ff; --qr-secondary: #b7d8f4;
+  --qr-surface: #102238; --qr-line: #315978;
+  padding: 4px 14px 16px; overflow-wrap: anywhere;
+}
+.th-net .qr-panel {
+  --qr-text: #102238; --qr-secondary: #335c80;
+  --qr-surface: #f0f8ff; --qr-line: #b5cde3;
+}
+.qr-panel header {
+  display: grid; gap: 4px; padding: 16px; border-radius: 14px; color: #fff;
+  background: linear-gradient(120deg, #08111f 0%, #17324c 43%, #0754bc 80%, #00647d 100%);
+}
+.qr-panel header span { font-size: .9rem; color: #d5edff; }
+.qr-zone {
+  margin-top: 12px; border: 1px solid var(--qr-line); border-radius: 14px;
+  color: var(--qr-text); background: var(--qr-surface);
+}
+.qr-zone summary {
+  display: flex; align-items: center; gap: 8px; min-height: 44px;
+  padding: 10px 14px; cursor: pointer; list-style: none;
+}
+.qr-zone summary::-webkit-details-marker { display: none; }
+.qr-zone summary svg:last-child { margin-left: auto; }
+.qr-zone[open] summary svg:last-child { transform: rotate(180deg); }
+.qr-zone section { padding: 8px 14px; border-top: 1px solid var(--qr-line); }
+.qr-zone h4 { margin: 4px 0; }
+.qr-zone ul { list-style: none; padding: 0; margin: 0; }
+.qr-zone li { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 6px 0; }
+.qr-zone li small { color: var(--qr-secondary); }

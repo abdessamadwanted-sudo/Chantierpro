@@ -47,6 +47,8 @@ jobs:
           node ci/db-test.mjs || true
           node ci/st.mjs || true
           tail -40 emu.log > ci-out/emu.txt || true
+      - name: Espaces Qualité en recette
+        run: node ci/quality-receptions-test.mjs
       - name: Résultats (captures d'écran et journaux)
         if: always()
         uses: actions/upload-artifact@v4

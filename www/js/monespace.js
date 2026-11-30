@@ -21,12 +21,23 @@
   const ordre = (a, b) => ({ doing: 1, todo: 2, done: 3 }[a.statut || 'todo'] - { doing: 1, todo: 2, done: 3 }[b.statut || 'todo']) || String(a.echeance || '9').localeCompare(String(b.echeance || '9'));
   const mesMissions = (m) => [...(m.missions || [])].sort((a, b) => (retard(b) - retard(a)) || ordre(a, b));
 
+  function professionalPanel(root, project) {
+    const button = $('[data-a=quality-receptions]', root);
+    if (button) QualityReceptions.canOpen(project).then(allowed => {
+      if (!allowed || !button.isConnected) return;
+      button.hidden = false;
+      button.onclick = () => QualityReceptions.open(project);
+    });
+  }
+
   async function render(root) {
     const p = App.project, m = meOf(p), W = (typeof esc === 'function');
+    const professional = QualityReceptions.entry(p);
     if (!m) {
-      root.innerHTML = `<div class="pagehead"><h2>Mon espace</h2><p>${esc(p.name || '')}</p></div>
+      root.innerHTML = `<div class="pagehead"><h2>Mon espace</h2><p>${esc(p.name || '')}</p></div>${professional}
         <div class="me-ask"><b>Qui êtes-vous dans l'organigramme ?</b><small>Choisissez votre nom une seule fois : vos missions et vos responsabilités s'affichent ensuite ici.</small>
         ${(p.team || []).map(x => `<button class="me-pick" data-id="${x.id}"><i>${esc((x.name || '?')[0].toUpperCase())}</i><span class="grow"><b>${esc(x.name || '')}</b><small>${esc((typeof memPoste === 'function' && memPoste(x) ? memPoste(x).n : x.role) || '')}</small></span></button>`).join('') || '<p class="muted">L\'organigramme est vide : demandez à l\'administrateur de vous ajouter.</p>'}</div>`;
+      professionalPanel(root, p);
       $$('[data-id]', root).forEach(b => b.onclick = () => { setMap(p, b.dataset.id); render(root); });
       return;
     }
@@ -45,7 +56,7 @@
     try { const tm = typeof Team !== 'undefined' && Team.ready && Team.ready() && Team.me();
       if (tm && typeof MODS !== 'undefined') { const R = tmRoleOf(tm.role), on = MODS.filter(([k]) => ((tm.perms || {})[k] || 0) > 0);
         acc = `<div class="me-acc"><b>${esc(R.l || tm.role)}</b><div class="me-chips">${on.map(([k, l]) => `<span>${esc(l.split(' (')[0])} <i>${['', 'voir', 'modifier', 'valider', 'tout'][(tm.perms || {})[k]] || ''}</i></span>`).join('')}</div></div>`; } } catch (e) {}
-    root.innerHTML = `<div class="pagehead"><h2>Mon espace</h2><p>${esc(p.name || '')}</p></div>
+    root.innerHTML = `<div class="pagehead"><h2>Mon espace</h2><p>${esc(p.name || '')}</p></div>${professional}
       <div class="me-card" style="--c:${typeof memColor === 'function' ? memColor(m) : '#3b82f6'}"><div class="me-av">${esc((m.name || '?')[0].toUpperCase())}</div><div class="grow"><b>${esc(m.name || '')}</b>
         <span>${esc(P ? P.svc.e + ' ' + P.n : m.role || '')}</span><small>${m.branche ? (m.branche === 'admin' ? '🏢 Administratif' : '🏗️ Chantier') : ''}${par ? ` · N+1 : ${esc(par.name)}` : ''}${sub.length ? ` · ${sub.length} dans mon équipe` : ''}</small></div>
         <button class="iconbtn" data-a="who" title="Ce n'est pas moi">${icon('edit')}</button></div>
@@ -59,6 +70,7 @@
       ${acc ? `<h4 class="me-h">🔑 Mon accès</h4>${acc}` : ''}
       ${mine.length ? `<h4 class="me-h">📎 Mes dernières pièces</h4><div class="me-list">${mine.map(f => `<div class="me-doc"><span class="grow"><b>${esc(f.name || 'Pièce')}</b><small>${esc(f.rubrique || '')}${f.rubrique ? ' · ' : ''}${fmtDate(new Date(f.updatedAt || Date.now()).toISOString().slice(0, 10))}</small></span></div>`).join('')}</div>` : ''}
       ${sub.length ? `<h4 class="me-h">👥 Mon équipe</h4><div class="me-list">${sub.map(x => `<div class="me-doc"><span class="grow"><b>${esc(x.name || '')}</b><small>${esc((typeof memPoste === 'function' && memPoste(x) ? memPoste(x).n : x.role) || '')} · ${(x.missions || []).filter(y => y.statut !== 'done').length} mission(s) ouverte(s)</small></span></div>`).join('')}</div>` : ''}`;
+    professionalPanel(root, p);
     ($('[data-a=who]', root) || {}).onclick = () => { setMap(p, ''); if (!isAdm()) { render(root); return; } const mm = (p.team || []).find(x => x.me); if (mm) mm.me = false; render(root); };
     $$('[data-ms]', root).forEach(b => b.onclick = async () => {
       const x = (m.missions || []).find(y => y.id === b.dataset.ms); if (!x) return;

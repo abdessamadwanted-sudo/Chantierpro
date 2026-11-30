@@ -401,7 +401,7 @@ async function orgFiche(p, m, canE, save, redraw) {
     return `<div class="og-f" style="--c:${memColor(m)}"><div class="og-fa">${typeof OrgCrews !== 'undefined' ? OrgCrews.helmet(m, 44) : esc((m.name || '?')[0].toUpperCase())}</div><b>${esc(m.name || '')}${m.me ? ' (moi)' : ''}</b><span>${esc(P ? P.svc.e + ' ' + P.n : m.role || '')}</span>
     ${m.branche ? `<small>${esc(orgBrLabel(m.branche))}</small>` : ''}${orgEnt() ? `<small>${m.volet === 'adm' ? '📁 Volet Administratif' : m.volet === 'ter' ? '🏗️ Volet Terrain' : '📁🏗️ Administratif + Terrain'}</small>` : ''}${par ? `<small>N+1 : ${esc(par.name)}</small>` : ''}${sub.length ? `<small>Équipe : ${sub.map(x => esc(x.name)).join(', ')}</small>` : ''}
     ${it && (!m.interimTo || m.interimTo >= todayISO()) ? `<small class="og-int">🔁 En congé · intérim : ${esc(it.name)}${m.interimTo ? ' jusqu\'au ' + fmtDate(m.interimTo) : ''}</small>` : ''}
-    <div class="og-fb">${m.phone ? `<a class="btn small" href="tel:${esc(m.phone)}">${icon('phone')} Appeler</a><button class="btn small ghost" data-wa>WhatsApp</button>` : ''}${canE ? `<button class="btn small ghost" data-ed>${icon('edit')} Modifier</button>` : ''}</div></div>
+    ${QualityReceptions.entry(p, m)}<div class="og-fb">${m.phone ? `<a class="btn small" href="tel:${esc(m.phone)}">${icon('phone')} Appeler</a><button class="btn small ghost" data-wa>WhatsApp</button>` : ''}${canE ? `<button class="btn small ghost" data-ed>${icon('edit')} Modifier</button>` : ''}</div></div>
     ${orgQ() ? `<div class="og-sec"><h4>🎯 Missions <i>${ms.length}</i></h4>
       ${ms.map(x => `<button class="og-ms" data-ms="${x.id}"><span class="og-mst" style="background:${MISSION_ST[x.statut || 'todo'][1]}">${MISSION_ST[x.statut || 'todo'][0]}</span><span class="grow"><b>${esc(x.titre)}</b><small>${esc(x.partie || '')}${x.echeance ? (x.partie ? ' · ' : '') + '📅 ' + fmtDate(x.echeance) : ''}</small></span>${icon('chevright')}</button>`).join('') || '<p class="muted" style="margin:4px 0">Aucune mission pour le moment.</p>'}
       ${canE ? `<button class="btn small ghost" data-a="msnew">${icon('plus')} Mission</button>` : ''}</div>
@@ -414,6 +414,12 @@ async function orgFiche(p, m, canE, save, redraw) {
   const s = sheet(`<div class="og-fw">${draw()}</div>`, { title: 'Fiche' });
   const bind = () => {
     const el = s.el;
+    const reception = $('[data-a=quality-receptions]', el);
+    if (reception) QualityReceptions.canOpen(p, m.id).then(allowed => {
+      if (!allowed || !reception.isConnected) return;
+      reception.hidden = false;
+      reception.onclick = () => QualityReceptions.open(p, m);
+    });
     const wa = $('[data-wa]', el); if (wa) wa.onclick = () => openUrl('https://wa.me/' + String(m.phone).replace(/\D/g, '').replace(/^0/, '212'));
     const ed = $('[data-ed]', el); if (ed) ed.onclick = () => { s.close(); orgEditMember(p, m, save, redraw); };
     const again = async () => { try { xh = await OrgCrews.fiche(p, m, canE); } catch (e) {} const host = $('.og-fw', el); if (host) { host.innerHTML = draw(); bind(); } };

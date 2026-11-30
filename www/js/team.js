@@ -769,6 +769,38 @@ service cloud.firestore {
           allow create, update: if ((isMem(cid) && canProj(cid, pid) && lvl(cid, mod) >= 2) || pOk(cid, pid, mod, 2)) && (mod != 'forms' || vOk(cid));
           allow delete: if (isMem(cid) && canProj(cid, pid) && lvl(cid, mod) >= 2) || pOk(cid, pid, mod, 2);
         }
+        // Recette Qualité : affectations nominatives et réceptions en lecture seule.
+        // Les écritures sont réservées au provisionnement de recette via le SDK Admin.
+        function qualityReceptionReader() {
+          let project = /databases/$(db)/documents/companies/$(cid)/projects/$(pid);
+          return isMem(cid) && wsOf() == cid && exists(project) && get(project).data.get('deleted', false) == false
+            && canProj(cid, pid) && lvl(cid, 'reception') >= 1
+            && co(cid).get('plan', '') in ['business', 'enterprise']
+            && mem(cid).get('service', '') == 'qualite'
+            && !('reception' in co(cid).get('modsOff', []));
+        }
+        function qualityScope(uid) {
+          return get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityReceptionScopes/$(uid)).data;
+        }
+        function qualityActiveColleague(uid) {
+          let colleague = memOf(cid, uid);
+          let profile = /databases/$(db)/documents/users/$(uid);
+          let project = get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)).data;
+          return colleague.get('service', '') == 'qualite'
+            && (colleague.get('until', null) == null || colleague.until > request.time)
+            && (!exists(profile) || get(profile).data.get('blocked', false) != true)
+            && (colleague.get('allProjects', false) || pid in colleague.get('projects', []))
+            && (!teamsOn(cid) || project.get('teamEnabled', false) == false || uid in project.get('teamUids', []));
+        }
+        match /qualityReceptionScopes/{uid} {
+          allow get: if qualityReceptionReader() && uid == request.auth.uid;
+        }
+        match /qualityReceptionMembers/{uid}/zones/{zone}/receptions/{rid} {
+          allow get, list: if qualityReceptionReader()
+            && ((uid == request.auth.uid && zone in qualityScope(uid).get('zones', []))
+              || (uid != request.auth.uid && zone in qualityScope(request.auth.uid).get('supervised', {}).get(uid, {}).get('zones', [])
+                && qualityActiveColleague(uid) && zone in qualityScope(uid).get('zones', [])));
+        }
         // organisations partenaires du projet : entrée par code « partenaire » (administrateur du partenaire), gérées par le titulaire ou le mandataire
         match /partners/{o} {
           allow read: if projAcc(cid, pid) || isMem(o);
