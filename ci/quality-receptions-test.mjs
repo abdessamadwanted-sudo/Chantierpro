@@ -30,6 +30,7 @@ for (const actor of accounts) {
 const companyId = 'qv3-company-' + runId, projectId = 'qv3-project-' + runId;
 const project = {
   id: projectId, name: 'Projet fictif · Béton et coffrage', type: 'batiment', zones: 'zone-01\nzone-02\nzone-03',
+  plan: { tasks: [{ id: 'fixture-planning', nom: 'Jalon bureau fictif', deb: '2026-11-28', fin: '2026-12-03', av: '25' }] },
   team: accounts.map(actor => ({ id: actor.node, name: actor.name, poste: actor.zone ? 'tsq' : 'dirq',
     service: 'qualite', branche: actor.office ? 'admin' : 'chantier', parent: actor.zone ? 'node-dir' : '__none' })),
 };
@@ -60,8 +61,8 @@ const seed = async () => env.withSecurityRulesDisabled(async ctx => {
   for (const actor of accounts) {
     batch.set(db.collection('users').doc(actor.uid), { companyId, workspaces, personalCid: 'fictif-' + actor.uid });
     batch.set(company.collection('members').doc(actor.uid), {
-      name: actor.name, role: actor.role, service: 'qualite', allProjects: true, projects: [], admin: !!actor.admin,
-      perms: { projet: 1, equipe: 1, files: 1, plans: 1, reserves: 1, reception: actor.office ? 0 : actor.zone ? 2 : 3 },
+      name: actor.name, role: actor.role, service: 'qualite', allProjects: true, projects: [], admin: !!actor.admin, postes: actor.office ? ['conducteur'] : [],
+      perms: { projet: 1, equipe: 1, files: actor === accounts[1] ? 2 : 1, plans: 1, reserves: 1, reception: actor.office ? 0 : actor.zone ? 2 : 3 },
     });
     batch.set(ref.collection('qualityReceptionScopes').doc(actor.uid), actor.zone || actor.admin
       ? { zones: actor.zone ? [actor.zone] : [] }
@@ -182,6 +183,30 @@ try {
     await t2.evaluate(() => BackStack.pop()?.());
   }
 
+
+  await t2.evaluate(() => {
+    window.cameraProof = { available: Team.qualityFilesAvailable, transfer: Team.qualityFileTransfer };
+    Team.qualityFilesAvailable = () => true;
+    Team.qualityFileTransfer = async (method, coordinates, file) => {
+      window.cameraProof.upload = {method, evidence: coordinates.evidence, fileType: file.type, name: file.name};
+    };
+  });
+  await t2.getByRole('button', {name:'Actualiser', exact:true}).click();
+  await t2.getByRole('button', {name:'Photos du jour', exact:true}).click();
+  await t2.getByRole('button', {name:'Gérer les pièces privées du jour', exact:true}).click();
+  const chooser = t2.waitForEvent('filechooser');
+  await t2.getByRole('button', {name:'Prendre une photo', exact:true}).click();
+  const capture = await chooser;
+  assert.equal(await capture.element().getAttribute('capture'), 'environment');
+  await capture.setFiles({ name:'photo-fictive.jpg', mimeType:'image/jpeg', buffer:Buffer.from('fixture photographique') });
+  await t2.getByText('Pièce privée ajoutée', {exact:true}).waitFor();
+  assert.deepEqual(await t2.evaluate(() => window.cameraProof.upload),
+    {method:'POST', evidence:'photo', fileType:'image/jpeg', name:'photo-fictive.jpg'});
+  await t2.evaluate(() => {
+    Team.qualityFilesAvailable = window.cameraProof.available;
+    Team.qualityFileTransfer = window.cameraProof.transfer;
+  });
+  console.log('Déclenchement caméra et transmission de la catégorie photo vérifiés avec capture fictive.');
 
   const direction = await openWorkspace(accounts[2], 1024);
   await direction.locator('[data-a=quality-receptions]').click();
@@ -385,6 +410,16 @@ try {
   assert.equal(await delegated.locator('[data-reg-row]').count(), 0);
   assert.equal(await direction.evaluate(() => Team.uid()), accounts[2].uid);
   await direction.screenshot({ path: screenshots + '/12-bureau-delegue.png' });
+  await bureau.getByRole('button', { name: 'Synthèse', exact: true }).click();
+  await bureau.getByRole('button', { name: 'Planning du projet', exact: true }).click();
+  await bureau.locator('#content.qv-work .gt-views [data-v=g]').waitFor();
+  assert.equal(await bureau.locator('#content .gt-views button').count(), 5);
+  await bureau.getByText('Jalon bureau fictif', { exact: true }).waitFor();
+  await bureau.screenshot({ path: screenshots + '/13-planning-qualite.png' });
+  await bureau.evaluate(async () => { App.section = 'tasks'; await renderSection(); });
+  await bureau.locator('#content.qv-work .search input').waitFor();
+  await bureau.getByRole('button', { name: 'Rapport PDF' }).waitFor();
+
 
   await setQualityV3(false);
   await t1.reload();

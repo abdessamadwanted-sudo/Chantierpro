@@ -55,6 +55,7 @@ async function placeTaskPin(p, t) {
 }
 async function renderPlanning(root) {
   const p = App.project, P = planData(p), save = () => DB.put('projects', p), redraw = () => renderPlanning(root), canE = orgEdit('planning');
+  root.classList.toggle('qv-work', QualityReceptions.glass(p));
   const T = P.tasks.slice().sort((a, b) => String(a.deb || '9').localeCompare(String(b.deb || '9')));
   const delai = planDelai(p), finRev = P.finM ? dAdd(P.finM, delai) : '';
   const all = T.flatMap(t => [t.deb, t.fin, t.debR, t.finR]).filter(Boolean).concat([todayISO(), P.finM, finRev].filter(Boolean)).sort();

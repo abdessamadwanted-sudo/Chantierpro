@@ -56,7 +56,7 @@ Le test de transfert couvre HTTP/2 et le stockage sur émulateurs, avec refus ap
 
 ## Premium Glass
 
-La palette Bleu Nuit, Bleu Électrique et Cyan des deux références est appliquée aux composants réels du Service Qualité pour les organisations autorisées. Elle couvre les volets de service, l’organigramme et ses fiches, les filtres et groupes mensuels du Suivi technique, « Mon espace », les cartes de la Documentation Qualité existante et les menus de recette concernés. Le thème clair et sombre utilise les couleurs du mode actif. Les animations de chevrons suivent la préférence de mouvement et les surfaces conservent un fond lisible sans flou. Les autres volets, routes et thèmes restent disponibles.
+La palette Bleu Nuit, Bleu Électrique et Cyan des deux références est appliquée aux composants réels du Service Qualité pour les organisations autorisées. Elle couvre les volets de service, l’organigramme et ses fiches, les filtres et groupes mensuels du Suivi technique, « Mon espace », les cartes de la Documentation Qualité existante et les menus de recette concernés et les outils existants de tâches et de planning. Le thème clair et sombre utilise les couleurs du mode actif. Les animations de chevrons suivent la préférence de mouvement et les surfaces conservent un fond lisible sans flou. Les autres volets, routes et thèmes restent disponibles.
 
 ## Soumission et validation
 

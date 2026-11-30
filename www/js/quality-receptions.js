@@ -826,7 +826,7 @@ const QualityReceptions = (() => {
         const overdue = pending.filter(entry => isLate(entry.record));
         const currentEntries = tab === 'agenda' ? upcoming : available.filter(item =>
           tab !== 'documents' || !item.record || filter === 'all' || !!item.record.archived === (filter === 'archive'));
-        const projectTools = owner ? [['docq', 'Documentation du projet', 'folder'], ['planning', 'Planning du projet', 'gantt']]
+        const projectTools = owner ? [['docq', 'Documentation du projet', 'folder'], ['tasks', 'Tâches du projet', 'tasks'], ['planning', 'Planning du projet', 'gantt']]
           .filter(([section]) => Team.canSection(section) && sectionOn(section)) : [];
         const header = nav.map(([id, label, svg]) => `<button class="btn small ghost" data-office-tab="${id}"
           aria-pressed="${id === tab}"><i aria-hidden="true">${icon(svg)}</i> ${label}</button>`).join('');
