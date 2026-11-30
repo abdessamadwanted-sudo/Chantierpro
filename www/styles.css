@@ -4584,3 +4584,7 @@ html.th-net :where(.qv-org, .qv-reception, .qv-service, .qv-glass-menu, .qv-docs
 .qv-work :is(.gt-bar, .gt-views) { margin: 10px 12px; padding: 6px; }
 .qv-work :is(.gt-views .on, .gt-z .on, .chips .chip.on) { color: #fff; background: linear-gradient(135deg, #0854ac, #087792); }
 .qv-work .list .sub, .qv-work .fn-kpi small { color: var(--qv-muted); }
+
+.qv-work .tm-ro { color: var(--qv-text); background: var(--qv-glass); border: 1px solid var(--qv-border); }
+.qv-work :is(.gt-fin:not(.rev), .gt-leg i.fm) { border-left-color: #08798f; }
+.qv-work .cp-b.pv { background: #08798f; }

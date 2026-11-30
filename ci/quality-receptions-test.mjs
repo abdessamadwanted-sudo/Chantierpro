@@ -416,6 +416,10 @@ try {
   assert.equal(await bureau.locator('#content .gt-views button').count(), 5);
   await bureau.getByText('Jalon bureau fictif', { exact: true }).waitFor();
   await bureau.screenshot({ path: screenshots + '/13-planning-qualite.png' });
+  assert.equal(await bureau.locator('.gt-leg i.fm').evaluate(node => getComputedStyle(node).borderLeftColor), 'rgb(8, 121, 143)');
+  await bureau.locator('#content .gt-views [data-v=s]').click();
+  await bureau.locator('.sc-svg polyline[stroke="#08798f"]').waitFor();
+
   await bureau.evaluate(async () => { App.section = 'tasks'; await renderSection(); });
   await bureau.locator('#content.qv-work .search input').waitFor();
   await bureau.getByRole('button', { name: 'Rapport PDF' }).waitFor();
