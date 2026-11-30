@@ -2,6 +2,14 @@
 
 Proposition documentaire à valider après les preuves terrain de [#354](https://github.com/abdessamadwanted-sudo/Chantierpro/issues/354). Les noms d’entités ci-dessous désignent des responsabilités fonctionnelles. Leurs chemins, migrations et droits seront spécifiés dans des lots séparés.
 
+## Invariant de préservation des interfaces
+
+- **Organigramme.** Les pôles **Administratif** et **Chantier** structurent les postes, les rattachements hiérarchiques et les délégations. Les affectations et les permissions restent des décisions explicites.
+- **Interface des services.** Les volets **Administratif**, **Terrain**, **Commun** et tous les autres volets existants structurent l’accès aux outils dans chaque pack, organisation et service. Le libellé « Administratif » existe dans les deux dimensions. Aucun rattachement à un pôle ne déplace un outil, ne change son volet ou n’accorde une permission. « Chantier » relève de l’organigramme. « Terrain » reste un volet de l’interface.
+- **Dashboards.** Les vues par poste, pack ou service s’ajoutent aux parcours existants et pointent vers leurs routes et actions avec les mêmes contrôles d’accès. Elles ne remplacent jamais l’organigramme, les pôles, les volets ou les écrans métier. Conserver les menus déroulants, les cartes interactives, les outils, les raccourcis, les fonctionnalités, les routes et les interactions existantes.
+
+Qualité est le premier service auquel appliquer cet invariant. La [correspondance entre écrans actuels et futurs](siteteam-design/PRESERVATION_INTERFACE.md#correspondance-des-écrans) sert de référence aux revues. Tout développement applicatif, déploiement, merge ou publication de la Phase 2 requiert au préalable l’accord explicite du propriétaire et la validation réelle de [l’issue #354](https://github.com/abdessamadwanted-sudo/Chantierpro/issues/354).
+
 ## Frontières et moteurs
 
 | Frontière | Source à réutiliser | Contrat cible |
