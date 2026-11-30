@@ -58,11 +58,14 @@ const seed = async () => env.withSecurityRulesDisabled(async ctx => {
   const task = { id: 'qv-bureau-task', projectId, updatedAt: 43, title: 'Vérifier le registre fictif', status: 'open', due: '2026-12-01' };
   batch.set(ref.collection('m').doc('reserves').collection('r').doc('tasks__' + task.id),
     { id: task.id, store: 'tasks', projectId, updatedAt: task.updatedAt, data: JSON.stringify(task) });
+  const assigned = { ...task, id: 'qv-bureau-task-assigned', title: 'Préparer le dossier fictif' };
+  batch.set(ref.collection('m').doc('reserves').collection('r').doc('tasks__' + assigned.id),
+    { id: assigned.id, store: 'tasks', projectId, updatedAt: assigned.updatedAt, data: JSON.stringify(assigned) });
   for (const actor of accounts) {
     batch.set(db.collection('users').doc(actor.uid), { companyId, workspaces, personalCid: 'fictif-' + actor.uid });
     batch.set(company.collection('members').doc(actor.uid), {
       name: actor.name, role: actor.role, service: 'qualite', allProjects: true, projects: [], admin: !!actor.admin, postes: actor.office ? ['conducteur'] : [],
-      perms: { projet: 1, equipe: 1, files: actor === accounts[1] ? 2 : 1, plans: 1, reserves: 1, reception: actor.office ? 0 : actor.zone ? 2 : 3 },
+      perms: { projet: 1, equipe: 1, files: actor === accounts[1] ? 2 : 1, plans: 1, reserves: actor.admin ? 2 : 1, reception: actor.office ? 0 : actor.zone ? 2 : 3 },
     });
     batch.set(ref.collection('qualityReceptionScopes').doc(actor.uid), actor.zone || actor.admin
       ? { zones: actor.zone ? [actor.zone] : [] }
@@ -362,6 +365,10 @@ try {
   await officeForm.getByLabel('Responsable délégué').selectOption(accounts[2].uid);
   await officeForm.getByRole('button', { name: 'Enregistrer' }).click();
   await officeForm.waitFor({ state: 'detached' });
+  await choose(admin, 'Affecter une tâche au bureau');
+  await choose(admin, 'Préparer le dossier fictif');
+  await admin.getByText('Tâche affectée au bureau', { exact: true }).waitFor();
+
   const bureau = await openWorkspace(accounts[4], 360);
   assert.equal(await bureau.locator('[data-a=quality-receptions]').count(), 0);
   await bureau.getByRole('button', { name: 'Mon espace administratif' }).click();
@@ -373,6 +380,7 @@ try {
   await office.locator('select').selectOption('archive');
   await office.getByText('Aucune référence dans cette vue.').waitFor();
   await office.getByRole('button', { name: 'Tâches' }).click();
+  await office.getByText('Préparer le dossier fictif', { exact: true }).waitFor();
   await office.getByRole('button', { name: 'Rattacher une tâche' }).click();
   await bureau.locator('.qv-glass-menu .opt').filter({ hasText: 'Vérifier le registre fictif' }).click();
   await office.getByText('Vérifier le registre fictif').waitFor();

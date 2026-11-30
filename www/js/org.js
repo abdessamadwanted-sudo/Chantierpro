@@ -403,7 +403,8 @@ async function orgFiche(p, m, canE, save, redraw) {
     ${it && (!m.interimTo || m.interimTo >= todayISO()) ? `<small class="og-int">🔁 En congé · intérim : ${esc(it.name)}${m.interimTo ? ' jusqu\'au ' + fmtDate(m.interimTo) : ''}</small>` : ''}
     ${QualityReceptions.officeEntry(p, m)}
     ${QualityReceptions.entry(p, m)}
-    ${QualityReceptions.canManage(p, m) ? `<button type="button" class="btn ghost" data-a="quality-assignment">${icon('team')} Affectation Qualité</button>` : ''}
+    ${QualityReceptions.canManage(p, m) ? `<button type="button" class="btn ghost" data-a="quality-assignment">${icon('team')} Affectation Qualité</button>
+      ${Team.lvl('reserves') >= 2 && Team.canSection('tasks') && sectionOn('tasks') ? `<button type="button" class="btn ghost" data-a="quality-office-task">${icon('tasks')} Affecter une tâche au bureau</button>` : ''}` : ''}
     <div class="og-fb">${m.phone ? `<a class="btn small" href="tel:${esc(m.phone)}">${icon('phone')} Appeler</a><button class="btn small ghost" data-wa>WhatsApp</button>` : ''}${canE ? `<button class="btn small ghost" data-ed>${icon('edit')} Modifier</button>` : ''}</div></div>
     ${orgQ() ? `<div class="og-sec"><h4>🎯 Missions <i>${ms.length}</i></h4>
       ${ms.map(x => `<button class="og-ms" data-ms="${x.id}"><span class="og-mst" style="background:${MISSION_ST[x.statut || 'todo'][1]}">${MISSION_ST[x.statut || 'todo'][0]}</span><span class="grow"><b>${esc(x.titre)}</b><small>${esc(x.partie || '')}${x.echeance ? (x.partie ? ' · ' : '') + '📅 ' + fmtDate(x.echeance) : ''}</small></span>${icon('chevright')}</button>`).join('') || '<p class="muted" style="margin:4px 0">Aucune mission pour le moment.</p>'}
@@ -421,6 +422,8 @@ async function orgFiche(p, m, canE, save, redraw) {
     QualityReceptions.bindOffice(el, p, m);
     const assignment = $('[data-a=quality-assignment]', el);
     if (assignment) assignment.onclick = () => QualityReceptions.manage(p, m);
+    const officeTask = $('[data-a=quality-office-task]', el);
+    if (officeTask) officeTask.onclick = () => QualityReceptions.assignOfficeTask(p, m);
     const reception = $('[data-a=quality-receptions]', el);
     if (reception) QualityReceptions.canOpen(p, m.id).then(allowed => {
       if (!allowed || !reception.isConnected) return;

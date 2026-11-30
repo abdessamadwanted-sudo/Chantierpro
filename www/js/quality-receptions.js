@@ -666,6 +666,43 @@ const QualityReceptions = (() => {
       ${icon('folder')}<span>${member ? 'Consulter l’espace administratif' : 'Mon espace administratif'}</span>${icon('chevright')}</button>` : '';
   }
 
+  async function pickOfficeItem(ctx, tool, current, title, exclude = new Set()) {
+    const base = referenceSource(ctx, tool.store).where('store', '==', tool.store).limit(100);
+    const next = Symbol('suite');
+    let cursor = null;
+    while (current()) {
+      const records = await (cursor ? base.startAfter(cursor) : base).get({ source: 'server' });
+      if (!current()) return null;
+      const options = records.docs.flatMap(doc => {
+        const id = doc.data().id, record = officeRecord(doc, ctx, tool, id);
+        return !record || exclude.has(id) ? [] : [{ value: id, label: record.title || record.name || id, icon: tool.icon }];
+      });
+      if (records.size === 100) options.push({ value: next, label: 'Éléments suivants', icon: 'chevright' });
+      if (!options.length) { toast('Aucun élément synchronisé à rattacher.'); return null; }
+      const target = await menu(title, options, { quality: true });
+      if (target !== next) return target;
+      cursor = records.docs.at(-1);
+    }
+    return null;
+  }
+
+  async function assignOfficeTask(project, member) {
+    if (!canManage(project, member) || !Team.canSection('tasks') || !sectionOn('tasks') || Team.lvl('reserves') < 2) return;
+    const ctx = context(project, 'tasks');
+    if (!ctx) return;
+    const current = () => canManage(project, member) && Team.cid() === ctx.cid && Team.uid() === ctx.uid;
+    try {
+      const linked = await scopeCollection(ctx).where('nodeId', '==', member.id).get({ source: 'server' });
+      if (!current()) return;
+      if (linked.size !== 1 || linked.docs[0].data().office !== true) return toast('Ouvrez d’abord le bureau de ce collaborateur.');
+      const uid = linked.docs[0].id, tool = officeTools.find(item => item.store === 'tasks');
+      const target = await pickOfficeItem(ctx, tool, current, 'Affecter à ' + member.name);
+      if (!target || !current()) return;
+      await officeRefs(ctx, uid, tool).doc(target).set({ by: ctx.uid, at: firebase.firestore.FieldValue.serverTimestamp() });
+      toast('Tâche affectée au bureau');
+    } catch (error) { if (current()) toast(error.code === 'permission-denied' ? 'Affectation refusée ou déjà enregistrée.' : 'Tâche indisponible.'); }
+  }
+
   function officeRecord(snapshot, ctx, tool, id) {
     const record = snapshot.data();
     if (!record || record.deleted || record.store !== tool.store || record.id !== id || record.projectId !== ctx.ref.id) return null;
@@ -787,6 +824,7 @@ const QualityReceptions = (() => {
     const root = $('.qv-office', panel.el);
     let tab = 'home', filter = 'all', round = 0;
     const register = { id: '' };
+    const limitByModule = { files: 100, reserves: 100 };
     const active = () => root.isConnected && !document.hidden && navigator.onLine &&
       Team.cid() === ctx.cid && Team.uid() === ctx.uid && !!context(project, 'monespace');
     const clear = () => { round++; root.textContent = 'Connexion nécessaire pour vérifier l’accès.'; };
@@ -807,12 +845,13 @@ const QualityReceptions = (() => {
         if (!grant) { root.textContent = 'Aucun espace administratif autorisé.'; return; }
         const [uid] = grant, owner = uid === ctx.uid, tools = officeModules();
         const collections = await Promise.all(tools.map(async tool => {
-          const refs = await officeRefs(ctx, uid, tool).orderBy('at', 'desc').limit(100).get({ source: 'server' });
-          const entries = await Promise.all(refs.docs.map(async ref => {
+          const limit = limitByModule[tool.mod];
+          const refs = await officeRefs(ctx, uid, tool).orderBy('at', 'desc').limit(limit + 1).get({ source: 'server' });
+          const entries = await Promise.all(refs.docs.slice(0, limit).map(async ref => {
             const snapshot = await referenceSource(ctx, tool.store).doc(tool.store + '__' + ref.id).get({ source: 'server' });
             return { id: ref.id, record: officeRecord(snapshot, ctx, tool, ref.id) };
           }));
-          return { ...tool, entries };
+          return { ...tool, entries, more: refs.size > limit };
         }));
         if (!current()) return;
         const documents = collections.find(tool => tool.tab === 'documents'), tasks = collections.find(tool => tool.tab === 'tasks');
@@ -841,7 +880,8 @@ const QualityReceptions = (() => {
           `<button class="btn small ghost" data-office-project="${section}">${icon(svg)} ${label}</button>`).join('')}</div>` : `
           ${tab === 'documents' ? '<label>Afficher<select data-office-filter><option value="all">Tous les documents</option><option value="active">Documents actifs</option><option value="archive">Archives</option></select></label>' : ''}
           ${owner && tab !== 'agenda' ? `<button class="btn small" data-office-add>${icon('plus')} Rattacher ${tab === 'documents' ? 'un document' : 'une tâche'}</button>` : ''}
-          <div class="qv-office-list">${officeRows(currentEntries, tool, owner, tab === 'agenda')}</div>`}`;
+          <div class="qv-office-list">${officeRows(currentEntries, tool, owner, tab === 'agenda')}</div>
+          ${tool.more ? '<button class="btn ghost small" data-office-more>Charger les références précédentes</button>' : ''}`}`;
         $$('[data-office-project]', root).forEach(button => button.onclick = () => {
           const section = button.dataset.officeProject;
           if (!current() || !sectionOn(section) || !Team.canSection(section)) return;
@@ -852,6 +892,8 @@ const QualityReceptions = (() => {
         $$('[data-office-tab]', root).forEach(button => button.onclick = () => { tab = button.dataset.officeTab; refresh(); });
         const registerRoot = $('[data-office-registers]', root);
         if (registerRoot) { await renderRegisters(registerRoot, project, ctx, uid, owner, register, current, refresh); return; }
+        const more = $('[data-office-more]', root);
+        if (more) more.onclick = () => { limitByModule[tool.mod] += 100; refresh(); };
         const picker = $('[data-office-filter]', root);
         if (picker) {
           picker.value = filter;
@@ -864,15 +906,7 @@ const QualityReceptions = (() => {
         };
         const add = $('[data-office-add]', root);
         if (add) add.onclick = attempt(async () => {
-          const records = await referenceSource(ctx, tool.store).where('store', '==', tool.store).limit(100).get({ source: 'server' });
-          const options = records.docs.flatMap(doc => {
-            const id = doc.data().id, record = officeRecord(doc, ctx, tool, id);
-            return !record || available.some(item => item.id === id) ? [] :
-              [{ value: id, label: record.title || record.name || id, icon: tool.icon }];
-          });
-          if (!current()) return;
-          if (!options.length) { toast('Aucun élément synchronisé à rattacher.'); return; }
-          const id = await menu('Rattacher depuis le projet', options, { quality: true });
+          const id = await pickOfficeItem(ctx, tool, current, 'Rattacher depuis le projet', new Set(available.map(entry => entry.id)));
           if (!id || !current()) return;
           await officeRefs(ctx, uid, tool).doc(id).set({ by: ctx.uid, at: firebase.firestore.FieldValue.serverTimestamp() });
           await refresh();
@@ -916,6 +950,6 @@ const QualityReceptions = (() => {
     await refresh();
   }
 
-  return { entry, sharedEntry, openShared, canOpen, glass, canManage, manage, open, officeEntry, bindOffice };
+  return { entry, sharedEntry, openShared, canOpen, glass, canManage, manage, open, officeEntry, bindOffice, assignOfficeTask };
 
 })();

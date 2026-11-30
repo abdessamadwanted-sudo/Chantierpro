@@ -932,6 +932,8 @@ await env.withSecurityRulesDisabled(async ctx => {
     service: 'qualite', perms: { projet: 1, files: 1, reception: 0 }, projects: ['pilot'],
   });
   await qualityCompany(db).collection('members').doc(qDirId).update({ 'perms.files': 1 });
+  await qualityCompany(db).collection('members').doc(qAdminId).update({ 'perms.reserves': 2 });
+  await qualityCompany(db).collection('members').doc(officeUid).update({ 'perms.reserves': 1 });
   await qualityProject(db).collection('m').doc('files').collection('r').doc('files__preuve-bureau').set({
     store: 'files', id: 'preuve-bureau', projectId: 'pilot', data: '{"name":"Pièce fictive"}',
   });
@@ -961,6 +963,17 @@ await t('Bureau Qualité : révocation immédiate avec conservation de la réfé
   const revoked = (await qualityGrant(qAdmin, officeUid).get({ source: 'server' })).data();
   await assertSucceeds(assignOffice(true, 3, [...revoked.history, revoked.last]));
   if (!(await docOffice(office).get({ source: 'server' })).exists) throw new Error('Référence perdue');
+});
+const officeTask = db => qualityProject(db).collection('qualityOffice').doc(officeUid)
+  .collection('modules').doc('reserves').collection('references').doc('unique');
+await env.withSecurityRulesDisabled(ctx => qualityProject(ctx.firestore()).collection('m').doc('reserves')
+  .collection('r').doc('tasks__unique').set({ store: 'tasks', id: 'unique', projectId: 'pilot' }));
+await t('Bureau Qualité : seul le gestionnaire habilité peut affecter une tâche à un autre membre', async () => {
+  const assignment = by => ({ by, at: firebase.firestore.FieldValue.serverTimestamp() });
+  await assertFails(officeTask(qDirector).set(assignment(qDirId)));
+  await assertFails(officeTask(qAdmin).set(assignment(officeUid)));
+  await assertSucceeds(officeTask(qAdmin).set(assignment(qAdminId)));
+  await assertSucceeds(officeTask(office).get({ source: 'server' }));
 });
 const registerRef = db => qualityProject(db).collection('qualityOffice').doc(officeUid).collection('registers').doc('s_registre');
 const registerRow = db => registerRef(db).collection('rows').doc('d_ligne');

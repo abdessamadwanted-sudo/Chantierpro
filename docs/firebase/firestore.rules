@@ -558,7 +558,11 @@ service cloud.firestore {
         }
         match /qualityOffice/{uid}/modules/{mod}/references/{target} {
           allow get, list: if signed() && mod in ['files', 'reserves'] && qualityOfficeAccess(uid, mod);
-          allow create: if signed() && uid == request.auth.uid && mod in ['files', 'reserves'] && qualityOfficeAccess(uid, mod)
+          allow create: if signed() && mod in ['files', 'reserves']
+            && (uid == request.auth.uid && qualityOfficeAccess(uid, mod)
+              || mod == 'reserves' && qualityScopeAdmin() && lvl(cid, mod) >= 2
+                && !(mod in co(cid).get('modsOff', [])) && memOf(cid, uid).get('perms', {}).get(mod, 0) >= 1
+                && qualityScope(uid).get('office', false) == true && qualityActiveColleague(uid))
             && target.matches('[a-zA-Z0-9_-]{1,128}') && qualityOfficeTarget(mod, target)
             && request.resource.data.keys().hasOnly(['by', 'at'])
             && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
