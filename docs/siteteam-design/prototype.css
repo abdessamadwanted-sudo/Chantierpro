@@ -1,32 +1,36 @@
 :root {
   color-scheme: dark;
-  --bg: #0d1422;
-  --surface: #172235;
-  --text: #edf2fc;
-  --sub: #a9b7cc;
-  --line: #344563;
-  --action: #a8c4ff;
-  --quality: #cbb5ff;
-  --ok: #80dbba;
-  --waiting: #f3cb85;
-  --danger: #ffa1ad;
-  --wash: #1b2547;
-  --soft: #253351;
+  --bg: #10151e;
+  --surface: #172332;
+  --text: #f1f6fc;
+  --sub: #a8b9cc;
+  --line: #344e64;
+  --action: #528ef0;
+  --action-text: #a6d0ff;
+  --on-action: #10151e;
+  --quality: #64d9ed;
+  --ok: #38c98a;
+  --waiting: #f2bd61;
+  --danger: #f16a74;
+  --wash: #1b2b3e;
+  --soft: #24384c;
 }
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #eef2f9;
+  --bg: #edf2f8;
   --surface: #fff;
-  --text: #172238;
-  --sub: #455873;
-  --line: #d6deed;
-  --action: #214fa6;
-  --quality: #6439a2;
-  --ok: #166d54;
-  --waiting: #794a06;
-  --danger: #9d2638;
-  --wash: #e5e9ff;
-  --soft: #edf2fd;
+  --text: #142638;
+  --sub: #486079;
+  --line: #bacddd;
+  --action: #175bc0;
+  --action-text: #175bc0;
+  --on-action: #fff;
+  --quality: #087d96;
+  --ok: #087b50;
+  --waiting: #9b6107;
+  --danger: #b62838;
+  --wash: #f4f8fc;
+  --soft: #e4edf7;
 }
 * {
   box-sizing: border-box;
@@ -49,7 +53,7 @@ textarea {
   font: inherit;
 }
 a {
-  color: var(--action);
+  color: var(--action-text);
 }
 button,
 input,
@@ -75,7 +79,7 @@ textarea {
   padding: 9px 12px;
 }
 button:hover:not(:disabled) {
-  border-color: var(--action);
+  border-color: var(--action-text);
 }
 :focus-visible {
   outline: 3px solid var(--action);
@@ -125,7 +129,7 @@ button[aria-pressed="true"] {
   height: 38px;
   border-radius: 12px;
   font-weight: 800;
-  background: linear-gradient(140deg, #5d79d0, #765ab8);
+  background: linear-gradient(140deg, #438bea, #184c92);
   color: white;
 }
 .rail nav {
@@ -145,7 +149,7 @@ button[aria-pressed="true"] {
 }
 .rail nav a[aria-current="page"] {
   background: var(--soft);
-  color: var(--action);
+  color: var(--action-text);
   font-weight: 700;
 }
 .nav-icon {
@@ -224,6 +228,7 @@ dialog {
 }
 .stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 .grid {
@@ -273,7 +278,7 @@ dialog {
 }
 .primary {
   background: var(--action);
-  color: var(--bg);
+  color: var(--on-action);
   font-weight: 700;
 }
 .quiet {
@@ -383,7 +388,7 @@ dialog {
   color: var(--text);
 }
 dialog::backdrop {
-  background: #0b1022ad;
+  background: #050b15ad;
 }
 dialog form {
   margin-top: 16px;
@@ -407,7 +412,7 @@ dialog form {
     grid-template-columns: 170px minmax(0, 1fr);
   }
   .two {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 640px) {
@@ -497,4 +502,72 @@ select {
   border: 1px dashed var(--line);
   border-radius: 12px;
   background: var(--wash);
+}
+
+.hero {
+  border-inline-start: 4px solid var(--quality);
+}
+.nav-icon svg,
+.shortcut svg,
+.mark svg {
+  display: block;
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.strip > .shortcut {
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  min-width: 90px;
+  min-height: 70px;
+  color: #fff;
+  background: var(--tile, #245487);
+}
+.shortcut[data-id="terrain"] {
+  --tile: #206548;
+}
+.shortcut[data-id="plans"] {
+  --tile: #205aa9;
+}
+.shortcut[data-id="files"] {
+  --tile: #136e84;
+}
+.shortcut[data-id="reports"] {
+  --tile: #23518f;
+}
+.shortcut[data-id="connect"] {
+  --tile: #146b73;
+}
+.shortcut[data-id="team"] {
+  --tile: #23518f;
+}
+.strip > .shortcut:hover {
+  border-color: var(--quality);
+}
+.shortcut-check {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 10px;
+}
+.shortcut-check input {
+  min-height: 0;
+  width: 18px;
+  height: 18px;
+}
+
+.two > *,
+.card select,
+.hero > label {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.branch button {
+  overflow-wrap: anywhere;
 }

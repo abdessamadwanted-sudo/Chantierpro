@@ -10,6 +10,14 @@ const nav = [
   ['connect', '◉', 'Connect'], ['admin', '⚙', 'Super Admin'], ['context', '↔', 'Espaces'],
   ['access', '→', 'Accès'],
 ];
+const iconPaths = {
+  dashboard: 'M3 11 12 3l9 8v9h-6v-5H9v5H3z', team: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4',
+  terrain: 'M5 4h14v17H5zM8 9l2 2 5-5M8 16h8', files: 'M3 6h7l2 3h9v11H3z',
+  plans: 'M4 4h16v16H4zM12 4v16M4 12h8M12 15h8', reports: 'M4 4v16h16M8 15v-4M12 15V7M16 15V9',
+  connect: 'M3 6h12v12H3zM15 10l6-3v10l-6-3', admin: 'M4 6h16M4 12h16M4 18h16M8 4v4M15 10v4M11 16v4',
+  context: 'M3 8h17l-4-4M21 16H4l4 4', access: 'M4 12h13m-5-5 5 5-5 5M20 4v16',
+};
+const iconFor = id => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${iconPaths[id]}"/></svg>`;
 const roles = {
   director: ['Directeur Qualité', 'Couverture des contrôles', '91 %', 'Dossiers critiques', '3', 'team,terrain,reports'],
   chief: ['Chef Qualité', 'PV à valider', '8', 'Affectations du jour', '12', 'team,terrain,plans'],
@@ -45,7 +53,7 @@ const documents = [
 const data = {
   role: 'director', pack: 'Enterprise', org: 'Atelier Atlas', service: 'Qualité',
   people: initialPeople.map(person => ({ ...person })), selected: 0,
-  shortcuts: ['team', 'terrain', 'plans', 'files', 'reports'],
+  shortcutPrefs: {}, seatLimit: 8,
   zone: 'Toutes', folder: 'Tous', index: 'B', marked: false, room: false, mic: false,
   meetings: [{ title: 'Revue des contrôles', time: '14:00' }], note: '', sharing: false,
 };
@@ -77,14 +85,24 @@ function rolePicker() {
     `<option value="${id}"${id === data.role ? ' selected' : ''}>${label}</option>`).join('')}</select></label>`;
 }
 
+const shortcutKey = () => [data.pack, data.org, data.service, data.role].join('/');
+function allowedTools() {
+  const serviceTools = {
+    Travaux: ['terrain', 'plans', 'reports'], HSE: ['terrain', 'plans', 'files'],
+    BET: ['plans', 'files', 'connect'], Direction: ['reports', 'team', 'connect'],
+    Personnel: ['terrain', 'files'],
+  };
+  const allowed = data.service === 'Qualité' ? roles[data.role][5].split(',') : serviceTools[data.service] ?? [];
+  return data.pack === 'Basic' ? allowed.filter(id => !['team', 'reports', 'connect'].includes(id)) : allowed;
+}
+function selectedTools() {
+  const allowed = allowedTools();
+  return (data.shortcutPrefs[shortcutKey()] ?? allowed).filter(id => allowed.includes(id));
+}
 function shortcuts() {
-  const allowed = new Set(roles[data.role][5].split(','));
-  if (data.pack === 'Basic') { allowed.delete('team'); allowed.delete('reports'); }
-  if (data.service !== 'Qualité') allowed.delete('team');
-  const entries = data.shortcuts.filter(id => allowed.has(id));
-  return `<section class="strip"><h2>Raccourcis</h2>${entries.map(id => {
-    const [, icon, label] = nav.find(entry => entry[0] === id);
-    return `<a href="#${id}">${icon} ${label}</a>`;
+  return `<section class="strip"><h2>Raccourcis métier</h2>${selectedTools().map(id => {
+    const label = nav.find(entry => entry[0] === id)[2];
+    return `<a class="shortcut" data-id="${id}" href="#${id}">${iconFor(id)} ${label}</a>`;
   }).join('') || '<small>Aucun raccourci pour ce profil.</small>'}${control('Personnaliser', 'shortcuts')}</section>`;
 }
 
@@ -97,8 +115,9 @@ const views = {
       Business: [[first, amount], [second, count], ['Projets partagés', '2']],
       Enterprise: [[first, amount], [second, count], ['Services actifs', '3']],
     };
-    const cards = byPack[data.pack];
-    return hero(escapeText(name), `${escapeText(data.pack)} · Projet fictif Canopée · Suivi du jour`, rolePicker()) +
+    const quality = data.service === 'Qualité';
+    const cards = quality || data.pack === 'Basic' ? byPack[data.pack] : [['Projets ouverts', '2'], ['Actions suivies', '5']];
+    return hero(escapeText(quality ? name : `Espace ${data.service}`), `${escapeText(data.pack)} · Projet fictif Canopée · Suivi du jour`, quality ? rolePicker() : '') +
       `<div class="stack">${shortcuts()}<section class="grid">${cards.map(([label, number]) =>
         `<article class="card"><span class="metric">${number}</span><h3>${label}</h3></article>`).join('')}</section>
         <div class="two"><section class="card"><h2>À traiter</h2>${taskRows(records.slice(0, data.role === 'tech' ? 2 : 3))}</section>
@@ -120,7 +139,7 @@ const views = {
       <section class="card stack"><h2>Fiche collaborateur</h2><div><strong>${escapeText(person.name)}</strong><br><small>${escapeText(person.title)} · ${person.pole}</small></div>
       <div class="row"><span>Responsable N+1</span><strong>${escapeText(person.manager || 'Direction')}</strong></div>
       <div class="row"><span>Périmètre</span><strong>${person.pole === 'Chantier' ? 'Nord · R+1' : 'Projet Canopée'}</strong></div>
-      <div class="actions">${control('Voir son tableau de bord', 'member-dashboard')}${control('Planifier une réunion', 'meeting')}${control('Historique', 'history')}</div></section></div>`;
+      <div class="actions">${control('Voir son tableau de bord', 'member-dashboard')}${control('Planifier une réunion', 'meeting')}${control('Historique', 'history')}${person.vacant ? control('Inviter sur ce poste', 'invite') : ''}</div></section></div>`;
   },
   terrain() {
     const filtered = data.zone === 'Toutes' ? records : records.filter(record => record.zone === data.zone);
@@ -160,7 +179,7 @@ const views = {
   },
   context() {
     return hero('Organisations et services', 'Sélection du contexte de travail') +
-      `<div class="grid"><section class="card form"><h2>Contexte</h2><label>Organisation<select id="organization">${options(['Atelier Atlas', 'Bureau Rivage', 'Espace personnel'], data.org)}</select></label><label>Service<select id="service">${options(['Qualité', 'Travaux', 'Direction', 'Personnel'], data.service)}</select></label><a href="#dashboard">Continuer vers l’accueil</a></section>
+      `<div class="grid"><section class="card form"><h2>Contexte</h2><label>Organisation<select id="organization">${options(['Atelier Atlas', 'Bureau Rivage', 'Espace personnel'], data.org)}</select></label><label>Service<select id="service">${options(['Qualité', 'Travaux', 'HSE', 'BET', 'Direction', 'Personnel'], data.service)}</select></label><a href="#dashboard">Continuer vers l’accueil</a></section>
       <section class="card"><h2>Pack</h2><div class="stack">${Object.entries(packs).map(([pack, label]) => `<div class="row"><div><strong>${pack}</strong><br><small>${label}</small></div>
       ${control(pack === data.pack ? 'Sélectionné' : 'Choisir', 'pack', `data-pack="${pack}" aria-pressed="${pack === data.pack}"`)}</div>`).join('')}</div></section></div>`;
   },
@@ -172,8 +191,8 @@ const views = {
 };
 
 function render() {
-  $('#nav').innerHTML = nav.map(([id, icon, title]) =>
-    `<a href="#${id}"${id === screen ? ' aria-current="page"' : ''}><span class="nav-icon" aria-hidden="true">${icon}</span>${title}</a>`).join('');
+  $('#nav').innerHTML = nav.map(([id, , title]) =>
+    `<a href="#${id}"${id === screen ? ' aria-current="page"' : ''}><span class="nav-icon" aria-hidden="true">${iconFor(id)}</span>${title}</a>`).join('');
   $('#context').textContent = `${data.org} · ${data.service}`;
   $('#view').innerHTML = views[screen]();
 }
@@ -199,23 +218,32 @@ const actions = {
   person(button) { data.selected = Number(button.dataset.index); render(); },
   'member-dashboard'() { data.role = data.people[data.selected].role; location.hash = 'dashboard'; },
   'add-person'() {
-    dialog('Créer un poste', `<form id="new-person" class="form"><label>Nom fictif<input name="name" required maxlength="50"></label>
+    dialog('Créer un poste', `<form id="new-person" class="form"><label>Nom fictif (facultatif)<input name="name" maxlength="50"></label>
       <label>Poste<input name="title" required maxlength="50"></label><label>Pôle<select name="pole">${options(['Chantier', 'Administratif'])}</select></label>
-      <label>Responsable N+1<select name="manager">${options(data.people.map(person => person.name))}</select></label><button class="primary">Ajouter</button></form>`);
+      <label>Responsable N+1<select name="manager">${options(data.people.filter(person => !person.vacant).map(person => person.name))}</select></label><button class="primary">Ajouter</button></form>`);
+  },
+  invite() {
+    if (data.people.filter(person => !person.vacant).length >= data.seatLimit) return notice('Quota fictif atteint.');
+    dialog('Invitation nominative', '<form id="invite" class="form"><label>Adresse fictive<input name="email" type="email" required></label><p class="muted">Aucun email ne sera envoyé.</p><button class="primary">Simuler l’invitation</button></form>');
   },
   'zoom-in'() { const tree = $('.tree'); tree.style.zoom = Math.min(1.8, (Number(tree.style.zoom) || 1) + 0.15); },
   'zoom-out'() { const tree = $('.tree'); tree.style.zoom = Math.max(0.65, (Number(tree.style.zoom) || 1) - 0.15); },
   'pan-left'() { $('.organigram').scrollLeft -= 180; },
   'pan-right'() { $('.organigram').scrollLeft += 180; },
   shortcuts() {
-    dialog('Ordre des raccourcis', `<div class="stack">${data.shortcuts.map((id, index) => `<div class="row"><strong>${nav.find(entry => entry[0] === id)[2]}</strong>
+    const selected = selectedTools();
+    dialog('Raccourcis du contexte', `<div class="stack">${allowedTools().map(id =>
+      `<label class="shortcut-check"><input type="checkbox" data-shortcut="${id}"${selected.includes(id) ? ' checked' : ''}>${nav.find(entry => entry[0] === id)[2]}</label>`).join('')}
+      <h3>Ordre d’affichage</h3>${selected.map((id, index) => `<div class="row"><strong>${nav.find(entry => entry[0] === id)[2]}</strong>
       ${control('Monter', 'raise', `data-index="${index}"${index === 0 ? ' disabled' : ''}`)}</div>`).join('')}</div>`);
   },
   raise(button) {
-    const i = Number(button.dataset.index);
-    [data.shortcuts[i - 1], data.shortcuts[i]] = [data.shortcuts[i], data.shortcuts[i - 1]];
+    const i = Number(button.dataset.index), selected = selectedTools();
+    [selected[i - 1], selected[i]] = [selected[i], selected[i - 1]];
+    data.shortcutPrefs[shortcutKey()] = selected;
     render();
     actions.shortcuts();
+    $('#panel button[data-action="raise"]:not(:disabled)')?.focus();
   },
   file(button) {
     const doc = documents[Number(button.dataset.index)];
@@ -277,6 +305,15 @@ document.addEventListener('click', event => {
   }
 });
 document.addEventListener('change', event => {
+  const shortcut = event.target.dataset.shortcut;
+  if (shortcut && allowedTools().includes(shortcut)) {
+    const selected = selectedTools();
+    data.shortcutPrefs[shortcutKey()] = event.target.checked ? [...new Set([...selected, shortcut])] : selected.filter(id => id !== shortcut);
+    render();
+    actions.shortcuts();
+    document.querySelector(`[data-shortcut="${shortcut}"]`)?.focus();
+    return;
+  }
   const fields = { role: 'role', organization: 'org', service: 'service', people: 'selected', zone: 'zone', folder: 'folder', index: 'index' };
   const key = fields[event.target.id];
   if (!key) return;
@@ -285,7 +322,7 @@ document.addEventListener('change', event => {
   document.getElementById(event.target.id)?.focus();
 });
 document.addEventListener('submit', event => {
-  if (!['meeting', 'new-person', 'save-note', 'signup'].includes(event.target.id)) return;
+  if (!['meeting', 'new-person', 'save-note', 'signup', 'invite'].includes(event.target.id)) return;
   event.preventDefault();
   const fields = new FormData(event.target);
   if (event.target.id === 'signup') {
@@ -293,13 +330,18 @@ document.addEventListener('submit', event => {
     return;
   }
   if (event.target.id === 'new-person') {
-    const person = Object.fromEntries(fields);
-    if (!person.name.trim() || !person.title.trim()) return notice('Renseignez un nom et un poste.');
-    if (data.people.some(member => member.name === person.name.trim())) return notice('Ce nom fictif existe déjà.');
-    data.people.push({ ...person, name: person.name.trim(), title: person.title.trim(), role: person.pole === 'Chantier' ? 'tech' : 'admin' });
+    const person = Object.fromEntries(fields), name = person.name.trim();
+    if (!person.title.trim()) return notice('Renseignez un poste.');
+    if (name && data.people.some(member => member.name === name)) return notice('Ce nom fictif existe déjà.');
+    if (name && data.people.filter(member => !member.vacant).length >= data.seatLimit) return notice('Quota fictif atteint.');
+    data.people.push({ ...person, name: name || 'Poste vacant', vacant: !name, title: person.title.trim(), role: person.pole === 'Chantier' ? 'tech' : 'admin' });
     data.selected = data.people.length - 1;
     render();
     notice('Poste fictif ajouté.');
+  } else if (event.target.id === 'invite') {
+    Object.assign(data.people[data.selected], { name: 'Invitation fictive en attente', vacant: false });
+    render();
+    notice('Invitation simulée, aucun email envoyé.');
   } else if (event.target.id === 'meeting') {
     const title = String(fields.get('title')).trim();
     if (!title) return notice('Renseignez un objet.');
