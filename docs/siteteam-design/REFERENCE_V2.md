@@ -26,3 +26,5 @@ Les deux prototypes partagent la direction V2. Le prototype de la PR conserve un
 ## Portes de décision
 
 Au relevé, la CI du commit `cd39081` est verte, #372 et #373 sont intégrées, [#371](https://github.com/abdessamadwanted-sudo/Chantierpro/pull/371) reste ouverte. La recette réelle Firebase et Cloud Run, le Drive historique, les appareils Android, la signature et la validation du propriétaire restent dans [#354](https://github.com/abdessamadwanted-sudo/Chantierpro/issues/354). Aucun développement produit, déploiement ou publication ne découle de ce document. Valider avec le propriétaire la couleur, les rôles, les libellés et les parcours Qualité avant toute intégration.
+
+Le [protocole de préservation](PRESERVATION_INTERFACE.md) s’applique à chaque proposition issue de la V2, y compris lorsqu’un écran illustratif montre moins de volets ou d’outils que l’application actuelle.

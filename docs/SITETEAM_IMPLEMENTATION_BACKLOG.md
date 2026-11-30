@@ -1,6 +1,7 @@
 # Backlog de réalisation SiteTeam
 
 Chaque lot est une PR séparée après accord du propriétaire. Les chemins ci-dessous sont les modules à examiner ou adapter lors de la réalisation. Aucune modification n’est engagée dans ce dossier. Fixer le contrat et les maquettes avant codage, séparer l’activation d’une fonction de la fusion et de toute publication.
+Avant toute proposition d’intégration, remplir la [fiche de comparaison avec l’interface existante](siteteam-design/PRESERVATION_INTERFACE.md) et faire valider les écarts graphiques et structurels par le propriétaire.
 
 | Lot | Dépendances | Sources et risques | Critères d’acceptation et tests |
 | --- | --- | --- | --- |

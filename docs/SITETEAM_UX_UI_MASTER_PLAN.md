@@ -3,6 +3,7 @@
 Proposition à valider par le propriétaire. Priorité au Service Qualité, à la lisibilité sur chantier et au réemploi de l’identité et des composants actuels. Les prototypes sont autonomes, avec données fictives en mémoire. Ils servent à discuter hiérarchie, transitions et contraintes avant toute adaptation de `www/`.
 
 - [Analyse et correspondance avec la référence fournie](siteteam-design/REFERENCE_V2.md)
+- [Règles de préservation et fiche de comparaison](siteteam-design/PRESERVATION_INTERFACE.md)
 - [Design System et navigation](siteteam-design/DESIGN_SYSTEM.md)
 - [Prototype interactif](siteteam-design/index.html) — ouvrir `docs/siteteam-design/index.html` dans un navigateur depuis le dépôt.
 - [Rôles et parcours Qualité](SITETEAM_QUALITY_MASTER_PLAN.md)
