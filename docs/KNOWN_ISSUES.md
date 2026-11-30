@@ -1,5 +1,9 @@
 # KNOWN_ISSUES — SiteTeam
 
+## Suivi technique professionnel · limites de recette
+
+La création des journées et des habilitations reste provisionnée sur données fictives. L’édition des lignes, les pièces, le motif métier de correction et la migration des tableaux historiques restent à traiter. La recette sur appareils et Firebase Staging dédiés s’inscrit dans #354. Voir [les lots restant à traiter](QUALITY_SPACES_V3_STAGING.md#lots-suivants).
+
 ## Cache de synchronisation
 
 Le lot de purge atomique couvre la course IndexedDB entre inventaire, modification et suppression. La validité effective des références distantes et les restaurations sur Android restent à vérifier.

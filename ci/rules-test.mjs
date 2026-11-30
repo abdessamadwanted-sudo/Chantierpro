@@ -727,14 +727,14 @@ await env.withSecurityRulesDisabled(async (c) => {
     await db.collection('users').doc(uid).set({ companyId: 'quality-v3' });
     await qualityCompany(db).collection('members').doc(uid).set({
       service: uid === 'quality-other-service' ? 'travaux' : 'qualite',
-      perms: { projet: 1, reception: uid === 'quality-admin' ? 0 : 2 },
+      perms: { projet: 1, reception: uid === 'quality-admin' ? 0 : uid === qDirId ? 3 : 2 },
       admin: uid === 'quality-admin', allProjects: false,
       projects: uid === 'quality-other-project' ? ['autre'] : ['pilot'],
     });
   }
   await qualityGrant(db, q1id).set({ zones: ['zone-01'] });
   await qualityGrant(db, q2id).set({ zones: ['zone-02'] });
-  await qualityGrant(db, qDirId).set({ zones: [], supervised: { [q1id]: { nodeId: 'n1', zones: ['zone-01'] } } });
+  await qualityGrant(db, qDirId).set({ zones: [], supervised: { [q1id]: { nodeId: 'n1', zones: ['zone-01'], review: true } } });
   for (const uid of ['quality-admin', 'quality-other-service', 'quality-other-project']) {
     await qualityGrant(db, uid).set({ zones: [], supervised: { [q1id]: { zones: ['zone-01'] } } });
   }
@@ -753,7 +753,7 @@ await t('Qualité V3 : le mauvais service est refusé même avec une délégatio
 await t('Qualité V3 : un membre sans accès au projet est refusé', () => assertFails(qualityRows(qualityActor('quality-other-project'), q1id, 'zone-01').get()));
 await t('Qualité V3 : une autre organisation est refusée', () => assertFails(qualityRows(other, q1id, 'zone-01').get()));
 await t('Qualité V3 : le collaborateur ne modifie pas son périmètre en recette', () => assertFails(qualityGrant(q1, q1id).update({ zones: ['zone-01', 'zone-02'] })));
-await t('Qualité V3 : pas de modification de réception depuis le client', () => assertFails(qualityRows(q1, q1id, 'zone-01').doc('r1').update({ deleted: true })));
+await t('Qualité V3 : aucun changement du contenu métier par le circuit de validation', () => assertFails(qualityRows(q1, q1id, 'zone-01').doc('r1').update({ deleted: true })));
 await t('Qualité V3 : le directeur ne lit pas les habilitations privées du collaborateur', () => assertFails(qualityGrant(qDirector, q1id).get()));
 await t('Qualité V3 : une requête transversale ne liste aucune réception', () => assertFails(qDirector.collectionGroup('receptions').get()));
 await env.withSecurityRulesDisabled(c => c.firestore().collection('users').doc(q1id).update({ companyId: 'autre' }));
@@ -762,6 +762,35 @@ await env.withSecurityRulesDisabled(c => c.firestore().collection('users').doc(q
 await env.withSecurityRulesDisabled(c => qualityProject(c.firestore()).update({ deleted: true }));
 await t('Qualité V3 : un projet supprimé désactive la lecture de ses sous-collections', () => assertFails(qualityRows(q1, q1id, 'zone-01').get()));
 await env.withSecurityRulesDisabled(c => qualityProject(c.firestore()).update({ deleted: false }));
+const qReception = db => qualityRows(db, q1id, 'zone-01').doc('r1');
+const qState = (uid, state, revision, history = [], at = firebase.firestore.FieldValue.serverTimestamp()) =>
+  ({ workflow: { last: { uid, state, revision, at }, history } });
+const qHistory = async db => {
+  const workflow = (await qReception(db).get()).data().workflow;
+  return [...workflow.history, workflow.last];
+};
+await t('Qualité V3 : un membre ne valide pas son propre brouillon', () => assertFails(qReception(q1).update(qState(q1id, 'valide', 1))));
+await t('Qualité V3 : le directeur ne valide pas une réception non soumise', () => assertFails(qReception(qDirector).update(qState(qDirId, 'valide', 1))));
+await t('Qualité V3 : T02 ne soumet pas la réception de T01', () => assertFails(qReception(q2).update(qState(q2id, 'soumis', 1))));
+await t('Qualité V3 : soumettre exige l’identité authentifiée', () => assertFails(qReception(q1).update(qState(qDirId, 'soumis', 1))));
+await t('Qualité V3 : soumettre exige l’heure serveur', () => assertFails(qReception(q1).update(qState(q1id, 'soumis', 1, [], new Date(0)))));
+await t('Qualité V3 : soumettre ne modifie pas le tableau métier', () => assertFails(qReception(q1).update({ ...qState(q1id, 'soumis', 1), rows: [] })));
+await t('Qualité V3 : T01 soumet avec une trace serveur', () => assertSucceeds(qReception(q1).update(qState(q1id, 'soumis', 1))));
+let qEvents = await qHistory(q1);
+await t('Qualité V3 : une décision périmée est refusée', () => assertFails(qReception(qDirector).update(qState(qDirId, 'valide', 1, qEvents))));
+await t('Qualité V3 : un technicien ne se valide pas lui-même', () => assertFails(qReception(q1).update(qState(q1id, 'valide', 2, qEvents))));
+await env.withSecurityRulesDisabled(c => qualityGrant(c.firestore(), qDirId).update({ ['supervised.' + q1id + '.review']: false }));
+await t('Qualité V3 : consulter sans délégation de validation laisse la lecture ouverte', () => assertSucceeds(qReception(qDirector).get()));
+await t('Qualité V3 : consulter sans délégation de validation ne permet pas de valider', () => assertFails(qReception(qDirector).update(qState(qDirId, 'valide', 2, qEvents))));
+await env.withSecurityRulesDisabled(c => qualityGrant(c.firestore(), qDirId).update({ ['supervised.' + q1id + '.review']: true }));
+await t('Qualité V3 : une décision ne peut pas effacer l’historique', () => assertFails(qReception(qDirector).update(qState(qDirId, 'valide', 2))));
+await t('Qualité V3 : la direction renvoie pour correction avec sa propre identité', () => assertSucceeds(qReception(qDirector).update(qState(qDirId, 'a_corriger', 2, qEvents))));
+qEvents = await qHistory(q1);
+await t('Qualité V3 : T01 soumet à nouveau après correction', () => assertSucceeds(qReception(q1).update(qState(q1id, 'soumis', 3, qEvents))));
+qEvents = await qHistory(q1);
+await t('Qualité V3 : la direction valide une soumission dans son périmètre', () => assertSucceeds(qReception(qDirector).update(qState(qDirId, 'valide', 4, qEvents))));
+qEvents = await qHistory(q1);
+await t('Qualité V3 : la réception validée garde sa décision finale', () => assertFails(qReception(qDirector).update(qState(qDirId, 'a_corriger', 5, qEvents))));
 await env.withSecurityRulesDisabled(c => qualityGrant(c.firestore(), q1id).delete());
 await t('Qualité V3 : suppression de l’affectation, accès personnel révoqué', () => assertFails(qualityRows(q1, q1id, 'zone-01').get()));
 await t('Qualité V3 : suppression de l’affectation, accès hiérarchique révoqué', () => assertFails(qualityRows(qDirector, q1id, 'zone-01').get()));

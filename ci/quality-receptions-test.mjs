@@ -48,12 +48,12 @@ const seed = async () => env.withSecurityRulesDisabled(async ctx => {
     batch.set(db.collection('users').doc(actor.uid), { companyId, workspaces, personalCid: 'fictif-' + actor.uid });
     batch.set(company.collection('members').doc(actor.uid), {
       name: actor.name, role: actor.role, service: 'qualite', allProjects: true, projects: [], admin: false,
-      perms: { projet: 1, equipe: 1, reception: 2 },
+      perms: { projet: 1, equipe: 1, reception: actor.zone ? 2 : 3 },
     });
     batch.set(ref.collection('qualityReceptionScopes').doc(actor.uid), actor.zone
       ? { zones: [actor.zone] }
       : { zones: [], supervised: Object.fromEntries(accounts.filter(row => row.zone)
-        .map(row => [row.uid, { nodeId: row.node, zones: [row.zone] }])) });
+        .map(row => [row.uid, { nodeId: row.node, zones: [row.zone], review: true }])) });
     if (actor.zone) {
       batch.set(ref.collection('qualityReceptionMembers').doc(actor.uid).collection('zones').doc(actor.zone)
         .collection('receptions').doc('reception-' + actor.node), {
@@ -70,7 +70,12 @@ const browser = await chromium.launch();
 async function openWorkspace(actor, staging, width = 390) {
   const context = await browser.newContext({ viewport: { width, height: 844 } });
   const page = await context.newPage();
-  await page.addInitScript(() => { localStorage.setItem('askedName', '1'); localStorage.setItem('splash.sched', '{"mode":"off"}'); });
+  await page.addInitScript(() => {
+    localStorage.setItem('askedName', '1');
+    localStorage.setItem('splash.sched', '{"mode":"off"}');
+    // Les annonces fictives du parcours global restent dans l’émulateur.
+    localStorage.setItem('team.annSeen', JSON.stringify(Date.now()));
+  });
   if (staging) {
     await page.route('**/js/quality-receptions.js*', async route => {
       const response = await route.fetch();
@@ -133,7 +138,36 @@ try {
   assert.equal(await direction.evaluate(() => firebase.auth().currentUser.uid), accounts[2].uid);
   await direction.evaluate(() => applyTheme('siteteam-dark'));
   await direction.screenshot({ path: screenshots + '/04-apres-organigramme-sombre.png' });
-  console.log('Qualité V3 : deux comptes isolés, consultation hiérarchique, accordéon, hors ligne et captures vérifiés.');
+  await t1.context().setOffline(false);
+  await t1.getByRole('button', { name: 'Soumettre', exact: true }).click();
+  await t1.getByText('En attente de validation', { exact: true }).waitFor();
+  assert.equal(await t1.getByRole('button', { name: 'Valider', exact: true }).count(), 0);
+  await t1.screenshot({ path: screenshots + '/05-soumission-technicien.png' });
+
+  const reloadScope = async page => {
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  };
+  await reloadScope(direction);
+  await direction.getByRole('button', { name: 'Renvoyer pour correction' }).click();
+  await direction.getByText('À corriger', { exact: true }).waitFor();
+
+  await reloadScope(t1);
+  await t1.getByRole('button', { name: 'Soumettre à nouveau' }).click();
+  await t1.getByText('En attente de validation', { exact: true }).waitFor();
+  await reloadScope(direction);
+  await direction.getByRole('button', { name: 'Valider', exact: true }).click();
+  await direction.getByText('Validé', { exact: true }).waitFor();
+  await direction.getByText('Historique de validation', { exact: true }).click();
+  const history = await direction.locator('.qr-history li').allTextContents();
+  assert.equal(history.length, 4);
+  assert.ok(history[1].includes('À corriger · Moi'));
+  assert.ok(history[3].includes('Validé · Moi'));
+  assert.equal(await direction.evaluate(() => firebase.auth().currentUser.uid), accounts[2].uid);
+  await direction.screenshot({ path: screenshots + '/06-validation-direction.png' });
+  await reloadScope(t1);
+  await t1.getByText('Validé', { exact: true }).waitFor();
+  assert.equal(await t1.locator('[data-qr-action]').count(), 0);
+  console.log('Qualité V3 : deux comptes isolés, consultation hiérarchique, soumission, correction, validation, historique, hors ligne et captures vérifiés.');
 } finally {
   await browser.close();
   await env.cleanup();

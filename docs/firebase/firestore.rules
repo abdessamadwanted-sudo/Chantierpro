@@ -394,15 +394,24 @@ service cloud.firestore {
           allow create, update: if ((isMem(cid) && canProj(cid, pid) && lvl(cid, mod) >= 2) || pOk(cid, pid, mod, 2)) && (mod != 'forms' || vOk(cid));
           allow delete: if (isMem(cid) && canProj(cid, pid) && lvl(cid, mod) >= 2) || pOk(cid, pid, mod, 2);
         }
-        // Recette Qualité : affectations nominatives et réceptions en lecture seule.
-        // Les écritures sont réservées au provisionnement de recette via le SDK Admin.
+        // Recette Qualité : affectations nominatives et validation tracée des réceptions.
         function qualityReceptionReader() {
-          let project = /databases/$(db)/documents/companies/$(cid)/projects/$(pid);
-          return isMem(cid) && wsOf() == cid && exists(project) && get(project).data.get('deleted', false) == false
-            && canProj(cid, pid) && lvl(cid, 'reception') >= 1
-            && co(cid).get('plan', '') in ['business', 'enterprise']
-            && mem(cid).get('service', '') == 'qualite'
-            && !('reception' in co(cid).get('modsOff', []));
+          // Réutiliser les instantanés : les contrôles imbriqués de canProj répètent les accès
+          // et épuisent le budget d’évaluation des décisions déléguées.
+          let member = mem(cid);
+          let profile = get(/databases/$(db)/documents/users/$(request.auth.uid)).data;
+          let company = co(cid);
+          let project = get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)).data;
+          return profile.get('companyId', '') == cid && profile.get('blocked', false) != true
+            && project.get('deleted', false) == false
+            && company.get('plan', '') in ['business', 'enterprise'] && coLive(company)
+            && member.get('service', '') == 'qualite'
+            && (member.get('until', null) == null || member.until > request.time)
+            && member.get('perms', {}).get('reception', 0) >= 1
+            && !('reception' in company.get('modsOff', []))
+            && (member.get('admin', false) || (member.get('allProjects', false) || pid in member.get('projects', []))
+              && (company.get('teamsVersion', 0) != 1 || project.get('teamEnabled', false) == false
+                || request.auth.uid in project.get('teamUids', [])));
         }
         function qualityScope(uid) {
           return get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityReceptionScopes/$(uid)).data;
@@ -417,14 +426,42 @@ service cloud.firestore {
             && (colleague.get('allProjects', false) || pid in colleague.get('projects', []))
             && (!teamsOn(cid) || project.get('teamEnabled', false) == false || uid in project.get('teamUids', []));
         }
+        function qualityDelegation(uid) {
+          return qualityScope(request.auth.uid).get('supervised', {}).get(uid, {});
+        }
+        function qualityReceptionAccess(uid, zone) {
+          return signed() && qualityReceptionReader()
+            && ((uid == request.auth.uid && zone in qualityScope(uid).get('zones', []))
+              || (uid != request.auth.uid && zone in qualityDelegation(uid).get('zones', [])
+                && qualityActiveColleague(uid) && zone in qualityScope(uid).get('zones', [])));
+        }
+        function qualityTransition(uid, from, to) {
+          return (uid == request.auth.uid && lvl(cid, 'reception') >= 2
+                  && from in ['brouillon', 'a_corriger'] && to == 'soumis')
+            || (uid != request.auth.uid && lvl(cid, 'reception') >= 3
+                && qualityDelegation(uid).get('review', false) == true
+                && from == 'soumis' && to in ['valide', 'a_corriger']);
+        }
+        function qualityWorkflowUpdate(uid) {
+          let previous = resource.data.get('workflow', {});
+          let current = previous.get('last', {});
+          let next = request.resource.data.workflow;
+          let event = next.last;
+          return resource.data.get('deleted', false) == false
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['workflow'])
+            && next.keys().hasOnly(['last', 'history'])
+            && event.keys().hasOnly(['uid', 'state', 'revision', 'at'])
+            && event.uid == request.auth.uid && event.at == request.time
+            && event.revision is int && event.revision == current.get('revision', 0) + 1
+            && next.history == (current == {} ? [] : previous.history.concat([current]))
+            && qualityTransition(uid, current.get('state', 'brouillon'), event.state);
+        }
         match /qualityReceptionScopes/{uid} {
-          allow get: if qualityReceptionReader() && uid == request.auth.uid;
+          allow get: if signed() && uid == request.auth.uid && qualityReceptionReader();
         }
         match /qualityReceptionMembers/{uid}/zones/{zone}/receptions/{rid} {
-          allow get, list: if qualityReceptionReader()
-            && ((uid == request.auth.uid && zone in qualityScope(uid).get('zones', []))
-              || (uid != request.auth.uid && zone in qualityScope(request.auth.uid).get('supervised', {}).get(uid, {}).get('zones', [])
-                && qualityActiveColleague(uid) && zone in qualityScope(uid).get('zones', [])));
+          allow get, list: if qualityReceptionAccess(uid, zone);
+          allow update: if qualityReceptionAccess(uid, zone) && qualityWorkflowUpdate(uid);
         }
         // organisations partenaires du projet : entrée par code « partenaire » (administrateur du partenaire), gérées par le titulaire ou le mandataire
         match /partners/{o} {

@@ -4446,3 +4446,8 @@ html.th-net .sv-dayr .rec-wrap { background: #fff; }
 .qr-zone ul { list-style: none; padding: 0; margin: 0; }
 .qr-zone li { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 6px 0; }
 .qr-zone li small { color: var(--qr-secondary); }
+.qr-workflow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 6px 0; }
+.qr-workflow b { color: var(--qr-secondary); font-size: .9rem; margin-right: auto; }
+.qr-workflow .btn { min-height: 44px; }
+.qr-history > summary { min-height: 44px; padding: 6px 0; font-size: .9rem; }
+.qr-history ol { margin: 0 0 8px; padding-left: 1rem; font-size: .85rem; }

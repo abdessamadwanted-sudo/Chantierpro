@@ -1,5 +1,9 @@
 # FEATURES_INVENTORY — inventaire fonctionnel réel de SiteTeam
 
+## Suivi technique professionnel · Staging
+
+Le pilote Qualité ajoute une vue nominative, une consultation hiérarchique depuis l’organigramme et un circuit de soumission, renvoi et validation dans `quality-receptions.js`. Les états, l’historique et les autorisations sont testés sous émulateur et Chromium. Voir [la recette Qualité V3](QUALITY_SPACES_V3_STAGING.md).
+
 ## Cache de synchronisation
 
 La purge automatique revérifie la rétention et les références distantes dans la transaction qui retire le blob local. Les métadonnées du fichier et les drapeaux restent cohérents avec le résultat.
