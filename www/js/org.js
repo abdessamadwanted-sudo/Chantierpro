@@ -401,6 +401,7 @@ async function orgFiche(p, m, canE, save, redraw) {
     return `<div class="og-f" style="--c:${memColor(m)}"><div class="og-fa">${typeof OrgCrews !== 'undefined' ? OrgCrews.helmet(m, 44) : esc((m.name || '?')[0].toUpperCase())}</div><b>${esc(m.name || '')}${m.me ? ' (moi)' : ''}</b><span>${esc(P ? P.svc.e + ' ' + P.n : m.role || '')}</span>
     ${m.branche ? `<small>${esc(orgBrLabel(m.branche))}</small>` : ''}${orgEnt() ? `<small>${m.volet === 'adm' ? '📁 Volet Administratif' : m.volet === 'ter' ? '🏗️ Volet Terrain' : '📁🏗️ Administratif + Terrain'}</small>` : ''}${par ? `<small>N+1 : ${esc(par.name)}</small>` : ''}${sub.length ? `<small>Équipe : ${sub.map(x => esc(x.name)).join(', ')}</small>` : ''}
     ${it && (!m.interimTo || m.interimTo >= todayISO()) ? `<small class="og-int">🔁 En congé · intérim : ${esc(it.name)}${m.interimTo ? ' jusqu\'au ' + fmtDate(m.interimTo) : ''}</small>` : ''}
+    ${QualityReceptions.officeEntry(p, m)}
     ${QualityReceptions.entry(p, m)}
     ${QualityReceptions.canManage(p, m) ? `<button type="button" class="btn ghost" data-a="quality-assignment">${icon('team')} Affectation Qualité</button>` : ''}
     <div class="og-fb">${m.phone ? `<a class="btn small" href="tel:${esc(m.phone)}">${icon('phone')} Appeler</a><button class="btn small ghost" data-wa>WhatsApp</button>` : ''}${canE ? `<button class="btn small ghost" data-ed>${icon('edit')} Modifier</button>` : ''}</div></div>
@@ -417,6 +418,7 @@ async function orgFiche(p, m, canE, save, redraw) {
   if (QualityReceptions.glass(p)) s.el.classList.add('qv-glass-menu');
   const bind = () => {
     const el = s.el;
+    QualityReceptions.bindOffice(el, p, m);
     const assignment = $('[data-a=quality-assignment]', el);
     if (assignment) assignment.onclick = () => QualityReceptions.manage(p, m);
     const reception = $('[data-a=quality-receptions]', el);

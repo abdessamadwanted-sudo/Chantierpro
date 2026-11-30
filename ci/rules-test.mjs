@@ -859,6 +859,13 @@ await t('Qualité V3 : une pièce hors projet ou absente ne peut pas être réf�
   assertFails(qLink(q1).set({ ...qLinkRecord('files'), target: 'ailleurs' })));
 await t('Qualité V3 : le titulaire rattache une référence du projet dont il a le droit de lecture', () =>
   assertSucceeds(qLink(q1).set(qLinkRecord('files'))));
+const qDayProof = db => qualityRows(db, q1id, 'zone-01').doc('2026-11-27-rec');
+await assertSucceeds(qDayProof(q1).set({ ...draft, id: '2026-11-27-rec', date: '2026-11-27' }));
+await t('Qualité V3 : photos et PV du jour sur un brouillon et refus des catégories inconnues', async () => {
+  await assertSucceeds(qDayProof(q1).collection('qualityReferences').doc('image').set({ ...qLinkRecord('files'), purpose: 'photo' }));
+  await assertFails(qDayProof(q1).collection('qualityReferences').doc('invalide').set({ ...qLinkRecord('files'), purpose: 'autre' }));
+  await assertFails(qReception(q1).collection('qualityReferences').doc('pv-tardif').set({ ...qLinkRecord('files'), purpose: 'pv' }));
+});
 await t('Qualité V3 : un autre technicien ne lit pas les liens du tableau', () =>
   assertFails(qLink(q2).get({ source: 'server' })));
 await t('Qualité V3 : une référence seule ne permet pas d’ouvrir le document source', () =>
@@ -909,7 +916,73 @@ await env.withSecurityRulesDisabled(c => qualityGrant(c.firestore(), q1id).delet
 await t('Qualité V3 : suppression de l’affectation, accès personnel révoqué', () => assertFails(qualityRows(q1, q1id, 'zone-01').get()));
 await t('Qualité V3 : suppression de l’affectation, accès hiérarchique révoqué', () => assertFails(qualityRows(qDirector, q1id, 'zone-01').get()));
 
+const officeUid = 'quality-office', office = qualityActor(officeUid);
+const officeFiles = db => qualityProject(db).collection('qualityOffice').doc(officeUid)
+  .collection('modules').doc('files').collection('references');
+const docOffice = db => officeFiles(db).doc('preuve-bureau');
+const assignOffice = (enabled, revision, history = []) => {
+  const grant = { office: enabled, zones: [], nodeId: 'bureau', reviewerUid: enabled ? qDirId : '', review: false };
+  return qualityGrant(qAdmin, officeUid).set({ ...grant, revision, history, supervised: {},
+    last: { ...grant, uid: 'quality-admin', at: firebase.firestore.FieldValue.serverTimestamp() } });
+};
+await env.withSecurityRulesDisabled(async ctx => {
+  const db = ctx.firestore();
+  await db.collection('users').doc(officeUid).set({ companyId: 'quality-v3' });
+  await qualityCompany(db).collection('members').doc(officeUid).set({
+    service: 'qualite', perms: { projet: 1, files: 1, reception: 0 }, projects: ['pilot'],
+  });
+  await qualityCompany(db).collection('members').doc(qDirId).update({ 'perms.files': 1 });
+  await qualityProject(db).collection('m').doc('files').collection('r').doc('files__preuve-bureau').set({
+    store: 'files', id: 'preuve-bureau', projectId: 'pilot', data: '{"name":"Pièce fictive"}',
+  });
+});
+await t('Bureau Qualité : attribuer une délégation sans ouvrir la validation technique', async () => {
+  await assertSucceeds(assignOffice(true, 1));
+  await assertSucceeds(qualityGrant(office, officeUid).get({ source: 'server' }));
+  await assertFails(qualityRows(office, q2id, 'zone-02').doc('r2').get({ source: 'server' }));
+});
+const officeRefData = { by: officeUid, at: firebase.firestore.FieldValue.serverTimestamp() };
+await t('Bureau Qualité : rattacher un document existant et refuser une source absente', async () => {
+  await assertSucceeds(docOffice(office).set(officeRefData));
+  await assertFails(officeFiles(office).doc('absent').set(officeRefData));
+});
+await t('Bureau Qualité : consultation déléguée en lecture seule et isolation du périmètre', async () => {
+  await assertSucceeds(officeFiles(qDirector).get({ source: 'server' }));
+  await assertFails(docOffice(qDirector).delete());
+  await assertFails(docOffice(qAdmin).get({ source: 'server' }));
+  await assertFails(officeFiles(q1).get({ source: 'server' }));
+  await assertFails(docOffice(other).get({ source: 'server' }));
+});
+await t('Bureau Qualité : révocation immédiate avec conservation de la référence', async () => {
+  const granted = (await qualityGrant(qAdmin, officeUid).get({ source: 'server' })).data();
+  await assertSucceeds(assignOffice(false, 2, [granted.last]));
+  await assertFails(docOffice(office).get({ source: 'server' }));
+  await assertFails(docOffice(qDirector).get({ source: 'server' }));
+  const revoked = (await qualityGrant(qAdmin, officeUid).get({ source: 'server' })).data();
+  await assertSucceeds(assignOffice(true, 3, [...revoked.history, revoked.last]));
+  if (!(await docOffice(office).get({ source: 'server' })).exists) throw new Error('Référence perdue');
+});
+const registerRef = db => qualityProject(db).collection('qualityOffice').doc(officeUid).collection('registers').doc('s_registre');
+const registerRow = db => registerRef(db).collection('rows').doc('d_ligne');
+const officeRow = (rev, by = officeUid) => ({ values: '{"visa":"Contrôle fictif"}', day: '2026-12-01', rev, by,
+  at: firebase.firestore.FieldValue.serverTimestamp() });
+await t('Tableaux Qualité : création nominative, version de ligne et auteur vérifiés', async () => {
+  await assertSucceeds(registerRef(office).set({ ...officeRefData, schema: '{"nom":"Contrôles"}' }));
+  await assertFails(registerRow(office).set(officeRow(2)));
+  await assertSucceeds(registerRow(office).set(officeRow(1)));
+  await assertFails(registerRow(office).set(officeRow(2, qDirId)));
+  await assertSucceeds(registerRow(office).set(officeRow(2)));
+  await assertFails(registerRow(office).set(officeRow(2)));
+});
+await t('Tableaux Qualité : lecture déléguée sans écriture et refus des autres comptes', async () => {
+  await assertSucceeds(registerRow(qDirector).get({ source: 'server' }));
+  await assertFails(registerRow(qDirector).set(officeRow(3, qDirId)));
+  await assertFails(registerRow(q1).get({ source: 'server' }));
+  await assertFails(registerRef(qAdmin).get({ source: 'server' }));
+  await assertFails(registerRow(other).get({ source: 'server' }));
+});
 log(`\n${fails ? fails + ' ÉCHEC(S)' : 'TOUT OK'} — ${out.length} vérifications`);
 fs.writeFileSync(O + '/rules-test.txt', out.join('\n') + '\n');
+
 await env.cleanup();
 process.exit(fails ? 1 : 0);

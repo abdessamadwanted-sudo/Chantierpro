@@ -96,12 +96,15 @@ try {
   const piece = project + '/qualityReceptionFiles/' + uid + '/' + hex + '/' + sub;
   const nameHeader = { 'x-siteteam-filename': encodeURIComponent('Pièce fictive.pdf') };
   assert.equal((await request('POST', piece, 'privé', reviewToken, nameHeader)).status, 403);
-  const uploaded = await request('POST', piece, 'preuve privée', undefined, nameHeader);
+  const evidence = { ...nameHeader, 'x-siteteam-evidence': 'pv' };
+  assert.equal((await request('POST', piece, 'preuve privée', undefined, { ...evidence, 'content-type': 'image/jpeg' })).status, 400);
+  const uploaded = await request('POST', piece, 'preuve privée', undefined, { ...evidence, 'content-type': 'application/pdf' });
   assert.equal(uploaded.status, 201, uploaded.data);
   const privateRef = JSON.parse(uploaded.data).sref;
   const registry = day.collection('qualityUploads').doc(privateRef.split('/').at(-1));
   refs.push(registry);
   assert.equal((await registry.get()).data().filename, 'Pièce fictive.pdf');
+  assert.equal((await registry.get()).data().evidence, 'pv');
   assert.deepEqual(await request('GET', privateRef), { status: 200, data: 'preuve privée' });
   assert.deepEqual(await request('GET', privateRef, undefined, reviewToken), { status: 200, data: 'preuve privée' });
   await refs[1].update({ qualityV3: false });

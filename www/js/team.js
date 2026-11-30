@@ -776,7 +776,7 @@ service cloud.firestore {
           allow delete: if (isMem(cid) && canProj(cid, pid) && lvl(cid, mod) >= 2) || pOk(cid, pid, mod, 2);
         }
         // Qualité V3 : affectations nominatives et validation tracée des réceptions.
-        function qualityReceptionReader() {
+        function qualityProjectMember(mod) {
           // Réutiliser les instantanés : les contrôles imbriqués de canProj répètent les accès
           // et épuisent le budget d’évaluation des décisions déléguées.
           let member = mem(cid);
@@ -789,12 +789,13 @@ service cloud.firestore {
             && company.get('plan', '') in ['business', 'enterprise'] && coLive(company)
             && member.get('service', '') == 'qualite'
             && (member.get('until', null) == null || member.until > request.time)
-            && member.get('perms', {}).get('reception', 0) >= 1
-            && !('reception' in company.get('modsOff', []))
+            && member.get('perms', {}).get(mod, 0) >= 1
+            && !(mod in company.get('modsOff', []))
             && (member.get('admin', false) || (member.get('allProjects', false) || pid in member.get('projects', []))
               && (company.get('teamsVersion', 0) != 1 || project.get('teamEnabled', false) == false
                 || request.auth.uid in project.get('teamUids', [])));
         }
+        function qualityReceptionReader() { return qualityProjectMember('reception'); }
         function qualityScope(uid) {
           return get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityReceptionScopes/$(uid)).data;
         }
@@ -896,26 +897,72 @@ service cloud.firestore {
           let next = request.resource.data;
           let history = previous.get('history', []);
           let event = next.last;
-          return next.keys().hasOnly(['zones', 'nodeId', 'reviewerUid', 'review', 'revision', 'last', 'history', 'supervised'])
+          return next.keys().hasOnly(['zones', 'nodeId', 'reviewerUid', 'review', 'revision', 'last', 'history', 'supervised', 'office'])
             && next.get('supervised', {}) == previous.get('supervised', {})
             && next.nodeId is string && next.nodeId.size() > 0 && next.nodeId.size() <= 128
             && next.zones is list && next.zones.size() <= 80 && next.zones.toSet().size() == next.zones.size()
             && next.reviewerUid is string && next.reviewerUid != uid && next.review is bool
+            && next.get('office', false) is bool
             && (next.reviewerUid != '' || next.review == false)
-            && (next.zones.size() == 0 ? next.reviewerUid == '' :
+            && (!next.review || next.zones.size() > 0)
+            && (next.zones.size() == 0 && !next.get('office', false) ? next.reviewerUid == '' :
                 qualityActiveColleague(uid) && (next.reviewerUid == '' || qualityActiveColleague(next.reviewerUid)
-                  && memOf(cid, next.reviewerUid).get('perms', {}).get('reception', 0) >= (next.review ? 3 : 1)))
+                  && (next.zones.size() == 0 || memOf(cid, next.reviewerUid).get('perms', {}).get('reception', 0) >= (next.review ? 3 : 1))
+                  && (!next.get('office', false) || memOf(cid, next.reviewerUid).get('perms', {}).get('projet', 0) >= 1)))
             && next.revision is int && next.revision == previous.get('revision', 0) + 1
-            && event == {'uid':request.auth.uid, 'at':request.time, 'zones':next.zones, 'nodeId':next.nodeId,
-                         'reviewerUid':next.reviewerUid, 'review':next.review}
+            && event.keys().hasOnly(['uid', 'at', 'zones', 'nodeId', 'reviewerUid', 'review', 'office'])
+            && {'uid':request.auth.uid, 'at':request.time, 'zones':next.zones, 'nodeId':next.nodeId,
+                         'reviewerUid':next.reviewerUid, 'review':next.review}.diff(event).affectedKeys().hasOnly(['office'])
+            && event.get('office', false) == next.get('office', false)
             && next.history == (previous.get('revision', 0) == 0 ? [] : history.concat([previous.last]));
         }
         match /qualityReceptionScopes/{uid} {
-          allow get: if signed() && (qualityScopeAdmin() || uid == request.auth.uid && qualityReceptionReader());
-          allow list: if signed() && (qualityScopeAdmin() || qualityReceptionReader()
+          allow get: if signed() && (qualityScopeAdmin() || uid == request.auth.uid && (qualityReceptionReader() || qualityProjectMember('projet')));
+          allow list: if signed() && (qualityScopeAdmin() || (qualityReceptionReader() || qualityProjectMember('projet'))
             && resource.data.reviewerUid == request.auth.uid);
           allow create: if signed() && qualityScopeAdmin() && qualityScopeWrite(uid, {});
           allow update: if signed() && qualityScopeAdmin() && qualityScopeWrite(uid, resource.data);
+        }
+        // Les références de bureau n'accordent jamais de droits sur les documents ou tâches d'origine.
+        function qualityOfficeAccess(uid, mod) {
+          let grant = qualityScope(uid);
+          return qualityProjectMember(mod) && grant.get('office', false) == true
+            && (uid == request.auth.uid || grant.get('reviewerUid', '') == request.auth.uid && qualityActiveColleague(uid));
+        }
+        function qualityOfficeTarget(mod, target) {
+          let store = mod == 'reserves' ? 'tasks' : 'files';
+          let rid = store + '__' + target;
+          let record = get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/m/$(mod)/r/$(rid)).data;
+          return record.store == store && record.id == target && record.projectId == pid && !record.get('deleted', false);
+        }
+        match /qualityOffice/{uid}/modules/{mod}/references/{target} {
+          allow get, list: if signed() && mod in ['files', 'reserves'] && qualityOfficeAccess(uid, mod);
+          allow create: if signed() && uid == request.auth.uid && mod in ['files', 'reserves'] && qualityOfficeAccess(uid, mod)
+            && target.matches('[a-zA-Z0-9_-]{1,128}') && qualityOfficeTarget(mod, target)
+            && request.resource.data.keys().hasOnly(['by', 'at'])
+            && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
+          allow delete: if signed() && uid == request.auth.uid && mod in ['files', 'reserves'] && qualityOfficeAccess(uid, mod);
+        }
+        match /qualityOffice/{uid}/registers/{registerId} {
+          function ownRegister() { return signed() && uid == request.auth.uid && qualityOfficeAccess(uid, 'projet'); }
+          allow get, list: if signed() && qualityOfficeAccess(uid, 'projet');
+          allow create: if ownRegister() && registerId.matches('s_[a-zA-Z0-9_-]{1,60}')
+            && request.resource.data.keys().hasOnly(['schema', 'by', 'at'])
+            && request.resource.data.schema is string && request.resource.data.schema.size() <= 18000
+            && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
+          match /rows/{rowId} {
+            function rowData() {
+              let row = request.resource.data;
+              return row.keys().hasOnly(['values', 'day', 'rev', 'by', 'at'])
+                && row.values is string && row.values.size() <= 18000 && row.day is string
+                && row.day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && row.by == request.auth.uid
+                && row.at == request.time && row.rev is int;
+            }
+            allow get, list: if signed() && qualityOfficeAccess(uid, 'projet');
+            allow create: if ownRegister() && rowId.matches('d_[a-zA-Z0-9_-]{1,60}') && rowData()
+              && request.resource.data.rev == 1 && exists(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityOffice/$(uid)/registers/$(registerId));
+            allow update: if ownRegister() && rowData() && request.resource.data.rev == resource.data.rev + 1;
+          }
         }
         function qualityShareWrite(uid) {
           let old = resource.data.get('sharing', {});
@@ -942,7 +989,8 @@ service cloud.firestore {
         }
         function qualityReferenceCreate() {
           let link = request.resource.data;
-          return link.keys().hasOnly(['kind', 'target', 'by', 'at'])
+          return link.keys().hasOnly(['kind', 'target', 'by', 'at', 'purpose'])
+            && (link.get('purpose', '') == '' || link.kind == 'files' && link.purpose in ['pv', 'photo'])
             && link.kind in ['plans', 'files'] && lvl(cid, link.kind) >= 1
             && link.target is string && link.target.matches('[a-zA-Z0-9_-]{1,128}')
             && link.by == request.auth.uid && link.at == request.time && qualityReferenceTarget(link);
@@ -960,15 +1008,16 @@ service cloud.firestore {
               && get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityReceptionMembers/$(uid)/zones/$(zone)/receptions/$(rid)).data.get('deleted', false) == false;
           }
           match /qualityReferences/{linkId} {
-            function activeDay() {
+            function activeDay(purpose) {
               let day = get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityReceptionMembers/$(uid)/zones/$(zone)/receptions/$(rid)).data;
-              return day.get('deleted', false) == false;
+              return day.get('deleted', false) == false && (purpose == ''
+                || day.get('workflow', {}).get('last', {}).get('state', 'brouillon') in ['brouillon', 'a_corriger']);
             }
-            allow get, list: if qualityReceptionAccess(uid, zone) && activeDay();
+            allow get, list: if qualityReceptionAccess(uid, zone) && activeDay('');
             allow create: if qualityReceptionAccess(uid, zone) && uid == request.auth.uid
-              && lvl(cid, 'reception') >= 2 && activeDay() && qualityReferenceCreate();
+              && lvl(cid, 'reception') >= 2 && activeDay(request.resource.data.get('purpose', '')) && qualityReferenceCreate();
             allow update: if qualityReceptionAccess(uid, zone) && uid == request.auth.uid
-              && lvl(cid, 'reception') >= 2 && activeDay() && !('removedAt' in resource.data)
+              && lvl(cid, 'reception') >= 2 && activeDay(resource.data.get('purpose', '')) && !('removedAt' in resource.data)
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['removedAt', 'removedBy'])
               && request.resource.data.removedAt == request.time && request.resource.data.removedBy == request.auth.uid;
           }
@@ -1374,7 +1423,8 @@ const Team = (() => {
       const file = fileOrRef;
       const filename = file.name.replace(/[\\/\x00-\x1f]/g, '-').trim().slice(0, 120);
       if (!filename || !file.size || file.size > cloudCfg().maxMb * 1048576) throw new Error('Nom ou taille de pièce invalide.');
-      return cloudTransfer(method, base, file, { 'X-SiteTeam-Filename': encodeURIComponent(filename) });
+      return cloudTransfer(method, base, file, { 'X-SiteTeam-Filename': encodeURIComponent(filename),
+        ...(target.evidence ? { 'X-SiteTeam-Evidence': target.evidence } : {}) });
     }
     const id = fileOrRef?.slice(base.length + 1);
     if (!/^vobj_[a-f0-9]{32}$/.test(id || '') || fileOrRef !== base + '/' + id) throw new Error('Référence de pièce invalide.');

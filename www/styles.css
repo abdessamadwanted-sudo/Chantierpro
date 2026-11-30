@@ -4524,3 +4524,52 @@ html.th-net :where(.qv-org, .qv-reception, .qv-service, .qv-glass-menu, .qv-docs
   .qv-service .st-chev, .qv-reception .fh-chev { transition: transform 160ms ease-out; }
   .qv-glass-menu .opt { transition: background-color 160ms ease-out; }
 }
+
+/* Bureau Qualité, dans le même panneau que l’espace professionnel. */
+.qv-office { display: grid; gap: 12px; padding: 4px clamp(12px, 3vw, 22px) 16px; }
+.qv-office-hero, .qv-office-kpi > div, .qv-office-row {
+  border: 1px solid var(--qv-border); border-radius: 15px; background: var(--qv-glass);
+  box-shadow: var(--qv-shadow); color: var(--qv-text);
+}
+.qv-office-hero { display: grid; gap: 4px; padding: 16px; color: #fff; background: linear-gradient(125deg, #08111f, #085abf 72%, #08768d); }
+.qv-office-hero b { overflow-wrap: anywhere; }
+.qv-office-kpi { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 118px), 1fr)); }
+.qv-office-kpi > div { display: grid; gap: 5px; padding: 12px; }
+.qv-office-kpi b { font-size: 22px; }
+.qv-office-nav { display: flex; flex-wrap: wrap; gap: 6px; }
+.qv-office .qv-office-nav .btn[data-office-tab] {
+  gap: 6px; padding: 5px 9px; color: var(--qv-text); border: 1px solid var(--qv-border); background: var(--qv-glass);
+}
+.qv-office .qv-office-nav .btn[aria-pressed=true] { color: #fff; background: linear-gradient(130deg, #0757bb, #077991); }
+.qv-office-nav [data-office-tab] > i {
+  display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 8px;
+  background: linear-gradient(145deg, #0874ff, #0c6b83); color: #fff;
+  box-shadow: inset 0 1px rgb(255 255 255 / 36%), 0 2px 5px rgb(0 35 73 / 24%);
+}
+.qv-office-nav [data-office-tab] svg { width: 15px; height: 15px; }
+.qv-office :is(button, select) { min-height: 44px; }
+.qv-office select { display: block; width: 100%; border: 1px solid var(--qv-border); border-radius: 12px; background: var(--qv-raised); color: var(--qv-text); padding: 0 10px; }
+.qv-office-list { display: grid; gap: 8px; }
+.qv-office-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; }
+.qv-office-row .grow { min-width: 105px; overflow-wrap: anywhere; }
+.qv-office :is(small, .iconbtn) { color: var(--qv-muted); }
+.qv-office-row small { display: block; }
+.qv-office :is(.qv-office-kpi, .qv-office-row) svg { color: var(--qv-accent); }
+.qv-office .btn:not(.ghost), .qv-glass-menu .form + .btnrow .btn:not(.ghost):not(.danger) {
+  color: #fff; background: linear-gradient(130deg, #0758bc, #07748d); border-color: #367eaa;
+}
+.qv-glass-menu .form select {
+  background: var(--qv-glass); color: var(--qv-text); border: 1px solid var(--qv-border);
+}
+.qv-office [data-office-registers] { display: grid; gap: 10px; }
+.qv-office label { display: grid; gap: 5px; color: var(--qv-text); font-weight: 600; }
+.qv-office .rec-wrap { max-width: 100%; overflow-x: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .qv-office-nav button { transition: background-color 160ms ease-out, box-shadow 160ms ease-out; }
+}
+.qv-office-folder { border: 1px solid var(--qv-border); border-radius: 14px; background: var(--qv-glass); overflow: hidden; }
+.qv-office-folder summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 10px; cursor: pointer; }
+.qv-office-folder summary > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.qv-office-folder summary svg { color: var(--qv-accent); }
+.qv-office-folder[open] summary svg:last-child { transform: rotate(180deg); }
+.qv-office-folder > div { padding: 0 8px 8px; }

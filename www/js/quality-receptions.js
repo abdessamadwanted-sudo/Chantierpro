@@ -4,9 +4,9 @@ const QualityReceptions = (() => {
     brouillon: 'Brouillon', soumis: 'En attente de validation', a_corriger: 'À corriger', valide: 'Validé',
   };
 
-  function context(project) {
+  function context(project, section = 'reception') {
     if (!Team.qualityV3() || !project || App.project?.id !== project.id ||
-        !Team.ready() || Team.sharedOf(project.id) || !Team.canSection('reception')) return null;
+        !Team.ready() || Team.sharedOf(project.id) || !Team.canSection(section)) return null;
     const uid = Team.uid(), cid = Team.cid();
     if (!uid || !cid) return null;
     const ref = firebase.firestore().collection('companies').doc(cid).collection('projects').doc(project.id);
@@ -25,7 +25,7 @@ const QualityReceptions = (() => {
     const supervised = Object.assign(Object.create(null), own?.supervised);
     for (const delegate of delegates.docs) {
       const data = delegate.data();
-      if (data.zones.length) supervised[delegate.id] = data;
+      if ((data.zones.length || data.office)) supervised[delegate.id] = data;
     }
     return own || Object.keys(supervised).length ? { ...own, supervised } : null;
   }
@@ -64,7 +64,7 @@ const QualityReceptions = (() => {
       const zones = [...new Set([...String(project.zones || '').split(/[,;\n]+/), ...(project.avZones || []), ...(saved.zones || [])]
         .map(zone => typeof zone === 'string' ? zone.trim() : String(zone?.name || '').trim())
         .filter(zone => zone && !zone.includes('/')))].sort();
-      const reviewers = members.filter(person => person.uid !== selected && (person.perms?.reception || 0) >= 1);
+      const reviewers = members.filter(person => person.uid !== selected && (person.perms?.projet >= 1 || person.perms?.reception >= 1));
       const nameOf = uid => label(Team.members().find(person => person.uid === uid) || { uid });
       const timeline = [...(saved.history || []), ...(saved.last ? [saved.last] : [])].reverse();
       const panel = sheet(`<div class="form qv-assignment">
@@ -72,13 +72,14 @@ const QualityReceptions = (() => {
         <fieldset><legend>Zones du tableau personnel</legend>
           ${zones.map(zone => `<label class="qv-check"><input type="checkbox" name="zone" value="${esc(zone)}" ${(saved.zones || []).includes(zone) ? 'checked' : ''}> ${esc(zone)}</label>`).join('') || '<p>Ajoutez d’abord les zones dans le projet.</p>'}
         </fieldset>
+        <label class="qv-check"><input type="checkbox" name="office" ${saved.office ? 'checked' : ''}> Ouvrir l’espace administratif individuel</label>
         <label>Responsable délégué<select name="reviewer"><option value="">Aucun</option>${reviewers.map(person =>
           `<option value="${esc(person.uid)}">${esc(label(person))}</option>`).join('')}</select></label>
         <label class="qv-check"><input type="checkbox" name="review"> Autoriser la validation</label>
         <details><summary>Historique des affectations</summary>
           ${timeline.map(event => `<p>${esc(event.at.toDate().toLocaleString('fr-FR'))} · ${esc(nameOf(event.uid))}<br>
             ${esc(event.zones.join(', ') || 'Affectation retirée')}${event.reviewerUid ? ' · ' + esc(nameOf(event.reviewerUid)) +
-            (event.review ? ' · Validation' : ' · Lecture') : ''}</p>`).join('') || '<p>Aucune modification enregistrée.</p>'}
+            (event.review ? ' · Validation' : ' · Lecture') : ''}${event.office ? ' · Espace administratif' : ''}</p>`).join('') || '<p>Aucune modification enregistrée.</p>'}
         </details>
         <button type="button" class="btn" data-a="quality-save">Enregistrer</button>
         </div>`, { title: 'Affectation Qualité', onMount: el => el.classList.add('qv-glass-menu') });
@@ -95,7 +96,8 @@ const QualityReceptions = (() => {
       save.onclick = async () => {
         if (!canManage(project, member) || Team.cid() !== cid || Team.uid() !== actor) return;
         const picked = $$('[name=zone]:checked', panel.el).map(zone => zone.value);
-        const change = { zones: picked, nodeId: member.id, reviewerUid: picked.length ? reviewer.value : '',
+        const office = $('[name=office]', panel.el).checked;
+        const change = { zones: picked, office, nodeId: member.id, reviewerUid: picked.length || office ? reviewer.value : '',
           review: !!(picked.length && reviewer.value && review.checked) };
         save.disabled = true;
         try {
@@ -353,7 +355,7 @@ const QualityReceptions = (() => {
   }
 
   function referenceSource(ctx, kind) {
-    return ctx.ref.collection('m').doc(kind).collection('r');
+    return ctx.ref.collection('m').doc(kind === 'tasks' ? 'reserves' : kind).collection('r');
   }
 
   async function openReference(ctx, kind, target, verify) {
@@ -368,40 +370,57 @@ const QualityReceptions = (() => {
       throw new Error('Synchronisez la dernière version du projet avant d’ouvrir cette référence.');
     }
     if (kind === 'plans') return openPlanViewer(local, planCtx(() => {}));
+    if (kind === 'tasks') return openTaskDetail(local);
     if (!local.blob) throw new Error('Ce fichier doit être téléchargé depuis les documents du projet.');
     return openFileRecord(local, local.name);
   }
 
-  async function references(ctx, day, editable, verify) {
+  const dayEvidence = {
+    pv: { name: 'PV du jour', icon: 'file', mime: 'application/pdf', accepts: file => file.mime === 'application/pdf' },
+    photo: { name: 'Photos du jour', icon: 'camera', mime: 'image/*', accepts: file => file.mime?.startsWith('image/') },
+  };
+
+  async function references(ctx, day, editable, verify, purpose = '', openPrivate = null) {
     const links = day.ref.collection('qualityReferences');
     const data = await links.orderBy('at', 'desc').get({ source: 'server' });
     if (!verify()) return;
-    const options = data.docs.map((doc, index) => {
-      const link = doc.data(), type = link.kind === 'plans' ? 'Plan du projet' : 'Pièce du projet';
-      return { label: type + ' · ' + link.at.toDate().toLocaleDateString('fr-FR') + (link.removedAt ? ' · Retiré' : ''),
-        value: index, icon: link.kind === 'plans' ? 'layers' : 'file' };
+    const evidence = dayEvidence[purpose];
+    const options = data.docs.flatMap((doc, index) => {
+      const link = doc.data();
+      if ((link.purpose || '') !== purpose) return [];
+      const type = evidence?.name || (link.kind === 'plans' ? 'Plan du projet' : 'Pièce du projet');
+      return [{ label: type + ' · ' + link.at.toDate().toLocaleDateString('fr-FR') + (link.removedAt ? ' · Retiré' : ''),
+        value: index, icon: evidence?.icon || (link.kind === 'plans' ? 'layers' : 'file') }];
     });
-    if (editable) options.unshift({ label: 'Associer un plan ou une pièce', value: 'add', icon: 'plus' });
+    if (openPrivate) options.unshift({ label: 'Gérer les pièces privées du jour', value: 'private', icon: 'file' });
+    if (editable) options.unshift({ label: evidence ? 'Associer un fichier du projet' : 'Associer un plan ou une pièce', value: 'add', icon: 'plus' });
     if (!options.length) return toast('Aucune référence associée.');
-    const choice = await menu('Plans et pièces du tableau', options, { quality: true });
+    const choice = await menu(evidence?.name || 'Plans et pièces du tableau', options, { quality: true });
     if (!verify() || choice == null) return;
+    if (choice === 'private') return openPrivate();
     if (choice === 'add') {
-      const kind = await menu('Type de référence', [
+      const kind = evidence ? 'files' : await menu('Type de référence', [
         { value: 'plans', label: 'Plan existant du projet', icon: 'layers' },
         { value: 'files', label: 'Pièce existante du projet', icon: 'file' },
       ], { quality: true });
       if (!kind || !verify()) return;
       const records = await referenceSource(ctx, kind).where('store', '==', kind).get({ source: 'server' });
       if (!verify()) return;
-      const list = records.docs.map(doc => doc.data()).filter(row => !row.deleted && row.projectId === ctx.ref.id);
+      const list = records.docs.map(doc => doc.data()).filter(row => !row.deleted && row.projectId === ctx.ref.id)
+        .flatMap(row => {
+          let file;
+          try { file = JSON.parse(row.data); } catch { return []; }
+          if (evidence && !evidence.accepts(file)) return [];
+          if (data.docs.some(ref => {
+            const link = ref.data();
+            return link.target === row.id && link.kind === kind && (link.purpose || '') === purpose && !link.removedAt;
+          })) return [];
+          return [{ value: row.id, label: file.name || row.id, icon: evidence?.icon || (kind === 'plans' ? 'layers' : 'file') }];
+        });
       if (!list.length) return toast('Aucun élément accessible dans le projet.');
-      const target = await menu('Associer un élément', list.map(row => {
-        let title = '';
-        try { title = JSON.parse(row.data).name || ''; } catch {}
-        return { value: row.id, label: title || row.id, icon: kind === 'plans' ? 'layers' : 'file' };
-      }), { quality: true });
+      const target = await menu('Associer un élément', list, { quality: true });
       if (!target || !verify()) return;
-      await links.add({ kind, target, by: ctx.uid, at: firebase.firestore.FieldValue.serverTimestamp() });
+      await links.add({ kind, target, ...(purpose ? { purpose } : {}), by: ctx.uid, at: firebase.firestore.FieldValue.serverTimestamp() });
       toast('Référence associée');
       return;
     }
@@ -423,21 +442,26 @@ const QualityReceptions = (() => {
     }
   }
 
-  async function privateFiles(day, table, editable, verify) {
-    const target = { projectId: day.data.projectId, owner: table.uid, zone: table.zone, dayId: day.ref.id };
+  async function privateFiles(day, table, editable, verify, purpose = '') {
+    const target = { projectId: day.data.projectId, owner: table.uid, zone: table.zone, dayId: day.ref.id, evidence: purpose };
     const links = day.ref.collection('qualityUploads');
     const data = await links.orderBy('at', 'desc').limit(100).get({ source: 'server' });
     if (!verify()) return;
-    const options = data.docs.map((doc, index) => {
+    const evidence = dayEvidence[purpose];
+    const options = data.docs.flatMap((doc, index) => {
       const file = doc.data();
-      return { value: index, label: file.filename + (file.removedAt ? ' · Retirée' : ''), icon: 'file' };
+      return !purpose || file.evidence === purpose ?
+        [{ value: index, label: file.filename + (file.removedAt ? ' · Retirée' : ''), icon: evidence?.icon || 'file' }] : [];
     });
-    if (editable) options.unshift({ value: 'upload', label: 'Ajouter un fichier privé', icon: 'plus' });
+    if (editable) {
+      options.unshift({ value: 'upload', label: 'Ajouter un fichier privé', icon: 'plus' });
+      if (purpose === 'photo') options.unshift({ value: 'capture', label: 'Prendre une photo', icon: 'camera' });
+    }
     if (!options.length) return toast('Aucun fichier privé.');
-    const choice = await menu('Pièces privées du tableau', options, { quality: true });
+    const choice = await menu(evidence ? evidence.name + ' · pièces privées' : 'Pièces privées du tableau', options, { quality: true });
     if (!verify() || choice == null) return;
-    if (choice === 'upload') {
-      const [file] = await pickFiles({ accept: 'application/pdf,image/*', multiple: false });
+    if (choice === 'upload' || choice === 'capture') {
+      const [file] = await pickFiles({ accept: evidence?.mime || 'application/pdf,image/*', multiple: false, capture: choice === 'capture' });
       if (!file || !verify()) return;
       await Team.qualityFileTransfer('POST', target, file);
       toast('Pièce privée ajoutée');
@@ -558,6 +582,8 @@ const QualityReceptions = (() => {
           <div class="rec-wrap">${receptionGrid(project, day.data, { scoped: true, editable })}</div>
           ${workflowHTML(day, table, ctx.uid, actions)}
           <button type="button" class="btn small ghost" data-a="quality-references">${icon('file')} Plans et pièces</button>
+          ${Team.lvl('files') >= 1 ? Object.entries(dayEvidence).map(([key, item]) =>
+            `<button type="button" class="btn small ghost" data-day-evidence="${key}">${icon(item.icon)} ${item.name}</button>`).join('') : ''}
           ${Team.qualityFilesAvailable() && Team.lvl('files') >= 1 ? '<button type="button" class="btn small ghost" data-a="quality-private-files">Pièces privées</button>' : ''}
           ${owner ? '<div class="qr-workflow"><button type="button" class="btn small ghost" data-a="quality-export">Exporter</button>'
             + '<button type="button" class="btn small ghost" data-a="quality-share">Partager en interne</button></div>'
@@ -565,6 +591,12 @@ const QualityReceptions = (() => {
         const online = () => navigator.onLine && sameContext();
         const linked = $('[data-a=quality-references]', content);
         if (linked) linked.onclick = () => perform(() => references(ctx, day, owner, online));
+        $$('[data-day-evidence]', content).forEach(button => {
+          const purpose = button.dataset.dayEvidence;
+          const privateAction = Team.qualityFilesAvailable() ? () =>
+            privateFiles(day, table, editable && Team.lvl('files') >= 2, online, purpose) : null;
+          button.onclick = () => perform(() => references(ctx, day, editable, online, purpose, privateAction));
+        });
         const privateButton = $('[data-a=quality-private-files]', content);
         if (privateButton) privateButton.onclick = () => perform(() => privateFiles(day, table, editable && Team.lvl('files') >= 2, online));
         const exportButton = $('[data-a=quality-export]', content);
@@ -604,5 +636,286 @@ const QualityReceptions = (() => {
     };
     refresh();
   }
-  return { entry, sharedEntry, openShared, canOpen, glass, canManage, manage, open };
+  const officeTools = [
+    { tab: 'documents', label: 'GED', icon: 'folder', store: 'files', section: 'docq', mod: 'files' },
+    { tab: 'tasks', label: 'Tâches', icon: 'tasks', store: 'tasks', section: 'tasks', mod: 'reserves' },
+  ];
+  const officeRefs = (ctx, uid, tool) => ctx.ref.collection('qualityOffice').doc(uid).collection('modules')
+    .doc(tool.mod).collection('references');
+  const officeModules = () => officeTools.filter(tool => Team.canSection(tool.section) && sectionOn(tool.section));
+
+  async function officeScope(ctx, nodeId) {
+    const data = await scope(ctx);
+    if (!data) return null;
+    const grants = assigned(data, ctx.uid, nodeId).filter(([uid, grant]) => grant.office === true && (nodeId || uid === ctx.uid));
+    return grants.length === 1 ? grants[0] : null;
+  }
+
+  async function bindOffice(root, project, member) {
+    const button = $('[data-a=quality-office]', root), ctx = context(project, 'monespace');
+    if (!button || !ctx) return;
+    try {
+      if (!await officeScope(ctx, member?.id) || !button.isConnected) return;
+      button.hidden = false;
+      button.onclick = () => openOffice(project, ctx, member);
+    } catch { /* Les droits ne peuvent pas être confirmés. */ }
+  }
+
+  function officeEntry(project, member) {
+    return context(project, 'monespace') ? `<button type="button" class="qr-entry" data-a="quality-office" hidden>
+      ${icon('folder')}<span>${member ? 'Consulter l’espace administratif' : 'Mon espace administratif'}</span>${icon('chevright')}</button>` : '';
+  }
+
+  function officeRecord(snapshot, ctx, tool, id) {
+    const record = snapshot.data();
+    if (!record || record.deleted || record.store !== tool.store || record.id !== id || record.projectId !== ctx.ref.id) return null;
+    try { return JSON.parse(record.data); } catch { return null; }
+  }
+
+  const officeRegisters = (ctx, uid) => ctx.ref.collection('qualityOffice').doc(uid).collection('registers');
+
+  async function buildRegister(project, valid) {
+    const form = await formSheet('Nouveau tableau individuel', [{ name: 'name', label: 'Nom du tableau' }],
+      { okLabel: 'Définir les colonnes', quality: true });
+    if (!form?.name || !valid()) return null;
+    const columns = [];
+    while (valid()) {
+      const field = await SuivisPerso.colForm(null, new Set(columns.map(item => item.id)), true);
+      if (!field || !valid()) return null;
+      columns.push(field);
+      const next = await menu('Colonnes du tableau', [
+        { label: 'Enregistrer le tableau', value: 'save', icon: 'check' },
+        ...(columns.length < 16 ? [{ label: 'Ajouter une colonne', value: 'next', icon: 'plus' }] : []),
+      ], { quality: true });
+      if (!valid() || !next) return null;
+      if (next === 'save') {
+        const ctx = SuivisPerso.ctxOf(project);
+        return DocumentStudio.modele({ id: 's_' + DB.uid(), nom: form.name, ...ctx,
+          serviceId: 'qualite', categorie: 'suivi', champs: columns });
+      }
+    }
+    return null;
+  }
+
+  async function renderRegisters(root, project, ctx, uid, owner, view, current, refresh) {
+    const registers = officeRegisters(ctx, uid);
+    const snap = await registers.orderBy('at', 'desc').limit(100).get({ source: 'server' });
+    if (!current()) return;
+    const list = snap.docs.flatMap(doc => {
+      try {
+        const parsed = JSON.parse(doc.data().schema);
+        return [DocumentStudio.modele({ ...parsed, ...SuivisPerso.ctxOf(project), id: doc.id })];
+      } catch { return []; }
+    });
+    const model = list.find(entry => entry.id === view.id);
+    const rows = model ? registers.doc(model.id).collection('rows') : null;
+    const page = rows ? await rows.orderBy('day', 'desc').limit(100).get({ source: 'server' }) : null;
+    if (!current()) return;
+    const data = (page?.docs || []).flatMap(doc => {
+      try {
+        const row = doc.data();
+        const values = DocumentStudio.remplir(model, JSON.parse(row.values), SuivisPerso.ctxOf(project)).valeurs;
+        return [{ id: doc.id, jour: row.day, valeurs: values, rev: row.rev }];
+      } catch { return []; }
+    });
+    root.innerHTML = `<label>Tableau<select data-reg-select><option value="">Choisir un tableau</option>
+      ${list.map(item => `<option value="${esc(item.id)}">${esc(item.nom)}</option>`).join('')}</select></label>
+      ${owner ? `<div class="qv-office-nav"><button class="btn small" data-reg-new>${icon('plus')} Créer un tableau</button>
+        ${model ? '<button class="btn ghost small" data-reg-row="">Ajouter une ligne</button>' : ''}</div>` : ''}
+      ${model ? `<div class="rec-wrap"><table class="rec"><thead><tr><th>Date</th>
+        ${model.champs.map(field => `<th>${esc(field.libelle)}</th>`).join('')}
+        ${owner ? '<th>Actions</th>' : ''}</tr></thead><tbody>
+        ${data.map(row => `<tr><td>${esc(fmtDate(row.jour))}</td>${model.champs.map(field => {
+          const value = row.valeurs[field.id];
+          return `<td>${esc(typeof value === 'boolean' ? (value ? 'Oui' : 'Non') : (value ?? ''))}</td>`;
+        }).join('')}${owner ? `<td><button class="btn ghost small" data-reg-row="${esc(row.id)}">Modifier</button></td>` : ''}</tr>`).join('')}
+      </tbody></table></div>${data.length ? '' : '<p>Aucune ligne enregistrée.</p>'}` : ''}`;
+    const select = $('[data-reg-select]', root);
+    select.value = model?.id || '';
+    select.onchange = () => { view.id = select.value; refresh(); };
+    const create = $('[data-reg-new]', root);
+    if (create) create.onclick = async () => {
+      try {
+        const next = await buildRegister(project, current);
+        if (!next || !current()) return;
+        await registers.doc(next.id).set({ schema: JSON.stringify(next), by: ctx.uid, at: firebase.firestore.FieldValue.serverTimestamp() });
+        view.id = next.id;
+        await refresh();
+      } catch (error) { if (current()) toast(error.message || 'Tableau indisponible.'); }
+    };
+    $$('[data-reg-row]', root).forEach(button => button.onclick = async () => {
+      if (!current()) return;
+      const existing = data.find(row => row.id === button.dataset.regRow);
+      await SuivisPerso.ligneForm(project, model, existing, { persist: async row => {
+        if (!current()) throw new Error('Ce tableau doit être rouvert pour confirmer les droits.');
+        const ref = rows.doc(row.id);
+        await firebase.firestore().runTransaction(async tx => {
+          const stored = await tx.get(ref);
+          if ((stored.exists ? stored.data().rev : 0) !== (existing?.rev || 0)) throw new Error('Ligne modifiée ailleurs. Rechargez le tableau.');
+          tx.set(ref, { values: JSON.stringify(row.valeurs), day: row.jour, rev: (existing?.rev || 0) + 1,
+            by: ctx.uid, at: firebase.firestore.FieldValue.serverTimestamp() });
+        });
+      } });
+      if (current()) refresh();
+    });
+  }
+
+  function officeRows(entries, tool, owner, agenda) {
+    if (!entries.length) return '<p>Aucune référence dans cette vue.</p>';
+    const row = ({ id, record }) => `<div class="qv-office-row">
+      ${icon(tool.icon)}<div class="grow"><b>${esc(record?.title || record?.name || 'Référence indisponible')}</b>
+      <small>${esc(record?.due ? fmtDate(record.due) : record?.archived ? 'Archivé' : record?.rubrique || '')}</small></div>
+      ${record && (tool.store === 'files' || owner && Team.lvl('reserves') >= 2) ? `<button class="btn small ghost" data-office-open="${esc(id)}">Ouvrir</button>` : ''}
+      ${owner && !agenda ? `<button class="iconbtn" aria-label="Retirer la référence" data-office-remove="${esc(id)}">${icon('close')}</button>` : ''}
+    </div>`;
+    if (tool.store !== 'files') return entries.map(row).join('');
+    const folders = new Map();
+    for (const entry of entries) {
+      const path = entry.record?.qPath;
+      const folder = Array.isArray(path) && path.length > 1 ? path.slice(1).join(' / ') : 'Sans dossier';
+      if (!folders.has(folder)) folders.set(folder, []);
+      folders.get(folder).push(entry);
+    }
+    return [...folders].map(([folder, matches]) => `<details class="qv-office-folder" open>
+      <summary>${icon('folder')}<span>${esc(folder)}</span>${icon('chevdown')}</summary>
+      <div class="qv-office-list">${matches.map(row).join('')}</div></details>`).join('');
+  }
+
+  async function openOffice(project, ctx, member) {
+    const panel = sheet('<div class="qv-office" aria-live="polite"></div>', { title: member ? member.name : 'Espace administratif individuel' });
+    panel.el.classList.add('qv-glass-menu');
+    const root = $('.qv-office', panel.el);
+    let tab = 'home', filter = 'all', round = 0;
+    const register = { id: '' };
+    const active = () => root.isConnected && !document.hidden && navigator.onLine &&
+      Team.cid() === ctx.cid && Team.uid() === ctx.uid && !!context(project, 'monespace');
+    const clear = () => { round++; root.textContent = 'Connexion nécessaire pour vérifier l’accès.'; };
+    const change = () => { if (active()) refresh(); else clear(); };
+    const checkedRef = async (uid, tool, id) => {
+      if (!active() || !(await officeRefs(ctx, uid, tool).doc(id).get({ source: 'server' })).exists || !active()) {
+        throw new Error('Cette référence n’est plus accessible.');
+      }
+    };
+
+    async function refresh() {
+      if (!active()) { clear(); return; }
+      const request = ++round;
+      const current = () => active() && request === round;
+      try {
+        const grant = await officeScope(ctx, member?.id);
+        if (!current()) return;
+        if (!grant) { root.textContent = 'Aucun espace administratif autorisé.'; return; }
+        const [uid] = grant, owner = uid === ctx.uid, tools = officeModules();
+        const collections = await Promise.all(tools.map(async tool => {
+          const refs = await officeRefs(ctx, uid, tool).orderBy('at', 'desc').limit(100).get({ source: 'server' });
+          const entries = await Promise.all(refs.docs.map(async ref => {
+            const snapshot = await referenceSource(ctx, tool.store).doc(tool.store + '__' + ref.id).get({ source: 'server' });
+            return { id: ref.id, record: officeRecord(snapshot, ctx, tool, ref.id) };
+          }));
+          return { ...tool, entries };
+        }));
+        if (!current()) return;
+        const documents = collections.find(tool => tool.tab === 'documents'), tasks = collections.find(tool => tool.tab === 'tasks');
+        const nav = [['home', 'Synthèse', 'grid'], ...collections.map(t => [t.tab, t.label, t.icon]), ...(tasks ? [['agenda', 'Échéances', 'calendar']] : []), ['registers', 'Tableaux', 'grid']];
+        if (!nav.some(item => item[0] === tab)) tab = 'home';
+        const tool = collections.find(t => t.tab === tab) || (tab === 'agenda' ? tasks : null);
+        const available = tool?.entries || [];
+        const dated = task => /^\d{4}-\d{2}-\d{2}$/.test(task.record?.due || '');
+        const upcoming = (tasks?.entries || []).filter(dated).sort((a, b) => a.record.due.localeCompare(b.record.due));
+        const pending = (tasks?.entries || []).filter(entry => entry.record && !isLifted(entry.record));
+        const overdue = pending.filter(entry => isLate(entry.record));
+        const currentEntries = tab === 'agenda' ? upcoming : available.filter(item =>
+          tab !== 'documents' || !item.record || filter === 'all' || !!item.record.archived === (filter === 'archive'));
+        const projectTools = owner ? [['docq', 'Documentation du projet', 'folder'], ['planning', 'Planning du projet', 'gantt']]
+          .filter(([section]) => Team.canSection(section) && sectionOn(section)) : [];
+        const header = nav.map(([id, label, svg]) => `<button class="btn small ghost" data-office-tab="${id}"
+          aria-pressed="${id === tab}"><i aria-hidden="true">${icon(svg)}</i> ${label}</button>`).join('');
+        root.innerHTML = `<div class="qv-office-hero"><b>${esc(project.name || 'Projet')}</b>
+          <span>${esc(owner ? 'Mon espace administratif' : 'Consultation déléguée')}</span></div>
+          <div class="qv-office-nav" aria-label="Sections de l’espace">${header}</div>
+          ${tab === 'registers' ? '<div data-office-registers></div>' : tab === 'home' ? `<div class="qv-office-kpi">
+            ${documents ? `<div>${icon('folder')}<b>${documents.entries.filter(x => x.record).length}</b><small>Documents référencés</small></div>` : ''}
+            ${tasks ? `<div>${icon('tasks')}<b>${pending.length}</b><small>Tâches à traiter</small></div>
+            <div>${icon('calendar')}<b>${upcoming.length}</b><small>Tâches avec échéance · ${overdue.length} en retard</small></div>` : ''}
+          </div><div class="qv-office-nav">${projectTools.map(([section, label, svg]) =>
+          `<button class="btn small ghost" data-office-project="${section}">${icon(svg)} ${label}</button>`).join('')}</div>` : `
+          ${tab === 'documents' ? '<label>Afficher<select data-office-filter><option value="all">Tous les documents</option><option value="active">Documents actifs</option><option value="archive">Archives</option></select></label>' : ''}
+          ${owner && tab !== 'agenda' ? `<button class="btn small" data-office-add>${icon('plus')} Rattacher ${tab === 'documents' ? 'un document' : 'une tâche'}</button>` : ''}
+          <div class="qv-office-list">${officeRows(currentEntries, tool, owner, tab === 'agenda')}</div>`}`;
+        $$('[data-office-project]', root).forEach(button => button.onclick = () => {
+          const section = button.dataset.officeProject;
+          if (!current() || !sectionOn(section) || !Team.canSection(section)) return;
+          panel.close();
+          App.section = section;
+          renderSection();
+        });
+        $$('[data-office-tab]', root).forEach(button => button.onclick = () => { tab = button.dataset.officeTab; refresh(); });
+        const registerRoot = $('[data-office-registers]', root);
+        if (registerRoot) { await renderRegisters(registerRoot, project, ctx, uid, owner, register, current, refresh); return; }
+        const picker = $('[data-office-filter]', root);
+        if (picker) {
+          picker.value = filter;
+          picker.onchange = () => { filter = picker.value; refresh(); };
+        }
+        const attempt = action => async () => {
+          try { if (current()) await action(); } catch (error) {
+            if (current()) toast(error.code === 'permission-denied' ? 'Accès refusé par le serveur.' : error.message || 'Action indisponible.');
+          }
+        };
+        const add = $('[data-office-add]', root);
+        if (add) add.onclick = attempt(async () => {
+          const records = await referenceSource(ctx, tool.store).where('store', '==', tool.store).limit(100).get({ source: 'server' });
+          const options = records.docs.flatMap(doc => {
+            const id = doc.data().id, record = officeRecord(doc, ctx, tool, id);
+            return !record || available.some(item => item.id === id) ? [] :
+              [{ value: id, label: record.title || record.name || id, icon: tool.icon }];
+          });
+          if (!current()) return;
+          if (!options.length) { toast('Aucun élément synchronisé à rattacher.'); return; }
+          const id = await menu('Rattacher depuis le projet', options, { quality: true });
+          if (!id || !current()) return;
+          await officeRefs(ctx, uid, tool).doc(id).set({ by: ctx.uid, at: firebase.firestore.FieldValue.serverTimestamp() });
+          await refresh();
+        });
+        $$('[data-office-remove]', root).forEach(button => button.onclick = attempt(async () => {
+          if (!await confirmBox('Retirer ce lien de l’espace administratif ?', 'Retirer') || !current()) return;
+          await officeRefs(ctx, uid, tool).doc(button.dataset.officeRemove).delete();
+          await refresh();
+        }));
+        $$('[data-office-open]', root).forEach(button => button.onclick = attempt(async () => {
+          const id = button.dataset.officeOpen;
+          await checkedRef(uid, tool, id);
+          await openReference(ctx, tool.store, id, current);
+          if (current() && tool.store === 'tasks') refresh();
+        }));
+      } catch {
+        if (current()) root.textContent = 'Accès administratif indisponible ou révoqué.';
+      }
+    }
+
+    window.addEventListener('offline', clear);
+    window.addEventListener('online', change);
+    document.addEventListener('visibilitychange', change);
+    const interval = setInterval(async () => {
+      if (!active()) { clear(); return; }
+      try {
+        const grant = await officeScope(ctx, member?.id);
+        if (!grant) { clear(); return; }
+        const [uid] = grant;
+        await Promise.all([...officeModules().map(tool => officeRefs(ctx, uid, tool).limit(1).get({ source: 'server' })),
+          officeRegisters(ctx, uid).limit(1).get({ source: 'server' })]);
+      } catch { clear(); }
+    }, 30_000);
+    panel.onClose = () => {
+      round++;
+      clearInterval(interval);
+      window.removeEventListener('offline', clear);
+      window.removeEventListener('online', change);
+      document.removeEventListener('visibilitychange', change);
+    };
+    await refresh();
+  }
+
+  return { entry, sharedEntry, openShared, canOpen, glass, canManage, manage, open, officeEntry, bindOffice };
+
 })();

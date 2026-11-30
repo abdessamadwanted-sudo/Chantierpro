@@ -90,13 +90,13 @@
 
 
   // ---------- colonne : création / modification (l'identifiant ne change jamais : les valeurs déjà saisies sont gardées) ----------
-  async function colForm(c, taken) {
+  async function colForm(c, taken, quality = false) {
     const r = await formSheet(c ? 'Modifier la colonne' : 'Nouvelle colonne', [
       { name: 'libelle', label: 'Nom de la colonne', placeholder: 'Ex. Code finition', value: c ? c.libelle : '' },
       { name: 'type', label: 'Type', type: 'select', options: TYPES.map(([v, l]) => ({ value: v, label: l })), value: c ? c.type : 'texte' },
       { name: 'options', label: 'Choix possibles (séparés par des virgules, pour le type « Liste »)', placeholder: 'ST01, ST02, ST03', value: c && c.options ? c.options.join(', ') : '' },
       { name: 'obligatoire', label: 'Obligatoire ?', type: 'select', options: [{ value: 'non', label: 'Non' }, { value: 'oui', label: 'Oui' }], value: c && c.obligatoire ? 'oui' : 'non' },
-    ], { okLabel: c ? 'Enregistrer' : 'Ajouter' });
+    ], { okLabel: c ? 'Enregistrer' : 'Ajouter', quality });
     if (!r || !String(r.libelle || '').trim()) return null;
     const o = { id: c ? c.id : unique(slug(r.libelle), taken), libelle: r.libelle.trim().slice(0, 160), type: r.type, obligatoire: r.obligatoire === 'oui' };
     if (r.type === 'liste') { o.options = String(r.options || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 100); if (!o.options.length) { toast('Une liste doit avoir au moins un choix'); return null; } }
@@ -274,7 +274,7 @@
       name: c.id, label: c.libelle + (c.obligatoire ? ' *' : ''), value: existing ? vx(c, existing.valeurs[c.id]) : '',
       type: c.type === 'nombre' ? 'number' : c.type === 'date' ? 'date' : c.type === 'liste' ? 'select' : c.type === 'case' ? 'select' : 'text',
       options: c.type === 'liste' ? [{ value: '', label: '—' }, ...c.options.map(o => ({ value: o, label: o }))] : c.type === 'case' ? [{ value: '', label: '—' }, { value: 'oui', label: 'Oui' }, { value: 'non', label: 'Non' }] : undefined,
-    }))], { okLabel: existing ? 'Enregistrer' : 'Ajouter', danger: existing ? 'Supprimer cette ligne' : null });
+    }))], { okLabel: existing ? 'Enregistrer' : 'Ajouter', danger: existing && !opt.persist ? 'Supprimer cette ligne' : null, quality: !!opt.persist });
     if (!r) return null;
     if (r.__danger) { if (await confirmBox('Supprimer cette ligne ?')) { await sdel('dsdossiers', existing.id); toast('Ligne supprimée'); return 'supprimee'; } return null; }
     const valeurs = {};
@@ -285,7 +285,10 @@
     try {
       const d = DocumentStudio.remplir(m, valeurs, ctxOf(p));
       const jour = /^\d{4}-\d{2}-\d{2}$/.test(r.__jour || '') ? r.__jour : jourInit;
-      await sput('dsdossiers', existing ? { ...d, id: existing.id, creeLe: existing.creeLe, jour, modifieLe: Date.now() } : { ...d, id: 'd_' + DB.uid(), creeLe: Date.now(), jour });
+      const row = existing ? { ...d, id: existing.id, creeLe: existing.creeLe, jour, modifieLe: Date.now() } :
+        { ...d, id: 'd_' + DB.uid(), creeLe: Date.now(), jour };
+      if (opt.persist) await opt.persist(row);
+      else await sput('dsdossiers', row);
       toast(existing ? 'Ligne modifiée' : 'Ligne ajoutée'); return d;
     } catch (e) { toast(String(e.message || e)); return null; }
   }
@@ -489,5 +492,5 @@
   }
   window.openSuivis = openSuivis;
   window.SuivisTabs = { tabsHtml, bind: bindTabs, render: renderTab };
-  window.SuivisPerso = { sigsOf, setSig, rattraper, sput, sdel, monService, actifs, archiver, mine, lignesOf, ctxOf, visuelEditer, PRESETS, colsOfPreset };
+  window.SuivisPerso = { sigsOf, setSig, rattraper, sput, sdel, monService, actifs, archiver, mine, lignesOf, ctxOf, visuelEditer, PRESETS, colsOfPreset, colForm, ligneForm };
 })();

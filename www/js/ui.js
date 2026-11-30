@@ -205,7 +205,7 @@ function menu(title, options, mo = {}) {
 }
 
 // Formulaire rapide : fields = [{name,label,type,value,options,placeholder}]
-function formSheet(title, fields, { okLabel = 'Enregistrer', danger, intro } = {}) {
+function formSheet(title, fields, { okLabel = 'Enregistrer', danger, intro, quality } = {}) {
   return new Promise((resolve) => {
     let result = null;
     const body = `<div class="form">${intro || ''}${fields.map(f => {
@@ -223,6 +223,7 @@ function formSheet(title, fields, { okLabel = 'Enregistrer', danger, intro } = {
     const s = sheet(body, {
       title,
       onMount: (el) => {
+        if (quality) el.classList.add('qv-glass-menu');
         const first = $('input,textarea', el); if (first && !first.value) setTimeout(() => first.focus(), 250);
         ($('[data-a=cancel]', el)||{}).onclick = () => s.close();
         ($('[data-a=ok]', el)||{}).onclick = () => {

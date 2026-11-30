@@ -20,7 +20,7 @@ export function createHandler({ verify, readAccess, bucket, origins, recordQuali
       }
       if (req.method === 'OPTIONS' && origin) {
         res.setHeader('access-control-allow-methods', 'GET, POST, DELETE');
-        res.setHeader('access-control-allow-headers', 'Authorization, Content-Type, X-SiteTeam-Filename');
+        res.setHeader('access-control-allow-headers', 'Authorization, Content-Type, X-SiteTeam-Filename, X-SiteTeam-Evidence');
         return send(204);
       }
       const token = /^Bearer ([A-Za-z0-9_.-]+)$/.exec(req.headers.authorization ?? '')?.[1];
@@ -42,11 +42,17 @@ export function createHandler({ verify, readAccess, bucket, origins, recordQuali
       if (!mayTransfer(access, input, Date.now())) return send(403);
 
       if (write) {
-        let filename;
+        let filename, evidence;
         if (target.quality) {
           try { filename = decodeURIComponent(req.headers['x-siteteam-filename'] || ''); }
           catch { return send(400); }
           if (!filename || filename.length > 120 || /[\x00-\x1f/\\]/.test(filename)) return send(400);
+          evidence = req.headers['x-siteteam-evidence'];
+          const mime = req.headers['content-type'] || '';
+          if (evidence !== undefined &&
+              !(evidence === 'pv' && mime === 'application/pdf' || evidence === 'photo' && /^image\/[a-z0-9.+-]+$/i.test(mime))) {
+            return send(400);
+          }
         }
         const maxMb = access.storageSettings.maxMb;
         const limitBytes = Number.isFinite(maxMb) && maxMb > 0 ? Math.min(maxBytes, Math.floor(maxMb * 1024 * 1024)) : maxBytes;
@@ -78,7 +84,7 @@ export function createHandler({ verify, readAccess, bucket, origins, recordQuali
         }
         if (target.quality) {
           const registered = await recordQualityAttachment(identity.uid, target, 'write',
-            { sref, filename, size: received, by: identity.uid, at: timestamp() });
+            { sref, filename, size: received, by: identity.uid, at: timestamp(), ...(evidence ? { evidence } : {}) });
           if (!registered) {
             await file.delete({ ignoreNotFound: true }).catch(() => {});
             return send(403);
