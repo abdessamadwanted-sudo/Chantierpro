@@ -1432,6 +1432,7 @@ async function newTask(extra = {}) {
 
 async function renderTasks(root) {
   const pid = App.project.id; const p = App.project;
+  root.classList.toggle('qv-work', QualityReceptions.glass(p));
   const [tasks, plans] = await Promise.all([DB.byProject('tasks', pid), DB.byProject('plans', pid)]);
   const planName = (id) => (plans.find(x => x.id === id) || {}).name || '';
   const q = App.search.toLowerCase();

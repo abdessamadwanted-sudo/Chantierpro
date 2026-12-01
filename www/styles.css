@@ -4404,3 +4404,195 @@ html.th-net .sv-dayr .rec-wrap { background: #fff; }
 .pp-c i{opacity:.4;font-style:normal;font-size:20px;flex:none}
 
 .cc-f{display:flex;gap:6px;margin:6px 0}.cc-f select{flex:1;min-width:0}.cc-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.cc-c{border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:2px;background:var(--card,#fff)}.cc-c small{color:#2563eb}.cc-c span{font-size:11px;opacity:.7}
+
+/* Recette Qualité. Les couleurs restent limitées au nouveau panneau et à son accès. */
+.qr-entry {
+  display: flex; align-items: center; gap: 10px; text-align: left;
+  min-height: 44px; padding: 10px 14px; margin: 12px 0;
+  border: 1px solid #398beb; border-radius: 14px; color: #fff;
+  background: linear-gradient(120deg, #102238, #0754bc 70%, #00647d);
+}
+.qr-entry[hidden] { display: none; }
+.qr-entry span { flex: 1; }
+.qr-entry svg { width: 20px; height: 20px; flex: none; }
+.qr-entry:focus-visible { outline: 2px solid #0874ff; outline-offset: 2px; }
+.qr-panel {
+  --qr-secondary: #b7d8f4;
+  padding: 4px 14px 16px; overflow-wrap: anywhere;
+}
+.th-net .qr-panel {
+  --qr-secondary: #335c80;
+}
+.qr-panel header {
+  display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px;
+  padding: 16px; border-radius: 14px; color: #fff;
+  background: linear-gradient(120deg, #08111f 0%, #17324c 43%, #0754bc 80%, #00647d 100%);
+}
+.qr-panel header span { display: block; margin-top: 4px; font-size: .9rem; color: #d5edff; }
+.qr-refresh {
+  min-height: 44px; padding: 0 12px; border: 1px solid #91d1fb; border-radius: 10px;
+  font-weight: 600; background: #102238; color: #fff;
+}
+.qr-refresh:focus-visible { outline: 2px solid #b7eeff; outline-offset: 2px; }
+.qr-workflow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 6px 0; }
+.qr-workflow b { color: var(--qr-secondary); font-size: .9rem; margin-right: auto; }
+.qr-workflow .btn { min-height: 44px; }
+.qr-history > summary { min-height: 44px; padding: 6px 0; font-size: .9rem; }
+.qr-history ol { margin: 0 0 8px; padding-left: 1rem; font-size: .85rem; }
+.qr-select { display: grid; gap: 6px; margin: 12px 0; }
+.qr-reception { margin-top: 12px; min-width: 0; }
+.qr-reception .rec-wrap { max-width: 100%; max-height: 55dvh; padding-bottom: 0; }
+.qr-reception > h4 { margin: 12px 0 8px; }
+.qr-reception .fab { position: static; margin: 12px 0 0 auto; }
+.qr-reception .qr-history > summary { cursor: pointer; }
+
+/* Premium Glass Qualité, limité aux vues réelles activées dans la recette. */
+:where(.qv-org, .qv-reception, .qv-service, .qv-glass-menu, .qv-docs, .qv-profile, .qv-work) {
+  --qv-surface: #14283f;
+  --qv-raised: #1a3956;
+  --qv-border: #3a6385;
+  --qv-text: #eff8ff;
+  --qv-muted: #b1cde4;
+  --qv-accent: #64d9ed;
+  --qv-focus: #72d5ff;
+  --qv-glass: linear-gradient(144deg, rgb(28 53 79 / 95%), rgb(17 36 57 / 94%));
+  --qv-shadow: 0 8px 22px rgb(4 14 29 / 25%);
+}
+html.th-net :where(.qv-org, .qv-reception, .qv-service, .qv-glass-menu, .qv-docs, .qv-profile, .qv-work) {
+  --qv-surface: #f1f8ff;
+  --qv-raised: #e0f0ff;
+  --qv-border: #9fbfdb;
+  --qv-text: #102a44;
+  --qv-muted: #355776;
+  --qv-accent: #075780;
+  --qv-focus: #1468bd;
+  --qv-glass: linear-gradient(144deg, rgb(255 255 255 / 93%), rgb(224 242 255 / 95%));
+  --qv-shadow: 0 6px 18px rgb(29 68 112 / 12%);
+}
+.qv-org .og-bar, .qv-org .og-br, .qv-org .og-vp,
+.qv-reception .kseg, .qv-reception .search, .qv-reception .fsel,
+.qv-reception .mcard, .qv-service .st-tcat-h, .qv-service .st-qs > summary,
+.qv-docs :is(.qd-card, .qd-rub, .qd-tabs button),
+.qv-profile :is(.me-card, .me-pick, .me-kpi > div, .me-acc, .me-ms, .me-doc),
+.qv-glass-menu {
+  background-color: var(--qv-surface);
+  background-image: var(--qv-glass);
+  border: 1px solid var(--qv-border);
+  border-radius: 16px;
+  color: var(--qv-text);
+  box-shadow: var(--qv-shadow);
+}
+.qv-org .og-bar, .qv-org .og-br { padding: 10px; gap: 8px; }
+.qv-org .og-vp { min-height: 280px; }
+.qv-org .og-hint, .qv-org .og-bar small, .qv-reception .fsel small,
+.qv-service .st-node-copy small, .qv-service .st-qs small { color: var(--qv-muted); }
+.qv-reception .folder-head, .qv-reception .kseg .on, .qv-org .og-br .on, .qv-docs .qd-tabs .on {
+  background: linear-gradient(132deg, #102238, #145e9d);
+  color: #fff;
+}
+.qv-service .st-tcat-h .st-node-icon, .qv-service .st-qs-ic, .qv-reception .folder-head .fh-ic {
+  color: #e7fbff;
+  background: linear-gradient(145deg, #075aab, #087d96);
+  border: 1px solid #72c8f4;
+  box-shadow: inset 0 1px rgb(255 255 255 / 30%), 0 5px 12px #0b59a647;
+}
+.qv-glass-menu .opt, .qv-assignment select, .qr-select select {
+  min-height: 44px;
+  border: 1px solid var(--qv-border, var(--line));
+  border-radius: 13px;
+  background: var(--qv-raised, var(--card));
+  color: var(--qv-text, var(--text));
+}
+.qv-glass-menu .opt { margin: 5px 0; }
+.qv-assignment fieldset { padding: 10px 12px; border: 1px solid var(--qv-border); border-radius: 13px; }
+.qv-assignment .qv-check {
+  flex-direction: row; align-items: center; min-height: 44px; gap: 10px; color: var(--qv-text);
+}
+.qv-assignment .qv-check input { accent-color: #0874ff; width: 18px; height: 18px; margin: 0; }
+.qv-docs .qd-bar i, .qv-profile .me-av { background: linear-gradient(145deg, #075aab, #087d96); }
+.qv-profile .me-av { color: #fff; }
+.qv-docs .qd-card small, .qv-profile .me-card small { color: var(--qv-muted); }
+.qv-assignment details { padding: 8px 0; }
+:is(.qv-org, .qv-service, .qv-reception, .qv-glass-menu, .qv-docs, .qv-profile, .qv-work) :is(button, input, select, summary):focus-visible {
+  outline: 2px solid var(--qv-focus);
+  outline-offset: 2px;
+}
+@supports (backdrop-filter: blur(8px)) {
+  .qv-glass-menu { backdrop-filter: blur(8px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .qv-service .st-chev, .qv-reception .fh-chev { transition: transform 160ms ease-out; }
+  .qv-glass-menu .opt { transition: background-color 160ms ease-out; }
+}
+
+/* Bureau Qualité, dans le même panneau que l’espace professionnel. */
+.qv-office { display: grid; gap: 12px; padding: 4px clamp(12px, 3vw, 22px) 16px; }
+.qv-office-hero, .qv-office-kpi > div, .qv-office-row {
+  border: 1px solid var(--qv-border); border-radius: 15px; background: var(--qv-glass);
+  box-shadow: var(--qv-shadow); color: var(--qv-text);
+}
+.qv-office-hero { display: grid; gap: 4px; padding: 16px; color: #fff; background: linear-gradient(125deg, #08111f, #085abf 72%, #08768d); }
+.qv-office-hero b { overflow-wrap: anywhere; }
+.qv-office-kpi { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 118px), 1fr)); }
+.qv-office-kpi > div { display: grid; gap: 5px; padding: 12px; }
+.qv-office-kpi b { font-size: 22px; }
+.qv-office-nav { display: flex; flex-wrap: wrap; gap: 6px; }
+.qv-office .qv-office-nav .btn[data-office-tab] {
+  gap: 6px; padding: 5px 9px; color: var(--qv-text); border: 1px solid var(--qv-border); background: var(--qv-glass);
+}
+.qv-office .qv-office-nav .btn[aria-pressed=true] { color: #fff; background: linear-gradient(130deg, #0757bb, #077991); }
+.qv-office-nav [data-office-tab] > i {
+  display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 8px;
+  background: linear-gradient(145deg, #0874ff, #0c6b83); color: #fff;
+  box-shadow: inset 0 1px rgb(255 255 255 / 36%), 0 2px 5px rgb(0 35 73 / 24%);
+}
+.qv-office-nav [data-office-tab] svg { width: 15px; height: 15px; }
+.qv-office :is(button, select) { min-height: 44px; }
+.qv-office select { display: block; width: 100%; border: 1px solid var(--qv-border); border-radius: 12px; background: var(--qv-raised); color: var(--qv-text); padding: 0 10px; }
+.qv-office-list { display: grid; gap: 8px; }
+.qv-office-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; }
+.qv-office-row .grow { min-width: 105px; overflow-wrap: anywhere; }
+.qv-office :is(small, .iconbtn) { color: var(--qv-muted); }
+.qv-office-row small { display: block; }
+.qv-office :is(.qv-office-kpi, .qv-office-row) svg { color: var(--qv-accent); }
+.qv-office .btn:not(.ghost), .qv-glass-menu .form + .btnrow .btn:not(.ghost):not(.danger) {
+  color: #fff; background: linear-gradient(130deg, #0758bc, #07748d); border-color: #367eaa;
+}
+.qv-glass-menu .form select {
+  background: var(--qv-glass); color: var(--qv-text); border: 1px solid var(--qv-border);
+}
+.qv-office [data-office-registers] { display: grid; gap: 10px; }
+.qv-office label { display: grid; gap: 5px; color: var(--qv-text); font-weight: 600; }
+.qv-office .rec-wrap { max-width: 100%; overflow-x: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .qv-office-nav button { transition: background-color 160ms ease-out, box-shadow 160ms ease-out; }
+}
+.qv-office-folder { border: 1px solid var(--qv-border); border-radius: 14px; background: var(--qv-glass); overflow: hidden; }
+.qv-office-folder summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 10px; cursor: pointer; }
+.qv-office-folder summary > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.qv-office-folder summary svg { color: var(--qv-accent); }
+.qv-office-folder[open] summary svg:last-child { transform: rotate(180deg); }
+.qv-office-folder > div { padding: 0 8px 8px; }
+
+
+/* Habillage des outils réels du service, avec les mêmes filtres et commandes. */
+.qv-work :is(.search, .list .row, .gt .fn-kpi > div, .gt-bar, .gt-views, .gt-sc) {
+  background-color: var(--qv-surface); background-image: var(--qv-glass);
+  color: var(--qv-text); border: 1px solid var(--qv-border); border-radius: 12px;
+}
+.qv-work .list .row + .row { margin-top: 6px; }
+.qv-work :is(.gt-bar, .gt-views) { margin: 10px 12px; padding: 6px; }
+.qv-work :is(.gt-views .on, .gt-z .on, .chips .chip.on) { color: #fff; background: linear-gradient(135deg, #0854ac, #087792); }
+.qv-work .list .sub, .qv-work .fn-kpi small { color: var(--qv-muted); }
+
+.qv-work .tm-ro { color: var(--qv-text); background: var(--qv-glass); border: 1px solid var(--qv-border); }
+.qv-work :is(.gt-fin:not(.rev), .gt-leg i.fm) { border-left-color: #08798f; }
+.qv-work .cp-b.pv { background: #08798f; }
+.qv-supervision .qv-office-hero {
+  background: linear-gradient(132deg, #080f1c, #101e30 46%, #124866 75%, #0062ff);
+  border-top-color: #00bfea;
+}
+.qv-supervision .qv-office-kpi svg {
+  color: #fff; padding: 5px; width: 26px; height: 26px; border-radius: 8px;
+  background: linear-gradient(140deg, #0062ff, #124866); box-shadow: inset 0 1px rgb(255 255 255 / 35%);
+}

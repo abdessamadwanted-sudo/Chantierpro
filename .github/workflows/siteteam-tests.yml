@@ -24,7 +24,7 @@ jobs:
       - name: Syntaxe JavaScript
         run: for f in www/js/*.js; do node --check "$f" || exit 1; done
       - name: Vérification de la politique de publication
-        run: node --test ci/release-version.test.mjs ci/verdict.test.mjs
+        run: node --test ci/release-version.test.mjs ci/verdict.test.mjs ci/ota-compatibility.test.mjs
       - name: Annulation des envois Cloud
         run: node --test ci/cloud-upload.test.mjs services/storage-transfer/handler.test.mjs
       - name: Garde-fous (éléments DOM sans vérification)
@@ -47,6 +47,8 @@ jobs:
           node ci/db-test.mjs || true
           node ci/st.mjs || true
           tail -40 emu.log > ci-out/emu.txt || true
+      - name: Espaces Qualité en recette
+        run: node ci/quality-receptions-test.mjs
       - name: Résultats (captures d'écran et journaux)
         if: always()
         uses: actions/upload-artifact@v4

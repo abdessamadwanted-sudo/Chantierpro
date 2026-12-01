@@ -1035,6 +1035,9 @@ try {
   log('outils Qualité', await I.pg.evaluate(() => [...document.querySelectorAll('.h2-pane.on [data-tool]')].map(b => b.dataset.tool)));
   // PV de réception : la Qualité garde la réception ; les Travaux arrivent sur le programme de bétonnage
   log('réception côté Qualité', await I.pg.evaluate(async () => { const p = (await DB.all('projects')).find(x => !x.deleted && Team.canProject(x.id)); if (!p) return 'pas de projet'; await openProject(p); document.querySelectorAll('.sheet-bg').forEach(x => x.remove()); App.section = 'reception'; await renderSection(); await new Promise(r => setTimeout(r, 500)); return [App.section, !!document.querySelector('.kseg [data-k=reception]:not([hidden])')]; }));
+  // ---- v1.0.x : la validation nominative de recette reste absente du profil standard.
+  const standardQuality = await I.pg.evaluate(() => App.section === 'reception' && QualityReceptions.entry(App.project) === '' && !document.querySelector('.qv-reception'));
+  log('errors v1.0.x Qualité V3 profil standard', standardQuality ? [] : ['Suivi technique standard ou isolation du pilote Qualité']);
   await shot(I.pg, '129_reception_qualite');
   // espace personnel : carte « Mon dossier pro », profil, CV PDF
   const dp = await E.pg.evaluate(async () => { document.querySelectorAll('.fullpage,.sheet-bg').forEach(x => x.remove()); App.project = null; App.homeTab = 'home'; await renderHome();
