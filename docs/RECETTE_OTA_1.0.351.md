@@ -1,0 +1,9 @@
+# Recette sur téléphone de SiteTeam 1.0.351
+
+Utiliser le ZIP **glass-ota-candidate-test-only** du dernier run strictement vert de la PR #376. Ce test charge le paquet web par USB sur l’APK public SiteTeam 1.0.350 (`com.siteteam.app`, empreinte `9f79655d4284b535`). Il utilise un appareil de recette déjà démarré au moins une fois sur cet APK, un compte fictif et aucun paquet OTA préexistant. Le canal public et le serveur de production ne sont pas utilisés pour distribuer ce ZIP.
+
+1. Sur le téléphone, préparer un projet fictif avec une réception, une pièce jointe, un plan contenant un repère et un PDF multipage. Noter le compte, le projet, la ligne et le nom du fichier. Activer le débogage USB, brancher le téléphone à un ordinateur équipé d’ADB et Python 3.9+, puis passer en mode avion.
+2. Décompresser l’artefact. Depuis son répertoire, identifier le dossier qui contient **www.zip** et **ota.json**, puis exécuter `python3 ci/recette-ota-android.py charger DOSSIER_DU_ZIP ota-retour`. Ouvrir SiteTeam. Dans **Version**, vérifier **1.0.351** et **mise à jour rapide**. Basculer Réception/Bétonnage, ouvrir puis fermer un filtre, pincer le plan, faire un appui long sur son repère et parcourir deux pages du PDF. Vérifier le projet, la ligne et l’ouverture de la pièce jointe. Fermer puis rouvrir l’application.
+3. Toujours en mode avion, exécuter `python3 ci/recette-ota-android.py revenir ota-retour`. Rouvrir SiteTeam et vérifier **1.0.350**, le même compte, le projet, la réception et les fichiers. Noter les résultats et désactiver le débogage USB.
+
+Le retour restaure le réglage du WebView sauvegardé sur cet appareil et retire uniquement le dossier de recette. L’essai USB vérifie le rendu et les données sur Android réel. La CI vérifie séparément le téléchargement, les refus d’archives invalides et le retour automatique au contenu embarqué après un démarrage bloqué.

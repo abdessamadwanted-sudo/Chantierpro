@@ -59,4 +59,6 @@ jobs:
           path: |
             ${{ runner.temp }}/glass/candidate/ota.json
             ${{ runner.temp }}/glass/candidate/www.zip
+            ci/recette-ota-android.py
+            docs/RECETTE_OTA_1.0.351.md
           if-no-files-found: error
