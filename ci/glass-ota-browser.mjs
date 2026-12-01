@@ -76,6 +76,7 @@ try {
   }, project);
   async function checkData(version) {
     await page.waitForFunction(expected => typeof Team !== 'undefined' && Team.ready() && APP_VERSION === expected, version);
+    await page.locator('#boot').waitFor({ state: 'hidden' });
     return page.evaluate(async ({ cid, pid, uid }) => {
       const p = await DB.get('projects', pid);
       const d = await DB.get('receptions', 'jour-historique');
@@ -89,6 +90,7 @@ try {
   }
 
   async function checkControls(glass) {
+    await page.locator('#boot').waitFor({ state: 'hidden' });
     await page.evaluate(fixture => {
       for (const overlay of document.querySelectorAll('.sheet-bg')) overlay.remove();
       App.project = fixture;
