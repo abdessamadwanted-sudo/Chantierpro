@@ -1841,8 +1841,11 @@ try {
     const dots = document.querySelector('.pv-dots'); o.idle = !dots.classList.contains('pick') && getComputedStyle(dots).opacity === '0';
     document.querySelector('.fullpage .pv-h1').click(); await wait(80);
     const bs = [...document.querySelectorAll('.pv-dots.pick .pd-v b')]; const labels = bs.map(b => b.textContent.trim());
-    o.list = labels.includes('R+1') && labels.includes('RDC') && labels.indexOf('R+1') < labels.lastIndexOf('RDC') &&
-      bs.some(b => b.classList.contains('on') && b.textContent.trim() === 'RDC');
+    const folders = await DB.byProject('folders', p.id), plans = await DB.byProject('plans', p.id);
+    const expected = planNavInfo(a, folders, plans, p).levels.map(folder => folder.name.trim());
+    o.list = labels.join() === expected.join() && labels.includes('R+1') && labels.includes('RDC') &&
+      labels.indexOf('R+1') < labels.lastIndexOf('RDC') &&
+      bs.filter(b => b.classList.contains('on')).map(b => b.textContent.trim()).join() === 'RDC';
     o.touch = getComputedStyle(document.querySelector('.pv-dots .pd-v')).pointerEvents === 'auto';
     bs.find(b => b.textContent === 'R+1').click(); let blank = 0, two = 0;   // échantillonnage : à aucun instant l'écran ne doit être sans plan visible
     for (let i = 0; i < 60; i++) { const fp = [...document.querySelectorAll('.fullpage')]; if (!fp.some(x => x.style.visibility !== 'hidden')) blank++; if (fp.length === 2) two++; await wait(10); }

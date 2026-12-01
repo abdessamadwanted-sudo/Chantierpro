@@ -51,6 +51,13 @@ jobs:
           name: glass-ota-verification
           path: ci-out
           if-no-files-found: ignore
+      - name: Joindre le protocole Android à la candidate
+        if: ${{ always() && hashFiles('ci-out/ota-smoke.ok') != '' }}
+        run: |
+          folder="$RUNNER_TEMP/glass/candidate"
+          mkdir -p "$folder/ci" "$folder/docs"
+          cp ci/recette-ota-android.py "$folder/ci/"
+          cp docs/RECETTE_OTA_1.0.351.md "$folder/docs/"
       - name: Archiver la candidate de recette dans GitHub Actions
         if: ${{ always() && hashFiles('ci-out/ota-smoke.ok') != '' }}
         uses: actions/upload-artifact@v4
@@ -59,6 +66,6 @@ jobs:
           path: |
             ${{ runner.temp }}/glass/candidate/ota.json
             ${{ runner.temp }}/glass/candidate/www.zip
-            ci/recette-ota-android.py
-            docs/RECETTE_OTA_1.0.351.md
+            ${{ runner.temp }}/glass/candidate/ci/recette-ota-android.py
+            ${{ runner.temp }}/glass/candidate/docs/RECETTE_OTA_1.0.351.md
           if-no-files-found: error
