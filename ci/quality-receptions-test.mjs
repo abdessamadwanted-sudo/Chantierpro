@@ -480,6 +480,59 @@ try {
   await bureau.getByRole('button', { name: 'Rapport PDF' }).waitFor();
 
 
+  await env.withSecurityRulesDisabled(async ctx => {
+    const ref = ctx.firestore().collection('companies').doc(companyId).collection('projects').doc(projectId);
+    const second = accounts[1].uid;
+    await ref.collection('qualityReceptionScopes').doc(second).update({ office: true, reviewerUid: accounts[2].uid });
+    for (const [mod, id] of [['files', 'qv-piece-test'], ['reserves', 'qv-bureau-task-assigned']]) {
+      await ref.collection('qualityOffice').doc(second).collection('modules').doc(mod).collection('references').doc(id)
+        .set({ by: second, at: new Date() });
+    }
+  });
+  await direction.evaluate(async () => {
+    BackStack.pop()?.();
+    BackStack.pop()?.();
+    App.section = 'monespace';
+    await renderSection();
+  });
+  await direction.getByRole('button', { name: 'Supervision Qualité', exact: true }).click();
+  const overview = direction.locator('.qv-supervision');
+  const officeCard = overview.locator('[data-supervision-person]').filter({ hasText: 'Contrôle documentaire' });
+  await officeCard.getByText('1 document(s) référencé(s)').waitFor();
+  assert.equal(await overview.getByText('Documents distincts').locator('..').locator('b').innerText(), '1');
+  assert.equal(await overview.getByText('Gestionnaire de recette').count(), 0);
+  await direction.screenshot({ path: screenshots + '/16-supervision-qualite.png' });
+  await overview.getByRole('button', { name: 'Échéances consolidées' }).click();
+  await overview.getByText('Préparer le dossier fictif', { exact: true }).waitFor();
+  await overview.getByText('Vérifier le registre fictif', { exact: true }).waitFor();
+  assert.equal(await overview.getByText('Préparer le dossier fictif', { exact: true }).count(), 1);
+  await overview.getByText(/Contrôle documentaire.*Technicien 02|Technicien 02.*Contrôle documentaire/).waitFor();
+  await direction.screenshot({ path: screenshots + '/17-echeances-consolidees.png' });
+  const agendaExcel = direction.waitForEvent('download');
+  await overview.getByRole('button', { name: 'Exporter en Excel' }).click();
+  assert.equal((await readFile(await (await agendaExcel).path())).subarray(0, 2).toString(), 'PK');
+  const agendaPdf = direction.waitForEvent('download');
+  await overview.getByRole('button', { name: 'Exporter en PDF', exact: true }).click();
+  assert.equal((await readFile(await (await agendaPdf).path())).subarray(0, 4).toString(), '%PDF');
+
+  await overview.getByRole('button', { name: 'Synthèse', exact: true }).click();
+
+  await officeCard.getByRole('button', { name: 'Bureau', exact: true }).click();
+  await direction.locator('.qv-office').filter({ hasText: 'Consultation déléguée' }).waitFor();
+  assert.equal(await direction.evaluate(() => Team.uid()), accounts[2].uid);
+  await direction.evaluate(() => BackStack.pop()?.());
+  await direction.context().setOffline(true);
+  await overview.getByText('Connexion nécessaire pour vérifier les délégations.').waitFor();
+  assert.equal(await officeCard.count(), 0);
+  await direction.context().setOffline(false);
+  await officeCard.waitFor();
+  await env.withSecurityRulesDisabled(ctx => ctx.firestore().collection('companies').doc(companyId)
+    .collection('projects').doc(projectId).collection('qualityReceptionScopes').doc(accounts[4].uid).update({ reviewerUid: '' }));
+  await overview.getByRole('button', { name: 'Actualiser la supervision' }).click();
+  await overview.locator('[data-supervision-person]').first().waitFor();
+  assert.equal(await overview.getByText('Contrôle documentaire', { exact: true }).count(), 0);
+  assert.equal(await t1.getByRole('button', { name: 'Supervision Qualité', exact: true }).count(), 0);
+
   await setQualityV3(false);
   await t1.reload();
   await t1.waitForFunction(() => typeof Team !== 'undefined' && Team.ready() && !Team.qualityV3());

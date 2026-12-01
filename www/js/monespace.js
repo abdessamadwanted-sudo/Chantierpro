@@ -23,6 +23,7 @@
 
   function professionalPanel(root, project) {
     QualityReceptions.bindOffice(root, project);
+    QualityReceptions.bindSupervision(root, project);
     const shared = $('[data-a=quality-shared]', root);
     if (shared) shared.onclick = () => QualityReceptions.openShared(project);
     const button = $('[data-a=quality-receptions]', root);
@@ -36,7 +37,7 @@
   async function render(root) {
     const p = App.project, m = meOf(p), W = (typeof esc === 'function');
     root.classList.toggle('qv-profile', QualityReceptions.glass(p));
-    const professional = QualityReceptions.officeEntry(p) + QualityReceptions.entry(p) + QualityReceptions.sharedEntry(p);
+    const professional = QualityReceptions.supervisionEntry(p) + QualityReceptions.officeEntry(p) + QualityReceptions.entry(p) + QualityReceptions.sharedEntry(p);
     if (!m) {
       root.innerHTML = `<div class="pagehead"><h2>Mon espace</h2><p>${esc(p.name || '')}</p></div>${professional}
         <div class="me-ask"><b>Qui êtes-vous dans l'organigramme ?</b><small>Choisissez votre nom une seule fois : vos missions et vos responsabilités s'affichent ensuite ici.</small>

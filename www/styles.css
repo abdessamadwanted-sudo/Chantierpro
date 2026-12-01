@@ -4588,3 +4588,11 @@ html.th-net :where(.qv-org, .qv-reception, .qv-service, .qv-glass-menu, .qv-docs
 .qv-work .tm-ro { color: var(--qv-text); background: var(--qv-glass); border: 1px solid var(--qv-border); }
 .qv-work :is(.gt-fin:not(.rev), .gt-leg i.fm) { border-left-color: #08798f; }
 .qv-work .cp-b.pv { background: #08798f; }
+.qv-supervision .qv-office-hero {
+  background: linear-gradient(132deg, #080f1c, #101e30 46%, #124866 75%, #0062ff);
+  border-top-color: #00bfea;
+}
+.qv-supervision .qv-office-kpi svg {
+  color: #fff; padding: 5px; width: 26px; height: 26px; border-radius: 8px;
+  background: linear-gradient(140deg, #0062ff, #124866); box-shadow: inset 0 1px rgb(255 255 255 / 35%);
+}

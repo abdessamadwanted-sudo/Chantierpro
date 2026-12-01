@@ -6,6 +6,8 @@ Le pilote Qualité ajoute des tableaux personnels Réception et Bétonnage, avec
 
 Le bureau nominatif ajoute une synthèse, des références GED et tâches, une vue de leurs échéances, des raccourcis vers les outils projet et des tableaux individuels validés par Document Studio. Le Suivi technique propose aussi des tableaux personnalisés par titulaire et par zone. Depuis une journée, les menus PV et photos rattachent les fichiers du projet sans les dupliquer.
 
+La supervision Qualité réunit les zones et bureaux explicitement délégués, avec synthèse et échéances consolidées sur une fenêtre bornée. Elle lit les sources côté serveur et ouvre les vues nominatives sous le compte connecté. Voir la [checklist pilote](QUALITY_V3_PILOT.md).
+
 ## Cache de synchronisation
 
 La purge automatique revérifie la rétention et les références distantes dans la transaction qui retire le blob local. Les métadonnées du fichier et les drapeaux restent cohérents avec le résultat.

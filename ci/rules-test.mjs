@@ -1010,6 +1010,16 @@ await t('Tableaux terrain : la lecture des modèles et lignes reste réservée a
   await assertFails(terrainRegister(qAdmin).get({ source: 'server' }));
   await assertFails(terrainRegister(other).get({ source: 'server' }));
 });
+await t('Supervision Qualité : une adhésion expirée ferme les lectures déléguées', async () => {
+  const setExpiry = until => env.withSecurityRulesDisabled(ctx =>
+    qualityCompany(ctx.firestore()).collection('members').doc(qDirId).update({ until }));
+  await setExpiry(new Date(0));
+  try {
+    await assertFails(officeFiles(qDirector).get({ source: 'server' }));
+    await assertFails(registerRow(qDirector).get({ source: 'server' }));
+  } finally { await setExpiry(firebase.firestore.FieldValue.delete()); }
+  await assertSucceeds(officeFiles(qDirector).get({ source: 'server' }));
+});
 log(`\n${fails ? fails + ' ÉCHEC(S)' : 'TOUT OK'} — ${out.length} vérifications`);
 fs.writeFileSync(O + '/rules-test.txt', out.join('\n') + '\n');
 

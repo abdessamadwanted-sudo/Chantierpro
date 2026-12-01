@@ -889,6 +889,217 @@ const QualityReceptions = (() => {
       <div class="qv-office-list">${matches.map(row).join('')}</div></details>`).join('');
   }
 
+  async function readOfficeModule(ctx, uid, tool, limit, sources = new Map()) {
+    const refs = await officeRefs(ctx, uid, tool).orderBy('at', 'desc').limit(limit + 1).get({ source: 'server' });
+    const entries = await Promise.all(refs.docs.slice(0, limit).map(async ref => {
+      const key = tool.store + '__' + ref.id;
+      if (!sources.has(key)) {
+        sources.set(key, referenceSource(ctx, tool.store).doc(key).get({ source: 'server' })
+          .then(snapshot => projectRecord(snapshot, ctx, tool, ref.id)));
+      }
+      return { id: ref.id, record: await sources.get(key) };
+    }));
+    return { ...tool, entries, more: refs.size > limit };
+  }
+
+  function supervisionEntry(project) {
+    return context(project, 'monespace') ? `<button type="button" class="qr-entry" data-a="quality-overview" hidden>
+      ${icon('grid')}<span>Supervision Qualité</span>${icon('chevright')}</button>` : '';
+  }
+
+  async function bindSupervision(root, project) {
+    const button = $('[data-a=quality-overview]', root), ctx = context(project, 'monespace');
+    if (!button || !ctx) return;
+    try {
+      const grant = await scope(ctx);
+      if (!button.isConnected || !Object.values(grant?.supervised || {}).some(item => item.nodeId && (item.zones?.length || item.office))) return;
+      button.hidden = false;
+      button.onclick = () => openSupervision(project, ctx);
+    } catch { /* La supervision reste masquée sans confirmation du serveur. */ }
+  }
+
+  async function exportSupervisionAgenda(project, schedule, format, current) {
+    const note = 'Échéances consolidées · références accessibles de la page';
+    const name = 'Echeances_Qualite_' + safeName(project.name || 'Projet');
+    if (format === 'xlsx') {
+      const rows = [['Échéance', 'Tâche', 'Collaborateurs', 'État'], ...schedule.map(({ task, people }) =>
+        [task.due, task.title || 'Tâche', [...people].join(', '), isLate(task) ? 'En retard' : 'Ouverte'])];
+      const blob = await xlsxBlob([{ name: 'Échéances', rows: [[note], ...rows], title: true, head: 1, widths: [14, 36, 34, 14] }]);
+      if (current()) await shareBlob(blob, name + '.xlsx');
+      return;
+    }
+    await loadScript('vendor/jspdf.umd.min.js');
+    if (!current()) return;
+    const report = newDoc('Échéances Qualité', project);
+    report.text(note, { bold: true, size: 12 });
+    for (const { task, people } of schedule) {
+      report.need(15);
+      report.text(fmtDate(task.due) + ' · ' + (task.title || 'Tâche'), { bold: true });
+      report.text([...people].join(', ') + (isLate(task) ? ' · En retard' : ''), { indent: 3 });
+    }
+    report.finish();
+    if (current()) await shareBlob(report.doc.output('blob'), name + '.pdf', { ask: false });
+  }
+
+  function openSupervision(project, ctx) {
+    const panel = sheet('<div class="qv-office qv-supervision" aria-live="polite"></div>', { title: 'Supervision Qualité' });
+    panel.el.classList.add('qv-glass-menu');
+    const root = $('.qv-supervision', panel.el);
+    let round = 0, page = 0, view = 'summary';
+    let revalidate = null;
+    const pageSize = 10;
+    const active = () => {
+      const session = context(project, 'monespace');
+      return root.isConnected && !document.hidden && navigator.onLine && session?.uid === ctx.uid && session.cid === ctx.cid;
+    };
+    const clear = () => {
+      round++;
+      revalidate = null;
+      root.textContent = 'Connexion nécessaire pour vérifier les délégations.';
+    };
+
+    async function refresh(exportFormat) {
+      if (!active()) { clear(); return; }
+      const request = ++round, current = () => active() && request === round;
+      revalidate = null;
+      root.textContent = 'Vérification des délégations…';
+      try {
+        const scopeData = await scope(ctx);
+        if (!current()) return;
+        const delegations = Object.entries(scopeData?.supervised || {}).filter(([, grant]) => grant.nodeId);
+        const start = Math.min(page * pageSize, Math.max(0, Math.ceil(delegations.length / pageSize) - 1) * pageSize);
+        page = start / pageSize;
+        const selected = delegations.slice(start, start + pageSize);
+        const recentZones = selected.map(([uid, grant]) => [uid, { ...grant, zones: (grant.zones || []).slice(0, 5) }]);
+        const reception = Team.canSection('reception') && sectionOn('reception');
+        const limits = new Map(recentZones.flatMap(([uid, grant]) => (grant.zones || []).map(zone => [scopeKey(uid, zone), 7])));
+        const modules = officeModules(), sources = new Map();
+        const safe = async operation => {
+          try { return await operation(); } catch (error) {
+            if (error.code !== 'permission-denied') throw error;
+            return null;
+          }
+        };
+        const [terrain, offices] = await Promise.all([
+          reception ? read(ctx, recentZones, limits) : [],
+          Promise.all(selected.map(async ([uid, grant]) => {
+            if (!grant.office) return { modules: [], registry: false };
+            const [items, registry] = await Promise.all([
+              Promise.all(modules.map(tool => safe(() => readOfficeModule(ctx, uid, tool, 20, sources)))),
+              safe(() => officeRegisters(ctx, uid).limit(1).get({ source: 'server' })),
+            ]);
+            return { modules: items.filter(Boolean), registry: !!registry };
+          })),
+        ]);
+        if (!current()) return;
+        const cards = selected.flatMap(([uid, grant], index) => {
+          const zones = terrain.filter(zone => zone.uid === uid && !zone.denied);
+          const { modules: office, registry } = offices[index];
+          if (!zones.length && !office.length && !registry) return [];
+          const days = zones.flatMap(zone => zone.days);
+          const documents = office.find(tool => tool.store === 'files')?.entries.filter(entry => entry.record);
+          const tasks = office.find(tool => tool.store === 'tasks')?.entries.filter(entry => entry.record);
+          const name = Team.members().find(member => member.uid === uid)?.name ||
+            (project.team || []).find(person => person.id === grant.nodeId)?.name || 'Collaborateur';
+          return [{ name, nodeId: grant.nodeId, zones, hasOffice: office.length > 0 || registry, days, documents, tasks }];
+        });
+        // Les contrôles périodiques revalident les chemins visibles sans relire leurs contenus.
+        const checks = [
+          ...terrain.filter(zone => !zone.denied).map(zone =>
+            receptionRef(ctx, zone.uid, zone.zone)),
+          ...selected.flatMap(([uid], index) => {
+            const office = offices[index];
+            return [...office.modules.map(tool => officeRefs(ctx, uid, tool)),
+              ...(office.registry ? [officeRegisters(ctx, uid)] : [])];
+          }),
+        ];
+        revalidate = async () => {
+          try {
+            await Promise.all(checks.map(ref => ref.limit(1).get({ source: 'server' })));
+          } catch {
+            if (current()) refresh();
+          }
+        };
+        const docs = new Set(cards.flatMap(card => (card.documents || []).map(entry => entry.id)));
+        const late = new Set(cards.flatMap(card => (card.tasks || []).filter(entry => isLate(entry.record)).map(entry => entry.id)));
+        const submitted = days => days.filter(day => day.data.workflow?.last?.state === 'soumis').length;
+        const agenda = new Map();
+        for (const card of cards) for (const entry of card.tasks || []) {
+          const task = entry.record;
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(task.due || '') || isLifted(task)) continue;
+          if (!agenda.has(entry.id)) agenda.set(entry.id, { task, people: new Set() });
+          agenda.get(entry.id).people.add(card.name);
+        }
+        const schedule = [...agenda.values()].sort((a, b) => a.task.due.localeCompare(b.task.due));
+        root.innerHTML = `<div class="qv-office-hero"><b>${esc(project.name || 'Projet')}</b>
+          <span>Délégations du projet · ${delegations.length ? start + 1 : 0}–${start + selected.length} sur ${delegations.length}</span></div>
+          <div class="qv-office-nav" aria-label="Vues de supervision">
+            <button class="btn ghost small" data-supervision-view="summary" aria-pressed="${view === 'summary'}">${icon('grid')} Synthèse</button>
+            <button class="btn ghost small" data-supervision-view="agenda" aria-pressed="${view === 'agenda'}">${icon('calendar')} Échéances consolidées</button>
+          </div>
+          ${view === 'summary' ? `<div class="qv-office-kpi">
+            <div>${icon('check')}<b data-supervision-submitted>${cards.reduce((sum, card) => sum + submitted(card.days), 0)}</b><small>Journées soumises</small></div>
+            <div>${icon('folder')}<b>${docs.size}</b><small>Documents distincts</small></div>
+            <div>${icon('calendar')}<b>${late.size}</b><small>Tâches distinctes en retard</small></div>
+          </div>
+          <small>Indicateurs de la page, sur 5 zones par collaborateur, les 7 derniers tableaux de chaque zone et les 20 dernières références par module. Les modules accessibles figurent sur chaque fiche.</small>
+          <div class="qv-office-list">${cards.map((card, i) => `<div class="qv-office-row" data-supervision-person>
+            <div class="grow"><b>${esc(card.name)}</b>
+            ${card.zones.length ? `<small>${esc(card.zones.map(zone => zone.zone).join(', '))} · ${submitted(card.days)} journée(s) soumise(s)</small>` : ''}
+            ${card.documents ? `<small>${card.documents.length} document(s) référencé(s)</small>` : ''}
+            ${card.tasks ? `<small>${card.tasks.filter(task => isLate(task.record)).length} tâche(s) en retard</small>` : ''}</div>
+            ${card.zones.length ? `<button class="btn ghost small" data-supervision-terrain="${i}">${icon('check')} Terrain</button>` : ''}
+            ${card.hasOffice ? `<button class="btn ghost small" data-supervision-office="${i}">${icon('folder')} Bureau</button>` : ''}
+          </div>`).join('') || '<p>Aucune délégation accessible sur cette page.</p>'}</div>` :
+          `<div class="qv-office-list">${schedule.map(({ task, people }) => `<div class="qv-office-row">
+            ${icon('calendar')}<div class="grow"><b>${esc(task.title || 'Tâche')}</b>
+              <small>${esc(fmtDate(task.due))} · ${esc([...people].join(', '))}${isLate(task) ? ' · En retard' : ''}</small></div>
+            </div>`).join('') || '<p>Aucune tâche ouverte avec échéance sur cette page.</p>'}</div>
+            <small>Échéances des dernières références de tâches accessibles pour les collaborateurs affichés.</small>
+            ${schedule.length ? '<div class="qv-office-nav"><button class="btn ghost small" data-supervision-export="pdf">Exporter en PDF</button><button class="btn ghost small" data-supervision-export="xlsx">Exporter en Excel</button></div>' : ''}`}
+          <div class="qv-office-nav">
+            ${page ? '<button class="btn ghost small" data-supervision-page="-1">Précédents</button>' : ''}
+            <button class="btn ghost small" data-supervision-refresh>Actualiser la supervision</button>
+            ${start + pageSize < delegations.length ? '<button class="btn ghost small" data-supervision-page="1">Suivants</button>' : ''}
+          </div>`;
+        $$('[data-supervision-view]', root).forEach(button => button.onclick = () => { view = button.dataset.supervisionView; refresh(); });
+        $$('[data-supervision-page]', root).forEach(button => button.onclick = () => { page += Number(button.dataset.supervisionPage); refresh(); });
+        ($('[data-supervision-refresh]', root) || {}).onclick = refresh;
+        for (const [action, launch] of [
+          ['terrain', person => open(project, person)], ['office', person => openOffice(project, ctx, person)],
+        ]) {
+          $$('[data-supervision-' + action + ']', root).forEach(button => button.onclick = () => {
+            if (!current()) return;
+            const card = cards[Number(button.getAttribute('data-supervision-' + action))];
+            launch({ id: card.nodeId, name: card.name });
+          });
+        }
+        $$('[data-supervision-export]', root).forEach(button => button.onclick = () => refresh(button.dataset.supervisionExport));
+        if ((exportFormat === 'pdf' || exportFormat === 'xlsx') && schedule.length) {
+          await exportSupervisionAgenda(project, schedule, exportFormat, current);
+        }
+      } catch {
+        if (current()) root.textContent = 'Supervision indisponible. Vérifiez la connexion et les délégations.';
+      }
+    }
+
+    const visibility = () => { if (document.hidden) clear(); else refresh(); };
+    window.addEventListener('offline', clear);
+    window.addEventListener('online', refresh);
+    document.addEventListener('visibilitychange', visibility);
+    const stopAuth = firebase.auth().onAuthStateChanged(user => { if (user?.uid !== ctx.uid) panel.close(); });
+    const timer = setInterval(() => { if (active()) revalidate?.(); else clear(); }, 30_000);
+    panel.onClose = () => {
+      round++;
+      clearInterval(timer);
+      stopAuth();
+      window.removeEventListener('offline', clear);
+      window.removeEventListener('online', refresh);
+      document.removeEventListener('visibilitychange', visibility);
+    };
+    refresh();
+  }
+
   async function openOffice(project, ctx, member) {
     const panel = sheet('<div class="qv-office" aria-live="polite"></div>', { title: member ? member.name : 'Espace administratif individuel' });
     panel.el.classList.add('qv-glass-menu');
@@ -915,15 +1126,7 @@ const QualityReceptions = (() => {
         if (!current()) return;
         if (!grant) { root.textContent = 'Aucun espace administratif autorisé.'; return; }
         const [uid] = grant, owner = uid === ctx.uid, tools = officeModules();
-        const collections = await Promise.all(tools.map(async tool => {
-          const limit = limitByModule[tool.mod];
-          const refs = await officeRefs(ctx, uid, tool).orderBy('at', 'desc').limit(limit + 1).get({ source: 'server' });
-          const entries = await Promise.all(refs.docs.slice(0, limit).map(async ref => {
-            const snapshot = await referenceSource(ctx, tool.store).doc(tool.store + '__' + ref.id).get({ source: 'server' });
-            return { id: ref.id, record: projectRecord(snapshot, ctx, tool, ref.id) };
-          }));
-          return { ...tool, entries, more: refs.size > limit };
-        }));
+        const collections = await Promise.all(tools.map(tool => readOfficeModule(ctx, uid, tool, limitByModule[tool.mod])));
         if (!current()) return;
         const documents = collections.find(tool => tool.tab === 'documents'), tasks = collections.find(tool => tool.tab === 'tasks');
         const nav = [['home', 'Synthèse', 'grid'], ...collections.map(t => [t.tab, t.label, t.icon]), ...(tasks ? [['agenda', 'Échéances', 'calendar']] : []), ['registers', 'Tableaux', 'grid']];
@@ -1021,6 +1224,6 @@ const QualityReceptions = (() => {
     await refresh();
   }
 
-  return { entry, sharedEntry, openShared, canOpen, glass, canManage, manage, open, officeEntry, bindOffice, assignOfficeTask };
+  return { entry, sharedEntry, openShared, canOpen, glass, canManage, manage, open, officeEntry, bindOffice, assignOfficeTask, supervisionEntry, bindSupervision };
 
 })();
