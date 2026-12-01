@@ -958,7 +958,7 @@ const QualityReceptions = (() => {
       root.textContent = 'Connexion nécessaire pour vérifier les délégations.';
     };
 
-    async function refresh(exportFormat) {
+    async function refresh(exportFormat, retry = true) {
       if (!active()) { clear(); return; }
       const request = ++round, current = () => active() && request === round;
       revalidate = null;
@@ -1078,8 +1078,15 @@ const QualityReceptions = (() => {
         if ((exportFormat === 'pdf' || exportFormat === 'xlsx') && schedule.length) {
           await exportSupervisionAgenda(project, schedule, exportFormat, current);
         }
-      } catch {
-        if (current()) root.textContent = 'Supervision indisponible. Vérifiez la connexion et les délégations.';
+      } catch (error) {
+        if (!current()) return;
+        if (retry && error.code === 'unavailable') {
+          setTimeout(() => { if (current()) refresh(exportFormat, false); }, 700);
+          return;
+        }
+        root.innerHTML = '<p>Supervision indisponible. Vérifiez la connexion et les délégations.</p>'
+          + '<button class="btn ghost small" data-supervision-retry>Réessayer</button>';
+        ($('[data-supervision-retry]', root) || {}).onclick = () => refresh();
       }
     }
 

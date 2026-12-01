@@ -525,6 +525,9 @@ try {
   await overview.getByText('Connexion nécessaire pour vérifier les délégations.').waitFor();
   assert.equal(await officeCard.count(), 0);
   await direction.context().setOffline(false);
+  const reconnect = overview.getByRole('button', { name: 'Réessayer', exact: true });
+  await officeCard.or(reconnect).waitFor({ timeout: 45000 });
+  if (await reconnect.isVisible()) await reconnect.click();
   await officeCard.waitFor();
   await env.withSecurityRulesDisabled(ctx => ctx.firestore().collection('companies').doc(companyId)
     .collection('projects').doc(projectId).collection('qualityReceptionScopes').doc(accounts[4].uid).update({ reviewerUid: '' }));
