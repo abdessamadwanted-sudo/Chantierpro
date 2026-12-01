@@ -1842,7 +1842,8 @@ try {
     document.querySelector('.fullpage .pv-h1').click(); await wait(80);
     const bs = [...document.querySelectorAll('.pv-dots.pick .pd-v b')]; const labels = bs.map(b => b.textContent.trim());
     const folders = await DB.byProject('folders', p.id), plans = await DB.byProject('plans', p.id);
-    const expected = planNavInfo(a, folders, plans, p).levels.map(folder => folder.name.trim());
+    const levels = planNavInfo(a, folders, plans, p).levels;
+    const expected = levels.slice().reverse().map(folder => (nivOfFolder(folder.name) || folder.name).trim());
     o.list = labels.join() === expected.join() && labels.includes('R+1') && labels.includes('RDC') &&
       labels.indexOf('R+1') < labels.lastIndexOf('RDC') &&
       bs.filter(b => b.classList.contains('on')).map(b => b.textContent.trim()).join() === 'RDC';
