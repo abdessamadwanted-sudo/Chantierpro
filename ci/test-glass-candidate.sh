@@ -3,7 +3,11 @@ set -uo pipefail
 
 glass_dir="$1"
 result=0
-node ci/glass-ota-browser.mjs "$glass_dir/public" "$glass_dir/candidate" || result=1
+if node ci/glass-ota-browser.mjs "$glass_dir/public" "$glass_dir/candidate"; then
+  touch ci-out/ota-smoke.ok
+else
+  result=1
+fi
 node ci/rules-test.mjs || result=1
 node ci/db-test.mjs || result=1
 node ci/st.mjs || result=1

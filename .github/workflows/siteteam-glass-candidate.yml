@@ -51,10 +51,11 @@ jobs:
           name: glass-ota-verification
           path: ci-out
           if-no-files-found: ignore
-      - name: Archiver la candidate dans GitHub Actions
+      - name: Archiver la candidate de recette dans GitHub Actions
+        if: ${{ always() && hashFiles('ci-out/ota-smoke.ok') != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: glass-ota-candidate
+          name: glass-ota-candidate-test-only
           path: |
             ${{ runner.temp }}/glass/candidate/ota.json
             ${{ runner.temp }}/glass/candidate/www.zip
