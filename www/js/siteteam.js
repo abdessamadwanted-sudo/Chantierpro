@@ -462,7 +462,8 @@ const ST = (() => {
     // déjà créés sont convertis en Entreprise normale (Team.migrateServiceKind, team.js) — mais leur svcKey est
     // conservé exprès pour que ce bypass continue de les reconnaître et de leur garder leurs volets dédiés, sans
     // aucun changement visible pour eux.
-    const proSvc = !!company0.svcKey && plan().k !== 'basic';
+    const basicAutonomous = !!company0.svcKey && plan().k === 'basic';
+    const proSvc = !!company0.svcKey && !basicAutonomous;
     const autoSvc = proSvc ? AUTO_SHELL[company0.svcKey] : null;
     // v1.0.2xx : même principe pour un intervenant choisi comme Pro Service autonome (voir IV_AUTO_KEY, module scope)
     const autoIv = (!autoSvc && proSvc) ? IV_AUTO_KEY[company0.svcKey] : null;
@@ -502,8 +503,8 @@ const ST = (() => {
     // Préférence de navigation uniquement, jamais une autorisation. Les anciennes sociétés sans préférence gardent tous leurs pôles.
     const pref=company0.metierBranches;
     const ownBranches = ownType ? ownBranchesOf(ownType.k,Team.companyServices().filter(S=>Team.svcOpen(S.k)).map(S=>S.k)).filter(S=>!pref||pref.org!==ownType.k||!Array.isArray(pref.keys)||pref.keys.includes(S.k)) : [];
-    const ownOn = !!(ownType && ST_ORG_BRANCHES[ownType.k]);
-    const entOn = () => ivOn() && !partnerSh() && !ownOn;
+    const ownOn = !basicAutonomous && !!(ownType && ST_ORG_BRANCHES[ownType.k]);
+    const entOn = () => ivOn() && !partnerSh() && !ownOn && !autoSvc && !autoIv;
     const QS_NAMES = { adm: ['📁', 'Administratif'], ter: ['🏗️', 'Terrain'], com: ['🔗', 'Commun'] };
     const QS_COL = { adm: ['folder', '#2563eb'], ter: ['hard', '#16a34a'], com: ['team', '#7c3aed'] };
     // volets autorisés à la personne : choisis par l'administrateur dans l'organigramme (vide = les deux) ; l'administrateur voit tout
@@ -513,8 +514,9 @@ const ST = (() => {
     const qsMine = () => { try { const k = (typeof Org !== 'undefined' && Org.poste && (Org.poste() || {}).k) || ''; return ['tsq', 'ctrl'].includes(k) ? 'ter' : 'adm'; } catch (e) { return 'adm'; } };
     // Retirer uniquement le raccourci HSE du dossier Qualité, même s'il vient d'une catégorie héritée.
     const qsTools = (S, ks) => [...new Set([...(ks || []), ...S.tools, ...Object.keys(S.map)])].filter(k => SECTIONS[k] && ok(k) && !(S.k === 'qual' && k === 'hse'));
+    const panelTone = S => S.k === 'qual' ? '#0874ff' : stVisual(S.k, S.c)[0];
     const svcSplit = (S, ks) => {
-      const M = qsMap(S), all = qsTools(S, ks), pre = S.k === 'qual' ? '' : S.k + '.', tone=stVisual(S.k,S.c)[0];
+      const M = qsMap(S), all = qsTools(S, ks), pre = S.k === 'qual' ? '' : S.k + '.', tone=panelTone(S);
       let op = null; try { op = JSON.parse(localStorage.getItem('ptools.qs') || 'null'); } catch (e) {} if (!Array.isArray(op)) op = [pre + qsMine()];
       return qsAllowed().map(v => { const L = all.filter(k => (M[k] || 'ter') === v); if (!L.length) return '';
         return `<details class="st-qs" data-qs="${pre}${v}" ${op.includes(pre + v) ? 'open' : ''}><summary style="--c:${tone}"><i class="st-qs-ic">${icon(QS_COL[v][0])}</i><span><b>${QS_NAMES[v][1]}</b><small>${esc(S.ui[v])}</small></span><em>${L.length}</em><i class="st-chev">${icon('chevdown')}</i></summary><div class="st-tgrid">${L.map(k => toolBtn(k, 'qual', tone)).join('')}</div></details>`; }).join('')
@@ -523,9 +525,9 @@ const ST = (() => {
     let subOp = null; try { subOp = JSON.parse(localStorage.getItem('ptools.sub') || 'null'); } catch (e) {} if (!Array.isArray(subOp)) subOp = [];
     const nodeTitle=(title,ic,sub)=>`<span class="st-node-icon">${icon(ic)}</span><span class="st-node-copy"><b>${esc(title)}</b><small>${esc(sub)}</small></span><i class="st-chev">${icon('chevdown')}</i>`;
     const svcAcc = (S, ks, sub) => {
-      const [tone,ic]=stVisual(S.k,S.c), g=S.k==='qual'?'sq':'sv-'+S.k, openedNow=!focusEnabled&&(sub?subOp.includes(S.k):opened.includes(g));
+      const tone=panelTone(S), ic=stVisual(S.k,S.c)[1], g=S.k==='qual'?'sq':'sv-'+S.k, openedNow=!focusEnabled&&(sub?subOp.includes(S.k):opened.includes(g));
       const label=qsAllowed().filter(v=>qsTools(S,ks).some(k=>(qsMap(S)[k]||'ter')===v)).length+' volets accessibles';
-      return `<details class="st-tcat st-svc-node ${sub?'st-sub':'st-acc'}" ${sub?'data-sg="'+S.k+'"':'data-g="'+g+'"'} style="--c:${tone};${stVisualStyle(tone)}" ${openedNow?'open':''}><summary class="st-tcat-h">${nodeTitle(S.nom,ic,label)}</summary><div class="st-volets"><div class="st-tree-connector" aria-hidden="true"></div>${svcSplit(S,ks)}</div></details>`;
+      return `<details class="st-tcat st-svc-node ${sub?'st-sub':'st-acc'}${S.k === 'qual' ? ' qv-service' : ''}" ${sub?'data-sg="'+S.k+'"':'data-g="'+g+'"'} style="--c:${tone};${stVisualStyle(tone)}" ${openedNow?'open':''}><summary class="st-tcat-h">${nodeTitle(S.nom,ic,label)}</summary><div class="st-volets"><div class="st-tree-connector" aria-hidden="true"></div>${svcSplit(S,ks)}</div></details>`;
     };
     // Organisation → services → volets → outils existants ; les filtres d'accès restent ceux de qsTools/ok.
     const orgAcc = (g, titre, c, inner, n) => { const [tone,ic]=stOrgVisual(g==='iv-ent'?'entreprise':g.slice(3));
@@ -539,7 +541,7 @@ const ST = (() => {
       const [tone,ic]=stOrgVisual(ownType.k);
       return `<div class="st-service-tree st-own-tree" data-own-org="${esc(ownType.k)}" style="${stVisualStyle(tone)}"><div class="st-tree-root"><span class="st-node-icon">${icon(ic)}</span><span><b>${esc(ownType.l)}</b><small>Mon organisation · ${shells.length} pôles métier accessibles</small></span></div><div class="st-tree-connector" aria-hidden="true"></div><div class="st-own-grid">${shells.map(S=>svcAcc(S,[],true)).join('')}</div></div>`;
     };
-    const ivHtml = () => { if (!ivOn()) return ''; const E = entOn() ? entSvcs() : [];
+    const ivHtml = () => { if (basicAutonomous || !ivOn()) return ''; const E = entOn() ? entSvcs() : [];
       return `<div class="st-service-tree"><div class="st-tree-root"><span class="st-node-icon">${icon('layers')}</span><span><b>Intervenants du projet</b><small>Organisations · services · outils métier</small></span></div><div class="st-tree-connector" aria-hidden="true"></div>`
         + (entOn() ? orgAcc('iv-ent', 'Entreprise BTP', '#0d9488', E.join('') || '<p class="st-thint2" style="padding:8px">Aucun service activé</p>', E.length) : '')
         + ivList().filter(I=>!ownOn||I.k!==ownType.k).map(I => orgAcc('iv-' + I.k, I.nom, I.c, I.services.map(S => svcAcc(S, [], true)).join(''), I.services.length)).join('')+'</div>'; };
@@ -559,10 +561,10 @@ const ST = (() => {
       <p class="st-thint2" style="margin:-4px 0 6px">Appui long sur la barre : ajouter · réorganiser · retirer</p>` : ''}
       ${ownHtml()}
       ${ivHtml()}
-      ${G.map(([g, l, ks]) => { const shellHere = autoSvc === g ? SVC_SHELLS.find(S => S.k === g) : (g === 'qual' && svcq() && svcChosen('qual') ? SVC_SHELLS[0] : null);
+      ${G.map(([g, l, ks]) => { const shellHere = autoSvc === g ? SVC_SHELLS.find(S => S.k === g) : (!basicAutonomous && g === 'qual' && svcq() && svcChosen('qual') ? SVC_SHELLS[0] : null);
         return (shellHere ? '' : `<details class="st-tcat st-acc" data-g="${g}" style="--c:${CAT_C[g] || 'var(--accent)'}" ${opened.includes(g) ? 'open' : ''}><summary class="st-tcat-h">${esc(l.replace(/^\S+\s/, ''))}<small>${ks.length}</small><i class="st-chev">${icon('chevdown')}</i></summary>
         <div class="st-tgrid">${ks.map(k => toolBtn(k, g)).join('')}</div></details>`) + `${shellHere && !entOn() ? svcAcc(shellHere, ks) : ''}`; }).join('')}
-      ${entOn() ? '' : SVC_SHELLS.slice(1).filter(S => (Team.flag(S.flag) && svcChosen(S.k)) || (S.k === autoSvc && !G.some(x => x[0] === S.k))).map(S => svcAcc(S, [])).join('')}
+      ${basicAutonomous || entOn() || autoIv ? '' : SVC_SHELLS.slice(1).filter(S => autoSvc ? S.k === autoSvc && !G.some(x => x[0] === S.k) : Team.flag(S.flag) && svcChosen(S.k)).map(S => svcAcc(S, [])).join('')}
       ${autoIv ? (INTERVENANTS.find(I => I.k === autoIv) || { services: [] }).services.map(S => svcAcc(S, [], true)).join('') : ''}
       <details class="st-tcat st-acc" data-g="biblio" style="--c:#5B4BA8" ${opened.includes('biblio') ? 'open' : ''}><summary class="st-tcat-h">Bibliothèque métier<small>${esc(plan().l)}</small><i class="st-chev">${icon('chevdown')}</i></summary>
         <div class="st-tgrid" style="grid-template-columns:1fr"><button class="st-pb st-pb-lib" data-a="library" style="margin:0">${icon('grid')}<span><b>Ouvrir la bibliothèque</b><small>Outils réunis et classés selon votre service · pack ${esc(plan().l)}</small></span>${icon('chevright')}</button></div></details>
