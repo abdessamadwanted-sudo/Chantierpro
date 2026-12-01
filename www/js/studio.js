@@ -45,8 +45,8 @@ const Studio = (() => {
     function rearm() { try { unBack(); } catch (e) {} unBack = pushBack(() => up()); }
     function shut() { if (closed) return; closed = true; try { unBack(); } catch (e) {} el.remove(); if (opts.onClose) opts.onClose(); }
     function up() { const n = M.byId.get(S.cur); if (S.q) { S.q = ''; $e('.sd-q').value = ''; show(S.cur); rearm(); return; } if (n && n.parent && M.byId.has(n.parent)) { show(n.parent); rearm(); } else shut(); }
-    function show(id) {
-      const n = M.byId.get(id); if (!n) return; S.cur = id; try { localStorage.setItem(routeKey(), id); } catch (e) {}
+    function show(id, remember = true) {
+      const n = M.byId.get(id); if (!n) return; S.cur = id; try { if (remember) localStorage.setItem(routeKey(), id); } catch (e) {}
       const P = M.path(id), K = S.q ? M.find(S.q) : M.kids(id);
       $e('.sd-crumb').innerHTML = `<button data-n="__mes">Mes espaces</button>` + P.map(x => ` › <button data-n="${esc(x.id)}">${esc(x.label)}</button>`).join('');
       $e('.sd-t').textContent = n.label; $e('.sd-d').textContent = n.detail || 'Structure fonctionnelle proposée — aucune donnée réelle';
@@ -66,7 +66,7 @@ const Studio = (() => {
     $e('.sd-q').oninput = (e) => { S.q = e.target.value; show(S.cur); };
     el.querySelectorAll('[data-s]').forEach(s => s.onchange = () => { S[s.dataset.s] = s.value; show(S.cur); });
     ($e('[data-a=resume]') || {}).onclick = () => { let id = 'root'; try { id = localStorage.getItem(routeKey()) || 'root'; } catch (e) {} show(M.byId.has(id) ? id : 'root'); rearm(); };
-    let start = opts.node || 'root'; if (!M.byId.has(start)) start = 'root'; show(start);
+    let start = opts.node || 'root'; if (!M.byId.has(start)) start = 'root'; show(start, Boolean(opts.node));
     return { el, close: shut, state: S, show, model: M };
   }
   return { open, build, aliasResolve, aliasSet, aliasGet, IMPL };

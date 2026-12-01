@@ -247,7 +247,8 @@ async function openPlanViewer(plan, ctx) {
   const file = await DB.get('files', plan.fileId);
   const titleHtml = await planHeadHtml(plan);
   const src = file ? BlobURL.get(file.id, file.blob) : '';
-  const W = plan.w, H = plan.h;
+  const W = Number.isFinite(+plan.w) && +plan.w > 0 ? +plan.w : 1;
+  const H = Number.isFinite(+plan.h) && +plan.h > 0 ? +plan.h : 1;
   // v1.0.63 : plan A0 très grand (ex. 4756 × 3364) — à l'écran une image allégée (3200 px) ; la netteté au zoom vient du rendu PDF / DWG.
   // Avant, l'image complète (≈ 64 Mo décodée, deux fois avec la loupe) saturait la mémoire graphique : plan qui clignote, écran noir.
   const lite = !!file && Math.max(W, H) > 3600 && !!(plan.pdfFileId || plan.dwgFileId || plan.dxfFileId) && typeof avLiteURL === 'function';
@@ -388,10 +389,12 @@ async function openPlanViewer(plan, ctx) {
   // ---------- Transform ----------
   function fit() {
     const vw = viewer.clientWidth, vh = viewer.clientHeight;
+    if (!vw || !vh) return false;
     st.scale = Math.min(vw / W, vh / H) * 0.98;
     st.fitScale = st.scale;
     st.tx = (vw - W * st.scale) / 2; st.ty = (vh - H * st.scale) / 2;
     applyT();
+    return true;
   }
   // Empêche le plan de "partir" : centré quand il est plus petit que l'écran, bords tenus sinon
   function clampT() {
@@ -419,6 +422,7 @@ async function openPlanViewer(plan, ctx) {
     return [(cx - r.left - st.tx) / st.scale, (cy - r.top - st.ty) / st.scale];
   }
   function zoomAt(cx, cy, factor) {
+    if (!Number.isFinite(factor) || factor <= 0) return;
     const r = viewer.getBoundingClientRect();
     const ns = Math.max(st.fitScale, Math.min(st.fitScale * 48, st.scale * factor));
     const k = ns / st.scale;
@@ -1178,7 +1182,10 @@ async function openPlanViewer(plan, ctx) {
   viewer.addEventListener('pointerdown', (e) => {
     if (e.target.closest('.tools') || e.target.closest('.flyout') || e.target.closest('.dpanel') || e.target.closest('.pbar')) return;
     closeFly();
-    viewer.setPointerCapture(e.pointerId);
+    if (e.isTrusted) {
+      try { viewer.setPointerCapture(e.pointerId); }
+      catch (error) { if (error.name !== 'NotFoundError') throw error; }
+    }
     ptrs.set(e.pointerId, [e.clientX, e.clientY]);
     clearTimeout(wcT); stage.style.willChange = 'transform';   // v1.0.177 : calque promu dès le 1er doigt (glissement fluide)
     if (ptrs.size === 2) {
@@ -1227,9 +1234,11 @@ async function openPlanViewer(plan, ctx) {
       if (!g.raf) { const G = g; G.raf = requestAnimationFrame(() => {
         G.raf = null;
         if (g !== G) return;
-        const n = G.next; if (!n || G.type !== 'pinch' || !G.d) return;
-        st.tx += n.cx - G.cx; st.ty += n.cy - G.cy;
-        zoomAt(n.cx, n.cy, n.d / G.d);
+        const n = G.next; if (!n || !n.d) return;
+        if (G.d) {
+          st.tx += n.cx - G.cx; st.ty += n.cy - G.cy;
+          zoomAt(n.cx, n.cy, n.d / G.d);
+        }
         G.d = n.d; G.cx = n.cx; G.cy = n.cy; G.next = null;
       }); }
       return;
@@ -1567,11 +1576,12 @@ async function openPlanViewer(plan, ctx) {
   renderTools();
   renderAnnots();
   await reloadData();
-  requestAnimationFrame(() => { fit();
+  requestAnimationFrame(() => {
+    if (closed || !el.isConnected || !fit()) return;
     // v1.0.66 : ouvert « sur le plan » depuis une photo / un pin : zoom sur l'endroit exact, avec un cercle qui clignote
     if (ctx.focus && ctx.focus.x != null) { const vw = viewer.clientWidth, vh = viewer.clientHeight; st.scale = Math.min(st.fitScale * 48, Math.max(st.fitScale * 5, Math.min(vw, vh) / (Math.max(W, H) / 12)));
       st.tx = vw / 2 - ctx.focus.x * st.scale; st.ty = vh / 2 - ctx.focus.y * st.scale; applyT();
-      { const NS = 'http://www.w3.org/2000/svg', k = 1 / st.scale, gp = document.createElementNS(NS, 'g'); gp.setAttribute('class', 'focus-pin'); gp.setAttribute('transform', `translate(${ctx.focus.x} ${ctx.focus.y}) scale(${pinM() / st.scale})`);   // v1.0.81 : même taille que les pins (suit le zoom)   // v1.0.72 : pin 3D rouge à l'endroit exact (bille + tige)
+      { const NS = 'http://www.w3.org/2000/svg', gp = document.createElementNS(NS, 'g'); gp.setAttribute('class', 'focus-pin'); gp.setAttribute('transform', `translate(${ctx.focus.x} ${ctx.focus.y}) scale(${pinM() / st.scale})`);   // v1.0.81 : même taille que les pins (suit le zoom)   // v1.0.72 : pin 3D rouge à l'endroit exact (bille + tige)
         gp.innerHTML = '<defs><radialGradient id="fpg" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#ff8a8a"/><stop offset=".45" stop-color="#e11d2e"/><stop offset="1" stop-color="#7f0f1a"/></radialGradient><linearGradient id="fps" x1="0" x2="1"><stop offset="0" stop-color="#e5e7eb"/><stop offset=".5" stop-color="#9ca3af"/><stop offset="1" stop-color="#4b5563"/></linearGradient></defs><ellipse cx="2" cy="1" rx="9" ry="3.5" fill="rgba(0,0,0,.35)"/><rect x="-2.6" y="-40" width="5.2" height="40" rx="2.4" fill="url(#fps)"/><circle cx="0" cy="-52" r="17" fill="url(#fpg)" stroke="rgba(0,0,0,.35)" stroke-width="1"/><ellipse cx="-6" cy="-58" rx="5.5" ry="4" fill="rgba(255,255,255,.65)"/>';
         $('.ov', el).appendChild(gp); focusG = gp; }   // v1.0.86 : garde la référence ; v1.0.81 : le pin reste tant qu'on est dans le plan, il part à la fermeture
       const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); ring.setAttribute('cx', ctx.focus.x); ring.setAttribute('cy', ctx.focus.y); ring.setAttribute('r', 60 / st.scale); ring.setAttribute('fill', 'none'); ring.setAttribute('stroke', '#facc15'); ring.setAttribute('stroke-width', 6 / st.scale); ring.setAttribute('class', 'focus-ring');

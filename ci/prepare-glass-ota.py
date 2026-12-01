@@ -11,7 +11,8 @@ from zipfile import ZIP_DEFLATED, ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "1.0.350"
 BASE_ZIP_SHA256 = "3dee1f745b7d7ea9aef37f81f7fd1e198970cd6f60cadff6acce598957efc440"
-VISUAL_FILES = ("js/app.js", "js/plantrack.js", "js/siteteam.js", "js/ui.js", "styles.css")
+WEB_FILES = ("js/app.js", "js/plantrack.js", "js/siteteam.js", "js/studio.js",
+             "js/ui.js", "js/viewer.js", "styles.css")
 
 
 def require(condition, message):
@@ -48,7 +49,7 @@ def build(published, output):
     require(metadata["version"] == BASE_VERSION and metadata["native"] == native_id,
             "L’empreinte Android ou la version source diffère de l’application publiée.")
 
-    patches = {name: (ROOT / "www" / name).read_bytes() for name in VISUAL_FILES}
+    patches = {name: (ROOT / "www" / name).read_bytes() for name in WEB_FILES}
     require(patches["js/app.js"].count(b"__APP_VERSION__") == 1, "Marqueur de version absent ou ambigu.")
     patches["js/app.js"] = patches["js/app.js"].replace(b"__APP_VERSION__", version.encode())
 
