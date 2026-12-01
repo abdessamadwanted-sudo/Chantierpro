@@ -173,6 +173,7 @@ function sheet(html, { onMount, title } = {}) {
     if (api.onClose) api.onClose();
   }
   const api = { el: bg.firstElementChild, close: () => close(false), onClose: null };
+  if ($('#content.glass-quality')) api.el.classList.add('qv-glass-menu');
   // « clic fantôme » : le doigt qui vient d'ouvrir la feuille (appui court sur un pin…) ne doit pas la refermer aussitôt
   const born = Date.now();
   bg.addEventListener('click', (e) => { if (e.target === bg && Date.now() - born > 450) api.close(); });

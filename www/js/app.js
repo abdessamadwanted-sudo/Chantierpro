@@ -462,6 +462,15 @@ const SECTIONS = {
   settings: { label: 'Paramètres', icon: 'settings', render: renderSettings },
 };
 
+// Les classes Premium Glass ne servent qu’à l’habillage des routes déjà autorisées.
+function qualityGlassClass(project, section) {
+  const visual = { org: 'qv-org', reception: 'qv-reception', beton: 'qv-reception',
+    docq: 'qv-docs', monespace: 'qv-profile', tasks: 'qv-work', planning: 'qv-work' }[section];
+  if (!visual || !Team.ready() || Team.sharedOf(project.id)) return '';
+  const quality = Team.me()?.service === 'qualite' || (Team.isAdmin() && ST.configuredServices().includes('qualite'));
+  return quality ? 'glass-quality ' + visual : '';
+}
+
 async function renderSection() {
   if (!App.project || !Team.canProject(App.project.id)) return renderHome();
   BackStack.length = 0;
@@ -482,7 +491,7 @@ async function renderSection() {
       ${s.title ? `<div class="tb-title"><b>${esc(s.title)}</b><span class="tb-crumb">${Team.ready() && (Team.company() || {}).name ? `<a data-a="crumb">${esc(Team.company().name)}</a> › ` : ''}${svcContext}${esc(App.project.name)}</span></div><div class="tb-actions" id="tbActions"></div>`
         : (Team.ready() && (Team.company() || {}).name ? `<div class="tb-title"><b>${esc(App.project.name)}</b><span class="tb-crumb"><a data-a="crumb">${esc(Team.company().name)}</a> › ${svcContext}${esc(s.label || '')}</span></div><button class="iconbtn" data-a="home">${icon('home')}</button>` : `<h1>${esc(App.project.name)}</h1><button class="iconbtn" data-a="home">${icon('home')}</button>`)}
     </div>
-    <div class="content" id="content"></div>`;
+    <div class="content ${qualityGlassClass(App.project, App.section)}" id="content"></div>`;
   ($('[data-a=drawer]')||{}).onclick = openDrawer;
   const hb = $('[data-a=home]'); if (hb) hb.onclick = renderHome;
   const cr = $('[data-a=crumb]'); if (cr) cr.onclick = (e) => { e.stopPropagation(); renderHome(); };

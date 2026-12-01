@@ -513,8 +513,9 @@ const ST = (() => {
     const qsMine = () => { try { const k = (typeof Org !== 'undefined' && Org.poste && (Org.poste() || {}).k) || ''; return ['tsq', 'ctrl'].includes(k) ? 'ter' : 'adm'; } catch (e) { return 'adm'; } };
     // Retirer uniquement le raccourci HSE du dossier Qualité, même s'il vient d'une catégorie héritée.
     const qsTools = (S, ks) => [...new Set([...(ks || []), ...S.tools, ...Object.keys(S.map)])].filter(k => SECTIONS[k] && ok(k) && !(S.k === 'qual' && k === 'hse'));
+    const panelTone = S => S.k === 'qual' ? '#0874ff' : stVisual(S.k, S.c)[0];
     const svcSplit = (S, ks) => {
-      const M = qsMap(S), all = qsTools(S, ks), pre = S.k === 'qual' ? '' : S.k + '.', tone=stVisual(S.k,S.c)[0];
+      const M = qsMap(S), all = qsTools(S, ks), pre = S.k === 'qual' ? '' : S.k + '.', tone=panelTone(S);
       let op = null; try { op = JSON.parse(localStorage.getItem('ptools.qs') || 'null'); } catch (e) {} if (!Array.isArray(op)) op = [pre + qsMine()];
       return qsAllowed().map(v => { const L = all.filter(k => (M[k] || 'ter') === v); if (!L.length) return '';
         return `<details class="st-qs" data-qs="${pre}${v}" ${op.includes(pre + v) ? 'open' : ''}><summary style="--c:${tone}"><i class="st-qs-ic">${icon(QS_COL[v][0])}</i><span><b>${QS_NAMES[v][1]}</b><small>${esc(S.ui[v])}</small></span><em>${L.length}</em><i class="st-chev">${icon('chevdown')}</i></summary><div class="st-tgrid">${L.map(k => toolBtn(k, 'qual', tone)).join('')}</div></details>`; }).join('')
@@ -523,9 +524,9 @@ const ST = (() => {
     let subOp = null; try { subOp = JSON.parse(localStorage.getItem('ptools.sub') || 'null'); } catch (e) {} if (!Array.isArray(subOp)) subOp = [];
     const nodeTitle=(title,ic,sub)=>`<span class="st-node-icon">${icon(ic)}</span><span class="st-node-copy"><b>${esc(title)}</b><small>${esc(sub)}</small></span><i class="st-chev">${icon('chevdown')}</i>`;
     const svcAcc = (S, ks, sub) => {
-      const [tone,ic]=stVisual(S.k,S.c), g=S.k==='qual'?'sq':'sv-'+S.k, openedNow=!focusEnabled&&(sub?subOp.includes(S.k):opened.includes(g));
+      const tone=panelTone(S), ic=stVisual(S.k,S.c)[1], g=S.k==='qual'?'sq':'sv-'+S.k, openedNow=!focusEnabled&&(sub?subOp.includes(S.k):opened.includes(g));
       const label=qsAllowed().filter(v=>qsTools(S,ks).some(k=>(qsMap(S)[k]||'ter')===v)).length+' volets accessibles';
-      return `<details class="st-tcat st-svc-node ${sub?'st-sub':'st-acc'}" ${sub?'data-sg="'+S.k+'"':'data-g="'+g+'"'} style="--c:${tone};${stVisualStyle(tone)}" ${openedNow?'open':''}><summary class="st-tcat-h">${nodeTitle(S.nom,ic,label)}</summary><div class="st-volets"><div class="st-tree-connector" aria-hidden="true"></div>${svcSplit(S,ks)}</div></details>`;
+      return `<details class="st-tcat st-svc-node ${sub?'st-sub':'st-acc'}${S.k === 'qual' ? ' qv-service' : ''}" ${sub?'data-sg="'+S.k+'"':'data-g="'+g+'"'} style="--c:${tone};${stVisualStyle(tone)}" ${openedNow?'open':''}><summary class="st-tcat-h">${nodeTitle(S.nom,ic,label)}</summary><div class="st-volets"><div class="st-tree-connector" aria-hidden="true"></div>${svcSplit(S,ks)}</div></details>`;
     };
     // Organisation → services → volets → outils existants ; les filtres d'accès restent ceux de qsTools/ok.
     const orgAcc = (g, titre, c, inner, n) => { const [tone,ic]=stOrgVisual(g==='iv-ent'?'entreprise':g.slice(3));

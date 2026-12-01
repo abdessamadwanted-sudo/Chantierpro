@@ -1,3 +1,8 @@
+## SiteTeam 1.0.351 · Premium Glass Qualité
+
+- L’organigramme, Réception / Bétonnage, la documentation, Mon espace, les tâches et le planning du service Qualité reprennent les surfaces bleu nuit et cyan de Premium Glass V3.
+- La mise à jour web est préparée pour l’application Android 1.0.350. Les vues existantes gardent leurs commandes et leurs données.
+
 ## SiteTeam : v1.0.124
 
 - Sauvegarde par projet : « Sauvegarder ce projet dans Drive » crée un ZIP au nom du projet dans SiteTeam / Sauvegardes, et on garde les 2 plus récentes.
