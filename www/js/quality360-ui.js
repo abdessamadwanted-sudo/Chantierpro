@@ -10,15 +10,15 @@ const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className
 const add=(parent,tag,cls,text)=>{const n=el(tag,cls,text);parent.append(n);return n};
 const btn=(parent,label,fn,cls='',disabled=false)=>{const b=add(parent,'button',cls,label);b.type='button';b.disabled=disabled;b.addEventListener('click',fn,{signal});return b};
 const live=()=>!signal.aborted&&!document.hidden&&navigator.onLine!==false;
-const open=s=>{if(live()&&s&&sections.includes(s))return a?.open(s)||openSection(s);return false};
+const open=s=>{if(live()&&s&&sections.includes(s))return a ? a.open(s) : openSection(s);return false};
 const link=(p,label,key,fallback)=>{const s=caps?.links?.[key]||fallback;btn(p,label,()=>open(s),'',!s||!sections.includes(s))};
 const panel=(p,title)=>{const n=add(p,'section','q-panel');add(n,'h3','',title);return n};
 const status=(p,s)=>add(p,'p','q-status',messages[s]||'Chargement…');
 const row=(p,title,detail)=>{const r=add(p,'div','q-row');const t=add(r,'div','q-label');add(t,'div','q-card-title',title);if(detail)add(t,'div','q-muted',detail);return r};
 const go=p=>{page=p;query='';directionPage=0;render()};
-async function read(p,method,fn,...args){const g=generation;if(!a||typeof a[method]!=='function'){status(p,'unavailable');return}const wait=status(p,'loading');try{const r=await a[method](...args);if(g!==generation||!live())return;wait.remove();if(!r||r.status!=='ready'){status(p,r?.status||'unavailable');return}fn(r.data)}catch(e){if(g===generation&&live()){wait.remove();status(p,'unavailable')}}}
+async function read(p,method,fn,...args){const g=generation;if(!a||typeof a[method]!=='function'){status(p,'unavailable');return}const wait=status(p,'loading');try{const r=await a[method](...args);if(g!==generation||!live())return;wait.remove();if(!r||!['ready','empty'].includes(r.status)||r.data==null){status(p,r?.status||'unavailable');return}fn(r.data)}catch(e){if(g===generation&&live()){wait.remove();status(p,'unavailable')}}}
 function render(){
-generation++;root.replaceChildren();if(signal.aborted)return;
+generation++;caps=null;root.replaceChildren();if(signal.aborted)return;
 const h=add(root,'header','q-header');const title=add(h,'div');add(title,'div','q-muted','SITETEAM  /  ENTERPRISE');add(title,'h2','','Quality 360°');btn(h,'↻ Actualiser',()=>render());
 add(root,'div','q-breadcrumb',project.name+' › Service Qualité'+(page==='home'?'':' › '+(modules.find(m=>m[3]===page)?.[1]||page)));
 if(!live()){status(root,'offline');return}
@@ -49,7 +49,7 @@ case 'drawings':link(p,'Plans et repères','drawings','plans');break;
 case 'models':status(p,'unavailable');link(p,'Écrans projet disponibles','drawings','plans');break;
 default:status(p,'unavailable');
 }}
-async function openPart(id,folder){if(!live())return;try{await a.openOuvrage(id,folder)}catch(e){if(live())render()}}
+async function openPart(id,folder){if(!live())return;try{if(!await a.openOuvrage(id,folder)&&live())render()}catch(e){if(live())render()}}
 function direction(p){read(p,'readDirection',d=>{const grid=add(p,'div','q-grid');for(const [label,key] of [['Journées soumises','submittedDays'],['Documents référencés','referencedDocuments'],['Tâches en retard','overdueTasks']]){const c=add(grid,'div','q-panel q-metric');add(c,'div','q-value',d.metrics?.[key]??'—');add(c,'div','q-muted',label)}const v=d.coverage;add(p,'p','q-muted',v?'Page '+(d.page+1)+' · périmètre limité : '+v.membersPerPage+' membres, '+v.zonesPerMember+' zones/membre, '+v.daysPerZone+' jours/zone, '+v.referencesPerModule+' références/module. Non cumulable.':'Périmètre non disponible');if(page==='direction'){if(directionPage>0)btn(p,'Précédent',()=>{directionPage--;render()});if(d.hasMore)btn(p,'Suivant',()=>{directionPage++;render()})}else btn(p,'Supervision détaillée',()=>go('direction'))},directionPage)}
 function refresh(){caps=null;render()}
 document.addEventListener('visibilitychange',refresh,{signal});window.addEventListener('offline',refresh,{signal});window.addEventListener('online',refresh,{signal});const timer=setInterval(refresh,60000);render();return()=>{clearInterval(timer);generation++;caps=null;root.replaceChildren()};
