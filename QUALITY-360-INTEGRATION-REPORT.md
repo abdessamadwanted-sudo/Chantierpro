@@ -2,7 +2,7 @@
 
 ## Référence Git et état
 
-Audit du 2 décembre 2026, heure de Casablanca. Dépôt abdessamadwanted-sudo/Chantierpro. Branche cible **siteteam**, SHA audité **cd39081a13be3e8aa8555b5c256cec73fc7c80f0**. Branche du lot **agent/quality-360-integration**, créée à ce SHA. Le code du lot est au SHA **27e716fece611de0d370c5483bd0a64b318822f5**, suivi d’un commit qui complète ce rapport. [PR #377](https://github.com/abdessamadwanted-sudo/Chantierpro/pull/377) Les preuves ci-dessous distinguent la référence intégrée, les PR ouvertes et ce lot.
+Audit du 2 décembre 2026, heure de Casablanca. Dépôt abdessamadwanted-sudo/Chantierpro. Branche cible **siteteam**, SHA audité **cd39081a13be3e8aa8555b5c256cec73fc7c80f0**. Branche du lot **agent/quality-360-integration**, créée à ce SHA. Le code du lot est au SHA **27e716fece611de0d370c5483bd0a64b318822f5**, suivi de mises à jour de ce rapport. [PR #377](https://github.com/abdessamadwanted-sudo/Chantierpro/pull/377) Les preuves ci-dessous distinguent la référence intégrée, les PR ouvertes et ce lot.
 
 | Référence | État et portée |
 | --- | --- |
@@ -42,6 +42,7 @@ Audit du 2 décembre 2026, heure de Casablanca. Dépôt abdessamadwanted-sudo/Ch
 | Émulateurs locaux | 336 vérifications de règles Firestore et Storage et 18 vérifications IndexedDB réussies. La restauration d’une archive réelle a retrouvé le projet, l’élément métier et les octets du fichier dans un deuxième profil Chromium. |
 | Intégration Storage HTTP/2 | Le scénario avec Auth, Firestore et Storage émulés a validé envoi, lecture, taille limite, refus hors service, retrait de l’octroi, désactivation du stockage et du compte. |
 | CI du lot | [Run du commit de code](https://github.com/abdessamadwanted-sudo/Chantierpro/actions/runs/46977309966) · [Verdict sur la tête de la PR #377](https://github.com/abdessamadwanted-sudo/Chantierpro/pull/377/checks). Les scripts locaux ont terminé avec le code 0. Le lanceur Firebase local a signalé une erreur à son arrêt après les résultats. |
+| Journal navigateur de la référence | Le scénario complet a un marqueur de fin. Son journal agrégé signale déjà la capture de pointeur, le double de lecteur PDF et des échelles SVG invalides. Le verdict standard reste vert sur cette référence. #376 corrige ces cas sur sa branche de maintenance, sans les apporter ici. [Journal de référence](https://github.com/abdessamadwanted-sudo/Chantierpro/actions/runs/46324989008/artifacts/15336172116) |
 | Cible réelle | Exports des règles publiées, bucket, Cloud Run, Android réel et restauration sur second appareil restent à vérifier. |
 
 ## Architecture et arborescence actuelle
@@ -100,4 +101,4 @@ La navigation projet passe par **SECTIONS.ptools → ST.renderProjectTools(root)
 
 - Comparer les règles réellement déployées aux sources candidates. Les évaluations Storage directes peuvent dépasser les deux lectures Firestore du service réel. L’émulateur ne prouve pas ce plafond. Pour le périmètre service, garder l’accès direct de recette fermé, contrôler le transfert authentifié et tester suspension/révocation sur un vrai bucket isolé.
 - Les URL historiques de téléchargement à jeton et les caches constitués demandent une procédure de révocation distincte. Vérifier multi-organisation, multi-projet, multi-service, retrait de membre, révocation partenaire et conflit offline sur les appareils de recette. Faire une restauration sur un second appareil.
-- Intégrer après réception du pack UI et revue de ses dépendances à #375. Préserver les conditions de #354 et demander l’autorisation requise avant toute publication.
+- Intégrer après réception du pack UI et revue de ses dépendances à #375. Examiner les correctifs tactiles et SVG de #376 en lot ciblé sur siteteam avant la recette des plans. Préserver les conditions de #354 et demander l’autorisation requise avant toute publication.
