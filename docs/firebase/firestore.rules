@@ -123,7 +123,8 @@ service cloud.firestore {
         // v1.0.55 : le Super Admin ouvre à la personne l'espace personnel qu'il vient de lui créer (et seulement un espace dont elle est propriétaire)
         || (licOwner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['companyId', 'workspaces'])
           && get(/databases/$(db)/documents/companies/$(request.resource.data.companyId)).data.ownerUid == uid);
-      allow delete: if signed() && request.auth.uid == uid;
+      // Le profil porte la décision de blocage. Une suppression par un compte bloqué la ferait disparaître.
+      allow delete: if signed() && request.auth.uid == uid && resource.data.get('blocked', false) != true;
     }
     // panneau d'administration (Super Admin) : vues globales en lecture
     match /{path=**}/projects/{pid} { allow read: if licOwner(); }
