@@ -34,14 +34,19 @@ const Quality360Route = (() => {
   }
 
   function revalidate() {
-    if (!active || current(active)) return;
+    if (!active) return;
+    const allowed = current(active);
+    if (allowed && active.access === accessKey()) return;
     const leave = App.section === 'quality360';
     unmount();
     if (leave) {
-      App.section = 'ptools';
+      if (!allowed) App.section = 'ptools';
       return renderSection();
     }
   }
+
+  const permitted = section => destinations.includes(section) && sectionOn(section) && Team.canSection(section);
+  const accessKey = () => destinations.map(section => permitted(section) ? Team.lvl(SECTION_MOD[section] || 'projet') : 0).join(',');
 
   function render(host) {
     if (!available()) return;
@@ -49,10 +54,9 @@ const Quality360Route = (() => {
     const root = document.createElement('div');
     root.className = 'q360';
     host.appendChild(root);
-    const session = { root, controller: new AbortController(), uid: Team.uid(), cid: Team.cid(), pid: App.project.id };
-    const permitted = section => destinations.includes(section) && sectionOn(section) && Team.canSection(section);
+    const session = { root, controller: new AbortController(), uid: Team.uid(), cid: Team.cid(), pid: App.project.id, access: accessKey() };
     active = session;
-    const isCurrent = () => current(session);
+    const isCurrent = () => current(session) && session.access === accessKey();
     const openSection = section => {
       if (!isCurrent() || !permitted(section) || ST.preview()) return false;
       App.section = section;

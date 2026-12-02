@@ -740,10 +740,7 @@ const QualityReceptions = (() => {
   function projectRecord(snapshot, ctx, tool, id) {
     const record = snapshot.data();
     if (!record || record.deleted || record.store !== tool.store || record.id !== id || record.projectId !== ctx.ref.id) return null;
-    try {
-      const parsed = JSON.parse(record.data);
-      return parsed?.id === id && parsed.projectId === ctx.ref.id && !parsed.deleted ? parsed : null;
-    } catch { return null; }
+    try { return JSON.parse(record.data); } catch { return null; }
   }
 
   const officeRegisters = (ctx, uid) => ctx.ref.collection('qualityOffice').doc(uid).collection('registers');
@@ -1281,6 +1278,9 @@ const QualityReceptions = (() => {
       JSON.stringify(latest.zones) === JSON.stringify(grant.zones);
   }
 
+  const integrationReference = (entry, project) => entry.record?.id === entry.id &&
+    entry.record.projectId === project.id && !entry.record.deleted;
+
   async function integrationOffice(project, kind, current) {
     const tool = officeModules().find(item => item.store === kind);
     const ctx = tool && context(project, 'monespace');
@@ -1292,11 +1292,28 @@ const QualityReceptions = (() => {
     if (!current() || !latest || !sameIntegrationGrant(own[1], latest[1]) ||
         !officeModules().some(item => item.store === kind)) return null;
     const text = value => typeof value === 'string' ? value : '';
-    const entries = module.entries.filter(entry => entry.record).map(({ id, record }) => kind === 'files' ?
+    const entries = module.entries.filter(entry => integrationReference(entry, project)).map(({ id, record }) => kind === 'files' ?
       { id, title: text(record.name), folders: Array.isArray(record.qPath) ? record.qPath.slice(1).filter(x => typeof x === 'string') : [] } :
       { id, title: text(record.title), due: text(record.due),
         state: isLifted(record) ? 'closed' : isLate(record) ? 'overdue' : 'open' });
     return { entries, hasMore: module.more };
+  }
+
+  async function integrationTables(project, current) {
+    const ctx = context(project, 'monespace');
+    if (!ctx) return null;
+    const own = await officeScope(ctx);
+    if (!own || !current()) return null;
+    const snap = await officeRegisters(ctx, ctx.uid).orderBy('at', 'desc').limit(21).get({ source: 'server' });
+    const latest = await officeScope(ctx);
+    if (!current() || !latest || !sameIntegrationGrant(own[1], latest[1])) return null;
+    const entries = snap.docs.slice(0, 20).flatMap(doc => {
+      try {
+        const data = DocumentStudio.modele({ ...JSON.parse(doc.data().schema), ...SuivisPerso.ctxOf(project), id: doc.id });
+        return [{ id: doc.id, title: data.nom, columns: data.champs.map(field => field.libelle) }];
+      } catch { return []; }
+    });
+    return { entries, hasMore: snap.size > 20 };
   }
 
   async function integrationDirection(project, page, current) {
@@ -1326,13 +1343,13 @@ const QualityReceptions = (() => {
         submittedDays: accessible.length ? accessible.reduce((sum, zone) => sum + zone.days
           .filter(day => day.data.workflow?.last?.state === 'soumis').length, 0) : null,
         referencedDocuments: documents.length ? new Set(documents.flatMap(tool => tool.entries
-          .filter(entry => entry.record).map(entry => entry.id))).size : null,
+          .filter(entry => integrationReference(entry, project)).map(entry => entry.id))).size : null,
         overdueTasks: tasks.length ? new Set(tasks.flatMap(tool => tool.entries
-          .filter(entry => entry.record && isLate(entry.record)).map(entry => entry.id))).size : null,
+          .filter(entry => integrationReference(entry, project) && isLate(entry.record)).map(entry => entry.id))).size : null,
       },
     };
   }
 
-  return { entry, sharedEntry, openShared, canOpen, glass, canManage, manage, open, officeEntry, bindOffice, assignOfficeTask, supervisionEntry, bindSupervision, integrationWorkspaces, integrationDirection, integrationOffice };
+  return { entry, sharedEntry, openShared, canOpen, glass, canManage, manage, open, officeEntry, bindOffice, assignOfficeTask, supervisionEntry, bindSupervision, integrationWorkspaces, integrationDirection, integrationOffice, integrationTables };
 
 })();

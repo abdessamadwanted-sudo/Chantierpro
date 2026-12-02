@@ -531,6 +531,32 @@ try {
   assert.equal(await delegated.locator('[data-reg-row], [data-reg-edit]').count(), 0);
   assert.equal(await direction.evaluate(() => Team.uid()), accounts[2].uid);
   await direction.screenshot({ path: screenshots + '/12-bureau-delegue.png' });
+  const officeAdapters = await bureau.evaluate(async () => {
+    await BackStack.pop()?.();
+    let api;
+    const stop = Quality360Route.register(payload => { api = payload.adapters; });
+    App.section = 'quality360';
+    await renderSection();
+    const folders = await api.readOuvrageFolders();
+    const result = {
+      documents: await api.readMyDocuments(), tasks: await api.readMyTasks(), tables: await api.readMyTables(),
+      rejectedFolder: await api.openOuvrage('hors-projet'), folders,
+      openedFolder: folders.status === 'ready' && await api.openOuvrage(folders.data[0].id, folders.data[0].folders[0]),
+    };
+    stop();
+    App.section = 'monespace';
+    await renderSection();
+    return result;
+  });
+  assert.deepEqual(officeAdapters.documents.data.entries, [
+    { id: 'qv-piece-test', title: 'Pièce justificative fictive.png', folders: [] },
+  ]);
+  assert.equal(officeAdapters.tasks.data.entries.length, 2);
+  assert.deepEqual(officeAdapters.tables.data.entries.map(table => [table.title, table.columns]), [['Registre des visas fictifs', ['Visa']]]);
+  assert.equal(officeAdapters.rejectedFolder, false);
+  assert.equal(officeAdapters.folders.status, 'ready');
+  assert.equal(officeAdapters.openedFolder, true);
+  await bureau.getByRole('button', { name: 'Mon espace administratif' }).click();
   await bureau.getByRole('button', { name: 'Synthèse', exact: true }).click();
   await bureau.getByRole('button', { name: 'Planning du projet', exact: true }).click();
   await bureau.locator('#content.qv-work .gt-views [data-v=g]').waitFor();
@@ -561,6 +587,21 @@ try {
     App.section = 'monespace';
     await renderSection();
   });
+  const directionAdapter = await direction.evaluate(async () => {
+    let api;
+    const stop = Quality360Route.register(payload => { api = payload.adapters; });
+    App.section = 'quality360';
+    await renderSection();
+    const data = await api.readDirection();
+    stop();
+    App.section = 'monespace';
+    await renderSection();
+    return data;
+  });
+  assert.equal(directionAdapter.status, 'ready');
+  assert.equal(directionAdapter.data.metrics.referencedDocuments, 1);
+  assert.equal(directionAdapter.data.coverage.daysPerZone, 7);
+  assert.equal((await direction.evaluate(() => Team.uid())), accounts[2].uid);
   await direction.getByRole('button', { name: 'Supervision Qualité', exact: true }).click();
   const overview = direction.locator('.qv-supervision');
   const officeCard = overview.locator('[data-supervision-person]').filter({ hasText: 'Contrôle documentaire' });

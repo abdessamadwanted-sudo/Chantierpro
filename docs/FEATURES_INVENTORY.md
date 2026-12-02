@@ -1,5 +1,9 @@
 # FEATURES_INVENTORY — inventaire fonctionnel réel de SiteTeam
 
+## Quality 360° · Contrat métier
+
+Le futur pack dispose d’adaptateurs en lecture seule pour les délégations, les indicateurs bornés de Supervision, les équipes, les espaces et registres nominatifs, la documentation par ouvrage, la localisation et le planning. Les opérations métier passent par les outils existants. Voir [les signatures et périmètres](QUALITY_360_ADAPTERS.md).
+
 ## Suivi technique professionnel · pilote Qualité V3
 
 Le pilote Qualité ajoute des tableaux personnels Réception et Bétonnage, avec les filtres et la grille existants de `reception.js`. `quality-receptions.js` gère la création et la saisie nominatives, la consultation depuis l’organigramme et le circuit de validation. Le pilote comprend l’affectation administrable, le partage nominatif, les exports PDF/CSV et les références à des plans ou pièces existants. Le service de transfert de recette prend en charge les pièces privées avec registre nominatif et retrait. Le pilote est fermé par défaut et contrôlé par organisation dans la même application. Les règles et le parcours sont testés sur émulateur et Chromium. Voir [la recette Qualité V3](QUALITY_SPACES_V3_STAGING.md).

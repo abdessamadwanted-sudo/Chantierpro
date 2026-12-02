@@ -74,7 +74,7 @@ const Quality360Adapters = (() => {
           links: Object.fromEntries(Object.entries(routes).map(([area, sections]) => [area, sections.filter(can)])),
           direction: engine('monespace'), teams: engine('org'), workspaces: engine('monespace'),
           ouvrageFolders: engine('docq', !!window.QualiteDocs && Team.flag('qdocs')),
-          myDocuments: engine('docq'), myTasks: engine('tasks'),
+          myDocuments: engine('docq'), myTasks: engine('tasks'), myTables: engine('monespace'),
           planningData: engine('planning'), spatialData: engine('localisation'),
           projectModelsData: 'unavailable', fullProjectIndicators: 'unavailable',
           historical: { ferraillage: engine('reception'), beton: engine('beton'),
@@ -100,6 +100,9 @@ const Quality360Adapters = (() => {
       },
       readWorkspaces() {
         return read('monespace', () => QualityReceptions.integrationWorkspaces(project, usable));
+      },
+      readMyTables() {
+        return read('monespace', () => QualityReceptions.integrationTables(project, usable));
       },
       readMyDocuments() {
         return read('docq', () => QualityReceptions.integrationOffice(project, 'files', usable));
