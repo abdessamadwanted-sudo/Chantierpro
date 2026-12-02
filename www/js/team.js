@@ -498,7 +498,8 @@ service cloud.firestore {
         // v1.0.55 : le Super Admin ouvre à la personne l'espace personnel qu'il vient de lui créer (et seulement un espace dont elle est propriétaire)
         || (licOwner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['companyId', 'workspaces'])
           && get(/databases/$(db)/documents/companies/$(request.resource.data.companyId)).data.ownerUid == uid);
-      allow delete: if signed() && request.auth.uid == uid;
+      // Le profil porte la décision de blocage. Une suppression par un compte bloqué la ferait disparaître.
+      allow delete: if signed() && request.auth.uid == uid && resource.data.get('blocked', false) != true;
     }
     // panneau d'administration (Super Admin) : vues globales en lecture
     match /{path=**}/projects/{pid} { allow read: if licOwner(); }
@@ -832,7 +833,11 @@ service firebase.storage {
     // fichiers d'un projet : lecture = « Voir », envoi / suppression = « Modifier » ; 50 Mo au plus par fichier
     match /companies/{cid}/projects/{pid}/files/{fid} {
       allow read: if ownOk(cid, pid, 1) || partOk(cid, pid, 1);
-      allow create, update: if (ownOk(cid, pid, 2) || partOk(cid, pid, 2)) && request.resource.size < 50 * 1024 * 1024;
+      allow create: if (!fid.matches('^vobj_[a-f0-9]{32}$') || resource == null)
+        && (ownOk(cid, pid, 2) || partOk(cid, pid, 2)) && request.resource.size < 50 * 1024 * 1024;
+      // Les références versionnées désignent un envoi précis. Les anciens chemins restent compatibles.
+      allow update: if !fid.matches('^vobj_[a-f0-9]{32}$')
+        && (ownOk(cid, pid, 2) || partOk(cid, pid, 2)) && request.resource.size < 50 * 1024 * 1024;
       allow delete: if ownOk(cid, pid, 2) || partOk(cid, pid, 2);
     }
   }

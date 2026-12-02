@@ -323,8 +323,15 @@ await t('fichiers : une référence versionnée conserve les droits du projet', 
   await assertSucceeds(F6('own6', id).put(BYTES));
   await assertFails(F6('ad8', id).getMetadata());
   await assertSucceeds(F6('own6', id).getMetadata());
+  await assertFails(F6('own6', id).put(new Uint8Array([1, 2, 3])));
+  await assertFails(F6('pm7', id).put(new Uint8Array([1, 2, 3])));
+  await assertFails(F6('own6', id).updateMetadata({ contentType: 'text/plain' }));
+  const metadata = await F6('own6', id).getMetadata();
+  if (metadata.size !== BYTES.byteLength) throw new Error('La version originale a changé');
   await assertSucceeds(F6('own6', id).delete());
 });
+await t('fichiers historiques : une mise à jour autorisée reste compatible', () =>
+  assertSucceeds(F6('own6', 'plan1').updateMetadata({ contentType: 'application/pdf' })));
 await t('fichiers : le titulaire lit le fichier', () => assertSucceeds(F6('own6', 'plan1').getMetadata()));
 await t('fichiers : REFUS pour un membre sans droit fichiers', () => assertFails(F6('m6', 'plan1').getMetadata()));
 await t('fichiers : REFUS d\'envoi sans droit fichiers', () => assertFails(F6('m6', 'x1').put(BYTES)));
@@ -387,6 +394,13 @@ await t('blocage : REFUS par un autre compte', () => assertFails(other.collectio
 await t('blocage : le Super Admin bloque le compte', () => assertSucceeds(owner.collection('users').doc('blk1').update({ blocked: true, blockedAt: SRV(), blockedWhy: 'test' })));
 await t('blocage : le compte bloqué perd l\'accès aux projets', () => assertFails(R6b(blk1).get()));
 await t('blocage : le compte bloqué perd l\'accès à l\'organisation', () => assertFails(blk1.collection('companies').doc('c6').get()));
+await t('blocage : le profil ne peut pas être retiré par le compte bloqué', async () => {
+  const profile = blk1.collection('users').doc('blk1');
+  await assertFails(profile.delete());
+  const kept = await assertSucceeds(profile.get());
+  if (kept.data()?.blocked !== true) throw new Error('Le blocage doit rester enregistré');
+  await assertFails(R6b(blk1).get());
+});
 await t('blocage : REFUS que le Super Admin change autre chose que le blocage', () => assertFails(owner.collection('users').doc('blk1').update({ companyId: 'c9' })));
 await t('espace créé par le Super Admin : REFUS d\'ouvrir à quelqu\'un un espace qui n\'est pas le sien', () => assertFails(owner.collection('users').doc('blk1').update({ companyId: 'c9', workspaces: [] })));
 await t('blocage : le Super Admin débloque', async () => { await assertSucceeds(owner.collection('users').doc('blk1').update({ blocked: false })); await assertSucceeds(R6b(blk1).get()); });
