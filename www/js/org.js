@@ -341,7 +341,7 @@ async function renderOrg(root) {
   const p = App.project; if (orgMembers(p)) await DB.put('projects', p);
   const collapsed = new Set(p.orgCollapsed || []), canE = orgEdit('org') && orgCanAdmin(), br = App.orgBr || '';
   const save = () => DB.put('projects', p), redraw = () => renderOrg(root);
-  root.innerHTML = `<div class="og"><div class="og-bar"><b>Organigramme</b><small>${p.team.length} personne(s)</small><span class="grow"></span>
+  root.innerHTML = `<div class="og${QualityReceptions.glass(p) ? ' qv-org' : ''}"><div class="og-bar"><b>Organigramme</b><small>${p.team.length} personne(s)</small><span class="grow"></span>
       ${canE ? `<button class="btn small" data-a="add">${icon('plus')} Personne</button>` : ''}<button class="btn small ghost" data-a="crews">👷 Équipes</button><button class="iconbtn" data-a="exp">${icon('share')}</button></div>
     ${orgQ() ? `<div class="og-br">${[['', '👥', 'Tous'], ...ORG_BR].map(([k, e, l]) => `<button data-br="${k}" class="${br === k ? 'on' : ''}">${e} ${l}${k ? ` <i>${p.team.filter(m => m.branche === k).length}</i>` : ''}</button>`).join('')}</div>` : ''}
     <div class="og-vp"><div class="og-st"></div><div class="og-zc"><button data-z="in" aria-label="Zoom avant">＋</button><button data-z="out" aria-label="Zoom arrière">－</button><button data-z="fit" aria-label="Ajuster">⤢</button><button data-z="full" aria-label="Plein écran">⛶</button></div></div>${p.team.length <= 1 && canE ? '<div class="og-empty"><b>Créer l\'organigramme</b><span>1. Touchez « ＋ Personne »<br>2. Nom, service, poste et responsable (N+1)<br>3. L\'organigramme se dessine tout seul — exportez-le en PDF avec ⤴</span></div>' : ''}<div class="og-hint">Glissez pour déplacer · pincez ou ＋/－ pour zoomer · touchez une carte · ± pour plier une branche</div></div>`;
@@ -401,6 +401,10 @@ async function orgFiche(p, m, canE, save, redraw) {
     return `<div class="og-f" style="--c:${memColor(m)}"><div class="og-fa">${typeof OrgCrews !== 'undefined' ? OrgCrews.helmet(m, 44) : esc((m.name || '?')[0].toUpperCase())}</div><b>${esc(m.name || '')}${m.me ? ' (moi)' : ''}</b><span>${esc(P ? P.svc.e + ' ' + P.n : m.role || '')}</span>
     ${m.branche ? `<small>${esc(orgBrLabel(m.branche))}</small>` : ''}${orgEnt() ? `<small>${m.volet === 'adm' ? '📁 Volet Administratif' : m.volet === 'ter' ? '🏗️ Volet Terrain' : '📁🏗️ Administratif + Terrain'}</small>` : ''}${par ? `<small>N+1 : ${esc(par.name)}</small>` : ''}${sub.length ? `<small>Équipe : ${sub.map(x => esc(x.name)).join(', ')}</small>` : ''}
     ${it && (!m.interimTo || m.interimTo >= todayISO()) ? `<small class="og-int">🔁 En congé · intérim : ${esc(it.name)}${m.interimTo ? ' jusqu\'au ' + fmtDate(m.interimTo) : ''}</small>` : ''}
+    ${QualityReceptions.officeEntry(p, m)}
+    ${QualityReceptions.entry(p, m)}
+    ${QualityReceptions.canManage(p, m) ? `<button type="button" class="btn ghost" data-a="quality-assignment">${icon('team')} Affectation Qualité</button>
+      ${Team.lvl('reserves') >= 2 && Team.canSection('tasks') && sectionOn('tasks') ? `<button type="button" class="btn ghost" data-a="quality-office-task">${icon('tasks')} Affecter une tâche au bureau</button>` : ''}` : ''}
     <div class="og-fb">${m.phone ? `<a class="btn small" href="tel:${esc(m.phone)}">${icon('phone')} Appeler</a><button class="btn small ghost" data-wa>WhatsApp</button>` : ''}${canE ? `<button class="btn small ghost" data-ed>${icon('edit')} Modifier</button>` : ''}</div></div>
     ${orgQ() ? `<div class="og-sec"><h4>🎯 Missions <i>${ms.length}</i></h4>
       ${ms.map(x => `<button class="og-ms" data-ms="${x.id}"><span class="og-mst" style="background:${MISSION_ST[x.statut || 'todo'][1]}">${MISSION_ST[x.statut || 'todo'][0]}</span><span class="grow"><b>${esc(x.titre)}</b><small>${esc(x.partie || '')}${x.echeance ? (x.partie ? ' · ' : '') + '📅 ' + fmtDate(x.echeance) : ''}</small></span>${icon('chevright')}</button>`).join('') || '<p class="muted" style="margin:4px 0">Aucune mission pour le moment.</p>'}
@@ -412,8 +416,20 @@ async function orgFiche(p, m, canE, save, redraw) {
         : `<p class="muted" style="font-size:12px;margin:4px 0">${team ? 'Seuls les responsables autorisés (« Équipe ») créent les codes d\'accès.' : 'Connectez-vous à votre organisation SiteTeam pour créer des codes d\'accès.'}</p>`}</div>` : ''}${xh}`;
   };
   const s = sheet(`<div class="og-fw">${draw()}</div>`, { title: 'Fiche' });
+  if (QualityReceptions.glass(p)) s.el.classList.add('qv-glass-menu');
   const bind = () => {
     const el = s.el;
+    QualityReceptions.bindOffice(el, p, m);
+    const assignment = $('[data-a=quality-assignment]', el);
+    if (assignment) assignment.onclick = () => QualityReceptions.manage(p, m);
+    const officeTask = $('[data-a=quality-office-task]', el);
+    if (officeTask) officeTask.onclick = () => QualityReceptions.assignOfficeTask(p, m);
+    const reception = $('[data-a=quality-receptions]', el);
+    if (reception) QualityReceptions.canOpen(p, m.id).then(allowed => {
+      if (!allowed || !reception.isConnected) return;
+      reception.hidden = false;
+      reception.onclick = () => QualityReceptions.open(p, m);
+    });
     const wa = $('[data-wa]', el); if (wa) wa.onclick = () => openUrl('https://wa.me/' + String(m.phone).replace(/\D/g, '').replace(/^0/, '212'));
     const ed = $('[data-ed]', el); if (ed) ed.onclick = () => { s.close(); orgEditMember(p, m, save, redraw); };
     const again = async () => { try { xh = await OrgCrews.fiche(p, m, canE); } catch (e) {} const host = $('.og-fw', el); if (host) { host.innerHTML = draw(); bind(); } };

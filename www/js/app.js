@@ -132,6 +132,7 @@ async function homeBlocksEdit() {
   renderHome();
 }
 async function renderHome() {
+  Quality360Route.unmount();
   // v1.0.2xx : Qualité (aut_0) revient sur l'accueil standard (demande du propriétaire, capture à l'appui) — un
   // accueil « normal » comme n'importe quel espace Pro (barre du bas, bascule d'espace en haut), pas un écran
   // à part ; seul « Outils du projet » (ST.renderProjectTools) reste spécifique au service Qualité.
@@ -467,14 +468,17 @@ const SECTIONS = {
   hseplans: { label: 'Plans HSE', icon: 'plans', render: (r) => HsePlans.render(r), title: 'Plans', subtitle: 'Tous les niveaux · un plan par niveau' },
   fichiers: { label: 'Fichiers', icon: 'file', render: (r) => Fichiers.render(r), title: 'Fichiers', subtitle: 'Plans et documents · taille · par niveau / type' },
   docq: { label: 'Documentation & archives', icon: 'file', render: (r) => ST.renderDocs(r), title: 'Documentation', subtitle: 'PAQ · procédures · PV · essais · archives' },
+  quality360: { label: 'Quality 360°', title: 'Quality 360°', icon: 'layers', hidden: true, available: () => Quality360Route.available(), render: r => Quality360Route.render(r) },
   settings: { label: 'Paramètres', icon: 'settings', render: renderSettings },
 };
 
 async function renderSection() {
+  Quality360Route.unmount();
   if (!App.project || !Team.canProject(App.project.id)) return renderHome();
   BackStack.length = 0;
   if (App.recTab && App.section !== 'reception' && App.section !== 'beton') App.recTab = null;   // onglet « suivi personnalisé » : seulement dans Réception / Bétonnage
   if (App.section === 'reception' && !Team.canSection('reception') && Team.canSection('beton') && sectionOn('beton')) App.section = 'beton';   // v1.0.34 : bibliothèque du service
+  if (SECTIONS[App.section]?.available?.() === false) App.section = 'ptools';
   if (!SECTIONS[App.section] || !sectionOn(App.section) || !Team.canSection(App.section)) App.section = Object.keys(SECTIONS).find(k => !SECTIONS[k].hidden && sectionOn(k) && Team.canSection(k)) || 'plans';
   pushBack(() => { if (App.fromBrief && typeof briefReopen === 'function') return briefReopen(); const home = Team.ready() ? 'ptools' : 'plans'; if (App.section !== home) { App.section = home; App.search = ''; renderSection(); } else renderHome(); });
   // retour intelligent : chaque page du chantier retrouve sa position quand on y revient
@@ -1432,6 +1436,7 @@ async function newTask(extra = {}) {
 
 async function renderTasks(root) {
   const pid = App.project.id; const p = App.project;
+  root.classList.toggle('qv-work', QualityReceptions.glass(p));
   const [tasks, plans] = await Promise.all([DB.byProject('tasks', pid), DB.byProject('plans', pid)]);
   const planName = (id) => (plans.find(x => x.id === id) || {}).name || '';
   const q = App.search.toLowerCase();

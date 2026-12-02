@@ -89,7 +89,11 @@ const ST_EXTERNAL_THEME = {
  'topo.impl':['#22d3ee','st_station','Implantations'], 'topo.rel':['#4ade80','st_map','Relevés'],
  'topo.asb':['#38bdf8','layers','Récolement'], 'at.suivi':['#4ade80','st_chart','Suivi technique']
 };
-const stVisual = (k, fallback='#60a5fa') => ST_SERVICE_THEME[k] || ST_EXTERNAL_THEME[k] || [fallback,'grid','Outils métier'];
+const stVisual = (k, fallback='#60a5fa') => {
+  const theme = ST_SERVICE_THEME[k] || ST_EXTERNAL_THEME[k] || [fallback, 'grid', 'Outils métier'];
+  return typeof Team !== 'undefined' && Team.qualityV3() &&
+    (k === 'qualite' || k === 'qual') ? ['#0874ff', theme[1], theme[2]] : theme;
+};
 const stOrgVisual = (k) => ST_ORG_THEME[k] || (k==='at'?['#4ade80','net']:['#94a3b8','st_building']);
 // Branches métier : sous-services de présentation rattachés aux clés d'abonnement existantes.
  // Ne crée ni droit, ni abonnement supplémentaire, ni nouvelle clé Firestore.
@@ -348,7 +352,7 @@ const modOf = (store, rec) => store === 'items' ? KIND_MOD[(rec || {}).kind] : S
 // section de l'application → module
 // rubriques issues de Chantier : rattachées au module SiteTeam le plus proche (visibilité selon le poste)
 const SECTION_MOD = { fichiers: 'files', hseplans: 'plans', avancement: 'projet', suiviq: 'projet', materiaux: 'projet', equipes: 'pointage', clauses: 'forms', gestion: 'materiel', finance: 'finance', tce: 'finance', avenants: 'finance', st: 'finance',
-  planning: 'projet', lotsuivi: 'projet', ptools: 'projet', reunions: 'forms', pointage: 'pointage', rfi: 'forms', visa: 'forms', labo: 'reception', hse: 'hse', org: 'equipe',
+  planning: 'projet', lotsuivi: 'projet', ptools: 'projet', quality360: 'projet', reunions: 'forms', pointage: 'pointage', rfi: 'forms', visa: 'forms', labo: 'reception', hse: 'hse', org: 'equipe',
   dashboard: 'projet', plans: 'plans', tasks: 'reserves', reception: 'reception', beton: 'reception', photos: 'photos', forms: 'forms', reports: 'rapports',
   constat: 'constats', models3d: 'plans', maquette: 'plans', calc: 'calc', team: 'equipe', settings: 'projet', docq: 'files', histo: 'projet', orgs: 'projet', monespace: 'projet', tabproj: 'projet', localisation: 'projet', visio: 'projet' };
 
@@ -363,7 +367,7 @@ const SVC_LIB = {
   logistique: ['gestion', 'pointage', 'planning'], transport: ['gestion', 'pointage', 'planning'],
   achats: ['gestion', 'finance', 'planning'], magasin: ['gestion', 'pointage'],
   topo: ['calc', 'models3d', 'maquette', 'avancement'],
-  qualite: ['reception', 'beton', 'forms', 'constat', 'labo', 'docq', 'clauses', 'visa', 'rfi'],
+  qualite: ['reception', 'beton', 'quality360', 'forms', 'constat', 'labo', 'docq', 'clauses', 'visa', 'rfi'],
   labo: ['labo', 'beton', 'forms', 'docq'],
   hse: ['hse', 'hseplans', 'constat', 'forms', 'pointage', 'reunions'],
   metre: ['calc', 'finance', 'tce', 'avenants', 'st', 'avancement', 'models3d'], contrats: ['finance', 'tce', 'avenants', 'st', 'clauses', 'docq'],
@@ -498,7 +502,8 @@ service cloud.firestore {
         // v1.0.55 : le Super Admin ouvre à la personne l'espace personnel qu'il vient de lui créer (et seulement un espace dont elle est propriétaire)
         || (licOwner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['companyId', 'workspaces'])
           && get(/databases/$(db)/documents/companies/$(request.resource.data.companyId)).data.ownerUid == uid);
-      allow delete: if signed() && request.auth.uid == uid;
+      // Le profil porte la décision de blocage. Une suppression par un compte bloqué la ferait disparaître.
+      allow delete: if signed() && request.auth.uid == uid && resource.data.get('blocked', false) != true;
     }
     // panneau d'administration (Super Admin) : vues globales en lecture
     match /{path=**}/projects/{pid} { allow read: if licOwner(); }
@@ -628,7 +633,8 @@ service cloud.firestore {
     match /companies/{cid} {
       // v1.0.45 : « accès sur code uniquement » (config/app.inviteOnly) — plus de nouvel espace sans le Super Admin ; « allowed » ne se donne que par lui
       // v1.0.55 : le Super Admin peut créer l'espace personnel d'un compte (Centre de contrôle › « Créer son espace »)
-      allow create: if (!cid.matches('^perso_.*') || (signed() && cid == 'perso_' + request.resource.data.ownerUid && request.resource.data.get('kind','') == 'perso'))
+      allow create: if !request.resource.data.keys().hasAny(['qualityV3'])
+        && (!cid.matches('^perso_.*') || (signed() && cid == 'perso_' + request.resource.data.ownerUid && request.resource.data.get('kind','') == 'perso'))
         && ((licOwner() && request.resource.data.get('kind', '') == 'perso') || signed() && request.resource.data.ownerUid == request.auth.uid
         && (licOwner() || (request.resource.data.get('allowed', false) == false
           && (!exists(/databases/$(db)/documents/config/app) || get(/databases/$(db)/documents/config/app).data.get('inviteOnly', false) != true)))
@@ -656,6 +662,7 @@ service cloud.firestore {
       allow delete: if signed() && resource.data.ownerUid == request.auth.uid && resource.data.get('kind','org') != 'perso' && !cid.matches('^perso_.*');
       // la formule (pack) ne change que par le Super Admin SiteTeam (plus tard : la facturation)
       allow update: if preservesPersonalIdentity(resource.data, request.resource.data)
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['qualityV3'])
           && ((isAdmin(cid) && request.resource.data.get('plan', null) == resource.data.get('plan', null)
           && request.resource.data.get('packCode', null) == resource.data.get('packCode', null)
           && request.resource.data.get('planStatus', null) == resource.data.get('planStatus', null)
@@ -769,6 +776,276 @@ service cloud.firestore {
           allow create, update: if ((isMem(cid) && canProj(cid, pid) && lvl(cid, mod) >= 2) || pOk(cid, pid, mod, 2)) && (mod != 'forms' || vOk(cid));
           allow delete: if (isMem(cid) && canProj(cid, pid) && lvl(cid, mod) >= 2) || pOk(cid, pid, mod, 2);
         }
+        // Qualité V3 : affectations nominatives et validation tracée des réceptions.
+        function qualityProjectMember(mod) {
+          // Réutiliser les instantanés : les contrôles imbriqués de canProj répètent les accès
+          // et épuisent le budget d’évaluation des décisions déléguées.
+          let member = mem(cid);
+          let profile = get(/databases/$(db)/documents/users/$(request.auth.uid)).data;
+          let company = co(cid);
+          let project = get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)).data;
+          return profile.get('companyId', '') == cid && profile.get('blocked', false) != true
+            && project.get('deleted', false) == false
+            && company.get('qualityV3', false) == true
+            && company.get('plan', '') in ['business', 'enterprise'] && coLive(company)
+            && member.get('service', '') == 'qualite'
+            && (member.get('until', null) == null || member.until > request.time)
+            && member.get('perms', {}).get(mod, 0) >= 1
+            && !(mod in company.get('modsOff', []))
+            && (member.get('admin', false) || (member.get('allProjects', false) || pid in member.get('projects', []))
+              && (company.get('teamsVersion', 0) != 1 || project.get('teamEnabled', false) == false
+                || request.auth.uid in project.get('teamUids', [])));
+        }
+        function qualityReceptionReader() { return qualityProjectMember('reception'); }
+        function qualityScope(uid) {
+          return get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityReceptionScopes/$(uid)).data;
+        }
+        function qualityActiveColleague(uid) {
+          let colleague = memOf(cid, uid);
+          let profile = /databases/$(db)/documents/users/$(uid);
+          let project = get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)).data;
+          return colleague.get('service', '') == 'qualite'
+            && (colleague.get('until', null) == null || colleague.until > request.time)
+            && (!exists(profile) || get(profile).data.get('blocked', false) != true)
+            && (colleague.get('allProjects', false) || pid in colleague.get('projects', []))
+            && (co(cid).get('teamsVersion', 0) != 1 || project.get('teamEnabled', false) == false || uid in project.get('teamUids', []));
+        }
+        function qualityDelegation(uid) {
+          let target = qualityScope(uid);
+          return target.get('revision', 0) > 0
+            ? (target.reviewerUid == request.auth.uid ? target : {})
+            : qualityScope(request.auth.uid).get('supervised', {}).get(uid, {});
+        }
+        function qualityReceptionAccess(uid, zone) {
+          return signed() && qualityReceptionReader()
+            && ((uid == request.auth.uid && zone in qualityScope(uid).get('zones', []))
+              || (uid != request.auth.uid && zone in qualityDelegation(uid).get('zones', [])
+                && qualityActiveColleague(uid) && zone in qualityScope(uid).get('zones', [])));
+        }
+        function qualityTransition(uid, from, to) {
+          return (uid == request.auth.uid && lvl(cid, 'reception') >= 2
+                  && from in ['brouillon', 'a_corriger'] && to == 'soumis')
+            || (uid != request.auth.uid && lvl(cid, 'reception') >= 3
+                && qualityDelegation(uid).get('review', false) == true
+                && from == 'soumis' && to in ['valide', 'a_corriger']);
+        }
+        function qualityWorkflowUpdate(uid) {
+          let previous = resource.data.get('workflow', {});
+          let current = previous.get('last', {});
+          let next = request.resource.data.get('workflow', {});
+          let event = next.get('last', {});
+          return resource.data.get('deleted', false) == false
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['workflow'])
+            && next.keys().hasOnly(['last', 'history'])
+            && event.keys().hasOnly(['uid', 'state', 'revision', 'at'])
+            && event.uid == request.auth.uid && event.at == request.time
+            && event.revision is int && event.revision == current.get('revision', 0) + 1
+            && next.history == (current == {} ? [] : previous.history.concat([current]))
+            && (event.state != 'soumis' || resource.data.rows.size() > 0)
+            && qualityTransition(uid, current.get('state', 'brouillon'), event.state);
+        }
+        function qualityCreateDay(rid) {
+          let day = request.resource.data;
+          return day.keys().hasOnly(['id', 'projectId', 'date', 'type', 'rows', 'contentRev'])
+            && day.projectId == pid && day.id == rid
+            && day.date is string && day.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+            && day.type in ['Ferraillage', 'Bétonnage']
+            && rid == day.date + (day.type == 'Bétonnage' ? '-bet' : '-rec')
+            && day.rows == [] && day.contentRev == 0;
+        }
+        function qualityRowFields() {
+          return ['id', 'zone', 'niv', 'element', 'status', 'obs', 'avec', 'classe'];
+        }
+        function qualityText(text, limit) { return text is string && text.size() <= limit; }
+        function qualityRowData(row, zone) {
+          return qualityText(row.id, 80) && row.id.size() > 0 && row.zone == zone
+            && qualityText(row.niv, 80) && qualityText(row.element, 160) && row.element.size() > 0
+            && qualityText(row.obs, 2000) && qualityText(row.avec, 160) && qualityText(row.classe, 32)
+            && row.status in ['pending', 'ok', 'reserve', 'progress'];
+        }
+        function qualityReplaceRow(rows, next, index, row) {
+          let oldRow = rows[index];
+          let unchanged = rows.removeAll([oldRow]);
+          return oldRow.id == row.id && row.diff(oldRow).affectedKeys().hasOnly(qualityRowFields())
+            && next.size() == rows.size() && unchanged.size() == rows.size() - 1
+            && next.removeAll([row]) == unchanged && (next.removeAll([row])).size() == next.size() - 1;
+        }
+        function qualityContentUpdate(zone) {
+          let current = resource.data;
+          let next = request.resource.data;
+          let index = next.contentIndex;
+          let state = current.get('workflow', {}).get('last', {}).get('state', 'brouillon');
+          return current.get('deleted', false) == false && state in ['brouillon', 'a_corriger']
+            && next.diff(current).affectedKeys().hasOnly(['rows', 'contentRev', 'contentIndex'])
+            && next.contentRev is int && next.contentRev == current.get('contentRev', 0) + 1
+            && index is int && index >= 0 && index < next.rows.size()
+            && qualityRowData(next.rows[index], zone)
+            && ((index == current.rows.size() && next.rows[index].keys().hasOnly(qualityRowFields())
+                 && next.rows == current.rows.concat([next.rows[index]]))
+                || (index < current.rows.size() && qualityReplaceRow(current.rows, next.rows, index, next.rows[index])));
+        }
+        function qualityScopeAdmin() {
+          let member = mem(cid);
+          let profile = get(/databases/$(db)/documents/users/$(request.auth.uid)).data;
+          let company = co(cid);
+          let project = get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)).data;
+          return member.admin == true && (member.get('until', null) == null || member.until > request.time)
+            && profile.get('companyId', '') == cid && profile.get('blocked', false) != true
+            && project.get('deleted', false) == false && company.get('qualityV3', false) == true
+            && company.get('plan', '') in ['business', 'enterprise'] && coLive(company);
+        }
+        function qualityScopeWrite(uid, previous) {
+          let next = request.resource.data;
+          let history = previous.get('history', []);
+          let event = next.last;
+          return next.keys().hasOnly(['zones', 'nodeId', 'reviewerUid', 'review', 'revision', 'last', 'history', 'supervised', 'office'])
+            && next.get('supervised', {}) == previous.get('supervised', {})
+            && next.nodeId is string && next.nodeId.size() > 0 && next.nodeId.size() <= 128
+            && next.zones is list && next.zones.size() <= 80 && next.zones.toSet().size() == next.zones.size()
+            && next.reviewerUid is string && next.reviewerUid != uid && next.review is bool
+            && next.get('office', false) is bool
+            && (next.reviewerUid != '' || next.review == false)
+            && (!next.review || next.zones.size() > 0)
+            && (next.zones.size() == 0 && !next.get('office', false) ? next.reviewerUid == '' :
+                qualityActiveColleague(uid) && (next.reviewerUid == '' || qualityActiveColleague(next.reviewerUid)
+                  && (next.zones.size() == 0 || memOf(cid, next.reviewerUid).get('perms', {}).get('reception', 0) >= (next.review ? 3 : 1))
+                  && (!next.get('office', false) || memOf(cid, next.reviewerUid).get('perms', {}).get('projet', 0) >= 1)))
+            && next.revision is int && next.revision == previous.get('revision', 0) + 1
+            && event.keys().hasOnly(['uid', 'at', 'zones', 'nodeId', 'reviewerUid', 'review', 'office'])
+            && {'uid':request.auth.uid, 'at':request.time, 'zones':next.zones, 'nodeId':next.nodeId,
+                         'reviewerUid':next.reviewerUid, 'review':next.review}.diff(event).affectedKeys().hasOnly(['office'])
+            && event.get('office', false) == next.get('office', false)
+            && next.history == (previous.get('revision', 0) == 0 ? [] : history.concat([previous.last]));
+        }
+        match /qualityReceptionScopes/{uid} {
+          allow get: if signed() && (qualityScopeAdmin() || uid == request.auth.uid && (qualityReceptionReader() || qualityProjectMember('projet')));
+          allow list: if signed() && (qualityScopeAdmin() || (qualityReceptionReader() || qualityProjectMember('projet'))
+            && resource.data.reviewerUid == request.auth.uid);
+          allow create: if signed() && qualityScopeAdmin() && qualityScopeWrite(uid, {});
+          allow update: if signed() && qualityScopeAdmin() && qualityScopeWrite(uid, resource.data);
+        }
+        // Les références de bureau n'accordent jamais de droits sur les documents ou tâches d'origine.
+        function qualityOfficeAccess(uid, mod) {
+          let grant = qualityScope(uid);
+          return qualityProjectMember(mod) && grant.get('office', false) == true
+            && (uid == request.auth.uid || grant.get('reviewerUid', '') == request.auth.uid && qualityActiveColleague(uid));
+        }
+        function qualityOfficeTarget(mod, target) {
+          let store = mod == 'reserves' ? 'tasks' : 'files';
+          let rid = store + '__' + target;
+          let record = get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/m/$(mod)/r/$(rid)).data;
+          return record.store == store && record.id == target && record.projectId == pid && !record.get('deleted', false);
+        }
+        match /qualityOffice/{uid}/modules/{mod}/references/{target} {
+          allow get, list: if signed() && mod in ['files', 'reserves'] && qualityOfficeAccess(uid, mod);
+          allow create: if signed() && mod in ['files', 'reserves']
+            && (uid == request.auth.uid && qualityOfficeAccess(uid, mod)
+              || mod == 'reserves' && qualityScopeAdmin() && lvl(cid, mod) >= 2
+                && !(mod in co(cid).get('modsOff', [])) && memOf(cid, uid).get('perms', {}).get(mod, 0) >= 1
+                && qualityScope(uid).get('office', false) == true && qualityActiveColleague(uid))
+            && target.matches('[a-zA-Z0-9_-]{1,128}') && qualityOfficeTarget(mod, target)
+            && request.resource.data.keys().hasOnly(['by', 'at'])
+            && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
+          allow delete: if signed() && uid == request.auth.uid && mod in ['files', 'reserves'] && qualityOfficeAccess(uid, mod);
+        }
+        function qualityRegisterModel(registerId) {
+          let model = request.resource.data;
+          return registerId.matches('s_[a-zA-Z0-9_-]{1,60}')
+            && model.keys().hasOnly(['schema', 'by', 'at', 'rev'])
+            && model.schema is string && model.schema.size() <= 18000
+            && model.by == request.auth.uid && model.at == request.time
+            && model.get('rev', 1) is int;
+        }
+        function qualityRegisterRow() {
+          let row = request.resource.data;
+          return row.keys().hasOnly(['values', 'day', 'rev', 'by', 'at'])
+            && row.values is string && row.values.size() <= 18000 && row.day is string
+            && row.day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && row.by == request.auth.uid
+            && row.at == request.time && row.rev is int;
+        }
+        match /qualityOffice/{uid}/registers/{registerId} {
+          function ownRegister() { return signed() && uid == request.auth.uid && qualityOfficeAccess(uid, 'projet'); }
+          allow get, list: if signed() && qualityOfficeAccess(uid, 'projet');
+          allow create: if ownRegister() && qualityRegisterModel(registerId) && request.resource.data.get('rev', 1) == 1;
+          allow update: if ownRegister() && qualityRegisterModel(registerId) && request.resource.data.rev == resource.data.get('rev', 1) + 1;
+          match /rows/{rowId} {
+            allow get, list: if signed() && qualityOfficeAccess(uid, 'projet');
+            allow create: if ownRegister() && rowId.matches('d_[a-zA-Z0-9_-]{1,60}') && qualityRegisterRow()
+              && request.resource.data.rev == 1 && exists(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityOffice/$(uid)/registers/$(registerId));
+            allow update: if ownRegister() && qualityRegisterRow() && request.resource.data.rev == resource.data.rev + 1;
+          }
+        }
+        match /qualityReceptionMembers/{uid}/zones/{zone}/registers/{registerId} {
+          function ownTerrain() { return signed() && uid == request.auth.uid && qualityReceptionAccess(uid, zone); }
+          function writeTerrain() { return ownTerrain() && lvl(cid, 'reception') >= 2; }
+          allow get, list: if ownTerrain();
+          allow create: if writeTerrain() && qualityRegisterModel(registerId) && request.resource.data.rev == 1;
+          allow update: if writeTerrain() && qualityRegisterModel(registerId) && request.resource.data.rev == resource.data.rev + 1;
+          match /rows/{rowId} {
+            allow get, list: if ownTerrain();
+            allow create: if writeTerrain() && rowId.matches('d_[a-zA-Z0-9_-]{1,60}') && qualityRegisterRow()
+              && request.resource.data.rev == 1 && exists(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityReceptionMembers/$(uid)/zones/$(zone)/registers/$(registerId));
+            allow update: if writeTerrain() && qualityRegisterRow() && request.resource.data.rev == resource.data.rev + 1;
+          }
+        }
+        function qualityShareWrite(uid) {
+          let old = resource.data.get('sharing', {});
+          let next = request.resource.data.get('sharing', {});
+          let current = next.get('last', {});
+          return uid == request.auth.uid && lvl(cid, 'reception') >= 2
+            && resource.data.get('deleted', false) == false
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sharing'])
+            && next.keys().hasOnly(['last', 'history']) && current.keys().hasOnly(['uid', 'by', 'at'])
+            && current.by == request.auth.uid && current.at == request.time && current.uid is string && current.uid != uid
+            && next.history == (old.get('last', {}) == {} ? [] : old.history.concat([old.last]))
+            && (current.uid == '' || qualityActiveColleague(current.uid)
+                && memOf(cid, current.uid).get('perms', {}).get('reception', 0) >= 1);
+        }
+        function qualitySharedReception(uid, zone) {
+          return signed() && resource.data.get('deleted', false) == false
+            && resource.data.get('sharing', {}).get('last', {}).get('uid', '') == request.auth.uid
+            && qualityReceptionReader() && qualityActiveColleague(uid) && zone in qualityScope(uid).get('zones', []);
+        }
+        function qualityReferenceTarget(link) {
+          let recordId = link.kind + '__' + link.target;
+          let record = get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/m/$(link.kind)/r/$(recordId)).data;
+          return record.get('deleted', false) == false && record.projectId == pid && record.store == link.kind && record.id == link.target;
+        }
+        function qualityReferenceCreate() {
+          let link = request.resource.data;
+          return link.keys().hasOnly(['kind', 'target', 'by', 'at', 'purpose'])
+            && (link.get('purpose', '') == '' || link.kind == 'files' && link.purpose in ['pv', 'photo'])
+            && link.kind in ['plans', 'files'] && lvl(cid, link.kind) >= 1
+            && link.target is string && link.target.matches('[a-zA-Z0-9_-]{1,128}')
+            && link.by == request.auth.uid && link.at == request.time && qualityReferenceTarget(link);
+        }
+        match /qualityReceptionMembers/{uid}/zones/{zone}/receptions/{rid} {
+          allow get, list: if qualityReceptionAccess(uid, zone);
+          allow get: if qualitySharedReception(uid, zone);
+          allow create: if qualityReceptionAccess(uid, zone) && uid == request.auth.uid
+            && lvl(cid, 'reception') >= 2 && qualityCreateDay(rid);
+          allow update: if qualityReceptionAccess(uid, zone)
+            && (qualityShareWrite(uid) || qualityWorkflowUpdate(uid)
+              || (uid == request.auth.uid && lvl(cid, 'reception') >= 2 && qualityContentUpdate(zone)));
+          match /qualityUploads/{uploadId} {
+            allow get, list: if qualityReceptionAccess(uid, zone) && lvl(cid, 'files') >= 1
+              && get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityReceptionMembers/$(uid)/zones/$(zone)/receptions/$(rid)).data.get('deleted', false) == false;
+          }
+          match /qualityReferences/{linkId} {
+            function activeDay(purpose) {
+              let day = get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityReceptionMembers/$(uid)/zones/$(zone)/receptions/$(rid)).data;
+              return day.get('deleted', false) == false && (purpose == ''
+                || day.get('workflow', {}).get('last', {}).get('state', 'brouillon') in ['brouillon', 'a_corriger']);
+            }
+            allow get, list: if qualityReceptionAccess(uid, zone) && activeDay('');
+            allow create: if qualityReceptionAccess(uid, zone) && uid == request.auth.uid
+              && lvl(cid, 'reception') >= 2 && activeDay(request.resource.data.get('purpose', '')) && qualityReferenceCreate();
+            allow update: if qualityReceptionAccess(uid, zone) && uid == request.auth.uid
+              && lvl(cid, 'reception') >= 2 && activeDay(resource.data.get('purpose', '')) && !('removedAt' in resource.data)
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['removedAt', 'removedBy'])
+              && request.resource.data.removedAt == request.time && request.resource.data.removedBy == request.auth.uid;
+          }
+        }
         // organisations partenaires du projet : entrée par code « partenaire » (administrateur du partenaire), gérées par le titulaire ou le mandataire
         match /partners/{o} {
           allow read: if projAcc(cid, pid) || isMem(o);
@@ -832,7 +1109,11 @@ service firebase.storage {
     // fichiers d'un projet : lecture = « Voir », envoi / suppression = « Modifier » ; 50 Mo au plus par fichier
     match /companies/{cid}/projects/{pid}/files/{fid} {
       allow read: if ownOk(cid, pid, 1) || partOk(cid, pid, 1);
-      allow create, update: if (ownOk(cid, pid, 2) || partOk(cid, pid, 2)) && request.resource.size < 50 * 1024 * 1024;
+      allow create: if (!fid.matches('^vobj_[a-f0-9]{32}$') || resource == null)
+        && (ownOk(cid, pid, 2) || partOk(cid, pid, 2)) && request.resource.size < 50 * 1024 * 1024;
+      // Les références versionnées désignent un envoi précis. Les anciens chemins restent compatibles.
+      allow update: if !fid.matches('^vobj_[a-f0-9]{32}$')
+        && (ownOk(cid, pid, 2) || partOk(cid, pid, 2)) && request.resource.size < 50 * 1024 * 1024;
       allow delete: if ownOk(cid, pid, 2) || partOk(cid, pid, 2);
     }
   }
@@ -891,6 +1172,7 @@ const Team = (() => {
   const lvl = (mod) => lvlFor(mod, curPid());
   // réglages généraux décidés dans le panneau d'administration (config/app) : version minimale, maintenance, message, fonctions coupées
   const appCfg = () => LS.get('appCfg') || {};
+  const qualityV3 = () => S.ready && S.company?.id === S.cid && S.company.qualityV3 === true;
   // mises en service par pack : chaque fonction récente est rattachée à des packs, avec un niveau par pack —
   // « dev » : le Super Admin seul · « test » : comptes listés · « pub » : tous les comptes de ce pack ; absent = la fonction n'existe pas dans ce pack
   // réglées dans le Centre de contrôle (config/app.fp, config/app.testers), sans mise à jour de l'application
@@ -1127,7 +1409,7 @@ const Team = (() => {
   // ---------- fichiers partagés (Cloud Storage) : activés par le Super Admin (config/services.storage), jamais sans son accord ----------
   const cloudCfg = () => LS.get('cloud') || { on: false, maxMb: 50 };
   const transferEndpoint = null;  // renseigné uniquement dans un build de recette dédié
-  async function cloudTransfer(method, path, body) {
+  async function cloudTransfer(method, path, body, headers = {}) {
     const user = auth?.currentUser, cid = S.cid;
     if (!user || !cid || S.user?.uid !== user.uid) throw new Error('Session de transfert absente');
     const current = () => auth.currentUser?.uid === user.uid && S.user?.uid === user.uid && S.cid === cid;
@@ -1137,7 +1419,7 @@ const Team = (() => {
     const timer = setTimeout(() => controller.abort(), 180000);
     try {
       const response = await fetch(transferEndpoint + '/v1/objects/' + path, {
-        method, body, headers: { Authorization: 'Bearer ' + token }, redirect: 'error', signal: controller.signal,
+        method, body, headers: { ...headers, Authorization: 'Bearer ' + token }, redirect: 'error', signal: controller.signal,
       });
       if (!response.ok) {
         const error = new Error('Transfert refusé (' + response.status + ')');
@@ -1154,6 +1436,28 @@ const Team = (() => {
     }
   }
   const cloudOn = () => !!(S.ready && (st || transferEndpoint) && S.cid && cloudCfg().on && (myPlan().storageGb || 0) > 0);
+  const qualityFilesAvailable = () => qualityV3() && !!transferEndpoint && cloudOn();
+  function qualityFileBase(projectId, owner, zone, dayId) {
+    const hex = Array.from(new TextEncoder().encode(zone), byte => byte.toString(16).padStart(2, '0')).join('');
+    if (hex.length > 120) throw new Error('Le nom de zone est trop long pour les pièces privées.');
+    return `companies/${S.cid}/projects/${projectId}/qualityReceptionFiles/${owner}/${hex}/${dayId}`;
+  }
+  async function qualityFileTransfer(method, target, fileOrRef) {
+    if (!qualityFilesAvailable() || !canProject(target.projectId) || sharedOf(target.projectId)) {
+      throw new Error('Le transfert privé est indisponible.');
+    }
+    const base = qualityFileBase(target.projectId, target.owner, target.zone, target.dayId);
+    if (method === 'POST') {
+      const file = fileOrRef;
+      const filename = file.name.replace(/[\\/\x00-\x1f]/g, '-').trim().slice(0, 120);
+      if (!filename || !file.size || file.size > cloudCfg().maxMb * 1048576) throw new Error('Nom ou taille de pièce invalide.');
+      return cloudTransfer(method, base, file, { 'X-SiteTeam-Filename': encodeURIComponent(filename),
+        ...(target.evidence ? { 'X-SiteTeam-Evidence': target.evidence } : {}) });
+    }
+    const id = fileOrRef?.slice(base.length + 1);
+    if (!/^vobj_[a-f0-9]{32}$/.test(id || '') || fileOrRef !== base + '/' + id) throw new Error('Référence de pièce invalide.');
+    return cloudTransfer(method, fileOrRef);
+  }
   const canCloud = (f, n = 1) => !!(f && f.projectId && canProject(f.projectId) && lvlFor('files', f.projectId) >= n);
   function cloudPath(f) {
     const cid = sharedOf(f.projectId)?.cid || S.cid;
@@ -1254,6 +1558,7 @@ const Team = (() => {
   // ---------- décisions du panneau d'administration appliquées dans l'application ----------
   // écran bloquant (compte bloqué, organisation suspendue, maintenance, version trop ancienne) : l'application s'arrête là
   function gateScreen(title, text, opts = {}) {
+    Quality360Route.unmount();
     document.querySelectorAll('.st-gate').forEach(x => x.remove());
     const el = document.createElement('div'); el.className = 'fullpage st-gate';
     el.innerHTML = `<div class="st-gate-in"><div class="st-gate-logo">${typeof stLogo === 'function' ? stLogo() : ''}</div><h1>${esc(title)}</h1><p>${esc(text).replace(/\n/g, '<br>')}</p>
@@ -1776,7 +2081,7 @@ const Team = (() => {
     if (watched === S.cid || isSuper() || !fs.collection('users').doc(S.user.uid).onSnapshot) return; watched = S.cid;
     const cid = S.cid, uid = S.user.uid; window.__stWatch = cid;
     fs.collection('companies').doc(cid).collection('members').doc(uid).onSnapshot(async (m) => {
-      if (m.exists && !m.metadata.fromCache && S.cid === cid) { const was = tsMs(S.me && S.me.until); S.me = { uid, ...m.data() }; LS.set('me', S.me); if (tsMs(S.me.until) !== was) gate(); return; }
+      if (m.exists && !m.metadata.fromCache && S.cid === cid) { const was = tsMs(S.me && S.me.until); S.me = { uid, ...m.data() }; LS.set('me', S.me); if (tsMs(S.me.until) !== was) gate(); Quality360Route.revalidate(); return; }
       if (m.exists || m.metadata.fromCache || S.cid !== cid || leaving) return;
       let c = null; try { c = await fs.collection('companies').doc(cid).get(); } catch (e) {}
       await leftOrg(c); location.reload();
@@ -1789,7 +2094,7 @@ const Team = (() => {
       if (v.blocked !== true && v.minVersion && typeof APP_VERSION === 'string' && !APP_VERSION.startsWith('__') && verLt(APP_VERSION, v.minVersion)) return gateScreen('⬆ Mise à jour requise', `Votre version (${APP_VERSION}) n'est plus autorisée. Installez la version ${v.minVersion} ou plus récente depuis les Releases GitHub.\nPour toute question : ${SUPPORT_EMAIL}`, false);
       if (v.blocked === true) gateScreen('⛔ Compte bloqué', `Ce compte a été bloqué par SiteTeam.${v.blockedWhy ? '\nMotif : ' + v.blockedWhy : ''}\nPour toute question : ${SUPPORT_EMAIL}`, false); }, (e) => console.warn('accès (profil)', e && e.code));
     fs.collection('companies').doc(cid).onSnapshot((c) => { if (c.metadata.fromCache || !c.exists || S.cid !== cid) return; const was = S.company && S.company.planStatus;
-      S.company = { ...(S.company || {}), id: c.id, ...c.data() }; LS.set('company', S.company); if (S.company.planStatus !== was || S.company.allowed === false) gate(); }, (e) => console.warn('accès (organisation)', e && e.code));
+      S.company = { ...(S.company || {}), id: c.id, ...c.data(), qualityV3: c.data().qualityV3 === true }; LS.set('company', S.company); if (S.company.planStatus !== was || S.company.allowed === false) gate(); Quality360Route.revalidate(); }, (e) => console.warn('accès (organisation)', e && e.code));
   }
   async function loadProfile(uid) {
     const cached = LS.get('profile');
@@ -3216,8 +3521,8 @@ const Team = (() => {
     createEntreprise, requestEntService, unlockEntService, entUnlockSuper, entSvcKeys, entHasSvc, entHasAll, ENT_ALL, attach: att, isOwner, deleteEspace, workspaces: () => S.workspaces || [], shared: () => S.shared || [], cid: () => S.cid,
     profil: () => S.profil || {}, planState: () => planStateOf(S.company), collabFlow, isCollab, canValidateForm, svcOpen,
     openProjectShares, claimShare, openPartners, renderHistory, sharedOf, joinWithCode,
-    cloudOn, canCloud, cloudUpload, cloudDownload, cloudRemove, cloudCfg, storageRules: STORAGE_RULES,
-    appCfg, flag, FLAG_DEFS, FLAG_DEFAULT, flagCfg, allFlags, pack: packNow, applyFlags, isOff, featInfo, featGate, checkAnnonces, requestPack, logError, reportIssue, applyPackCode, isFree, askPoste,
+    cloudOn, canCloud, qualityFilesAvailable, qualityFileTransfer, cloudUpload, cloudDownload, cloudRemove, cloudCfg, storageRules: STORAGE_RULES,
+    appCfg, qualityV3, flag, FLAG_DEFS, FLAG_DEFAULT, flagCfg, allFlags, pack: packNow, applyFlags, isOff, featInfo, featGate, checkAnnonces, requestPack, logError, reportIssue, applyPackCode, isFree, askPoste,
     ready: () => S.ready, me: () => S.me, uid: () => S.user && S.user.uid, company: () => S.company, members: () => S.members, rules: FIRESTORE_RULES,
   };
 })();

@@ -1,0 +1,80 @@
+// Contrat du pack UI Quality 360°. Aucun écran ni donnée métier n’est fourni ici.
+const Quality360Route = (() => {
+  const destinations = ['reception', 'docq', 'monespace', 'plans', 'org'];
+  let component = null, active = null;
+
+  function available(project = App.project) {
+    return Boolean(component && project && App.project?.id === project.id && Team.qualityV3() &&
+      Team.company()?.plan === 'enterprise' && Team.flag('svcqual') &&
+      QualityReceptions.glass(project) && Team.canProject(project.id) && Team.canSection('quality360'));
+  }
+
+  function register(mount) {
+    if (typeof mount !== 'function' || component) throw new TypeError('Pack Quality 360° invalide ou déjà enregistré');
+    component = mount;
+    return () => {
+      if (component !== mount) return;
+      component = null;
+      revalidate();
+    };
+  }
+
+  function unmount() {
+    const session = active;
+    if (!session) return;
+    active = null;
+    session.controller.abort();
+    session.root.remove();
+    session.cleanup?.();
+  }
+
+  function current(session) {
+    return active === session && App.section === 'quality360' && available() &&
+      session.uid === Team.uid() && session.cid === Team.cid() && session.pid === App.project.id;
+  }
+
+  function revalidate() {
+    if (!active || current(active)) return;
+    const leave = App.section === 'quality360';
+    unmount();
+    if (leave) {
+      App.section = 'ptools';
+      return renderSection();
+    }
+  }
+
+  function render(host) {
+    if (!available()) return;
+    unmount();
+    const root = document.createElement('div');
+    root.className = 'q360';
+    host.appendChild(root);
+    const session = { root, controller: new AbortController(), uid: Team.uid(), cid: Team.cid(), pid: App.project.id };
+    const permitted = section => destinations.includes(section) && sectionOn(section) && Team.canSection(section);
+    active = session;
+    try {
+      const cleanup = component({
+        root,
+        signal: session.controller.signal,
+        project: Object.freeze({ id: session.pid, name: App.project.name }),
+        sections: Object.freeze(destinations.filter(permitted)),
+        openSection(section) {
+          if (!current(session) || !permitted(section)) return false;
+          App.section = section;
+          App.search = '';
+          renderSection();
+          return true;
+        },
+      });
+      if (cleanup != null && typeof cleanup !== 'function') throw new TypeError('Le montage doit retourner une fonction de nettoyage');
+      if (active === session) session.cleanup = cleanup;
+      else cleanup?.();
+    } catch (error) {
+      if (active === session) unmount();
+      throw error;
+    }
+  }
+
+  window.addEventListener('pagehide', unmount);
+  return { register, available, render, unmount, revalidate };
+})();
