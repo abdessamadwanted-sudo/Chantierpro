@@ -1,6 +1,6 @@
-// Contrat du pack UI Quality 360°. Aucun écran ni donnée métier n’est fourni ici.
+// Cycle de vie du pack UI Quality 360°.
 const Quality360Route = (() => {
-  const destinations = ['reception', 'docq', 'monespace', 'plans', 'org'];
+  const destinations = Quality360Adapters.destinations;
   let component = null, active = null;
 
   function available(project = App.project) {
@@ -52,19 +52,22 @@ const Quality360Route = (() => {
     const session = { root, controller: new AbortController(), uid: Team.uid(), cid: Team.cid(), pid: App.project.id };
     const permitted = section => destinations.includes(section) && sectionOn(section) && Team.canSection(section);
     active = session;
+    const isCurrent = () => current(session);
+    const openSection = section => {
+      if (!isCurrent() || !permitted(section) || ST.preview()) return false;
+      App.section = section;
+      App.search = '';
+      renderSection();
+      return true;
+    };
     try {
       const cleanup = component({
         root,
         signal: session.controller.signal,
         project: Object.freeze({ id: session.pid, name: App.project.name }),
         sections: Object.freeze(destinations.filter(permitted)),
-        openSection(section) {
-          if (!current(session) || !permitted(section)) return false;
-          App.section = section;
-          App.search = '';
-          renderSection();
-          return true;
-        },
+        openSection,
+        adapters: Quality360Adapters.create({ project: App.project, current: isCurrent, permitted, openSection }),
       });
       if (cleanup != null && typeof cleanup !== 'function') throw new TypeError('Le montage doit retourner une fonction de nettoyage');
       if (active === session) session.cleanup = cleanup;

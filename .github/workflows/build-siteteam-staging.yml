@@ -9,6 +9,7 @@ on:
       - .github/workflows/build-siteteam-staging.yml
       - ci/prepare-staging.mjs
       - ci/fixtures/staging-firebase.json
+      - www/js/quality-360-adapters.js
 
 permissions:
   contents: read

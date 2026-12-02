@@ -1,0 +1,148 @@
+// Contrat métier de la racine .q360. Les DTO sont des instantanés sans référence Firebase.
+const Quality360Adapters = (() => {
+  const routes = Object.freeze({
+    teams: ['org', 'team'],
+    workspaces: ['monespace'],
+    customTables: ['reception', 'beton'],
+    documents: ['docq', 'fichiers'],
+    spatial: ['localisation', 'lotsuivi'],
+    planning: ['planning', 'tasks'],
+    drawings: ['plans', 'models3d', 'maquette', 'avancement'],
+    historical: ['reception', 'beton'],
+  });
+  const destinations = Object.freeze([...new Set(Object.values(routes).flat())]);
+  const strings = list => Array.isArray(list) ? list.filter(value => typeof value === 'string') : [];
+  const str = value => typeof value === 'string' ? value : '';
+  function freeze(value) {
+    if (value && typeof value === 'object') {
+      Object.values(value).forEach(freeze);
+      Object.freeze(value);
+    }
+    return value;
+  }
+
+  function create({ project, current, permitted, openSection }) {
+    const result = (status, data) => data === undefined ? Object.freeze({ status }) : freeze({ status, data });
+    const noData = value => (Array.isArray(value) && !value.length) || value?.metrics === null ||
+    (Array.isArray(value?.entries) && !value.entries.length && !value.hasMore);
+    const can = section => current() && !ST.preview() && permitted(section);
+    const usable = () => current() && !ST.preview() && navigator.onLine && !document.hidden;
+    const lifecycle = () => !current() || document.hidden ? 'stale' : !navigator.onLine ? 'offline' : null;
+
+    async function read(section, operation) {
+      const state = lifecycle();
+      if (state) return result(state);
+      if (!can(section)) return result('denied');
+      try {
+        const value = await operation();
+        const after = lifecycle();
+        if (after) return result(after);
+        if (!can(section)) return result('denied');
+        if (value == null) return result('unavailable');
+        return result(noData(value) ? 'empty' : 'ready', value);
+      } catch (error) {
+        return result(lifecycle() || (error.code === 'permission-denied' ? 'denied' : 'unavailable'));
+      }
+    }
+
+    // Métadonnées partagées du projet courant. Aucun paramètre d'organisation ni de projet.
+    async function projectMetadata() {
+      const snapshot = await firebase.firestore().collection('companies').doc(Team.cid())
+        .collection('projects').doc(project.id).collection('m').doc('projet').collection('r')
+        .doc('projects__' + project.id).get({ source: 'server' });
+      const outer = snapshot.data();
+      if (!outer || outer.store !== 'projects' || outer.deleted || outer.id !== project.id ||
+          outer.projectId !== project.id) return null;
+      const data = JSON.parse(outer.data);
+      return data?.id === project.id && !data.deleted ? data : null;
+    }
+
+    async function listParties() {
+      if (!Team.flag('qdocs') || !window.QualiteDocs) return null;
+      const source = await projectMetadata();
+      if (!source) return null;
+      return QualiteDocs.partsOf(source).flatMap(part => typeof part.id === 'string' ?
+        [{ id: part.id, name: str(part.nom), folders: strings(part.rub) }] : []);
+    }
+
+    return Object.freeze({
+      version: 1,
+      capabilities() {
+        if (!current()) return result('stale');
+        const engine = (section, exists = true) => !exists ? 'unavailable' : can(section) ? 'available' : 'denied';
+        return result('ready', {
+          links: Object.fromEntries(Object.entries(routes).map(([area, sections]) => [area, sections.filter(can)])),
+          direction: engine('monespace'), teams: engine('org'), workspaces: engine('monespace'),
+          ouvrageFolders: engine('docq', !!window.QualiteDocs && Team.flag('qdocs')),
+          myDocuments: engine('docq'), myTasks: engine('tasks'),
+          planningData: engine('planning'), spatialData: engine('localisation'),
+          projectModelsData: 'unavailable', fullProjectIndicators: 'unavailable',
+          historical: { ferraillage: engine('reception'), beton: engine('beton'),
+            decoffrage: engine('beton') },
+        });
+      },
+      readDirection(page = 0) {
+        if (!Number.isSafeInteger(page) || page < 0 || page > Math.floor(Number.MAX_SAFE_INTEGER / 10) - 1) return Promise.resolve(result('unavailable'));
+        return read('monespace', () => QualityReceptions.integrationDirection(project, page, usable));
+      },
+      readTeams() {
+        return read('org', async () => {
+          const source = await projectMetadata();
+          if (!source) return null;
+          const people = Array.isArray(source.team) ? source.team : [];
+          const quality = people.filter(person => person && typeof person.id === 'string' &&
+            (['qual', 'qualite'].includes(person.service) || tmRoleOf(roleOfMember(person)).s === 'qualite'));
+          const ids = new Set(quality.map(person => person.id));
+          return quality.map(person => ({ id: person.id, name: str(person.name), position: str(person.poste),
+            pole: ['admin', 'chantier'].includes(person.branche) ? person.branche : null,
+            parentId: ids.has(person.parent) ? person.parent : null }));
+        });
+      },
+      readWorkspaces() {
+        return read('monespace', () => QualityReceptions.integrationWorkspaces(project, usable));
+      },
+      readMyDocuments() {
+        return read('docq', () => QualityReceptions.integrationOffice(project, 'files', usable));
+      },
+      readMyTasks() {
+        return read('tasks', () => QualityReceptions.integrationOffice(project, 'tasks', usable));
+      },
+      readOuvrageFolders() { return read('docq', listParties); },
+      readSpatial() {
+        return read('localisation', async () => {
+          const source = await projectMetadata();
+          if (!source) return null;
+          const zones = str(source.zones).split(/[,;\n]+/).map(zone => zone.trim()).filter(Boolean);
+          const rooms = Array.isArray(source.locs) ? source.locs.filter(room => typeof room?.id === 'string') : [];
+          return { zones: [...new Set(zones)], rooms: rooms.map(room =>
+            ({ id: room.id, name: str(room.name), level: str(room.niv) })) };
+        });
+      },
+      readPlanning() {
+        return read('planning', async () => {
+          const source = await projectMetadata();
+          if (!source) return null;
+          const tasks = Array.isArray(source.plan?.tasks) ? source.plan.tasks : [];
+          return tasks.filter(task => typeof task?.id === 'string').map(task =>
+            ({ id: task.id, title: str(task.nom), start: str(task.deb), end: str(task.fin) }));
+        });
+      },
+      open(section) { return can(section) && openSection(section); },
+      async openOuvrage(partId, folder = null) {
+        if (typeof partId !== 'string' || !(folder === null || typeof folder === 'string')) return false;
+        const { status, data } = await read('docq', listParties);
+        const part = status === 'ready' && data.find(item => item.id === partId);
+        if (!part || (folder !== null && !part.folders.includes(folder)) || !usable() ||
+            !can('docq') || !Team.flag('qdocs')) return false;
+        // Le routeur Documentation utilise le dossier présent dans le projet synchronisé.
+        const local = QualiteDocs.partsOf(App.project).find(item => item.id === partId);
+        if (!local || (folder !== null && !strings(local.rub).includes(folder))) return false;
+        App.docCat = null;
+        App.docView = 'parties';
+        App.qSt = { pid: project.id, part: partId, rub: folder };
+        return openSection('docq');
+      },
+    });
+  }
+  return Object.freeze({ create, destinations });
+})();

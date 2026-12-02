@@ -152,10 +152,11 @@ try {
   assert.equal(await probe.locator('[data-tool=quality360]').count(), 0);
   await probe.evaluate(async () => {
     window.q360Probe = { disposed: 0, aborted: 0 };
-    window.q360Stop = Quality360Route.register(({ root, signal, project, sections, openSection }) => {
+    window.q360Stop = Quality360Route.register(({ root, signal, project, sections, openSection, adapters }) => {
       q360Probe.project = project.id;
       q360Probe.sections = sections;
       q360Probe.openSection = openSection;
+    q360Probe.adapters = adapters;
       signal.addEventListener('abort', () => q360Probe.aborted++);
       const button = document.createElement('button');
       button.textContent = 'Suivi technique témoin';
@@ -171,11 +172,31 @@ try {
   await mount.waitFor();
   assert.equal(await probe.evaluate(() => q360Probe.project), projectId);
   assert.ok(await probe.evaluate(() => q360Probe.sections.includes('reception')));
+  const integration = await probe.evaluate(async () => {
+    const api = q360Probe.adapters;
+    return { version: api.version, capabilities: api.capabilities(), teams: await api.readTeams(),
+      direction: await api.readDirection(), workspaces: await api.readWorkspaces(), spatial: await api.readSpatial(),
+      isFrozen: Object.isFrozen((await api.readWorkspaces()).data), denied: api.open('settings') };
+  });
+  assert.equal(integration.version, 1);
+  assert.equal(integration.capabilities.data.projectModelsData, 'unavailable');
+  assert.equal(integration.capabilities.data.fullProjectIndicators, 'unavailable');
+  assert.ok(integration.teams.data.some(person => person.id === 'node-bureau' && person.pole === 'admin'));
+  assert.ok(integration.teams.data.every(person => !('uid' in person) && !('phone' in person)));
+  assert.equal(integration.direction.status, 'empty');
+  assert.deepEqual(integration.workspaces.data.map(item => [item.self, item.zones]), [[true, ['zone-01']]]);
+  assert.ok(integration.spatial.data.zones.includes('zone-01'));
+  assert.ok(integration.isFrozen);
+  assert.equal(integration.denied, false);
+  await probe.context().setOffline(true);
+  assert.deepEqual(await probe.evaluate(() => q360Probe.adapters.readWorkspaces()), { status: 'offline' });
+  await probe.context().setOffline(false);
   assert.equal(await probe.evaluate(() => q360Probe.openSection('settings')), false);
   await mount.getByRole('button', { name: 'Suivi technique témoin' }).tap();
   await probe.locator('#content .kseg [data-k=reception]').waitFor();
   assert.equal(await mount.count(), 0);
   assert.deepEqual(await probe.evaluate(() => [q360Probe.disposed, q360Probe.aborted, q360Probe.openSection('reception')]), [1, 1, false]);
+  assert.deepEqual(await probe.evaluate(() => q360Probe.adapters.readWorkspaces()), { status: 'stale' });
   await probe.evaluate(async () => {
     App.section = 'quality360';
     await renderSection();

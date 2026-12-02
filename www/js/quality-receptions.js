@@ -740,7 +740,10 @@ const QualityReceptions = (() => {
   function projectRecord(snapshot, ctx, tool, id) {
     const record = snapshot.data();
     if (!record || record.deleted || record.store !== tool.store || record.id !== id || record.projectId !== ctx.ref.id) return null;
-    try { return JSON.parse(record.data); } catch { return null; }
+    try {
+      const parsed = JSON.parse(record.data);
+      return parsed?.id === id && parsed.projectId === ctx.ref.id && !parsed.deleted ? parsed : null;
+    } catch { return null; }
   }
 
   const officeRegisters = (ctx, uid) => ctx.ref.collection('qualityOffice').doc(uid).collection('registers');
@@ -941,6 +944,31 @@ const QualityReceptions = (() => {
     if (current()) await shareBlob(report.doc.output('blob'), name + '.pdf', { ask: false });
   }
 
+  async function supervisionPage(ctx, selected) {
+    const recentZones = selected.map(([uid, grant]) => [uid, { ...grant, zones: (grant.zones || []).slice(0, 5) }]);
+    const reception = Team.canSection('reception') && sectionOn('reception');
+    const limits = new Map(recentZones.flatMap(([uid, grant]) => (grant.zones || []).map(zone => [scopeKey(uid, zone), 7])));
+    const modules = officeModules(), sources = new Map();
+    const safe = async operation => {
+      try { return await operation(); } catch (error) {
+        if (error.code !== 'permission-denied') throw error;
+        return null;
+      }
+    };
+    const [terrain, offices] = await Promise.all([
+      reception ? read(ctx, recentZones, limits) : [],
+      Promise.all(selected.map(async ([uid, grant]) => {
+        if (!grant.office) return { modules: [], registry: false, incomplete: false };
+        const [items, registry] = await Promise.all([
+          Promise.all(modules.map(tool => safe(() => readOfficeModule(ctx, uid, tool, 20, sources)))),
+          safe(() => officeRegisters(ctx, uid).limit(1).get({ source: 'server' })),
+        ]);
+        return { modules: items.filter(Boolean), registry: !!registry, incomplete: items.includes(null) };
+      })),
+    ]);
+    return { terrain, offices };
+  }
+
   function openSupervision(project, ctx) {
     const panel = sheet('<div class="qv-office qv-supervision" aria-live="polite"></div>', { title: 'Supervision Qualité' });
     panel.el.classList.add('qv-glass-menu');
@@ -970,27 +998,7 @@ const QualityReceptions = (() => {
         const start = Math.min(page * pageSize, Math.max(0, Math.ceil(delegations.length / pageSize) - 1) * pageSize);
         page = start / pageSize;
         const selected = delegations.slice(start, start + pageSize);
-        const recentZones = selected.map(([uid, grant]) => [uid, { ...grant, zones: (grant.zones || []).slice(0, 5) }]);
-        const reception = Team.canSection('reception') && sectionOn('reception');
-        const limits = new Map(recentZones.flatMap(([uid, grant]) => (grant.zones || []).map(zone => [scopeKey(uid, zone), 7])));
-        const modules = officeModules(), sources = new Map();
-        const safe = async operation => {
-          try { return await operation(); } catch (error) {
-            if (error.code !== 'permission-denied') throw error;
-            return null;
-          }
-        };
-        const [terrain, offices] = await Promise.all([
-          reception ? read(ctx, recentZones, limits) : [],
-          Promise.all(selected.map(async ([uid, grant]) => {
-            if (!grant.office) return { modules: [], registry: false };
-            const [items, registry] = await Promise.all([
-              Promise.all(modules.map(tool => safe(() => readOfficeModule(ctx, uid, tool, 20, sources)))),
-              safe(() => officeRegisters(ctx, uid).limit(1).get({ source: 'server' })),
-            ]);
-            return { modules: items.filter(Boolean), registry: !!registry };
-          })),
-        ]);
+        const { terrain, offices } = await supervisionPage(ctx, selected);
         if (!current()) return;
         const cards = selected.flatMap(([uid, grant], index) => {
           const zones = terrain.filter(zone => zone.uid === uid && !zone.denied);
@@ -1231,6 +1239,100 @@ const QualityReceptions = (() => {
     await refresh();
   }
 
-  return { entry, sharedEntry, openShared, canOpen, glass, canManage, manage, open, officeEntry, bindOffice, assignOfficeTask, supervisionEntry, bindSupervision };
+  // Projections nominatives. Les lecteurs historiques gardent la responsabilité des chemins et des règles.
+  async function integrationWorkspaces(project, current) {
+    const ctx = context(project, 'monespace');
+    if (!ctx) return null;
+    const grants = await scope(ctx);
+    if (!grants || !current()) return [];
+    const tools = officeModules();
+    const assignments = assigned(grants, ctx.uid);
+    const workspaces = await Promise.all(assignments.map(async ([uid, grant]) => {
+      const self = uid === ctx.uid;
+      if (!self && !grant.nodeId) return null;
+      const terrain = Team.canSection('reception') && sectionOn('reception')
+        ? await read(ctx, [[uid, grant]], new Map((grant.zones || []).map(zone => [scopeKey(uid, zone), 1])))
+        : [];
+      if (!current()) return null;
+      const canRead = async (ref) => {
+        try { await ref.limit(1).get({ source: 'server' }); return true; }
+        catch (error) { if (error.code !== 'permission-denied') throw error; return false; }
+      };
+      const [documents, tasks, tables] = grant.office === true ? await Promise.all([
+        ...['files', 'tasks'].map(store => {
+          const tool = tools.find(item => item.store === store);
+          return !!tool && canRead(officeRefs(ctx, uid, tool));
+        }),
+        canRead(officeRegisters(ctx, uid)),
+      ]) : [false, false, false];
+      const zones = terrain.filter(zone => !zone.denied).map(zone => zone.zone);
+      return zones.length || documents || tasks || tables ? {
+        self, nodeId: grant.nodeId || null, zones, office: { documents, tasks, tables },
+      } : null;
+    }));
+    const latest = await scope(ctx);
+    if (!current() || assignments.some(([uid, grant]) =>
+      !sameIntegrationGrant(grant, uid === ctx.uid ? latest : latest?.supervised?.[uid]))) return null;
+    return workspaces.filter(Boolean);
+  }
+
+  function sameIntegrationGrant(grant, latest) {
+    return !!latest && latest.nodeId === grant.nodeId && latest.office === grant.office &&
+      JSON.stringify(latest.zones) === JSON.stringify(grant.zones);
+  }
+
+  async function integrationOffice(project, kind, current) {
+    const tool = officeModules().find(item => item.store === kind);
+    const ctx = tool && context(project, 'monespace');
+    if (!ctx) return null;
+    const own = await officeScope(ctx);
+    if (!own || !current()) return null;
+    const module = await readOfficeModule(ctx, ctx.uid, tool, 20);
+    const latest = await officeScope(ctx);
+    if (!current() || !latest || !sameIntegrationGrant(own[1], latest[1]) ||
+        !officeModules().some(item => item.store === kind)) return null;
+    const text = value => typeof value === 'string' ? value : '';
+    const entries = module.entries.filter(entry => entry.record).map(({ id, record }) => kind === 'files' ?
+      { id, title: text(record.name), folders: Array.isArray(record.qPath) ? record.qPath.slice(1).filter(x => typeof x === 'string') : [] } :
+      { id, title: text(record.title), due: text(record.due),
+        state: isLifted(record) ? 'closed' : isLate(record) ? 'overdue' : 'open' });
+    return { entries, hasMore: module.more };
+  }
+
+  async function integrationDirection(project, page, current) {
+    const ctx = context(project, 'monespace');
+    if (!ctx) return null;
+    const grants = await scope(ctx);
+    if (!current()) return null;
+    const delegations = Object.entries(grants?.supervised || {}).filter(([uid, grant]) =>
+      uid !== ctx.uid && grant.nodeId && (grant.zones?.length || grant.office === true));
+    const selected = delegations.slice(page * 10, page * 10 + 10);
+    if (!selected.length) return { coverage: null, metrics: null, page, hasMore: false };
+    const { terrain, offices } = await supervisionPage(ctx, selected);
+    if (!current()) return null;
+    const accessible = terrain.filter(zone => !zone.denied);
+    const documents = offices.flatMap(office => office.modules.filter(tool => tool.store === 'files'));
+    const tasks = offices.flatMap(office => office.modules.filter(tool => tool.store === 'tasks'));
+    // Revalider les délégations après les lectures, avant de restituer les agrégats.
+    const after = await scope(ctx);
+    if (selected.some(([uid, grant]) => !sameIntegrationGrant(grant, after?.supervised?.[uid]))) return null;
+    return {
+      page, hasMore: (page + 1) * 10 < delegations.length,
+      coverage: { membersPerPage: 10, zonesPerMember: 5, daysPerZone: 7, referencesPerModule: 20,
+        limited: delegations.length > 10 || selected.some(([, grant]) => grant.zones?.length > 5) ||
+          terrain.some(zone => zone.denied || zone.more) || offices.some(office =>
+            office.incomplete || office.modules.some(tool => tool.more)) },
+      metrics: {
+        submittedDays: accessible.length ? accessible.reduce((sum, zone) => sum + zone.days
+          .filter(day => day.data.workflow?.last?.state === 'soumis').length, 0) : null,
+        referencedDocuments: documents.length ? new Set(documents.flatMap(tool => tool.entries
+          .filter(entry => entry.record).map(entry => entry.id))).size : null,
+        overdueTasks: tasks.length ? new Set(tasks.flatMap(tool => tool.entries
+          .filter(entry => entry.record && isLate(entry.record)).map(entry => entry.id))).size : null,
+      },
+    };
+  }
+
+  return { entry, sharedEntry, openShared, canOpen, glass, canManage, manage, open, officeEntry, bindOffice, assignOfficeTask, supervisionEntry, bindSupervision, integrationWorkspaces, integrationDirection, integrationOffice };
 
 })();
