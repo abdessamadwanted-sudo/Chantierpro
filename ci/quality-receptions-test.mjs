@@ -92,9 +92,11 @@ const seed = async () => env.withSecurityRulesDisabled(async ctx => {
 
 await mkdir(screenshots, { recursive: true });
 const browser = await chromium.launch();
-async function openWorkspace(actor, width = 390, hasTouch = false) {
+async function openWorkspace(actor, width = 390, hasTouch = false, isolatedRoute = false) {
   const context = await browser.newContext({ viewport: { width, height: 844 }, hasTouch });
   const page = await context.newPage();
+  // Isoler uniquement les sondes du contrat routeur; le pack réel est testé séparément.
+  if (isolatedRoute) await page.route('**/js/quality360-ui.js*', route => route.fulfill({ status: 200, contentType: 'application/javascript', body: '/* sonde routeur isolée */' }));
   await page.addInitScript(() => {
     localStorage.setItem('askedName', '1');
     localStorage.setItem('splash.sched', '{"mode":"off"}');
@@ -143,7 +145,19 @@ try {
   await baseline.waitForFunction(() => typeof Team !== 'undefined' && Team.qualityV3());
   const stored = await baseline.evaluate(() => DB.get('receptions', 'shared-demo'));
   assert.equal(stored?.rows[0]?.element, 'Ouvrage fictif partagé', 'Le profil et la base locale existants restent utilisables après le redémarrage');
-  const probe = await openWorkspace(accounts[0], 390, true);
+  const actualUI = await openWorkspace(accounts[0], 390, true);
+  await actualUI.evaluate(async () => { App.section = 'quality360'; await renderSection(); });
+  await actualUI.locator('#content > .q360 h2').filter({ hasText: 'Quality 360°' }).waitFor();
+  await actualUI.locator('.q360 .q-tile').first().waitFor();
+  await actualUI.getByRole('button', { name: '▤ Suivi technique', exact: true }).click();
+  await actualUI.locator('.q360 .q-row').filter({ hasText: 'Réception ferraillage' }).waitFor();
+  await actualUI.context().setOffline(true);
+  await actualUI.locator('.q360 .q-status').filter({ hasText: 'Hors connexion' }).waitFor();
+  assert.equal(await actualUI.locator('.q360 .q-row').count(), 0);
+  await actualUI.context().setOffline(false);
+  await actualUI.locator('.q360 .q-row').filter({ hasText: 'Réception ferraillage' }).waitFor();
+  await actualUI.context().close();
+  const probe = await openWorkspace(accounts[0], 390, true, true);
   await probe.evaluate(async () => {
     App.section = 'quality360';
     await renderSection();
@@ -545,7 +559,7 @@ try {
   await bureau.locator('#content.qv-work .search input').waitFor();
   await bureau.getByRole('button', { name: 'Rapport PDF' }).waitFor();
 
-  const bureauProbe = await openWorkspace(accounts[4], 360);
+  const bureauProbe = await openWorkspace(accounts[4], 360, false, true);
   const officeAdapters = await bureauProbe.evaluate(async () => {
     let api;
     const stop = Quality360Route.register(payload => { api = payload.adapters; });
@@ -607,7 +621,7 @@ try {
   await overview.getByRole('button', { name: 'Exporter en PDF', exact: true }).click();
   assert.equal((await readFile(await (await agendaPdf).path())).subarray(0, 4).toString(), '%PDF');
 
-  const directionProbe = await openWorkspace(accounts[2], 390);
+  const directionProbe = await openWorkspace(accounts[2], 390, false, true);
   const directionAdapter = await directionProbe.evaluate(async () => {
     let api;
     const stop = Quality360Route.register(payload => { api = payload.adapters; });
