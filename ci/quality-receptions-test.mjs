@@ -589,7 +589,7 @@ try {
     App.section = 'quality360';
     await renderSection();
   });
-  await mount.waitFor();
+  await mount.waitFor({ state: 'attached' });
   await setQualityV3(false);
   await probe.waitForFunction(() => !Team.qualityV3() && App.section === 'ptools');
   await mount.waitFor({ state: 'detached' });

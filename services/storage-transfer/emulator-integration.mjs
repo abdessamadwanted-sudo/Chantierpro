@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { connect } from 'node:http2';
+import { connect as connectTcp } from 'node:net';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import assert from 'node:assert/strict';
@@ -39,7 +40,19 @@ try {
   const authResult = await login.json();
   assert.equal(login.status, 200, authResult.error?.message);
   proc = spawn(process.execPath, ['server.mjs'], { env, stdio: 'inherit' });
-  await delay(800);
+  const deadline = Date.now() + 15_000;
+  for (;;) {
+    const socket = connectTcp(port, '127.0.0.1');
+    try {
+      await once(socket, 'connect');
+      break;
+    } catch (error) {
+      if (proc.exitCode !== null || Date.now() >= deadline) throw error;
+      await delay(100);
+    } finally {
+      socket.destroy();
+    }
+  }
   client = connect('http://127.0.0.1:' + port);
   await once(client, 'connect');
   const request = (method, object, body, token = authResult.idToken, headers = {}) => new Promise((resolve, reject) => {
