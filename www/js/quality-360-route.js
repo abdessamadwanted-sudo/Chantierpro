@@ -25,11 +25,11 @@ const Quality360Route = (() => {
     active = null;
     session.controller.abort();
     session.root.remove();
-    session.cleanup?.();
+    try { session.cleanup?.(); } catch (error) { console.error("Démontage Quality 360°", error); }
   }
 
   function current(session) {
-    return active === session && App.section === 'quality360' && available() &&
+    return active === session && session.root.isConnected && App.section === 'quality360' && available() &&
       session.uid === Team.uid() && session.cid === Team.cid() && session.pid === App.project.id;
   }
 

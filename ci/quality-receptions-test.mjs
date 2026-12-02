@@ -186,7 +186,6 @@ try {
   assert.deepEqual(await probe.evaluate(() => [q360Probe.disposed, q360Probe.aborted]), [2, 2]);
   console.log('Quality 360 : route fermée sans pack, accès Enterprise, navigation historique et démontage vérifiés.');
   await verifyQuality360Viewer(probe);
-  await probe.context().close();
 
   const firstDay = page => page.locator('.qr-reception .mcard .prow').first();
   const t1 = await openWorkspace(accounts[0], 360);
@@ -582,7 +581,21 @@ try {
   assert.equal(await overview.getByText('Contrôle documentaire', { exact: true }).count(), 0);
   assert.equal(await t1.getByRole('button', { name: 'Supervision Qualité', exact: true }).count(), 0);
 
+  await probe.evaluate(async () => {
+    Quality360Route.register(({ signal }) => {
+      signal.addEventListener('abort', () => q360Probe.aborted++);
+      return () => q360Probe.disposed++;
+    });
+    App.section = 'quality360';
+    await renderSection();
+  });
+  await mount.waitFor();
   await setQualityV3(false);
+  await probe.waitForFunction(() => !Team.qualityV3() && App.section === 'ptools');
+  await mount.waitFor({ state: 'detached' });
+  assert.deepEqual(await probe.evaluate(() => [q360Probe.disposed, q360Probe.aborted]), [3, 3]);
+  await probe.context().close();
+  console.log('Quality 360 : démontage sur révocation du drapeau serveur vérifié.');
   await t1.reload();
   await t1.waitForFunction(() => typeof Team !== 'undefined' && Team.ready() && !Team.qualityV3());
   const blocked = await t1.evaluate(async ({ cid, projectId, uid }) => {
