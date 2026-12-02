@@ -2,7 +2,7 @@
 
 ## Référence Git et état
 
-Audit du 2 décembre 2026, heure de Casablanca. Dépôt abdessamadwanted-sudo/Chantierpro. Branche cible **siteteam**, SHA audité **cd39081a13be3e8aa8555b5c256cec73fc7c80f0**. Branche du lot **agent/quality-360-integration**, créée à ce SHA. La PR du lot indique le SHA de livraison et sa CI. Les preuves ci-dessous distinguent la référence intégrée, les PR ouvertes et ce lot.
+Audit du 2 décembre 2026, heure de Casablanca. Dépôt abdessamadwanted-sudo/Chantierpro. Branche cible **siteteam**, SHA audité **cd39081a13be3e8aa8555b5c256cec73fc7c80f0**. Branche du lot **agent/quality-360-integration**, créée à ce SHA. Le code du lot est au SHA **27e716fece611de0d370c5483bd0a64b318822f5**, suivi d’un commit qui complète ce rapport. [PR #377](https://github.com/abdessamadwanted-sudo/Chantierpro/pull/377) Les preuves ci-dessous distinguent la référence intégrée, les PR ouvertes et ce lot.
 
 | Référence | État et portée |
 | --- | --- |
@@ -22,7 +22,7 @@ Audit du 2 décembre 2026, heure de Casablanca. Dépôt abdessamadwanted-sudo/Ch
 | Storage direct | Le chemin historique porte le projet. Les règles évaluent les droits files, plans ou photos. | Les objets existants vobj_<32 hex> refusent remplacement et modification de métadonnées. Les références historiques restent compatibles. La suppression autorisée reste disponible et la règle ne garantit pas l’immuabilité après suppression. |
 | Transfert Storage de recette | Le serveur relit compte, organisations, membre, projet, partenaire, service, octroi et configuration à chaque requête. Les écritures directes Firebase Storage sont fermées dans le profil de recette. | Les octrois du service et storagePolicy/default.requireService bornent les nouveaux envois. Les anciennes écritures/lectures directes n’ont pas d’isolation par service. |
 | Rôles et invitations | Niveaux 0 à 4, codes bornés par le rôle et les projets, approbation pour un délégué, échéances, droits de gestion de l’équipe immédiate. | Une zone de l’organigramme ou une préférence visuelle est un filtre métier. Le cloisonnement nominatif exige des règles côté serveur. |
-| Offline et conflits | IndexedDB par espace. Le changement d’espace attend le passage actif de Sync. Le profil de secours exige l’UID reconnu. Pull incrémental, tombstones et application transactionnelle des enregistrements. | Le conflit se résout au niveau de l’enregistrement. Une journée de réception porte plusieurs lignes. Toute collaboration simultanée par cellule nécessite un contrat serveur distinct. Vérifier la révocation après un retour réseau. |
+| Offline et conflits | IndexedDB par espace. Le changement d’espace attend le passage actif de Sync. Le profil de secours exige l’UID reconnu. Pull incrémental, tombstones et application transactionnelle des enregistrements. | Le conflit se résout au niveau de l’enregistrement. Les tests locaux couvrent modification et suppression concurrentes, révision de fichier, hydratation, purge protégée et changement d’espace. Une journée de réception porte plusieurs lignes. Toute collaboration simultanée par cellule nécessite un contrat serveur distinct. Vérifier la révocation après un retour réseau. |
 | Sauvegarde et OTA | Backup exporte et restaure avec validation et transaction par projet. Migrations IndexedDB additives, schéma v7. L’OTA confirme la compatibilité native et le démarrage avant persistance, avec garde de 25 secondes. | L’essai OTA de #376 prouve le parcours de son paquet. Pour ce lot, compiler et tester la combinaison exacte sur Android de recette avant toute publication. |
 
 ### Fichiers modifiés
@@ -39,7 +39,9 @@ Audit du 2 décembre 2026, heure de Casablanca. Dépôt abdessamadwanted-sudo/Ch
 | SHA de référence cd39081a13be3e8aa8555b5c256cec73fc7c80f0 | Tests SiteTeam post-intégration verts. [CI 46324989008](https://github.com/abdessamadwanted-sudo/Chantierpro/actions/runs/46324989008) |
 | Build Android de recette sur la référence | Vert. [CI 46324988886](https://github.com/abdessamadwanted-sudo/Chantierpro/actions/runs/46324988886) |
 | Tests unitaires locaux du lot | 17 réussis. Politique de version, verdict, annulation de transfert et autorisations serveur. Vérification syntaxe et garde-fous en complément. |
-| Émulateurs et navigateur du lot | Tests SiteTeam sur le SHA de la PR. Ce workflow fournit les comptes exacts et les journaux des règles, d’IndexedDB et du parcours complet. |
+| Émulateurs locaux | 336 vérifications de règles Firestore et Storage et 18 vérifications IndexedDB réussies. La restauration d’une archive réelle a retrouvé le projet, l’élément métier et les octets du fichier dans un deuxième profil Chromium. |
+| Intégration Storage HTTP/2 | Le scénario avec Auth, Firestore et Storage émulés a validé envoi, lecture, taille limite, refus hors service, retrait de l’octroi, désactivation du stockage et du compte. |
+| CI du lot | [Run du commit de code](https://github.com/abdessamadwanted-sudo/Chantierpro/actions/runs/46977309966) · [Verdict sur la tête de la PR #377](https://github.com/abdessamadwanted-sudo/Chantierpro/pull/377/checks). Les scripts locaux ont terminé avec le code 0. Le lanceur Firebase local a signalé une erreur à son arrêt après les résultats. |
 | Cible réelle | Exports des règles publiées, bucket, Cloud Run, Android réel et restauration sur second appareil restent à vérifier. |
 
 ## Architecture et arborescence actuelle
