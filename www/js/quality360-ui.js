@@ -5,7 +5,7 @@ const modules=[
 ['▥','Direction Qualité','direction','direction'],['♟','Équipe administrative','teams','teams'],['♟','Équipe terrain','teams','terrain'],['▣','Mon bureau','workspaces','office'],['▤','Suivi technique','historical','technical'],['▧','Gestion documentaire','myDocuments','documents'],['▦','Dossiers ouvrages','ouvrageFolders','ouvrage'],['⌖','Organisation spatiale','spatialData','spatial'],['▦','Mes tableaux','myTables','tables'],['✓','Mes tâches','myTasks','tasks'],['◷','Planning','planningData','planning'],['▱','Plans & études','links','drawings'],['◇','Maquette 3D & avancement','projectModelsData','models'],['▤','CPS & Normes','links','documents'],['▤','Agréments & Visas','links','documents'],['▤','PAQ & Procédures','links','documents'],['⚗','Laboratoire & Topographie','none','future'],['⚠','FNC & Réserves','none','future'],['▤','Matériaux & Étalonnage','none','future'],['▧','Archives & DOE','links','documents'],['◉','Communication & IA','none','future']];
 const messages={denied:'Accès non autorisé',offline:'Hors connexion — données masquées',stale:'Session expirée',unavailable:'Fonction indisponible dans ce contrat',empty:'Aucune donnée disponible'};
 function mount({root,signal,project,sections,openSection,adapters:a}){
-let generation=0, page='home', query='', caps=null, directionPage=0;
+let generation=0, page='home', query='', category='Tous', caps=null, directionPage=0;
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=String(text);return n};
 const add=(parent,tag,cls,text)=>{const n=el(tag,cls,text);parent.append(n);return n};
 const btn=(parent,label,fn,cls='',disabled=false)=>{const b=add(parent,'button',cls,label);b.type='button';b.disabled=disabled;b.addEventListener('click',fn,{signal});return b};
@@ -32,7 +32,11 @@ const toolbar=add(host,'div','q-nav');link(toolbar,'Plans','drawings','plans');l
 if(page==='home'){
 const hero=panel(host,'Centre de contrôle Qualité');hero.classList.add('q-hero');add(hero,'p','q-muted','Direction · Administratif · Terrain · Données du projet autorisées');direction(hero);
 const search=add(host,'input');search.type='search';search.placeholder='Rechercher un module…';search.setAttribute('aria-label','Rechercher un module');search.value=query;
-const grid=add(host,'div','q-grid');function tiles(){grid.replaceChildren();for(const [symbol,label,cap,target] of modules){if(!label.toLowerCase().includes(query.toLowerCase()))continue;const b=btn(grid,'',()=>go(target),'q-tile');add(b,'span','q-icon',symbol);add(b,'span','q-card-title',label);add(b,'span','q-tag',cap==='none'||caps[cap]==='unavailable'?'À connecter':caps[cap]==='denied'?'Accès limité':'Ouvrir le module')}}tiles();search.addEventListener('input',()=>{query=search.value;tiles()},{signal});return}
+const categories={'Management':['direction','teams','terrain','office','tasks','planning'],'Technique':['technical','spatial','drawings','models','tables','future'],'Documents':['documents','ouvrage']};
+const filters=add(host,'div','q-category');const grid=add(host,'div','q-module-groups');
+function tiles(){grid.replaceChildren();for(const [group,targets] of Object.entries(categories)){if(category!=='Tous'&&category!==group)continue;const selected=modules.filter(m=>targets.includes(m[3])&&m[1].toLowerCase().includes(query.toLowerCase()));if(!selected.length)continue;const section=add(grid,'section','q-group');add(section,'h3','',group);const tiles=add(section,'div','q-grid');for(const [symbol,label,cap,target] of selected){const b=btn(tiles,'',()=>go(target),'q-tile');add(b,'span','q-icon',symbol);add(b,'span','q-card-title',label);add(b,'span','q-tag',cap==='none'||caps[cap]==='unavailable'?'À connecter':caps[cap]==='denied'?'Accès limité':'Ouvrir le module')}}}
+for(const name of ['Tous',...Object.keys(categories)]){const b=btn(filters,name,()=>{category=name;for(const child of filters.children)child.setAttribute('aria-pressed',String(child.textContent===category));tiles()});b.setAttribute('aria-pressed',String(name===category))}
+tiles();search.addEventListener('input',()=>{query=search.value;tiles()},{signal});return}
 const p=panel(host,modules.find(m=>m[3]===page)?.[1]||'Espace Qualité');
 switch(page){
 case 'direction':direction(p);break;
