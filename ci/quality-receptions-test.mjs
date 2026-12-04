@@ -241,6 +241,15 @@ try {
   const shortcutIds = () => shortcuts.evaluateAll(nodes => nodes.map(control => control.dataset.a));
   const originalShortcuts = await shortcutIds();
   assert.ok(originalShortcuts.length > 1);
+  await actualUI.setViewportSize({ width: 390, height: 1800 });
+  await shortcuts.first().scrollIntoViewIfNeeded();
+  await actualUI.waitForFunction(() => {
+    const bounds = document.querySelector('.st-qa').getBoundingClientRect();
+    const header = document.querySelector('.topbar').getBoundingClientRect();
+    return bounds.top >= header.bottom && bounds.bottom <= innerHeight;
+  });
+  await actualUI.screenshot({ path: screenshots + '/q360-v4-projet-complet-390.png' });
+  await actualUI.setViewportSize({ width: 390, height: 844 });
   await shortcuts.first().scrollIntoViewIfNeeded();
   const firstShortcut = await shortcuts.first().boundingBox();
   await actualUI.mouse.move(firstShortcut.x + firstShortcut.width / 2, firstShortcut.y + firstShortcut.height / 2);
