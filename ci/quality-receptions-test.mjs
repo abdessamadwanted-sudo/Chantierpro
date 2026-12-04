@@ -161,21 +161,21 @@ try {
       styles('.q-pole').minHeight, styles('.q-tile .ico').width,
       styles('.q-modules').gridTemplateColumns.split(' ').length];
   }), ['rgb(8, 21, 37)', 'rgb(103, 212, 232)', '22px', '132px', '30px', 3]);
-  const reference = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const designPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const visual = new URL('../docs/quality360-visual-v3/', import.meta.url);
   const [html, css] = await Promise.all([
     readFile(new URL('index.html', visual), 'utf8'), readFile(new URL('reference.css', visual), 'utf8'),
   ]);
   assert.equal(await readFile(new URL('../www/css/quality360.css', import.meta.url), 'utf8'), css);
-  await reference.setContent(html.replace('<link rel="stylesheet" href="reference.css">', '<style>' + css + '</style>'));
-  await reference.locator('#screen .q-modules').waitFor();
+  await designPage.setContent(html.replace('<link rel="stylesheet" href="reference.css">', '<style>' + css + '</style>'));
+  await designPage.locator('#screen .q-modules').waitFor();
   const visualGeometry = root => ['.q-director', '.q-connect', '.q-pole', '.q-tile'].map(selector => {
     const styles = getComputedStyle(root.querySelector(selector));
     return [styles.backgroundImage, styles.borderTopLeftRadius, styles.minHeight];
   });
-  assert.deepEqual(await q360.evaluate(visualGeometry), await reference.locator('#screen').evaluate(visualGeometry));
-  await reference.locator('#screen').screenshot({ path: screenshots + '/q360-v3-reference-390.png' });
-  await reference.context().close();
+  assert.deepEqual(await q360.evaluate(visualGeometry), await designPage.locator('#screen').evaluate(visualGeometry));
+  await designPage.locator('#screen').screenshot({ path: screenshots + '/q360-v3-reference-390.png' });
+  await designPage.context().close();
   await q360.scrollIntoViewIfNeeded();
   for (const [width, height] of [[360, 800], [390, 844], [768, 1024], [1280, 900]]) {
     await actualUI.setViewportSize({ width, height });
