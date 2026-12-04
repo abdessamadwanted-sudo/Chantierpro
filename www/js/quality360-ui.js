@@ -112,6 +112,8 @@
       const nav = (parent, title, picture, area, section) => {
         const allowed = links(area).includes(section);
         const control = button(parent, null, () => open(section), 'q-tile', !allowed);
+        control.setAttribute('aria-label', title);
+        if (!allowed) control.setAttribute('aria-description', 'Accès non autorisé');
         symbol(control, picture);
         add(control, 'span', '', title);
         if (!allowed) add(control, 'small', '', 'Accès non autorisé');

@@ -51,7 +51,7 @@ const seed = async () => env.withSecurityRulesDisabled(async ctx => {
     { store: 'projects', id: projectId, projectId, data: JSON.stringify(project),
       updatedAt: Date.now(), srv: new Date() });
   for (const [id, zone] of [['plan-qv-zone-01', 'zone-01'], ['plan-qv-zone-02', 'zone-02']]) {
-    const plan = { id, projectId, name: 'Plan fictif ' + zone, zone, updatedAt: 41 };
+    const plan = { id, projectId, name: 'Plan fictif ' + zone, zone, updatedAt: 41, fileId: 'q360-zones-image', w: 256, h: 256 };
     batch.set(ref.collection('m').doc('plans').collection('r').doc('plans__' + id),
       { store: 'plans', id, projectId, updatedAt: plan.updatedAt, data: JSON.stringify(plan) });
   }
@@ -215,6 +215,19 @@ try {
   await q360.getByRole('button', { name: /^Plan fictif zone-01/ }).waitFor();
   assert.equal(await q360.getByText('Plan fictif zone-02', { exact: true }).count(), 0);
   await q360.screenshot({ path: screenshots + '/q360-v4-plans-de-zone.png' });
+  await actualUI.evaluate(async () => {
+    const projectId = App.project.id, image = document.createElement('canvas');
+    image.width = image.height = 256;
+    image.getContext('2d').fillRect(64, 64, 100, 100);
+    const blob = await new Promise(resolve => image.toBlob(resolve));
+    await DB.putRaw('files', { id: 'q360-zones-image', projectId, name: 'Plan de recette.png', blob });
+    await DB.putRaw('plans', { id: 'plan-qv-zone-01', projectId, name: 'Plan fictif zone-01',
+      zone: 'zone-01', updatedAt: 41, w: 256, h: 256, fileId: 'q360-zones-image' });
+  });
+  await q360.getByRole('button', { name: /^Plan fictif zone-01/ }).click();
+  await actualUI.locator('.fullpage .viewer').waitFor();
+  await actualUI.locator('.fullpage [data-a=back]').last().click();
+
   await enter();
   await q360.getByRole('button', { name: 'Personnaliser', exact: true }).click();
   await q360.getByRole('button', { name: 'Masquer Suivi technique', exact: true }).waitFor();
@@ -224,6 +237,28 @@ try {
   await enter();
   await actualUI.evaluate(() => { document.querySelector('#content').scrollTop = 0; window.scrollTo(0, 0); });
   await actualUI.screenshot({ path: screenshots + '/q360-v3-outils-projet-header.png' });
+  const shortcuts = actualUI.locator('.st-qa .st-qa-b');
+  const shortcutIds = () => shortcuts.evaluateAll(nodes => nodes.map(control => control.dataset.a));
+  const originalShortcuts = await shortcutIds();
+  assert.ok(originalShortcuts.length > 1);
+  await shortcuts.first().scrollIntoViewIfNeeded();
+  const firstShortcut = await shortcuts.first().boundingBox();
+  await actualUI.mouse.move(firstShortcut.x + firstShortcut.width / 2, firstShortcut.y + firstShortcut.height / 2);
+  await actualUI.mouse.down();
+  const moveRight = actualUI.getByRole('button', { name: 'Déplacer à droite →', exact: true });
+  await moveRight.waitFor();
+  await actualUI.mouse.up();
+  await moveRight.click();
+  assert.deepEqual((await shortcutIds()).slice(0, 2), [originalShortcuts[1], originalShortcuts[0]]);
+  await shortcuts.first().click({ button: 'right' });
+  await actualUI.getByRole('button', { name: 'Retirer ce raccourci', exact: true }).click();
+  assert.ok(!(await shortcutIds()).includes(originalShortcuts[1]));
+  await shortcuts.first().click({ button: 'right' });
+  await actualUI.getByRole('button', { name: 'Ajouter un raccourci', exact: true }).click();
+  await actualUI.locator('.sheet select[name=k]').selectOption('org');
+  await actualUI.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  assert.ok((await shortcutIds()).includes('org'));
+
   await q360.getByRole('button', { name: 'Terrain', exact: true }).click();
   await q360.getByRole('button', { name: /^Technicien 01/ }).waitFor();
   assert.equal(await q360.locator('.q-common').count(), 0);
@@ -618,13 +653,22 @@ try {
   await office.getByRole('cell', { name: 'Copie fictive' }).waitFor();
   await office.getByRole('button', { name: 'Horizontal', exact: true }).click();
   await office.getByRole('columnheader', { name: 'Visa', exact: true }).waitFor();
+  await office.getByText('Dimensions d’affichage', { exact: true }).click();
+  await office.locator('[data-reg-size=column]').evaluate(control => {
+    control.value = '160';
+    control.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  assert.equal(await office.getByRole('columnheader', { name: 'Visa', exact: true }).evaluate(cell => cell.style.minWidth), '160px');
   const registryDownload = bureau.waitForEvent('download');
   await office.getByRole('button', { name: 'Exporter le registre', exact: true }).click();
   await choose(bureau, 'Excel');
   assert.equal((await readFile(await (await registryDownload).path())).subarray(0, 2).toString(), 'PK');
 
   assert.equal(await office.getByRole('button', { name: 'Tableaux', exact: true }).getAttribute('aria-pressed'), 'true');
-  assert.ok(await office.getByRole('button', { name: 'Tableaux', exact: true }).evaluate(button => getComputedStyle(button).backgroundImage.includes('gradient')));
+  assert.deepEqual(await office.getByRole('button', { name: 'Tableaux', exact: true }).evaluate(button => {
+    const style = getComputedStyle(button);
+    return [style.backgroundColor, style.backgroundImage];
+  }), ['rgb(32, 88, 166)', 'none']);
   await bureau.screenshot({ path: screenshots + '/11-bureau-tableau-individuel.png' });
   await direction.evaluate(async () => {
     document.querySelectorAll('.sheet-bg').forEach(el => el.remove());
@@ -690,8 +734,9 @@ try {
   await browserOffice.getByRole('button', { name: '+ Sous-dossier', exact: true }).click();
   await documentsProbe.locator('.sheet [name=name]').fill('Béton 28 jours');
   await choose(documentsProbe, 'Enregistrer');
-  await browserOffice.getByText('Béton 28 jours', { exact: true }).waitFor();
-  await browserOffice.getByRole('button', { name: /^Béton 28 jours/ }).click();
+  const childFolder = browserOffice.locator('summary').filter({ hasText: 'Béton 28 jours' });
+  await childFolder.click();
+  await childFolder.locator('..').getByRole('button', { name: 'Ouvrir le dossier', exact: true }).click();
   await browserOffice.getByRole('button', { name: 'Renommer le dossier', exact: true }).click();
   await documentsProbe.locator('.sheet [name=name]').fill('Essais béton fictifs');
   await choose(documentsProbe, 'Enregistrer');
