@@ -1,0 +1,892 @@
+import assert from 'node:assert/strict';
+import { mkdir, readFile } from 'node:fs/promises';
+import { chromium } from 'playwright';
+import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import 'firebase/compat/firestore';
+import { verifyQuality360Viewer } from './quality-360-viewer.mjs';
+
+const emulator = 'http://127.0.0.1:9099';
+const app = 'http://127.0.0.1:8765/?emu=1';
+const screenshots = 'ci-out/quality-v3';
+const password = 'recette-fictive-354';
+const accounts = [
+  { name: 'Technicien 01', email: 'qv3-t01@example.test', role: 'techqualite', node: 'node-t01', zone: 'zone-01', item: 'Dalle Z01' },
+  { name: 'Technicien 02', email: 'qv3-t02@example.test', role: 'techqualite', node: 'node-t02', zone: 'zone-02', item: 'Voile Z02' },
+  { name: 'Directrice Qualité', email: 'qv3-direction@example.test', role: 'dirqualite', node: 'node-dir' },
+  { name: 'Gestionnaire de recette', email: 'qv3-admin@example.test', role: 'dirqualite', node: 'node-gestion', admin: true },
+  { name: 'Contrôle documentaire', email: 'qv3-bureau@example.test', role: 'dirqualite', node: 'node-bureau', office: true },
+];
+
+const runId = Date.now().toString(36);
+for (const actor of accounts) {
+  actor.email = actor.email.replace('@', `-${runId}@`);
+  const response = await fetch(emulator + '/identitytoolkit.googleapis.com/v1/accounts:signUp?key=site-fictif', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: actor.email, password, returnSecureToken: true }),
+  });
+  assert.equal(response.status, 200, 'Création du compte fictif');
+  actor.uid = (await response.json()).localId;
+}
+
+const companyId = 'qv3-company-' + runId, projectId = 'qv3-project-' + runId;
+const project = {
+  id: projectId, name: 'Projet fictif · Béton et coffrage', type: 'batiment', zones: 'zone-01\nzone-02\nzone-03',
+  plan: { tasks: [{ id: 'fixture-planning', nom: 'Jalon bureau fictif', deb: '2026-11-28', fin: '2026-12-03', av: '25' }] },
+  team: accounts.map(actor => ({ id: actor.node, name: actor.name, poste: actor.zone ? 'tsq' : 'dirq',
+    service: 'qualite', branche: actor.office ? 'admin' : 'chantier', parent: actor.zone ? 'node-dir' : '__none' })),
+};
+
+const env = await initializeTestEnvironment({ projectId: 'siteteam', firestore: { host: '127.0.0.1', port: 8080 } });
+const setQualityV3 = enabled => env.withSecurityRulesDisabled(ctx =>
+  ctx.firestore().collection('companies').doc(companyId).update({ qualityV3: enabled }));
+const seed = async () => env.withSecurityRulesDisabled(async ctx => {
+  const db = ctx.firestore(), company = db.collection('companies').doc(companyId);
+  const ref = company.collection('projects').doc(projectId);
+  const workspaces = [{ cid: companyId, name: 'Entreprise fictive Qualité', kind: 'org' }];
+  const batch = db.batch();
+  batch.set(company, { name: workspaces[0].name, kind: 'org', orgType: 'entreprise', services: ['qualite'],
+    ownerUid: accounts[2].uid, plan: 'enterprise', planStatus: 'actif' });
+  batch.set(ref, { name: project.name, teamEnabled: false });
+  batch.set(ref.collection('m').doc('projet').collection('r').doc('projects__' + projectId),
+    { store: 'projects', id: projectId, projectId, data: JSON.stringify(project),
+      updatedAt: Date.now(), srv: new Date() });
+  for (const [id, zone] of [['plan-qv-zone-01', 'zone-01'], ['plan-qv-zone-02', 'zone-02']]) {
+    const plan = { id, projectId, name: 'Plan fictif ' + zone, zone, updatedAt: 41, fileId: 'q360-zones-image', w: 256, h: 256 };
+    batch.set(ref.collection('m').doc('plans').collection('r').doc('plans__' + id),
+      { store: 'plans', id, projectId, updatedAt: plan.updatedAt, data: JSON.stringify(plan) });
+  }
+  const attachment = { id: 'qv-piece-test', projectId, updatedAt: 42, name: 'Pièce justificative fictive.png', mime: 'image/png', zone: 'zone-01' };
+  batch.set(ref.collection('m').doc('files').collection('r').doc('files__' + attachment.id),
+    { id: attachment.id, store: 'files', projectId, deleted: false, updatedAt: attachment.updatedAt, data: JSON.stringify(attachment) });
+  const pdf = { ...attachment, id: 'qv-pv-test', name: 'PV fictif du jour.pdf', mime: 'application/pdf' };
+  batch.set(ref.collection('m').doc('files').collection('r').doc('files__' + pdf.id),
+    { id: pdf.id, store: 'files', projectId, updatedAt: pdf.updatedAt, data: JSON.stringify(pdf) });
+  const task = { id: 'qv-bureau-task', projectId, updatedAt: 43, title: 'Vérifier le registre fictif', status: 'open', due: '2026-12-01' };
+  batch.set(ref.collection('m').doc('reserves').collection('r').doc('tasks__' + task.id),
+    { id: task.id, store: 'tasks', projectId, updatedAt: task.updatedAt, data: JSON.stringify(task) });
+  const assigned = { ...task, id: 'qv-bureau-task-assigned', title: 'Préparer le dossier fictif' };
+  batch.set(ref.collection('m').doc('reserves').collection('r').doc('tasks__' + assigned.id),
+    { id: assigned.id, store: 'tasks', projectId, updatedAt: assigned.updatedAt, data: JSON.stringify(assigned) });
+  for (const actor of accounts) {
+    batch.set(db.collection('users').doc(actor.uid), { companyId, workspaces, personalCid: 'fictif-' + actor.uid });
+    batch.set(company.collection('members').doc(actor.uid), {
+      name: actor.name, role: actor.role, service: 'qualite', allProjects: true, projects: [], admin: !!actor.admin, postes: actor.office ? ['conducteur'] : [],
+      perms: { projet: actor.admin ? 3 : 1, equipe: actor.admin ? 3 : 1, files: actor === accounts[1] ? 2 : 1, plans: 1, reserves: actor.admin ? 2 : 1, reception: actor.office ? 0 : actor.zone ? 2 : 3 },
+    });
+    batch.set(ref.collection('qualityReceptionScopes').doc(actor.uid), actor.zone || actor.admin
+      ? { zones: actor.zone ? [actor.zone] : [] }
+      : { zones: [], supervised: Object.fromEntries(accounts.filter(row => row.zone)
+        .map(row => [row.uid, { nodeId: row.node, zones: [row.zone], review: true }])) });
+    if (actor.zone) {
+      batch.set(ref.collection('qualityReceptionMembers').doc(actor.uid).collection('zones').doc(actor.zone)
+        .collection('receptions').doc('2026-11-28-rec'), {
+        id: '2026-11-28-rec', projectId, type: 'Ferraillage', date: '2026-11-28',
+        rows: [{ id: 'row-' + actor.node, zone: actor.zone, element: actor.item, niv: 'RDC', status: 'pending' }],
+      });
+    }
+    if (actor === accounts[1]) {
+      batch.set(ref.collection('qualityReceptionMembers').doc(actor.uid).collection('zones').doc(actor.zone)
+        .collection('receptions').doc('2026-11-28-bet'), {
+        id: '2026-11-28-bet', projectId, type: 'Bétonnage', date: '2026-11-28',
+        rows: [{ id: 'row-beton', zone: actor.zone, element: 'Dalle béton fictive', niv: 'RDC', classe: 'B30', status: 'progress' }],
+      });
+    }
+  }
+  await batch.commit();
+});
+
+await mkdir(screenshots, { recursive: true });
+const browser = await chromium.launch();
+async function openWorkspace(actor, width = 390, hasTouch = false, isolatedRoute = false) {
+  const context = await browser.newContext({ viewport: { width, height: 844 }, hasTouch });
+  const page = await context.newPage();
+  // Isoler uniquement les sondes du contrat routeur; le pack réel est testé séparément.
+  if (isolatedRoute) await page.route('**/js/quality360-ui.js*', route => route.fulfill({ status: 200, contentType: 'application/javascript', body: '/* sonde routeur isolée */' }));
+  await page.addInitScript(() => {
+    localStorage.setItem('askedName', '1');
+    localStorage.setItem('splash.sched', '{"mode":"off"}');
+    // Les annonces fictives du parcours global restent dans l’émulateur.
+    localStorage.setItem('team.annSeen', JSON.stringify(Date.now()));
+  });
+  await page.goto(app);
+  await page.locator('.tm-login').waitFor({ timeout: 30_000 });
+  await page.locator('[name=email]').fill(actor.email);
+  await page.locator('[name=pw]').fill(password);
+  await page.locator('.tm-login [data-a=go]').click();
+  await page.locator('.home2').waitFor({ timeout: 45_000 });
+  await page.evaluate(async fixture => {
+    for (const overlay of document.querySelectorAll('.sheet-bg, .firebase-emulator-warning')) overlay.remove();
+    await openProject(fixture, 'monespace');
+  }, project);
+  await page.locator('#content .pagehead').waitFor();
+  return page;
+}
+
+try {
+  await seed();
+  const baseline = await openWorkspace(accounts[0], 360);
+  assert.equal(await baseline.locator('[data-a=quality-receptions]').count(), 0, 'Accès dormant dans le profil standard');
+  assert.equal(await baseline.evaluate(() => stVisual('qualite')[0]), '#c084fc');
+  await baseline.screenshot({ path: screenshots + '/01-avant-espace-standard.png' });
+
+  await baseline.evaluate(async () => {
+    await DB.putRaw('receptions', { id: 'shared-demo', projectId: App.project.id, type: 'Ferraillage', date: '2026-11-28',
+      rows: [{ id: 'shared-row', zone: 'Générale', niv: 'RDC', element: 'Ouvrage fictif partagé', status: 'ok' }] });
+    App.section = 'reception';
+    applyTheme('siteteam-dark');
+    await renderSection();
+  });
+  await baseline.locator('#recBody .mcard .prow').first().waitFor();
+  await baseline.screenshot({ path: screenshots + '/01b-avant-suivi-technique.png' });
+  await baseline.locator('#recBody .mcard .prow').first().click();
+  const standardGrid = baseline.locator('.fullpage table.rec');
+  await standardGrid.waitFor();
+  const standardHeaders = await standardGrid.locator('th').allTextContents();
+  assert.ok(standardHeaders.includes('Observation'));
+  assert.equal(await standardGrid.locator('[data-a=paste]').count(), 1);
+
+  await setQualityV3(true);
+  await baseline.reload();
+  await baseline.waitForFunction(() => typeof Team !== 'undefined' && Team.qualityV3());
+  const stored = await baseline.evaluate(() => DB.get('receptions', 'shared-demo'));
+  assert.equal(stored?.rows[0]?.element, 'Ouvrage fictif partagé', 'Le profil et la base locale existants restent utilisables après le redémarrage');
+  const actualUI = await openWorkspace(accounts[0], 390, true);
+  await actualUI.evaluate(() => renderHome());
+  await actualUI.locator('.home2').waitFor();
+  await actualUI.screenshot({ path: screenshots + '/q360-v4-accueil-site.png' });
+  await actualUI.evaluate(async fixture => { await openProject(fixture, 'ptools'); }, project);
+  const enter = () => actualUI.evaluate(async () => { applyTheme('siteteam-dark'); App.section = 'ptools'; await renderSection(); });
+  await enter();
+  const q360 = actualUI.locator('[data-quality360-inline] > .q360');
+  await q360.getByRole('heading', { name: 'Service Qualité 360°', exact: true }).waitFor();
+  assert.equal(await actualUI.locator('.topbar .tb-title b').innerText(), 'Outils du projet');
+  assert.equal(await q360.locator('.q-director').count(), 1);
+  assert.equal(await q360.locator('.q-poles > .q-pole').count(), 2);
+  assert.equal(await q360.locator('.q-common').count(), 0, 'Aucun bandeau dupliqué dans Qualité');
+  assert.equal(await actualUI.locator('.st-qa').count(), 1, 'Bandeau historique unique');
+  assert.equal(await q360.locator('.q-categories').getByRole('button', { name: 'CPS & Normes', exact: true }).count(), 1);
+  assert.deepEqual(await q360.evaluate(root => ['.q-director', '.q-pole', '.q-tile'].map(selector => {
+    const style = getComputedStyle(root.querySelector(selector));
+    return [style.backgroundColor, style.backgroundImage];
+  })), [['rgb(32, 88, 166)', 'none'], ['rgb(23, 53, 77)', 'none'], ['rgb(23, 53, 77)', 'none']]);
+  assert.deepEqual(await q360.locator('.q-modules .q-tile span').allTextContents(),
+    ['Suivi technique', 'Documents', 'Récolement', 'Planning', 'Mes tâches', 'Personnaliser']);
+  assert.deepEqual(await q360.evaluate(root => {
+    const styles = selector => getComputedStyle(root.querySelector(selector));
+    return [styles('.q-frame').backgroundColor, styles('.q-frame').borderTopColor, styles('.q-frame').borderRadius,
+      styles('.q-pole').minHeight, styles('.q-tile .ico').width,
+      styles('.q-modules').gridTemplateColumns.split(' ').length];
+  }), ['rgb(8, 21, 37)', 'rgb(103, 212, 232)', '22px', '132px', '30px', 3]);
+  const designPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const visual = new URL('../docs/quality360-visual-v3/', import.meta.url);
+  const [html, css] = await Promise.all([
+    readFile(new URL('index.html', visual), 'utf8'), readFile(new URL('reference.css', visual), 'utf8'),
+  ]);
+  assert.equal(await readFile(new URL('../www/css/quality360.css', import.meta.url), 'utf8'), css);
+  await designPage.setContent(html.replace('<link rel="stylesheet" href="reference.css">', '<style>' + css + '</style>'));
+  await designPage.locator('#screen .q-modules').waitFor();
+  const visualGeometry = root => ['.q-director', '.q-connect', '.q-pole', '.q-tile'].map(selector => {
+    const styles = getComputedStyle(root.querySelector(selector));
+    return [styles.backgroundImage, styles.borderTopLeftRadius, styles.minHeight];
+  });
+  assert.deepEqual(await q360.evaluate(visualGeometry), await designPage.locator('#screen').evaluate(visualGeometry));
+  await designPage.locator('#screen').screenshot({ path: screenshots + '/q360-v3-reference-390.png' });
+  await designPage.context().close();
+  await q360.scrollIntoViewIfNeeded();
+  for (const [width, height] of [[360, 800], [390, 844], [768, 1024], [1280, 900]]) {
+    await actualUI.setViewportSize({ width, height });
+    assert.ok(await q360.evaluate(root => root.scrollWidth <= root.clientWidth + 1),
+      'Quality 360 sans débordement à ' + width + ' px');
+    await q360.screenshot({ path: screenshots + '/q360-v4-qualite-' + width + '.png' });
+    await actualUI.screenshot({ path: screenshots + '/q360-v4-ecran-' + width + '.png' });
+  }
+  await actualUI.setViewportSize({ width: 390, height: 844 });
+  await q360.getByRole('button', { name: 'Personnaliser', exact: true }).click();
+  await q360.getByRole('button', { name: 'Ajouter Suivi technique', exact: true }).click();
+  await q360.getByRole('button', { name: 'Monter Suivi technique', exact: true }).click();
+  await q360.getByRole('button', { name: 'Masquer Suivi technique', exact: true }).waitFor();
+  await q360.getByRole('button', { name: '‹ Retour', exact: true }).click();
+  await q360.locator('[aria-label="Mes raccourcis"]').getByRole('button', { name: 'Suivi technique', exact: true }).waitFor();
+  await q360.screenshot({ path: screenshots + '/q360-v4-bureau-terrain.png' });
+  await q360.getByRole('button', { name: 'Plans de ma zone', exact: true }).click();
+  await q360.getByText('zone-01', { exact: true }).waitFor();
+  assert.equal(await q360.getByText('zone-02', { exact: true }).count(), 0);
+  await q360.getByText('zone-01', { exact: true }).click();
+  await q360.getByRole('button', { name: /^Plan fictif zone-01/ }).waitFor();
+  assert.equal(await q360.getByText('Plan fictif zone-02', { exact: true }).count(), 0);
+  await q360.screenshot({ path: screenshots + '/q360-v4-plans-de-zone.png' });
+  await actualUI.evaluate(async () => {
+    const projectId = App.project.id, image = document.createElement('canvas');
+    image.width = image.height = 256;
+    image.getContext('2d').fillRect(64, 64, 100, 100);
+    const blob = await new Promise(resolve => image.toBlob(resolve));
+    await DB.putRaw('files', { id: 'q360-zones-image', projectId, name: 'Plan de recette.png', blob });
+    await DB.putRaw('plans', { id: 'plan-qv-zone-01', projectId, name: 'Plan fictif zone-01',
+      zone: 'zone-01', updatedAt: 41, w: 256, h: 256, fileId: 'q360-zones-image' });
+  });
+  await q360.getByRole('button', { name: /^Plan fictif zone-01/ }).click();
+  await actualUI.locator('.fullpage .viewer').waitFor();
+  await actualUI.locator('.fullpage [data-a=back]').last().click();
+
+  await enter();
+  await q360.getByRole('button', { name: 'Personnaliser', exact: true }).click();
+  await q360.getByRole('button', { name: 'Masquer Suivi technique', exact: true }).waitFor();
+  await q360.getByRole('button', { name: 'Restaurer les raccourcis', exact: true }).click();
+  await q360.getByRole('button', { name: 'Ajouter Suivi technique', exact: true }).waitFor();
+  await q360.screenshot({ path: screenshots + '/q360-v3-personnalisation.png' });
+  await enter();
+  await actualUI.evaluate(() => { document.querySelector('#content').scrollTop = 0; window.scrollTo(0, 0); });
+  await actualUI.screenshot({ path: screenshots + '/q360-v3-outils-projet-header.png' });
+  const shortcuts = actualUI.locator('.st-qa .st-qa-b');
+  const shortcutIds = () => shortcuts.evaluateAll(nodes => nodes.map(control => control.dataset.a));
+  const originalShortcuts = await shortcutIds();
+  assert.ok(originalShortcuts.length > 1);
+  await actualUI.setViewportSize({ width: 390, height: 1800 });
+  await shortcuts.first().scrollIntoViewIfNeeded();
+  await actualUI.waitForFunction(() => {
+    const bounds = document.querySelector('.st-qa').getBoundingClientRect();
+    const header = document.querySelector('.topbar').getBoundingClientRect();
+    return bounds.top >= header.bottom && bounds.bottom <= innerHeight;
+  });
+  await actualUI.screenshot({ path: screenshots + '/q360-v4-projet-complet-390.png' });
+  await actualUI.setViewportSize({ width: 390, height: 844 });
+  await shortcuts.first().scrollIntoViewIfNeeded();
+  const firstShortcut = await shortcuts.first().boundingBox();
+  await actualUI.mouse.move(firstShortcut.x + firstShortcut.width / 2, firstShortcut.y + firstShortcut.height / 2);
+  await actualUI.mouse.down();
+  const moveRight = actualUI.getByRole('button', { name: 'Déplacer à droite →', exact: true });
+  await moveRight.waitFor();
+  await actualUI.mouse.up();
+  await moveRight.click();
+  assert.deepEqual((await shortcutIds()).slice(0, 2), [originalShortcuts[1], originalShortcuts[0]]);
+  await shortcuts.first().click({ button: 'right' });
+  await actualUI.getByRole('button', { name: 'Retirer ce raccourci', exact: true }).click();
+  assert.ok(!(await shortcutIds()).includes(originalShortcuts[1]));
+  await shortcuts.first().click({ button: 'right' });
+  await actualUI.getByRole('button', { name: 'Ajouter un raccourci', exact: true }).click();
+  await actualUI.locator('.sheet select[name=k]').selectOption('org');
+  await actualUI.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  assert.ok((await shortcutIds()).includes('org'));
+
+  await q360.getByRole('button', { name: 'Terrain', exact: true }).click();
+  await q360.getByRole('button', { name: /^Technicien 01/ }).waitFor();
+  assert.equal(await q360.locator('.q-common').count(), 0);
+  assert.equal(await actualUI.locator('.st-qa').count(), 1);
+  await q360.screenshot({ path: screenshots + '/q360-v3-organigramme-terrain.png' });
+  await q360.getByRole('button', { name: '‹ Retour', exact: true }).click();
+  await q360.locator('.q-modules').getByRole('button', { name: 'Suivi technique', exact: true }).click();
+  await q360.getByRole('button', { name: 'Réception ferraillage', exact: true }).waitFor();
+  await actualUI.context().setOffline(true);
+  await q360.locator('.q-status').filter({ hasText: 'Hors connexion' }).waitFor();
+  assert.equal(await q360.locator('.q-row').count(), 0);
+  await actualUI.context().setOffline(false);
+  await q360.getByRole('button', { name: 'Réception ferraillage', exact: true }).waitFor();
+  await actualUI.context().close();
+  const probe = await openWorkspace(accounts[0], 390, true, true);
+  await probe.evaluate(async () => {
+    App.section = 'quality360';
+    await renderSection();
+  });
+  assert.equal(await probe.locator('.q360').count(), 0);
+  assert.equal(await probe.locator('[data-tool=quality360]').count(), 0);
+  await probe.evaluate(async () => {
+    window.q360Probe = { disposed: 0, aborted: 0 };
+    window.q360Stop = Quality360Route.register(({ root, signal, project, sections, openSection, adapters }) => {
+      q360Probe.project = project.id;
+      q360Probe.sections = sections;
+      q360Probe.openSection = openSection;
+    q360Probe.adapters = adapters;
+      signal.addEventListener('abort', () => q360Probe.aborted++);
+      const button = document.createElement('button');
+      button.textContent = 'Suivi technique témoin';
+      button.onclick = () => openSection('reception');
+      root.appendChild(button);
+      return () => q360Probe.disposed++;
+    });
+    await renderSection();
+  });
+  const entry = probe.locator('[data-tool=quality360]');
+  await entry.tap();
+  const mount = probe.locator('#content > .q360');
+  await mount.waitFor();
+  assert.equal(await probe.evaluate(() => q360Probe.project), projectId);
+  assert.ok(await probe.evaluate(() => q360Probe.sections.includes('reception')));
+  const integration = await probe.evaluate(async () => {
+    const api = q360Probe.adapters;
+    return { version: api.version, capabilities: api.capabilities(), teams: await api.readTeams(),
+      direction: await api.readDirection(), workspaces: await api.readWorkspaces(), spatial: await api.readSpatial(),
+      isFrozen: Object.isFrozen((await api.readWorkspaces()).data), denied: api.open('settings') };
+  });
+  assert.equal(integration.version, 1);
+  assert.equal(integration.capabilities.data.projectModelsData, 'unavailable');
+  assert.equal(integration.capabilities.data.fullProjectIndicators, 'unavailable');
+  assert.ok(integration.teams.data.some(person => person.id === 'node-bureau' && person.pole === 'admin'));
+  assert.ok(integration.teams.data.every(person => !('uid' in person) && !('phone' in person)));
+  assert.equal(integration.direction.status, 'empty');
+  assert.deepEqual(integration.workspaces.data.map(item => [item.self, item.zones]), [[true, ['zone-01']]]);
+  assert.ok(integration.spatial.data.zones.includes('zone-01'));
+  assert.ok(integration.isFrozen);
+  assert.equal(integration.denied, false);
+  await probe.context().setOffline(true);
+  assert.deepEqual(await probe.evaluate(() => q360Probe.adapters.readWorkspaces()), { status: 'offline' });
+  await probe.context().setOffline(false);
+  assert.equal(await probe.evaluate(() => q360Probe.openSection('settings')), false);
+  await mount.getByRole('button', { name: 'Suivi technique témoin' }).tap();
+  await probe.locator('#content .kseg [data-k=reception]').waitFor();
+  assert.equal(await mount.count(), 0);
+  assert.deepEqual(await probe.evaluate(() => [q360Probe.disposed, q360Probe.aborted, q360Probe.openSection('reception')]), [1, 1, false]);
+  assert.deepEqual(await probe.evaluate(() => q360Probe.adapters.readWorkspaces()), { status: 'stale' });
+  await probe.evaluate(async () => {
+    App.section = 'quality360';
+    await renderSection();
+  });
+  await mount.waitFor();
+  await probe.evaluate(() => q360Stop());
+  await mount.waitFor({ state: 'detached' });
+  assert.deepEqual(await probe.evaluate(() => [q360Probe.disposed, q360Probe.aborted]), [2, 2]);
+  console.log('Quality 360 : route fermée sans pack, accès Enterprise, navigation historique et démontage vérifiés.');
+  await verifyQuality360Viewer(probe);
+
+  const firstDay = page => page.locator('.qr-reception .mcard .prow').first();
+  const t1 = await openWorkspace(accounts[0], 360);
+  await t1.locator('#content.qv-profile').waitFor();
+  assert.equal(await t1.evaluate(() => stVisual('qualite')[0]), '#0874ff');
+  await t1.evaluate(() => applyTheme('siteteam-dark'));
+  await t1.locator('[data-a=quality-receptions]').click();
+  await firstDay(t1).waitFor();
+  await t1.locator('.qr-reception .search input').waitFor();
+  assert.equal(await t1.locator('.qr-reception .fbar .fsel').count(), 2);
+  assert.equal(await t1.locator('.qr-reception .kseg [data-k]').count(), 2);
+  await t1.screenshot({ path: screenshots + '/02-apres-technicien-01.png' });
+  const month = t1.locator('.qr-reception .mcard .folder-head').first();
+  await month.click();
+  assert.equal(await firstDay(t1).count(), 0);
+  await month.click();
+  await firstDay(t1).click();
+  await t1.locator('.qr-reception table.rec').waitFor();
+  assert.deepEqual(await t1.locator('.qr-reception table.rec th').allTextContents(), standardHeaders);
+  await t1.getByText('Dalle Z01', { exact: true }).waitFor();
+  assert.equal(await t1.getByText('Voile Z02', { exact: true }).count(), 0);
+  await t1.context().setOffline(true);
+  await t1.getByText('Connexion nécessaire pour vérifier le périmètre.').waitFor();
+  assert.equal(await t1.getByText('Dalle Z01', { exact: true }).count(), 0);
+
+  const t2 = await openWorkspace(accounts[1]);
+  await t2.locator('[data-a=quality-receptions]').click();
+  await firstDay(t2).click();
+  await t2.getByText('Voile Z02', { exact: true }).waitFor();
+  assert.equal(await t2.getByText('Dalle Z01', { exact: true }).count(), 0);
+  await t2.getByRole('button', { name: 'Tableaux', exact: true }).click();
+  await t2.getByRole('button', { name: 'Nouveau tableau' }).click();
+  await t2.getByLabel('Date du tableau').fill('2026-11-26');
+  await t2.getByRole('button', { name: 'Créer', exact: true }).click();
+  await t2.getByRole('button', { name: 'Ajouter une ligne', exact: true }).click();
+  await t2.getByLabel('Ouvrage', { exact: true }).fill('Poteau personnel T02');
+  await t2.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await t2.getByText('Poteau personnel T02', { exact: true }).click();
+  await t2.getByLabel('Observation', { exact: true }).fill('Contrôle fictif');
+  await t2.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await t2.locator('.qr-reception table.rec').getByText('Contrôle fictif', { exact: true }).waitFor();
+  await t2.screenshot({ path: screenshots + '/02b-tableau-personnel-T02.png' });
+  for (const [button, filename] of [['PV du jour', 'PV fictif du jour.pdf'], ['Photos du jour', 'Pièce justificative fictive.png']]) {
+    await t2.getByRole('button', { name: button, exact: true }).click();
+    await t2.getByRole('button', { name: 'Associer un fichier du projet', exact: true }).click();
+    await t2.getByRole('button', { name: filename, exact: true }).click();
+    await t2.getByText('Référence associée', { exact: true }).waitFor();
+    await t2.getByRole('button', { name: button, exact: true }).click();
+    await t2.locator('.qv-glass-menu .opt').filter({ hasText: filename }).waitFor();
+    await t2.evaluate(() => BackStack.pop()?.());
+  }
+
+
+  await t2.evaluate(() => {
+    window.cameraProof = { available: Team.qualityFilesAvailable, transfer: Team.qualityFileTransfer };
+    Team.qualityFilesAvailable = () => true;
+    Team.qualityFileTransfer = async (method, coordinates, file) => {
+      window.cameraProof.upload = {method, evidence: coordinates.evidence, fileType: file.type, name: file.name};
+    };
+  });
+  await t2.getByRole('button', {name:'Actualiser', exact:true}).click();
+  await t2.getByRole('button', {name:'Photos du jour', exact:true}).click();
+  await t2.getByRole('button', {name:'Gérer les pièces privées du jour', exact:true}).click();
+  const chooser = t2.waitForEvent('filechooser');
+  await t2.getByRole('button', {name:'Prendre une photo', exact:true}).click();
+  const capture = await chooser;
+  assert.equal(await capture.element().getAttribute('capture'), 'environment');
+  await capture.setFiles({ name:'photo-fictive.jpg', mimeType:'image/jpeg', buffer:Buffer.from('fixture photographique') });
+  await t2.getByText('Pièce privée ajoutée', {exact:true}).waitFor();
+  assert.deepEqual(await t2.evaluate(() => window.cameraProof.upload),
+    {method:'POST', evidence:'photo', fileType:'image/jpeg', name:'photo-fictive.jpg'});
+  await t2.evaluate(() => {
+    Team.qualityFilesAvailable = window.cameraProof.available;
+    Team.qualityFileTransfer = window.cameraProof.transfer;
+  });
+  console.log('Déclenchement caméra et transmission de la catégorie photo vérifiés avec capture fictive.');
+
+  await t2.getByRole('button', { name: 'Tableaux personnalisés', exact: true }).click();
+  const terrain = t2.locator('.qr-reception');
+  await terrain.getByRole('button', { name: 'Créer un tableau' }).click();
+  await t2.getByLabel('Nom du tableau').fill('Suivi des finitions');
+  await t2.getByRole('button', { name: 'Définir les colonnes', exact: true }).click();
+  await t2.getByLabel('Nom de la colonne').fill('Ouvrage');
+  await t2.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  await t2.getByRole('button', { name: 'Enregistrer le tableau', exact: true }).click();
+  await terrain.getByRole('button', { name: 'Ajouter une ligne' }).click();
+  await t2.getByLabel('Ouvrage', { exact: true }).fill('Finition fictive');
+  await t2.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  await terrain.getByRole('cell', { name: 'Finition fictive' }).waitFor();
+  await terrain.getByRole('button', { name: 'Modifier le tableau', exact: true }).click();
+  await t2.getByRole('button', { name: 'Renommer le tableau', exact: true }).click();
+  await t2.getByLabel('Nouveau nom').fill('Finitions par zone');
+  await t2.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await terrain.locator('select option:checked').filter({ hasText: 'Finitions par zone' }).waitFor({ state: 'attached' });
+  await terrain.getByRole('button', { name: 'Modifier le tableau', exact: true }).click();
+  await t2.getByRole('button', { name: 'Ajouter une colonne', exact: true }).click();
+  await t2.getByLabel('Nom de la colonne').fill('Étage');
+  assert.equal(await t2.getByLabel('Obligatoire ?').count(), 0);
+  await t2.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  await terrain.getByRole('columnheader', { name: 'Étage' }).waitFor();
+  await terrain.getByRole('cell', { name: 'Finition fictive' }).waitFor();
+  await t2.screenshot({ path: screenshots + '/14-suivi-terrain-personnalise.png' });
+  await t2.getByRole('button', { name: 'Retour au Suivi technique', exact: true }).click();
+  await terrain.getByText('Contrôle fictif', { exact: true }).waitFor();
+  assert.deepEqual(await terrain.locator('table.rec th').allTextContents(), standardHeaders);
+  await terrain.getByRole('button', { name: 'Tableaux', exact: true }).click();
+  await terrain.getByRole('button', { name: 'Bétonnage', exact: true }).click();
+  await firstDay(t2).click();
+  await terrain.locator('table.rec th').filter({ hasText: /^Classe béton$/ }).waitFor();
+  await terrain.getByRole('cell', { name: 'B30', exact: true }).waitFor();
+  await t2.screenshot({ path: screenshots + '/15-betonnage-grille-existante.png' });
+  await terrain.getByRole('button', { name: 'Tableaux', exact: true }).click();
+  await terrain.locator('[data-k=reception]').click();
+  await terrain.locator('[data-k=reception].on').waitFor();
+
+
+
+  const direction = await openWorkspace(accounts[2], 1024);
+  await direction.locator('[data-a=quality-receptions]').click();
+  await direction.getByText('Vue consolidée', { exact: true }).waitFor();
+  await direction.locator('[data-qr-scope]').waitFor();
+  assert.equal(await direction.locator('[data-qr-scope] option').count(), 2);
+  await direction.screenshot({ path: screenshots + '/03-apres-direction.png' });
+  await direction.evaluate(async () => {
+    BackStack.pop()?.();
+    App.section = 'org';
+    await renderSection();
+    const member = App.project.team.find(row => row.id === 'node-t01');
+    await orgFiche(App.project, member, false, () => {}, () => {});
+  });
+  await direction.locator('.og-f [data-a=quality-receptions]').click();
+  await direction.getByText('Consultation · Technicien 01', { exact: true }).waitFor();
+  await firstDay(direction).click();
+  await direction.getByText('Dalle Z01', { exact: true }).waitFor();
+  assert.equal(await direction.getByText('Voile Z02', { exact: true }).count(), 0);
+  assert.equal(await direction.evaluate(() => firebase.auth().currentUser.uid), accounts[2].uid);
+  await direction.evaluate(() => applyTheme('siteteam-dark'));
+  await direction.screenshot({ path: screenshots + '/04-apres-organigramme-sombre.png' });
+  await t1.context().setOffline(false);
+  await t1.getByRole('button', { name: 'Soumettre', exact: true }).click();
+  await t1.getByText('En attente de validation', { exact: true }).waitFor();
+  assert.equal(await t1.getByRole('button', { name: 'Valider', exact: true }).count(), 0);
+  await t1.screenshot({ path: screenshots + '/05-soumission-technicien.png' });
+
+  const reloadScope = page => page.getByRole('button', { name: 'Actualiser', exact: true }).click();
+  await reloadScope(direction);
+  await direction.getByRole('button', { name: 'Renvoyer pour correction' }).click();
+  await direction.getByText('À corriger', { exact: true }).waitFor();
+
+  await reloadScope(t1);
+  await t1.getByRole('button', { name: 'Soumettre à nouveau' }).click();
+  await t1.getByText('En attente de validation', { exact: true }).waitFor();
+  await reloadScope(direction);
+  await direction.getByRole('button', { name: 'Valider', exact: true }).click();
+  await direction.getByText('Validé', { exact: true }).waitFor();
+  await direction.getByText('Historique de validation', { exact: true }).click();
+  const history = await direction.locator('.qr-history', { hasText: 'Historique de validation' }).locator('li').allTextContents();
+  assert.equal(history.length, 4);
+  assert.ok(history[1].includes('À corriger · Moi'));
+  assert.ok(history[3].includes('Validé · Moi'));
+  assert.equal(await direction.evaluate(() => firebase.auth().currentUser.uid), accounts[2].uid);
+  await direction.screenshot({ path: screenshots + '/06-validation-direction.png' });
+  await reloadScope(t1);
+  await t1.getByText('Validé', { exact: true }).waitFor();
+  assert.equal(await t1.locator('[data-qr-action]').count(), 0);
+  await t1.getByRole('button', { name: 'Tableaux', exact: true }).click();
+  await firstDay(t1).waitFor();
+  assert.equal(await t1.locator('.qr-reception .prow').count(), 1);
+  assert.equal(await t1.getByText('26/11/2026', { exact: true }).count(), 0);
+  await firstDay(t1).click();
+  await t1.getByRole('button', { name: 'Exporter', exact: true }).click();
+  const downloadCsv = t1.waitForEvent('download');
+  await t1.getByRole('button', { name: 'Exporter en CSV', exact: true }).click();
+  const csv = await downloadCsv;
+  assert.match(csv.suggestedFilename(), /\.csv$/);
+  const csvPath = await csv.path();
+  const csvText = await readFile(csvPath, 'utf8');
+  assert.match(csvText, /Dalle Z01/);
+  assert.doesNotMatch(csvText, /Voile Z02/);
+  await t1.getByRole('button', { name: 'Exporter', exact: true }).click();
+  const downloadPdf = t1.waitForEvent('download');
+  await t1.getByRole('button', { name: 'Exporter en PDF', exact: true }).click();
+  const pdf = await downloadPdf;
+  assert.match(pdf.suggestedFilename(), /\.pdf$/);
+  assert.equal((await readFile(await pdf.path())).subarray(0, 4).toString(), '%PDF');
+
+  const selectShare = async recipient => {
+    await t1.getByRole('button', { name: 'Partager en interne' }).click();
+    await t1.getByLabel('Collaborateur autorisé').selectOption(recipient);
+    await t1.getByRole('button', { name: 'Appliquer', exact: true }).click();
+  };
+  await selectShare(accounts[1].uid);
+  const ref = t1.locator('[name=quality-share-ref]');
+  await ref.waitFor();
+  const reference = await ref.inputValue();
+  await t1.evaluate(() => BackStack.pop()?.());
+  const useShare = async () => {
+    await t2.locator('.qr-panel [data-a=quality-shared]').click();
+    await t2.getByLabel('Référence du tableau').fill(reference);
+    await t2.getByRole('button', { name: 'Ouvrir', exact: true }).click();
+  };
+  await useShare();
+  await t2.getByText('Tableau partagé · Lecture seule', { exact: true }).waitFor();
+  await t2.screenshot({ path: screenshots + '/08-partage-interne.png' });
+  await t2.evaluate(() => BackStack.pop()?.());
+  await selectShare('');
+  await t1.getByRole('button', { name: 'Partager en interne' }).waitFor();
+  await useShare();
+  await t2.getByText('Ce partage est indisponible avec ce compte ou dans ce projet.').waitFor();
+  await t1.getByText('Historique du partage', { exact: true }).click();
+  await t1.getByText(/Partage retiré ·/).waitFor();
+
+  await t1.evaluate(async () => {
+    const bytes = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jpiUAAAAASUVORK5CYII='), c => c.charCodeAt(0));
+    await DB.putRaw('files', { id: 'qv-piece-test', projectId: App.project.id, updatedAt: 42,
+      name: 'Pièce justificative fictive.png', mime: 'image/png', blob: new Blob([bytes], { type: 'image/png' }) });
+  });
+  const choose = (page, label) => page.getByRole('button', { name: label, exact: true }).click();
+  await choose(t1, 'Plans et pièces');
+  await choose(t1, 'Associer un plan ou une pièce');
+  await choose(t1, 'Pièce existante du projet');
+  await choose(t1, 'Pièce justificative fictive.png');
+  await t1.getByText('Référence associée', { exact: true }).waitFor();
+  await choose(t1, 'Plans et pièces');
+  await t1.locator('.qv-glass-menu .opt').filter({ hasText: 'Pièce du projet' }).click();
+  await choose(t1, 'Ouvrir');
+  await t1.locator('.lightbox').waitFor();
+  await t1.evaluate(() => BackStack.pop()?.());
+  await choose(t1, 'Plans et pièces');
+  await t1.locator('.qv-glass-menu .opt').filter({ hasText: 'Pièce du projet' }).click();
+  await choose(t1, 'Retirer du tableau');
+  await t1.getByText('Référence retirée', { exact: true }).waitFor();
+  const admin = await openWorkspace(accounts[3], 390);
+  await admin.evaluate(async () => {
+    App.section = 'org';
+    await renderSection();
+    await orgFiche(App.project, App.project.team.find(row => row.id === 'node-t02'), false, () => {}, () => {});
+  });
+  await admin.getByRole('button', { name: 'Affectation Qualité', exact: true }).click();
+  await admin.locator('.qv-glass-menu .opt').filter({ hasText: 'Technicien 02' }).click();
+  const form = admin.locator('.qv-assignment');
+  await form.getByLabel('zone-02', { exact: true }).uncheck();
+  await form.getByLabel('zone-03', { exact: true }).check();
+  await form.getByLabel('Responsable délégué').selectOption(accounts[2].uid);
+  await form.getByLabel('Autoriser la validation').check();
+  await admin.screenshot({ path: screenshots + '/07-organigramme-affectation.png' });
+  await form.getByRole('button', { name: 'Enregistrer' }).click();
+  await form.waitFor({ state: 'detached' });
+  await reloadScope(t2);
+  await t2.getByText('Aucun tableau pour le moment.', { exact: false }).waitFor();
+  assert.equal(await t2.getByText('Poteau personnel T02', { exact: true }).count(), 0);
+  await t1.evaluate(async () => {
+    BackStack.pop()?.();
+    App.section = 'docq';
+    await renderSection();
+  });
+  await t1.locator('#content.qv-docs').waitFor();
+  await t1.screenshot({ path: screenshots + '/09-documentation-qualite.png' });
+  await admin.evaluate(async () => {
+    document.querySelectorAll('.sheet-bg').forEach(el => el.remove());
+    const p = App.project;
+    await orgFiche(p, p.team.find(row => row.id === 'node-bureau'), false, () => {}, () => {});
+  });
+  await admin.getByRole('button', { name: 'Affectation Qualité', exact: true }).click();
+  await admin.locator('.qv-glass-menu .opt').filter({ hasText: 'Contrôle documentaire' }).click();
+  const officeForm = admin.locator('.qv-assignment');
+  await officeForm.getByLabel('Ouvrir l’espace administratif individuel').check();
+  await officeForm.getByLabel('Responsable délégué').selectOption(accounts[2].uid);
+  await officeForm.getByRole('button', { name: 'Enregistrer' }).click();
+  await officeForm.waitFor({ state: 'detached' });
+  await choose(admin, 'Affecter une tâche au bureau');
+  await choose(admin, 'Préparer le dossier fictif');
+  await admin.getByText('Tâche affectée au bureau', { exact: true }).waitFor();
+
+  const bureau = await openWorkspace(accounts[4], 360);
+  assert.equal(await bureau.locator('[data-a=quality-receptions]').count(), 0);
+  await bureau.getByRole('button', { name: 'Mon espace administratif' }).click();
+  const office = bureau.locator('.qv-office');
+  await office.getByRole('button', { name: 'GED' }).click();
+  await office.getByRole('button', { name: 'Rattacher un document' }).click();
+  await bureau.locator('.qv-glass-menu .opt').filter({ hasText: 'Pièce justificative fictive' }).click();
+  await office.getByText('Pièce justificative fictive.png').waitFor();
+  await office.locator('select').selectOption('archive');
+  await office.getByText('Aucune référence dans cette vue.').waitFor();
+  await office.getByRole('button', { name: 'Tâches' }).click();
+  await office.getByText('Préparer le dossier fictif', { exact: true }).waitFor();
+  await office.getByRole('button', { name: 'Rattacher une tâche' }).click();
+  await bureau.locator('.qv-glass-menu .opt').filter({ hasText: 'Vérifier le registre fictif' }).click();
+  await office.getByText('Vérifier le registre fictif').waitFor();
+  await office.getByRole('button', { name: 'Échéances' }).click();
+  await office.getByText('Vérifier le registre fictif').waitFor();
+  await bureau.screenshot({ path: screenshots + '/10-bureau-echeances.png' });
+  await office.getByRole('button', { name: 'Tableaux', exact: true }).click();
+  await office.getByRole('button', { name: 'Créer un tableau' }).click();
+  await bureau.getByLabel('Nom du tableau').fill('Registre des visas fictifs');
+  await choose(bureau, 'Définir les colonnes');
+  await bureau.getByLabel('Nom de la colonne').fill('Visa');
+  await choose(bureau, 'Ajouter');
+  await choose(bureau, 'Enregistrer le tableau');
+  await office.getByRole('button', { name: 'Ajouter une ligne' }).click();
+  await bureau.getByLabel('Visa', { exact: true }).fill('Attente de retour');
+  await choose(bureau, 'Ajouter');
+  await office.getByRole('cell', { name: 'Attente de retour' }).waitFor();
+  await office.getByRole('button', { name: 'Modifier', exact: true }).click();
+  await bureau.getByLabel('Visa', { exact: true }).fill('Retour reçu');
+  await choose(bureau, 'Enregistrer');
+  await office.getByRole('cell', { name: 'Retour reçu' }).waitFor();
+  await office.getByRole('button', { name: 'Copier la ligne', exact: true }).click();
+  await bureau.getByLabel('Visa', { exact: true }).fill('Copie fictive');
+  await choose(bureau, 'Enregistrer');
+  await office.getByRole('cell', { name: 'Copie fictive' }).waitFor();
+  await office.getByRole('button', { name: 'Vertical', exact: true }).click();
+  await office.getByRole('columnheader', { name: 'Champs', exact: true }).waitFor();
+  await office.getByRole('cell', { name: 'Copie fictive' }).waitFor();
+  await office.getByRole('button', { name: 'Horizontal', exact: true }).click();
+  await office.getByRole('columnheader', { name: 'Visa', exact: true }).waitFor();
+  await office.getByText('Dimensions d’affichage', { exact: true }).click();
+  await office.locator('[data-reg-size=column]').evaluate(control => {
+    control.value = '160';
+    control.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  assert.equal(await office.getByRole('columnheader', { name: 'Visa', exact: true }).evaluate(cell => cell.style.minWidth), '160px');
+  const registryDownload = bureau.waitForEvent('download');
+  await office.getByRole('button', { name: 'Exporter le registre', exact: true }).click();
+  await choose(bureau, 'Excel');
+  assert.equal((await readFile(await (await registryDownload).path())).subarray(0, 2).toString(), 'PK');
+
+  assert.equal(await office.getByRole('button', { name: 'Tableaux', exact: true }).getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(await office.getByRole('button', { name: 'Tableaux', exact: true }).evaluate(button => {
+    const style = getComputedStyle(button);
+    return [style.backgroundColor, style.backgroundImage];
+  }), ['rgb(32, 88, 166)', 'none']);
+  await bureau.screenshot({ path: screenshots + '/11-bureau-tableau-individuel.png' });
+  await direction.evaluate(async () => {
+    document.querySelectorAll('.sheet-bg').forEach(el => el.remove());
+    const p = App.project;
+    await orgFiche(p, p.team.find(row => row.id === 'node-bureau'), false, () => {}, () => {});
+  });
+  await direction.getByRole('button', { name: 'Consulter l’espace administratif' }).click();
+  const delegated = direction.locator('.qv-office');
+  await delegated.getByRole('button', { name: 'Tableaux', exact: true }).click();
+  await delegated.locator('[data-reg-select]').selectOption({ label: 'Registre des visas fictifs' });
+  await delegated.getByRole('cell', { name: 'Retour reçu' }).waitFor();
+  assert.equal(await delegated.locator('[data-reg-row], [data-reg-edit]').count(), 0);
+  assert.equal(await direction.evaluate(() => Team.uid()), accounts[2].uid);
+  await direction.screenshot({ path: screenshots + '/12-bureau-delegue.png' });
+  await bureau.getByRole('button', { name: 'Synthèse', exact: true }).click();
+  await bureau.getByRole('button', { name: 'Planning du projet', exact: true }).click();
+  await bureau.locator('#content.qv-work .gt-views [data-v=g]').waitFor();
+  assert.equal(await bureau.locator('#content .gt-views button').count(), 5);
+  await bureau.getByText('Jalon bureau fictif', { exact: true }).waitFor();
+  await bureau.screenshot({ path: screenshots + '/13-planning-qualite.png' });
+  assert.equal(await bureau.locator('.gt-leg i.fm').evaluate(node => getComputedStyle(node).borderLeftColor), 'rgb(8, 121, 143)');
+  await bureau.locator('#content .gt-views [data-v=s]').click();
+  await bureau.locator('.sc-svg polyline[stroke="#08798f"]').waitFor();
+
+  await bureau.evaluate(async () => { App.section = 'tasks'; await renderSection(); });
+  await bureau.locator('#content.qv-work .search input').waitFor();
+  await bureau.getByRole('button', { name: 'Rapport PDF' }).waitFor();
+
+  const bureauProbe = await openWorkspace(accounts[4], 360, false, true);
+  const officeAdapters = await bureauProbe.evaluate(async () => {
+    let api;
+    const stop = Quality360Route.register(payload => { api = payload.adapters; });
+    App.section = 'quality360';
+    await renderSection();
+    const folders = await api.readOuvrageFolders();
+    const result = {
+      documents: await api.readMyDocuments(), tasks: await api.readMyTasks(), tables: await api.readMyTables(),
+      rejectedFolder: await api.openOuvrage('hors-projet'), folders,
+      openedFolder: folders.status === 'ready' && await api.openOuvrage(folders.data[0].id, folders.data[0].folders[0]),
+    };
+    stop();
+    return result;
+  });
+  assert.deepEqual(officeAdapters.documents.data.entries, [
+    { id: 'qv-piece-test', title: 'Pièce justificative fictive.png', folders: [] },
+  ]);
+  assert.equal(officeAdapters.tasks.data.entries.length, 2);
+  assert.deepEqual(officeAdapters.tables.data.entries.map(table => [table.title, table.columns]), [['Registre des visas fictifs', ['Visa']]]);
+  assert.equal(officeAdapters.rejectedFolder, false);
+  assert.equal(officeAdapters.folders.status, 'ready');
+  assert.equal(officeAdapters.openedFolder, true);
+  await bureauProbe.context().close();
+  const documentsProbe = await openWorkspace(accounts[4], 390);
+  await documentsProbe.evaluate(async () => { App.section = 'quality360'; await renderSection(); });
+  const browserOffice = documentsProbe.locator('.q360');
+  await browserOffice.getByRole('button', { name: 'Personnaliser', exact: true }).click();
+  await browserOffice.getByRole('button', { name: '‹ Retour', exact: true }).click();
+  await browserOffice.getByRole('heading', { name: 'Mon bureau', exact: true }).waitFor();
+  await browserOffice.screenshot({ path: screenshots + '/q360-v4-bureau-administratif.png' });
+  await browserOffice.getByRole('textbox', { name: 'Nouveau dossier', exact: true }).fill('Laboratoire fictif');
+  await browserOffice.getByRole('button', { name: '+ Créer', exact: true }).click();
+  await browserOffice.getByText('Laboratoire fictif', { exact: true }).waitFor();
+  await browserOffice.getByRole('button', { name: '+ Sous-dossier', exact: true }).click();
+  await documentsProbe.locator('.sheet [name=name]').fill('Béton 28 jours');
+  await choose(documentsProbe, 'Enregistrer');
+  const childFolder = browserOffice.locator('summary').filter({ hasText: 'Béton 28 jours' });
+  await childFolder.click();
+  await childFolder.locator('..').getByRole('button', { name: 'Ouvrir le dossier', exact: true }).click();
+  await browserOffice.getByRole('button', { name: 'Renommer le dossier', exact: true }).click();
+  await documentsProbe.locator('.sheet [name=name]').fill('Essais béton fictifs');
+  await choose(documentsProbe, 'Enregistrer');
+  await browserOffice.getByRole('heading', { name: 'Essais béton fictifs', exact: true }).waitFor();
+  await documentsProbe.screenshot({ path: screenshots + '/q360-v4-classement.png' });
+  await browserOffice.getByRole('button', { name: '‹ Retour', exact: true }).click();
+  await browserOffice.getByRole('button', { name: '‹ Retour', exact: true }).click();
+
+  await browserOffice.locator('.q-modules').getByRole('button', { name: 'Récolement', exact: true }).click();
+  await browserOffice.getByRole('checkbox', { name: 'Pièce justificative fictive.png', exact: true }).check();
+  await browserOffice.getByLabel('Regrouper par', { exact: false }).selectOption('zone');
+  await browserOffice.getByRole('button', { name: 'Préparer le dossier', exact: true }).click();
+  await browserOffice.getByRole('heading', { name: 'Sommaire par zone', exact: true }).waitFor();
+  await browserOffice.getByText('zone-01', { exact: true }).waitFor();
+  const bordereau = documentsProbe.waitForEvent('download');
+  await browserOffice.getByRole('button', { name: 'Exporter le bordereau Excel', exact: true }).click();
+  assert.equal((await readFile(await (await bordereau).path())).subarray(0, 2).toString(), 'PK');
+  await documentsProbe.screenshot({ path: screenshots + '/q360-classement-bordereau.png' });
+  await documentsProbe.context().close();
+
+
+
+  await env.withSecurityRulesDisabled(async ctx => {
+    const ref = ctx.firestore().collection('companies').doc(companyId).collection('projects').doc(projectId);
+    const second = accounts[1].uid;
+    await ref.collection('qualityReceptionScopes').doc(second).update({ office: true, reviewerUid: accounts[2].uid });
+    for (const [mod, id] of [['files', 'qv-piece-test'], ['reserves', 'qv-bureau-task-assigned']]) {
+      await ref.collection('qualityOffice').doc(second).collection('modules').doc(mod).collection('references').doc(id)
+        .set({ by: second, at: new Date() });
+    }
+  });
+  await direction.evaluate(async () => {
+    BackStack.pop()?.();
+    BackStack.pop()?.();
+    App.section = 'monespace';
+    await renderSection();
+  });
+  await direction.getByRole('button', { name: 'Supervision Qualité', exact: true }).click();
+  const overview = direction.locator('.qv-supervision');
+  const officeCard = overview.locator('[data-supervision-person]').filter({ hasText: 'Contrôle documentaire' });
+  await officeCard.getByText('1 document(s) référencé(s)').waitFor();
+  assert.equal(await overview.getByText('Documents distincts').locator('..').locator('b').innerText(), '1');
+  assert.equal(await overview.getByText('Gestionnaire de recette').count(), 0);
+  await direction.screenshot({ path: screenshots + '/16-supervision-qualite.png' });
+  await overview.getByRole('button', { name: 'Échéances consolidées' }).click();
+  await overview.getByText('Préparer le dossier fictif', { exact: true }).waitFor();
+  await overview.getByText('Vérifier le registre fictif', { exact: true }).waitFor();
+  assert.equal(await overview.getByText('Préparer le dossier fictif', { exact: true }).count(), 1);
+  await overview.getByText(/Contrôle documentaire.*Technicien 02|Technicien 02.*Contrôle documentaire/).waitFor();
+  await direction.screenshot({ path: screenshots + '/17-echeances-consolidees.png' });
+  const agendaExcel = direction.waitForEvent('download');
+  await overview.getByRole('button', { name: 'Exporter en Excel' }).click();
+  assert.equal((await readFile(await (await agendaExcel).path())).subarray(0, 2).toString(), 'PK');
+  const agendaPdf = direction.waitForEvent('download');
+  await overview.getByRole('button', { name: 'Exporter en PDF', exact: true }).click();
+  assert.equal((await readFile(await (await agendaPdf).path())).subarray(0, 4).toString(), '%PDF');
+
+  const directionProbe = await openWorkspace(accounts[2], 390, false, true);
+  const directionAdapter = await directionProbe.evaluate(async () => {
+    let api;
+    const stop = Quality360Route.register(payload => { api = payload.adapters; });
+    App.section = 'quality360';
+    await renderSection();
+    const data = await api.readDirection();
+    stop();
+    return data;
+  });
+  assert.equal(directionAdapter.status, 'ready');
+  assert.equal(directionAdapter.data.metrics.referencedDocuments, 1);
+  assert.equal(directionAdapter.data.coverage.daysPerZone, 7);
+  assert.equal(await directionProbe.evaluate(() => Team.uid()), accounts[2].uid);
+  await directionProbe.context().close();
+
+  await overview.getByRole('button', { name: 'Synthèse', exact: true }).click();
+
+  await officeCard.getByRole('button', { name: 'Bureau', exact: true }).click();
+  await direction.locator('.qv-office').filter({ hasText: 'Consultation déléguée' }).waitFor();
+  assert.equal(await direction.evaluate(() => Team.uid()), accounts[2].uid);
+  await direction.evaluate(() => BackStack.pop()?.());
+  await direction.context().setOffline(true);
+  await overview.getByText('Connexion nécessaire pour vérifier les délégations.').waitFor();
+  assert.equal(await officeCard.count(), 0);
+  await direction.context().setOffline(false);
+  const reconnect = overview.getByRole('button', { name: 'Réessayer', exact: true });
+  await officeCard.or(reconnect).waitFor({ timeout: 45000 });
+  if (await reconnect.isVisible()) await reconnect.click();
+  await officeCard.waitFor();
+  await env.withSecurityRulesDisabled(ctx => ctx.firestore().collection('companies').doc(companyId)
+    .collection('projects').doc(projectId).collection('qualityReceptionScopes').doc(accounts[4].uid).update({ reviewerUid: '' }));
+  await overview.getByRole('button', { name: 'Actualiser la supervision' }).click();
+  await overview.locator('[data-supervision-person]').first().waitFor();
+  assert.equal(await overview.getByText('Contrôle documentaire', { exact: true }).count(), 0);
+  assert.equal(await t1.getByRole('button', { name: 'Supervision Qualité', exact: true }).count(), 0);
+
+  const orgAdmin = await openWorkspace(accounts[3], 390);
+  await orgAdmin.evaluate(async () => { App.section = 'org'; await renderSection(); });
+  await orgAdmin.getByRole('button', { name: 'Poste vacant', exact: true }).click();
+  await orgAdmin.getByLabel('Nom', { exact: true }).fill('Contrôle terrassement fictif');
+  await orgAdmin.locator('[name=poste]').selectOption('ctrl');
+  await orgAdmin.locator('[name=branche]').selectOption('chantier');
+  await orgAdmin.locator('[name=parent]').selectOption('node-dir');
+  await choose(orgAdmin, 'Enregistrer');
+  const vacancy = await orgAdmin.waitForFunction(async name => {
+    const local = await DB.get('projects', App.project.id);
+    return local?.team?.find(person => person.name === name && person.vacant)?.id;
+  }, 'Contrôle terrassement fictif');
+  const vacancyId = await vacancy.jsonValue();
+  await orgAdmin.evaluate(async nodeId => {
+    App.q360OrgMember = { projectId: App.project.id, nodeId }; await renderSection();
+  }, vacancyId);
+  await orgAdmin.getByText('Contrôle terrassement fictif · Poste vacant', { exact: true }).waitFor();
+  assert.equal(await orgAdmin.getByRole('button', { name: 'Affectation Qualité', exact: true }).count(), 0);
+  await orgAdmin.screenshot({ path: screenshots + '/q360-poste-vacant.png' });
+  await orgAdmin.context().close();
+
+  await probe.evaluate(async () => {
+    Quality360Route.register(({ signal }) => {
+      signal.addEventListener('abort', () => q360Probe.aborted++);
+      return () => q360Probe.disposed++;
+    });
+    App.section = 'quality360';
+    await renderSection();
+  });
+  await mount.waitFor({ state: 'attached' });
+  await setQualityV3(false);
+  await probe.waitForFunction(() => !Team.qualityV3() && App.section === 'ptools');
+  await mount.waitFor({ state: 'detached' });
+  assert.deepEqual(await probe.evaluate(() => [q360Probe.disposed, q360Probe.aborted]), [3, 3]);
+  await probe.context().close();
+  console.log('Quality 360 : démontage sur révocation du drapeau serveur vérifié.');
+  await t1.reload();
+  await t1.waitForFunction(() => typeof Team !== 'undefined' && Team.ready() && !Team.qualityV3());
+  const blocked = await t1.evaluate(async ({ cid, projectId, uid }) => {
+    try {
+      await firebase.firestore().doc(`companies/${cid}/projects/${projectId}/qualityReceptionMembers/${uid}/zones/zone-01/receptions/2026-11-28-rec`).get({ source: 'server' });
+      return false;
+    } catch (error) { return error.code === 'permission-denied'; }
+  }, { cid: companyId, projectId, uid: accounts[0].uid });
+  assert.equal(blocked, true, 'La désactivation révoque aussi un accès direct au tableau');
+  console.log('Qualité V3 : Suivi technique, PV et photos, bureau individuel, GED, tâches, échéances, tableaux et consultation déléguée vérifiés.');
+} finally {
+  await browser.close();
+  await env.cleanup();
+}

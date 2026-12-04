@@ -5,7 +5,7 @@ import { coordinates, mayTransfer } from './access.mjs';
 
 export const maxBytes = 50 * 1024 * 1024 - 1;
 
-export function createHandler({ verify, readAccess, bucket, origins }) {
+export function createHandler({ verify, readAccess, bucket, origins, recordQualityAttachment, timestamp }) {
   return async function handle(req, res) {
     const origin = req.headers.origin;
     const send = (status, body) => {
@@ -20,7 +20,7 @@ export function createHandler({ verify, readAccess, bucket, origins }) {
       }
       if (req.method === 'OPTIONS' && origin) {
         res.setHeader('access-control-allow-methods', 'GET, POST, DELETE');
-        res.setHeader('access-control-allow-headers', 'Authorization, Content-Type');
+        res.setHeader('access-control-allow-headers', 'Authorization, Content-Type, X-SiteTeam-Filename, X-SiteTeam-Evidence');
         return send(204);
       }
       const token = /^Bearer ([A-Za-z0-9_.-]+)$/.exec(req.headers.authorization ?? '')?.[1];
@@ -35,11 +35,25 @@ export function createHandler({ verify, readAccess, bucket, origins }) {
       if (!target || !operation || (!write && !target.fid)) return send(404);
 
       const access = await readAccess(identity.uid, target);
-      const service = target.scope ?? (access.host?.svcKey || null);
+      const service = target.quality ? 'qualite' : target.scope ?? (access.host?.svcKey || null);
+      const module = target.quality ? 'quality-reception' : 'files';
       const input = { ...target, uid: identity.uid, service, operation, mod: 'files' };
+      if (target.quality && (!recordQualityAttachment || operation !== 'write' && access.attachment?.sref !== path)) return send(403);
       if (!mayTransfer(access, input, Date.now())) return send(403);
 
       if (write) {
+        let filename, evidence;
+        if (target.quality) {
+          try { filename = decodeURIComponent(req.headers['x-siteteam-filename'] || ''); }
+          catch { return send(400); }
+          if (!filename || filename.length > 120 || /[\x00-\x1f/\\]/.test(filename)) return send(400);
+          evidence = req.headers['x-siteteam-evidence'];
+          const mime = req.headers['content-type'] || '';
+          if (evidence !== undefined &&
+              !(evidence === 'pv' && mime === 'application/pdf' || evidence === 'photo' && /^image\/[a-z0-9.+-]+$/i.test(mime))) {
+            return send(400);
+          }
+        }
         const maxMb = access.storageSettings.maxMb;
         const limitBytes = Number.isFinite(maxMb) && maxMb > 0 ? Math.min(maxBytes, Math.floor(maxMb * 1024 * 1024)) : maxBytes;
         const length = Number(req.headers['content-length']);
@@ -62,11 +76,19 @@ export function createHandler({ verify, readAccess, bucket, origins }) {
         try {
           await pipeline(limit, file.createWriteStream({
             resumable: false,
-            metadata: { contentType: 'application/octet-stream', metadata: { service: service ?? '', module: 'files' } },
+            metadata: { contentType: 'application/octet-stream', metadata: { service: service ?? '', module } },
             preconditionOpts: { ifGenerationMatch: 0 },
           }), { signal: AbortSignal.timeout(175_000) });
         } finally {
           req.unpipe(limit);
+        }
+        if (target.quality) {
+          const registered = await recordQualityAttachment(identity.uid, target, 'write',
+            { sref, filename, size: received, by: identity.uid, at: timestamp(), ...(evidence ? { evidence } : {}) });
+          if (!registered) {
+            await file.delete({ ignoreNotFound: true }).catch(() => {});
+            return send(403);
+          }
         }
         return send(201, { sref, ssize: received });
       }
@@ -74,11 +96,12 @@ export function createHandler({ verify, readAccess, bucket, origins }) {
       const file = bucket.file(path);
       const [meta] = await file.getMetadata();
       const registered = meta.metadata;
-      if ((target.scope || registered?.module) &&
-          (registered?.module !== 'files' || registered.service !== (service ?? ''))) return send(403);
+      if ((target.quality || target.scope || registered?.module) &&
+          (registered?.module !== module || registered.service !== (service ?? ''))) return send(403);
       // L’objet historique reste au même chemin. La génération interdit de toucher un remplacement concurrent.
       const version = bucket.file(path, { generation: meta.generation });
       if (operation === 'delete') {
+        if (target.quality && !await recordQualityAttachment(identity.uid, target, 'delete', { removedAt: timestamp() })) return send(403);
         await version.delete({ ifGenerationMatch: meta.generation });
         return send(204);
       }

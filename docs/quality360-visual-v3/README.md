@@ -78,3 +78,7 @@ Toutes les nouvelles pages (bureau, GED, dossiers, personnalisation, tableaux pe
 - Préparer un récolement à partir des pièces autorisées ; tester le bordereau et ne pas annoncer PDF/ZIP tant que non réalisés.
 - Captures complètes des huit parcours sur Android/Chromium 360/390/768px + desktop. CI stricte, APK de recette, gate #354 et décision du propriétaire avant publication.
 - La référence est un contrat UX et non une preuve de fonctionnement sur Android ou en production.
+
+
+## Intégration réelle V4 — complément
+Le CSS de cette référence inclut les règles opaques du correctif applicatif. Les catégories et le profil de bureau de la candidate lisent les DTO autorisés ; le prototype reste fictif. Les différences métier non raccordées sont documentées dans QUALITY_360_FINAL_INTEGRATION.md.

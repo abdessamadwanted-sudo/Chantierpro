@@ -1,5 +1,17 @@
 # FEATURES_INVENTORY — inventaire fonctionnel réel de SiteTeam
 
+## Quality 360° · Contrat métier
+
+Le pack dispose d’adaptateurs en lecture seule pour les délégations, les indicateurs bornés de Supervision, les équipes, les espaces et registres nominatifs, la documentation par ouvrage, la localisation et le planning. Les opérations métier passent par les outils existants. Voir [les signatures et périmètres](QUALITY_360_ADAPTERS.md) et [la matrice finale de recette](QUALITY_360_FINAL_INTEGRATION.md).
+
+## Suivi technique professionnel · pilote Qualité V3
+
+Le pilote Qualité ajoute des tableaux personnels Réception et Bétonnage, avec les filtres et la grille existants de `reception.js`. `quality-receptions.js` gère la création et la saisie nominatives, la consultation depuis l’organigramme et le circuit de validation. Le pilote comprend l’affectation administrable, le partage nominatif, les exports PDF/CSV et les références à des plans ou pièces existants. Le service de transfert de recette prend en charge les pièces privées avec registre nominatif et retrait. Le pilote est fermé par défaut et contrôlé par organisation dans la même application. Les règles et le parcours sont testés sur émulateur et Chromium. Voir [la recette Qualité V3](QUALITY_SPACES_V3_STAGING.md).
+
+Le bureau nominatif ajoute une synthèse, des références GED et tâches, une vue de leurs échéances, des raccourcis vers les outils projet et des tableaux individuels validés par Document Studio. Le Suivi technique propose aussi des tableaux personnalisés par titulaire et par zone. Depuis une journée, les menus PV et photos rattachent les fichiers du projet sans les dupliquer.
+
+La supervision Qualité réunit les zones et bureaux explicitement délégués, avec synthèse et échéances consolidées sur une fenêtre bornée. Elle lit les sources côté serveur et ouvre les vues nominatives sous le compte connecté. Voir la [checklist pilote](QUALITY_V3_PILOT.md).
+
 ## Cache de synchronisation
 
 La purge automatique revérifie la rétention et les références distantes dans la transaction qui retire le blob local. Les métadonnées du fichier et les drapeaux restent cohérents avec le résultat.

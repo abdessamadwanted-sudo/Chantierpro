@@ -102,13 +102,21 @@ async function newUser(tag) {
   const ctx = await b.newContext({ viewport: { width: 390, height: 800 }, deviceScaleFactor: 2 });
   const pg = await ctx.newPage(); const errs = [];
   pg.on('pageerror', e => errs.push(tag + ' pageerror: ' + e.message));
-  pg.on('console', m => { if (m.type() === 'error' && !/404|favicon/.test(m.text())) errs.push(tag + ' console: ' + m.text().slice(0, 300)); });
+  const expectedHttp = [];
+  pg.on('console', m => {
+    if (m.type() !== 'error' || /404|favicon/.test(m.text())) return;
+    const status = /(?:status of |server responded with a status of )(\d{3})/.exec(m.text())?.[1];
+    const i = expectedHttp.findIndex(expected => expected.status === status && expected.matches(m.location().url));
+    if (i >= 0) { expectedHttp.splice(i, 1); return; }
+    const url = m.location().url?.split('?')[0];
+    errs.push(tag + ' console: ' + m.text().slice(0, 300) + (url ? ' (' + url + ')' : ''));
+  });
   pg.on('dialog', d => d.accept());
   await pg.addInitScript(() => { localStorage.setItem('askedName', '1'); localStorage.setItem('splash.sched', JSON.stringify({ mode: 'off' })); });
   // le bandeau « emulator mode » de Firebase (absent en production) recouvrirait la barre du bas, collée en bas depuis v1.0.35
   await pg.addInitScript(() => { const add = () => { const s = document.createElement('style'); s.textContent = '.firebase-emulator-warning{display:none!important}'; document.head.appendChild(s); }; if (document.head) add(); else document.addEventListener('DOMContentLoaded', add); });
   await pg.goto(URL); await pg.waitForSelector('.tm-login', { timeout: 20000 });
-  return { pg, errs, ctx };
+  return { pg, errs, ctx, expectedHttp };
 }
 async function signup(pg, name, email) {
   await pg.click('[data-m=up]'); await pg.fill('[name=name]', name); await pg.fill('[name=email]', email); await pg.fill('[name=pw]', 'secret123');
@@ -640,7 +648,16 @@ try {
   await H.pg.evaluate(() => Sync.run({ force: true })); await H.pg.waitForTimeout(3500);
   const fid2 = await F.pg.evaluate(() => window.__fid2);
   log('H reçoit la note du BET', await H.pg.evaluate(async (id) => { const g = await DB.peek('files', id); return g ? [g.name, !!g.blob, g.blob ? await g.blob.text() : null] : 'absent'; }, fid2));
-  log('A (autre organisation) : lecture refusée', await A.pg.evaluate(async (path) => { try { await firebase.storage().ref(path).getDownloadURL(); return 'ALLOWED (BAD)'; } catch (e) { return 'denied OK: ' + e.code; } }, await H.pg.evaluate(async (id) => (await DB.peek('files', id)).sref, fid)));
+  const foreignPath = await H.pg.evaluate(async id => (await DB.peek('files', id)).sref, fid);
+  const denyStorage = { status: '403', matches: url => url.startsWith('http://127.0.0.1:9199/') && url.split('?')[0].endsWith('/o/' + encodeURIComponent(foreignPath)) };
+  A.expectedHttp.push(denyStorage);
+  const deniedStorage = await A.pg.evaluate(async path => {
+    try { await firebase.storage().ref(path).getDownloadURL(); return 'ALLOWED (BAD)'; }
+    catch (error) { return error.code; }
+  }, foreignPath);
+  A.expectedHttp.splice(0, A.expectedHttp.length);
+  log('A (autre organisation) : lecture refusée', deniedStorage);
+  log('errors isolation Storage', deniedStorage === 'storage/unauthorized' ? [] : ['Lecture inter-organisation : ' + deniedStorage]);
   await F.pg.evaluate(async (pid) => { document.querySelectorAll('.fullpage,.sheet-bg').forEach(x => x.remove()); await openProject(await DB.get('projects', pid)); document.querySelectorAll('.sheet-bg').forEach(x => x.remove()); App.docCat = null; App.section = 'docq'; renderSection(); }, vPid);
   await F.pg.waitForTimeout(1500); await shot(F.pg, '80_docs_partenaire');
   log('F classements', await F.pg.evaluate(() => [...document.querySelectorAll('.st-doc')].filter(b => !/^0 /.test(b.querySelector('small').textContent)).map(b => b.querySelector('b').textContent + ' : ' + b.querySelector('small').textContent)));
@@ -1035,6 +1052,9 @@ try {
   log('outils Qualité', await I.pg.evaluate(() => [...document.querySelectorAll('.h2-pane.on [data-tool]')].map(b => b.dataset.tool)));
   // PV de réception : la Qualité garde la réception ; les Travaux arrivent sur le programme de bétonnage
   log('réception côté Qualité', await I.pg.evaluate(async () => { const p = (await DB.all('projects')).find(x => !x.deleted && Team.canProject(x.id)); if (!p) return 'pas de projet'; await openProject(p); document.querySelectorAll('.sheet-bg').forEach(x => x.remove()); App.section = 'reception'; await renderSection(); await new Promise(r => setTimeout(r, 500)); return [App.section, !!document.querySelector('.kseg [data-k=reception]:not([hidden])')]; }));
+  // ---- v1.0.x : la validation nominative de recette reste absente du profil standard.
+  const standardQuality = await I.pg.evaluate(() => App.section === 'reception' && QualityReceptions.entry(App.project) === '' && !document.querySelector('.qv-reception'));
+  log('errors v1.0.x Qualité V3 profil standard', standardQuality ? [] : ['Suivi technique standard ou isolation du pilote Qualité']);
   await shot(I.pg, '129_reception_qualite');
   // espace personnel : carte « Mon dossier pro », profil, CV PDF
   const dp = await E.pg.evaluate(async () => { document.querySelectorAll('.fullpage,.sheet-bg').forEach(x => x.remove()); App.project = null; App.homeTab = 'home'; await renderHome();
@@ -2333,7 +2353,8 @@ try {
   const tPr = await A.pg.evaluate(async () => { const real = window.pdfjsLib, hadMem = Object.getOwnPropertyDescriptor(navigator, 'deviceMemory'); const o = {};
     const w = (n) => new Promise(r => setTimeout(r, n));
     const mk = (pages, pw, ph, opt) => ({ GlobalWorkerOptions: { workerSrc: 'x' }, Util: { transform: () => [1, 0, 0, 1, 0, 0] },
-      getDocument: () => ({ promise: Promise.resolve({ numPages: pages, destroy() {}, getPage: async (n) => ({
+      getDocument: () => ({ destroy: async () => { opt.destroyed = (opt.destroyed || 0) + 1; },
+        promise: Promise.resolve({ numPages: pages, getPage: async (n) => ({
         getViewport: ({ scale }) => ({ width: pw * scale, height: ph * scale, scale, transform: [scale, 0, 0, -scale, 0, 0] }), getTextContent: async () => ({ items: [] }),
         render: ({ canvasContext }) => ({ promise: (async () => { const c = canvasContext.canvas; opt.calls.push(c.width * c.height); await w(15); if (opt.fail > 0) { opt.fail--; throw new Error('mémoire simulée'); } canvasContext.fillStyle = '#336'; canvasContext.fillRect(0, 0, c.width, c.height); })() }) }) }) }) });
     const zoom = async (sc, n, dir, x, y) => { for (let i = 0; i < n; i++) { sc.dispatchEvent(new WheelEvent('wheel', { deltaY: dir * 100, ctrlKey: true, clientX: x, clientY: y, bubbles: true, cancelable: true })); await w(25); } };
@@ -2350,7 +2371,7 @@ try {
       await w(900); sample(); o.blank = blank; o.maxPx = maxPx; o.limit = maxPx <= 14.01e6 && c().width <= 8192; o.painted = (() => { const d = c().getContext('2d').getImageData(0, 0, Math.min(40, c().width), Math.min(40, c().height)).data; return d[3] > 0; })();
       // échecs de rendu : le dernier rendu valide reste, puis reprise automatique
       const w0 = c().width; opt.fail = 2; await zoom(sc, 10, -1, 150, 250); await w(600); o.keep = c().width > 0; await w(1800); o.recover = opt.fail === 0 && c().width > 0;
-      lb.querySelector('[data-a=x]').click();
+      lb.querySelector('[data-a=x]').click(); o.destroyed = opt.destroyed === 1 && !lb.isConnected;
       // faible mémoire (≤ 2 Go) : plafonds réduits
       Object.defineProperty(navigator, 'deviceMemory', { value: 1, configurable: true }); opt = { calls: [], fail: 0 }; lb = await open(1, 2384, 3370, opt);
       await zoom(lb.querySelector('.pdf-pages'), 25, -1, 150, 250); await w(1200); o.lowMem = Math.max(...opt.calls) <= 6.01e6; lb.querySelector('[data-a=x]').click();
@@ -2362,7 +2383,7 @@ try {
       lb.querySelector('[data-a=x]').click();
     } catch (e) { o.err = String(e.message || e); } finally { window.pdfjsLib = real; document.querySelectorAll('.lightbox').forEach(x => x.remove()); } return o; });
   log('v1.0.269 [moteur PDF : A0, zoom répété, échecs, faible mémoire]', tPr);
-  log('errors v1.0.269 moteur pdf', !tPr.err && tPr.budget && tPr.bg && tPr.blank === 0 && tPr.limit && tPr.painted && tPr.keep && tPr.recover && tPr.lowMem && tPr.evict && tPr.vis ? [] : ['v1.0.269 moteur pdf ' + JSON.stringify(tPr)]);
+  log('errors v1.0.269 moteur pdf', !tPr.err && tPr.budget && tPr.bg && tPr.blank === 0 && tPr.limit && tPr.painted && tPr.keep && tPr.recover && tPr.destroyed && tPr.lowMem && tPr.evict && tPr.vis ? [] : ['v1.0.269 moteur pdf ' + JSON.stringify(tPr)]);
   const tDue = await A.pg.evaluate(() => ({ s: String(openDueTable).includes('Point · échéance') && !String(openDueTable).includes("p.mo ? ' · ' + esc(p.mo) : ''}</span></div>") }));
   log('v1.0.176 [échéances + points]', tDue); log('errors v1.0.176 échéances', tDue.s ? [] : ['v1.0.176 échéances']);
   // ---- v1.0.176 : sauvegarde Drive d'un projet = un seul zip mis à jour sur place (+ « précédente ») ----
@@ -3705,9 +3726,14 @@ try {
   log('D after delete: login screen', await D.pg.locator('.tm-login').count());
   await A.pg.evaluate(() => Team.refreshMembers()); log('A members after D delete', await A.pg.evaluate(() => Team.members().map(m => m.name)));
   // le compte supprimé ne peut plus se connecter
-  await D.pg.fill('[name=email]', 'topo@test.ma'); await D.pg.fill('[name=pw]', 'secret123'); await D.pg.click('[data-a=go]'); await D.pg.waitForTimeout(2500);
-  log('D relogin', await D.pg.evaluate(() => document.querySelector('.sheet h3') ? document.querySelector('.sheet h3').textContent : 'pas de message'));
-  log('errors', [...A.errs, ...B.errs, ...C.errs, ...D.errs]);
+  D.expectedHttp.push({ status: '400', matches: url =>
+    url.startsWith('http://127.0.0.1:9099/') && url.split('?')[0].endsWith('/accounts:signInWithPassword') });
+  await D.pg.fill('[name=email]', 'topo@test.ma'); await D.pg.fill('[name=pw]', 'secret123'); await D.pg.click('[data-a=go]');
+  const deletedLogin = D.pg.locator('.sheet h3', { hasText: 'Compte introuvable' });
+  await deletedLogin.waitFor();
+  log('D relogin', await deletedLogin.textContent());
+  log('errors suppression compte', await D.pg.evaluate(() => !firebase.auth().currentUser) ? [] : ['Session ouverte après suppression']);
+  log('errors navigateur', [...A.errs, ...B.errs, ...C.errs, ...D.errs]);
   log('FIN PARCOURS SITETEAM');
 } catch (e) { log('FAIL', e.message.slice(0, 300)); try { for (const x of [A, B, C, D]) if (x) { log('ERRS', x.errs); await shot(x.pg, 'zz_fail_' + Math.random().toString(36).slice(2, 6)); } } catch (e2) {} }
 await b.close();

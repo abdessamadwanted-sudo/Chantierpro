@@ -434,6 +434,7 @@ const ST = (() => {
     const focusEnabled = ['enterprise','business'].includes(plan().k);
     const focusScope = JSON.stringify([Team.cid(),p.id]);
     const liveRoot = root.id === 'content' && root.isConnected;
+    if (liveRoot && App.section === 'ptools') Quality360Route.unmount();
     let svcFocus = serviceFocusByRoot.get(root) || (liveRoot ? currentProjectService : null) || null;
     if (!focusEnabled || (svcFocus && svcFocus.scope !== focusScope)) { svcFocus = null; serviceFocusByRoot.delete(root); }
     const ok = (k) => secShown(k) && k !== 'dashboard' && k !== 'ptools' && k !== 'settings' && sectionOn(k) && Team.canSection(k);
@@ -526,7 +527,7 @@ const ST = (() => {
     const svcAcc = (S, ks, sub) => {
       const [tone,ic]=stVisual(S.k,S.c), g=S.k==='qual'?'sq':'sv-'+S.k, openedNow=!focusEnabled&&(sub?subOp.includes(S.k):opened.includes(g));
       const label=qsAllowed().filter(v=>qsTools(S,ks).some(k=>(qsMap(S)[k]||'ter')===v)).length+' volets accessibles';
-      return `<details class="st-tcat st-svc-node ${sub?'st-sub':'st-acc'}" ${sub?'data-sg="'+S.k+'"':'data-g="'+g+'"'} style="--c:${tone};${stVisualStyle(tone)}" ${openedNow?'open':''}><summary class="st-tcat-h">${nodeTitle(S.nom,ic,label)}</summary><div class="st-volets"><div class="st-tree-connector" aria-hidden="true"></div>${svcSplit(S,ks)}</div></details>`;
+      return `<details class="st-tcat st-svc-node ${sub?'st-sub':'st-acc'}${Team.qualityV3() && S.k === 'qual' ? ' qv-service' : ''}" ${sub?'data-sg="'+S.k+'"':'data-g="'+g+'"'} style="--c:${tone};${stVisualStyle(tone)}" ${openedNow?'open':''}><summary class="st-tcat-h">${nodeTitle(S.nom,ic,label)}</summary><div class="st-volets"><div class="st-tree-connector" aria-hidden="true"></div>${S.k === 'qual' && Quality360Route.available(p) ? (liveRoot ? '<div data-quality360-inline></div>' : '') + toolBtn('quality360', 'qual', tone) : ''}${svcSplit(S,ks)}</div></details>`;
     };
     // Organisation → services → volets → outils existants ; les filtres d'accès restent ceux de qsTools/ok.
     const orgAcc = (g, titre, c, inner, n) => { const [tone,ic]=stOrgVisual(g==='iv-ent'?'entreprise':g.slice(3));
@@ -576,6 +577,8 @@ const ST = (() => {
     </div>`;
     // Ne réutiliser que les nœuds déjà filtrés par ok(), qsAllowed() et les services de l'organisation.
     const panel = root.querySelector('.st-ptools-p');
+    const historicalProjectBar = liveRoot && Quality360Route.available(p)
+      ? [...panel.querySelectorAll(':scope > .st-hd, :scope > .st-qa, :scope > .st-qa + .st-thint2')] : [];
     // Un service configuré seul ouvre directement son dossier métier. Aucun groupe générique
     // ne remplace le dossier si le module est fermé. Les droits et flags restent inchangés.
     if (singleShell) {
@@ -605,7 +608,8 @@ const ST = (() => {
         serviceFocusByRoot.set(root,svcFocus); publishContext(serviceName);
         wrap.innerHTML = `<button class="st-focus-back" type="button" data-a="svcback">${icon('back')}<span>${singleShell?'Retour aux projets':'Retour aux services'}</span></button><div class="st-focus-context">${esc(p.name)} · ${esc(plan().l)} · ${esc(serviceName)}</div>`;
         selected.open = true; wrap.appendChild(selected);
-        panel.replaceChildren(wrap); panel.classList.remove('st-service-directory');
+        panel.replaceChildren(...(selected.querySelector('[data-quality360-inline]') ? historicalProjectBar : []), wrap);
+        panel.classList.remove('st-service-directory');
         wrap.querySelector('[data-a=svcback]').onclick = () => { svcFocus = null; serviceFocusByRoot.delete(root); publishContext(''); if(singleShell) return renderHome(); renderProjectTools(root); };
         // Le titre du service est un en-tête, pas un accordéon dans cet espace.
         selected.querySelector('summary').addEventListener('click', e => { e.preventDefault(); e.stopImmediatePropagation(); }, true);
@@ -617,6 +621,12 @@ const ST = (() => {
           sum.addEventListener('click', e => { e.preventDefault(); e.stopImmediatePropagation(); svcFocus = {scope:focusScope,key:focusKey(d),label:d.querySelector('.st-node-copy b')?.textContent || ''}; serviceFocusByRoot.set(root,svcFocus); publishContext(svcFocus.label); renderProjectTools(root); root.scrollTop=0; }, true);
         });
       }
+    }
+    const quality = root.querySelector('[data-quality360-inline]');
+    if (quality) {
+      const syncQuality = () => Quality360Route.syncInline(quality);
+      quality.closest('details').addEventListener('toggle', syncQuality);
+      syncQuality();
     }
     root.querySelectorAll('details.st-acc[data-g]').forEach(d => d.addEventListener('toggle', () => { if (svcFocus) return; const L = [...root.querySelectorAll('details.st-acc[data-g][open]')].map(x => x.dataset.g); try { localStorage.setItem('ptools.open', JSON.stringify(L)); } catch (e) {} }));
     const avj = root.querySelector('[data-a=avjour]'); if (avj) avj.onclick = () => openAvJour(p);
@@ -1115,6 +1125,7 @@ const ST = (() => {
   const DOC_CATS = [['paq', 'PAQ — Plan d\'assurance qualité', '📘'], ['proc', 'Procédures', '📑'], ['pc', 'Plans de contrôle', '🗂️'], ['ft', 'Fiches techniques et agréments', '🧾'],
     ['pv', 'PV de réception', '✅'], ['labo', 'Rapports d\'essais labo', '🧪'], ['nc', 'NC et actions correctives', '⚠️'], ['visa', 'Visas', '🖋️'], ['audit', 'Audits', '🔍'], ['autre', 'Divers', '📎'], ['archive', 'Archives', '🗄️']];
   async function renderDocs(root) {
+    root.classList.toggle('qv-docs', QualityReceptions.glass(App.project));
     if (!App.docCat && App.docView !== 'type' && window.QualiteDocs && Team.flag('qdocs')) return QualiteDocs.render(root);   // v1.0.2xx : par partie d'ouvrage (par défaut)
     const pid = App.project.id, all = (await DB.byProject('files', pid)).filter(f => f.role === 'doc' && f.docCat), cat = App.docCat;
     const canW = Team.lvl('files') >= 2, inCat = (k) => all.filter(f => k === 'archive' ? f.archived : (!f.archived && f.docCat === k));

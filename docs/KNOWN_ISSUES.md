@@ -1,5 +1,15 @@
 # KNOWN_ISSUES — SiteTeam
 
+## Quality 360° · Validation restante
+
+Le pack graphique est intégré à la candidate. La version de recette doit être vérifiée avec les services Firebase, Storage et Cloud Run configurés pour Staging, puis sur deux appareils. Les indicateurs globaux et les DTO des modèles et de l’avancement restent indisponibles. Voir [la matrice #354](QUALITY_360_RECETTE_354.md).
+
+## Suivi technique professionnel · limites de recette
+
+L’administration des habilitations est disponible dans l’organigramme des organisations autorisées. Les dépôts de pièces privées exigent un service de transfert validé. Le motif métier de correction, la génération de PV et la validation Android de la capture, le Gantt individuel, les fonctions GED avancées et la migration des tableaux historiques restent à traiter. La validation Firebase, Cloud Run et Android réel s’inscrit dans #354. Voir [les lots restant à traiter](QUALITY_SPACES_V3_STAGING.md#lots-suivants).
+
+La supervision affiche une page de délégations avec une fenêtre bornée de journées et de références. Les rapports consolidés exhaustifs et le circuit d’invitation nominative avec siège atomique restent à livrer. Voir la [checklist pilote](QUALITY_V3_PILOT.md).
+
 ## Cache de synchronisation
 
 Le lot de purge atomique couvre la course IndexedDB entre inventaire, modification et suppression. La validité effective des références distantes et les restaurations sur Android restent à vérifier.

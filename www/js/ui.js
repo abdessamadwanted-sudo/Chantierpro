@@ -195,14 +195,17 @@ function menu(title, options, mo = {}) {
     let picked = null;
     const s = sheet(`<div class="${mo.compact ? 'mnu-c' : ''}">` + options.map((o, i) => `<button class="opt ${o.danger ? 'danger' : ''}" data-i="${i}">${o.swatch ? `<span class="swatch" style="background:${o.swatch}"></span>` : o.icon ? icon(o.icon) : ''}<span>${esc(o.label)}</span>${o.checked ? `<span class="check">${icon('check')}</span>` : ''}</button>`).join('') + '</div>', {
       title,
-      onMount: (el) => $$('.opt', el).forEach(b => b.onclick = () => { picked = options[+b.dataset.i].value ?? +b.dataset.i; s.close(); }),
+      onMount: (el) => {
+        if (mo.quality) el.classList.add('qv-glass-menu');
+        $$('.opt', el).forEach(b => b.onclick = () => { picked = options[+b.dataset.i].value ?? +b.dataset.i; s.close(); });
+      },
     });
     s.onClose = () => resolve(picked);
   });
 }
 
 // Formulaire rapide : fields = [{name,label,type,value,options,placeholder}]
-function formSheet(title, fields, { okLabel = 'Enregistrer', danger, intro } = {}) {
+function formSheet(title, fields, { okLabel = 'Enregistrer', danger, intro, quality } = {}) {
   return new Promise((resolve) => {
     let result = null;
     const body = `<div class="form">${intro || ''}${fields.map(f => {
@@ -220,6 +223,7 @@ function formSheet(title, fields, { okLabel = 'Enregistrer', danger, intro } = {
     const s = sheet(body, {
       title,
       onMount: (el) => {
+        if (quality) el.classList.add('qv-glass-menu');
         const first = $('input,textarea', el); if (first && !first.value) setTimeout(() => first.focus(), 250);
         ($('[data-a=cancel]', el)||{}).onclick = () => s.close();
         ($('[data-a=ok]', el)||{}).onclick = () => {
@@ -249,6 +253,7 @@ function pickFiles({ accept = 'image/*', multiple = true, capture = false } = {}
     if (capture) inp.setAttribute('capture', 'environment');
     inp.style.display = 'none';
     inp.onchange = () => { resolve([...inp.files]); inp.remove(); };
+    inp.oncancel = () => { resolve([]); inp.remove(); };
     document.body.appendChild(inp);
     inp.click();
   });
