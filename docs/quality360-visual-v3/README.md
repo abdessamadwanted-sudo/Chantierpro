@@ -44,3 +44,41 @@ Barre **générale** existante : garder ses vrais styles, couleurs, ordre, taill
 4. Exécuter les tests réels et de permissions/révocation de la candidate #381 ; ne pas affaiblir le verdict. Respecter AGENTS.md et gate #354. Pas de fusion/publication automatique.
 
 **Intégration :** importer les références dans la candidate #381 après revue de convergence. Les documents constituent le contrat UX, pas la preuve de fonctionnalités ou d'un APK publié. La PR de référence ne doit modifier ni le code applicatif ni le manifeste release. Les captures réelles intégrées sont exigées avant l'accord propriétaire.
+
+## Rectificatif propriétaire V3.1 — PRIORITAIRE sur toute représentation antérieure (04/12/2026)
+**Une seule barre d'outils : la vraie barre historique SiteTeam.** Le propriétaire refuse les trois petites tuiles Plans / Maquette 3D / CPS sous le titre Qualité, visibles dans la capture de recette. Ce bloc `common()` / `.q-common` doit disparaître de l'accueil, des bureaux et des sous-pages. Dans `www/js/siteteam.js`, réutiliser strictement `ST.renderProjectTools`, `.st-qa`, `.st-qa-b`, `qaSpecOf`, `qaSave`, les vraies icônes et les gestes d'appui long. Garder le bandeau hors du panneau Qualité, en haut de l'écran projet, y compris en contexte service lorsque prévu par la navigation existante. Ne pas écraser les préférences `qa.ord`, `qa.hid`, `qa.add`. Ne pas reconstruire une imitation de ce bandeau. Plans et Maquette 3D restent des outils généraux disponibles via les routes historiques. Le bandeau reste personnalisable comme avant.
+**CPS** : classer dans le référentiel commun > Documentation technique > CPS & Normes (route existante `clauses`), avec PAQ & Procédures, Agréments & Visas, Archives & DOE ; les rubriques non raccordées sont indiquées comme telles. Ce classement n'est pas un bureau personnel. Ne pas forcer CPS dans la barre du haut ; un raccourci déjà choisi par l'utilisateur n'est pas supprimé.
+Catégories du service : Management (Direction, organigramme, bureaux, tâches, planning), Technique (Suivi technique, tableaux, organisation spatiale), Documentation (GED, dossiers ouvrages, récolement, références communes). Les deux pôles et les six tuiles principales restent visibles dans la même disposition.
+**Couleurs** : Directeur = fond bleu #2058A6 (pas cyan), texte et icône blanc ; pôles et tuiles = #17354D ; cyan réservé au trait, connecteur et pictogrammes. Vérifier `getComputedStyle` et la cascade globale dans le vrai WebView : pas de gradient cyan imposé par un style button global, pas de voile ni de surbrillance permanente. Utiliser des sélecteurs spécifiques au composant sans modifier le thème global.
+**Recette bloquante** : capture entière depuis le vrai header Outils du projet jusqu'aux catégories sous l'organigramme (pas un crop du panneau). Tester appui long, ajout/retrait/réorganisation, ouverture Plans/Maquette/CPS selon droits, absence de `.q-common`, classement commun CPS, navigation bureau/retour. Comparer avec le screenshot du propriétaire du vrai SiteTeam, non avec une maquette seule.
+
+## V4 — contrat complet des bureaux, 4 décembre 2026
+Ce rectificatif complète V3.1. Une seule barre générale historique, sans mini-barre dans Qualité. Le prototype `index.html` contient désormais les parcours complets de référence (données fictives, session mémoire, aucun Firebase). Les écrans métier de production doivent utiliser les moteurs existants, sans copier la logique de démonstration.
+
+| Écran | Critère d'acceptation |
+|---|---|
+| Projet / service | Vrai header et vraie barre st-qa multicolore, organigramme central, six tuiles, catégories Management / Technique / Documentation technique. Aucun double bandeau. |
+| Direction | Accès aux pôles, postes, N+1, bureaux autorisés. Pas de compte emprunté. |
+| Pôle administratif / terrain | Liste nominative des personnes et postes vacants ; ouvrir le bureau correspondant. |
+| Bureau individuel | Carte d'identité #17354D, titre blanc, pictogramme et état cyan ; modules réordonnables, arborescence, navigation retour. |
+| Classement administratif | Modèle facultatif : Laboratoire (béton 7j/28j, compactage, sols), Terrassement (fonds de fouilles, fiches, PV topo), Gros œuvre (réceptions ferraillage, bétonnage, PV), Documentation (agréments, CPS/normes comme lien commun, PAQ), Récolement (préparation, validés, archives). Créer/renommer/sous-dossiers librement. Ne pas imposer ces noms ni dupliquer le CPS. |
+| Plans de ma zone | Liste des zones réellement affectées, références filtrées au référentiel plans commun, rubrique documents à classer si autorisée. Ne jamais créer de faux plan. |
+| Bibliothèque de modules | Ajout, retrait visuel, ordre et restauration ; Suivi technique accessible aux administratifs autorisés. Pas de suppression des données ni élévation de droits. |
+| Suivi technique | Tableaux historiques inchangés, types nouveaux, renommer, colonnes/lignes, déplacer, affichage horizontal/vertical, dimensions ; reprendre les fonctionnalités testées, signaler celles non disponibles. Identifiants stables, aucune perte de données, permissions et conflit de révision. |
+| Récolement | Sélection réelle par ouvrage, zone, niveau, lot, période, nature ; pièces manquantes, sommaire, bordereau et formats existants. Aucun export fictif. |
+
+### Design strict
+Toutes les nouvelles pages (bureau, GED, dossiers, personnalisation, tableaux personnalisés, récolement) reprennent les mêmes jetons V3.1 : fond #081525, carte #17354D, directeur #2058A6, contour #67D4E8, accent #22D3EE. Titre lisible, 44px de cible tactile, pictogrammes SVG, pas de violet, pas de filtre lumineux, pas de style bouton global qui transforme le bleu en cyan. Le tableau historique conserve son propre thème. L'interface française est LTR. Vérifier le rendu réel avec styles calculés et captures entières, pas seulement le fichier de référence.
+
+### Recette fonctionnelle à fournir dans #381
+- Parcours intégral depuis Mes projets, ouvrir Qualité > administratif > bureau > dossier > sous-dossier, créer/renommer, importer une pièce fictive de test dans l'environnement isolé et vérifier persistance/révocation.
+- Qualité > terrain > technicien > plans de zone > plan réellement autorisé ; un utilisateur hors périmètre ne doit pas voir les données.
+- Ajouter Suivi technique à un bureau administratif autorisé, le retirer et le réajouter sans perte. Tester l'ordre et la restauration.
+- Ouvrir un tableau historique puis créer un type personnalisé (fonds de fouilles), saisir une ligne, changer noms/ordre, tester dimensions et orientation si livrées. Vérifier les valeurs inchangées et les exports réellement supportés.
+- Préparer un récolement à partir des pièces autorisées ; tester le bordereau et ne pas annoncer PDF/ZIP tant que non réalisés.
+- Captures complètes des huit parcours sur Android/Chromium 360/390/768px + desktop. CI stricte, APK de recette, gate #354 et décision du propriétaire avant publication.
+- La référence est un contrat UX et non une preuve de fonctionnement sur Android ou en production.
+
+
+## Intégration réelle V4 — complément
+Le CSS de cette référence inclut les règles opaques du correctif applicatif. Les catégories et le profil de bureau de la candidate lisent les DTO autorisés ; le prototype reste fictif. Les différences métier non raccordées sont documentées dans QUALITY_360_FINAL_INTEGRATION.md.

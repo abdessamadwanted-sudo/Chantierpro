@@ -98,20 +98,43 @@
       if (click) add(element, 'i', '', '›').setAttribute('aria-hidden', 'true');
       return element;
     }
-    function common() {
-      const bar = add(frame, 'div', 'q-common');
-      bar.setAttribute('aria-label', 'Référentiel commun du projet');
-      for (const [title, picture, section] of [['Plans', 'plans', 'plans'], ['Maquette 3D', 'cube', 'maquette'], ['CPS', 'book', 'clauses']]) {
-        const allowed = links('reference').includes(section);
-        const control = button(bar, null, () => open(section), '', !allowed);
-        if (!allowed) control.setAttribute('aria-label', title + ' — accès non autorisé');
+    // Le bandeau historique st-qa appartient à Outils du projet, jamais au bureau.
+    function categories() {
+      const block = add(frame, 'div', 'q-categories');
+      add(block, 'h3', '', 'Outils du service et référentiel commun');
+      const group = (name, initial = false) => {
+        const section = add(block, 'details');
+        section.open = initial;
+        add(section, 'summary', '', name);
+        return add(section, 'div', 'q-category-grid');
+      };
+      const nav = (parent, title, picture, area, section) => {
+        const allowed = links(area).includes(section);
+        const control = button(parent, null, () => open(section), 'q-tile', !allowed);
         symbol(control, picture);
-        control.append(document.createTextNode(title));
+        add(control, 'span', '', title);
+        if (!allowed) add(control, 'small', '', 'Accès non autorisé');
+        return control;
+      };
+      const management = group('Management');
+      for (const [title, target, picture] of [['Direction Qualité', 'direction', 'user'], ['Espaces individuels', 'office', 'case']]) {
+        const control = button(management, null, () => { officeReturn = 'home'; go(target); }, 'q-tile');
+        symbol(control, picture); add(control, 'span', '', title);
       }
+      nav(management, 'Organigramme', 'user', 'teams', 'org');
+      tile(management, 'planning'); tile(management, 'tasks');
+      const technique = group('Technique');
+      for (const id of ['technical', 'tables', 'spatial']) tile(technique, id);
+      nav(technique, 'Plans & études', 'plans', 'reference', 'plans');
+      nav(technique, 'Maquette 3D', 'cube', 'reference', 'maquette');
+      const documentation = group('Documentation technique', true);
+      nav(documentation, 'CPS & Normes', 'book', 'reference', 'clauses');
+      tile(documentation, 'documents'); tile(documentation, 'ouvrage'); tile(documentation, 'recolement');
+      // Les rubriques restent à classer via la GED réelle, aucun faux écran métier.
+      add(block, 'small', 'q-label', 'PAQ, agréments, visas et archives : classement dans la GED selon les droits et les rubriques disponibles.');
     }
     function home() {
       add(frame, 'h2', 'q-title', 'Service Qualité 360°');
-      common();
       const director = button(frame, null, () => { directionPage = 0; go('direction'); }, 'q-director');
       symbol(director, 'user');
       director.append(document.createTextNode('Directeur Qualité'));
@@ -139,6 +162,7 @@
       add(frame, 'hr', 'q-divider');
       const grid = add(frame, 'div', 'q-modules');
       for (const [id] of modules) tile(grid, id);
+      categories();
     }
     function teamList(people, workspaces) {
       const selected = page === 'direction' ? people : people.filter(person => person.pole === (page === 'admin' ? 'admin' : 'chantier'));
@@ -173,7 +197,13 @@
     function office() {
       const model = a.workspaceLayout();
       if (model.status !== 'ready') { status(frame, model.status); return; }
-      add(frame, 'p', 'q-label', 'Bureau nominatif');
+      const profile = add(frame, 'div', 'q-profile');
+      symbol(profile, 'user');
+      const identity = add(profile, 'div');
+      const identityTitle = add(identity, 'h3', '', 'Mon espace');
+      const identityDetail = add(identity, 'p', '', 'Bureau nominatif');
+      add(identity, 'small', '', 'Accès contrôlé');
+      add(frame, 'h3', '', 'Mes modules');
       const grid = add(frame, 'div', 'q-modules');
       grid.setAttribute('aria-label', 'Mes raccourcis');
       for (const id of model.data.order) tile(grid, id);
@@ -181,7 +211,24 @@
       link(frame, 'Ouvrir le bureau complet', 'workspaces', 'monespace');
       read(frame, 'readWorkspaces', spaces => {
         const own = spaces.find(space => space.self);
-        if (own?.zones.length) row(frame, 'Zones affectées', own.zones.join(' · '), 'hardhat');
+        if (!own) return;
+        if (own.zones.length) {
+          identityDetail.textContent = 'Pôle terrain · Zones ' + own.zones.join(' · ');
+          add(frame, 'h3', '', 'Zones affectées');
+          for (const zone of own.zones) row(frame, zone, 'Zone affectée', 'folder');
+          if (links('reference').includes('plans')) row(frame, 'Plans du projet', 'Référentiel commun', 'plans', () => open('plans'));
+        }
+        if (own.nodeId && caps.teams === 'available') read(identity, 'readTeams', people => {
+          const member = people.find(item => item.id === own.nodeId);
+          if (member) {
+            identityTitle.textContent = member.name || 'Mon espace';
+            if (!own.zones.length && member.pole === 'admin') identityDetail.textContent = 'Pôle administratif · Bureau nominatif';
+          }
+        });
+        if (own.office?.documents && caps.myDocuments === 'available') {
+          add(frame, 'h3', '', 'Classement personnel');
+          documents(false, true);
+        }
       });
     }
     function customize() {
@@ -220,8 +267,8 @@
       const grid = add(frame, 'div', 'q-modules');
       for (const [id] of additional) tile(grid, id);
     }
-    function documents(selectOnly) {
-      if (!selectOnly) {
+    function documents(selectOnly, compact = false) {
+      if (!selectOnly && !compact) {
         link(frame, 'Ouvrir la GED du projet', 'documents', 'docq');
         link(frame, 'Gérer mes références', 'workspaces', 'monespace');
         const grid = add(frame, 'div', 'q-modules');
@@ -250,7 +297,9 @@
             if (!folders.has(key)) {
               const folder = add(host, 'details', 'q-disclosure');
               folder.open = true;
-              add(folder, 'summary', '', name);
+              const summary = add(folder, 'summary');
+              symbol(summary, 'folder');
+              add(summary, 'span', '', name);
               folders.set(key, folder);
             }
             host = folders.get(key);
@@ -266,6 +315,7 @@
             exportButton.disabled = !selected.size;
           });
         }
+        if (compact) link(panel, 'Gérer le classement et les documents', 'workspaces', 'monespace');
         if (data.hasMore) status(panel, 'Liste limitée aux références affichées.');
       });
     }
@@ -349,7 +399,6 @@
         moduleOf(page) && moduleReturn === 'office' ? 'office' : 'home';
       button(frame, '‹ Retour', () => go(back), 'q-back');
       add(frame, 'h2', '', page === 'office' ? 'Mon bureau' : titles[page] || moduleOf(page)?.[1]);
-      if (page !== 'customize') common();
       details();
     }
 

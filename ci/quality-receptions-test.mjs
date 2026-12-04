@@ -153,6 +153,13 @@ try {
   assert.equal(await actualUI.locator('.topbar .tb-title b').innerText(), 'Outils du projet');
   assert.equal(await q360.locator('.q-director').count(), 1);
   assert.equal(await q360.locator('.q-poles > .q-pole').count(), 2);
+  assert.equal(await q360.locator('.q-common').count(), 0, 'Aucun bandeau dupliqué dans Qualité');
+  assert.equal(await actualUI.locator('.st-qa').count(), 1, 'Bandeau historique unique');
+  assert.equal(await q360.locator('.q-categories').getByRole('button', { name: 'CPS & Normes', exact: true }).count(), 1);
+  assert.deepEqual(await q360.evaluate(root => ['.q-director', '.q-pole', '.q-tile'].map(selector => {
+    const style = getComputedStyle(root.querySelector(selector));
+    return [style.backgroundColor, style.backgroundImage];
+  })), [['rgb(32, 88, 166)', 'none'], ['rgb(23, 53, 77)', 'none'], ['rgb(23, 53, 77)', 'none']]);
   assert.deepEqual(await q360.locator('.q-modules .q-tile span').allTextContents(),
     ['Suivi technique', 'Documents', 'Récolement', 'Planning', 'Mes tâches', 'Personnaliser']);
   assert.deepEqual(await q360.evaluate(root => {
@@ -181,7 +188,8 @@ try {
     await actualUI.setViewportSize({ width, height });
     assert.ok(await q360.evaluate(root => root.scrollWidth <= root.clientWidth + 1),
       'Quality 360 sans débordement à ' + width + ' px');
-    await q360.screenshot({ path: screenshots + '/q360-v3-qualite-' + width + '.png' });
+    await q360.screenshot({ path: screenshots + '/q360-v4-qualite-' + width + '.png' });
+    await actualUI.screenshot({ path: screenshots + '/q360-v4-ecran-' + width + '.png' });
   }
   await actualUI.setViewportSize({ width: 390, height: 844 });
   await q360.getByRole('button', { name: 'Personnaliser', exact: true }).click();
@@ -202,10 +210,11 @@ try {
   await actualUI.screenshot({ path: screenshots + '/q360-v3-outils-projet-header.png' });
   await q360.getByRole('button', { name: 'Terrain', exact: true }).click();
   await q360.getByRole('button', { name: /^Technicien 01/ }).waitFor();
-  assert.equal(await q360.getByRole('button', { name: 'Plans', exact: true }).isEnabled(), true);
+  assert.equal(await q360.locator('.q-common').count(), 0);
+  assert.equal(await actualUI.locator('.st-qa').count(), 1);
   await q360.screenshot({ path: screenshots + '/q360-v3-organigramme-terrain.png' });
   await q360.getByRole('button', { name: '‹ Retour', exact: true }).click();
-  await q360.getByRole('button', { name: 'Suivi technique', exact: true }).click();
+  await q360.locator('.q-modules').getByRole('button', { name: 'Suivi technique', exact: true }).click();
   await q360.locator('.q-row').filter({ hasText: 'Réception ferraillage' }).waitFor();
   await actualUI.context().setOffline(true);
   await q360.locator('.q-status').filter({ hasText: 'Hors connexion' }).waitFor();
