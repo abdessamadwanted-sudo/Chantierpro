@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import 'firebase/compat/firestore';
@@ -161,6 +161,21 @@ try {
       styles('.q-pole').minHeight, styles('.q-tile .ico').width,
       styles('.q-modules').gridTemplateColumns.split(' ').length];
   }), ['rgb(8, 21, 37)', 'rgb(103, 212, 232)', '22px', '132px', '30px', 3]);
+  const reference = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const visual = new URL('../docs/quality360-visual-v3/', import.meta.url);
+  const [html, css] = await Promise.all([
+    readFile(new URL('index.html', visual), 'utf8'), readFile(new URL('reference.css', visual), 'utf8'),
+  ]);
+  assert.equal(await readFile(new URL('../www/css/quality360.css', import.meta.url), 'utf8'), css);
+  await reference.setContent(html.replace('<link rel="stylesheet" href="reference.css">', '<style>' + css + '</style>'));
+  await reference.locator('#screen .q-modules').waitFor();
+  const visualGeometry = root => ['.q-director', '.q-connect', '.q-pole', '.q-tile'].map(selector => {
+    const styles = getComputedStyle(root.querySelector(selector));
+    return [styles.backgroundImage, styles.borderTopLeftRadius, styles.minHeight];
+  });
+  assert.deepEqual(await q360.evaluate(visualGeometry), await reference.locator('#screen').evaluate(visualGeometry));
+  await reference.locator('#screen').screenshot({ path: screenshots + '/q360-v3-reference-390.png' });
+  await reference.context().close();
   await q360.scrollIntoViewIfNeeded();
   for (const [width, height] of [[360, 800], [390, 844], [768, 1024], [1280, 900]]) {
     await actualUI.setViewportSize({ width, height });
@@ -183,6 +198,7 @@ try {
   await q360.getByRole('button', { name: 'Ajouter Suivi technique', exact: true }).waitFor();
   await q360.screenshot({ path: screenshots + '/q360-v3-personnalisation.png' });
   await enter();
+  await actualUI.evaluate(() => { document.querySelector('#content').scrollTop = 0; window.scrollTo(0, 0); });
   await actualUI.screenshot({ path: screenshots + '/q360-v3-outils-projet-header.png' });
   await q360.getByRole('button', { name: 'Terrain', exact: true }).click();
   await q360.getByRole('button', { name: /^Technicien 01/ }).waitFor();
@@ -437,7 +453,6 @@ try {
   const csv = await downloadCsv;
   assert.match(csv.suggestedFilename(), /\.csv$/);
   const csvPath = await csv.path();
-  const { readFile } = await import('node:fs/promises');
   const csvText = await readFile(csvPath, 'utf8');
   assert.match(csvText, /Dalle Z01/);
   assert.doesNotMatch(csvText, /Voile Z02/);
@@ -635,6 +650,12 @@ try {
   const documentsProbe = await openWorkspace(accounts[4], 390);
   await documentsProbe.evaluate(async () => { App.section = 'quality360'; await renderSection(); });
   const browserOffice = documentsProbe.locator('.q360');
+  await browserOffice.getByRole('button', { name: 'Personnaliser', exact: true }).click();
+  await browserOffice.getByRole('button', { name: '‹ Retour', exact: true }).click();
+  await browserOffice.getByRole('heading', { name: 'Mon bureau', exact: true }).waitFor();
+  await browserOffice.screenshot({ path: screenshots + '/q360-v3-bureau-administratif.png' });
+  await browserOffice.getByRole('button', { name: '‹ Retour', exact: true }).click();
+
   await browserOffice.getByRole('button', { name: 'Récolement', exact: true }).click();
   await browserOffice.getByRole('checkbox', { name: 'Pièce justificative fictive.png', exact: true }).check();
   const bordereau = documentsProbe.waitForEvent('download');

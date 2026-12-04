@@ -361,5 +361,5 @@
     return () => { clearInterval(timer); generation++; };
   }
 
-  Quality360Route.register(mount);
+  Quality360Route.register(mount, { inline: true });
 })();

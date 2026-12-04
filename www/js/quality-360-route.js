@@ -1,7 +1,7 @@
 // Cycle de vie du pack UI Quality 360°.
 const Quality360Route = (() => {
   const destinations = Quality360Adapters.destinations;
-  let component = null, active = null;
+  let component = null, active = null, inlineEnabled = false;
 
   function available(project = App.project) {
     return Boolean(component && project && App.project?.id === project.id && Team.qualityV3() &&
@@ -9,12 +9,14 @@ const Quality360Route = (() => {
       QualityReceptions.glass(project) && Team.canProject(project.id) && Team.canSection('quality360'));
   }
 
-  function register(mount) {
+  function register(mount, { inline = false } = {}) {
     if (typeof mount !== 'function' || component) throw new TypeError('Pack Quality 360° invalide ou déjà enregistré');
     component = mount;
+    inlineEnabled = inline === true;
     return () => {
       if (component !== mount) return;
       component = null;
+      inlineEnabled = false;
       revalidate();
     };
   }
@@ -52,7 +54,7 @@ const Quality360Route = (() => {
   const accessKey = () => destinations.map(section => permitted(section) ? Team.lvl(SECTION_MOD[section] || 'projet') : 0).join(',');
 
   function render(host, inline = false) {
-    if (!available() || inline && (App.section !== 'ptools' || !host.closest('details')?.open)) return;
+    if (!available() || inline && (!inlineEnabled || App.section !== 'ptools' || !host.closest('details')?.open)) return;
     if (active?.host === host && current(active)) return;
     unmount();
     const root = document.createElement('div');
