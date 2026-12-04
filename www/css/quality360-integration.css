@@ -1,0 +1,12 @@
+/* Pont entre la référence V3 et le moteur, limité à la racine Qualité. */
+.q360.qv3 { width: 100%; margin: 0 0 14px; border-radius: 22px; text-align: left; }
+.q360.qv3 .q-frame > * { min-width: 0; }
+.q360.qv3 .q-row, .q360.qv3 .q-pole { overflow-wrap: anywhere; }
+.q360.qv3 .q-status { color: var(--secondaire); }
+.q360.qv3 button:disabled { cursor: default; border-style: dashed; color: var(--secondaire); }
+.q360.qv3 button:disabled .ico { stroke: var(--secondaire); }
+.q360.qv3 .q-list { display: grid; gap: 10px; }
+.q360.qv3 .q-row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.q360.qv3 .q-doc-check input { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
+.q360.qv3 .q-disclosure > summary { cursor: pointer; min-height: 44px; padding: 10px 0; }
+.q360.qv3 [aria-label="Mes raccourcis"] { margin-bottom: 6px; }

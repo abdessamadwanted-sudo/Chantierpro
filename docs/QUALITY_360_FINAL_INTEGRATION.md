@@ -1,10 +1,10 @@
 # Quality 360° Enterprise · candidate de recette
 
-Cette branche converge sur la candidate #380 (incluant #378 et #379). La barre horizontale du projet, son appui long, l’accueil, la sélection du pack et l’arbre des intervenants conservent leurs points d’entrée. Quality 360° reste derrière l’habilitation Entreprise, projet, Service Qualité et flag de pilote.
+Cette branche converge sur la candidate #380 (incluant #378 et #379) et reprend la référence propriétaire V3 de #382. La barre horizontale du projet, son appui long, l’accueil, la sélection du pack et l’arbre des intervenants conservent leurs points d’entrée. Quality 360° reste derrière l’habilitation Entreprise, projet, Service Qualité et flag de pilote.
 
 | Fonction | État de la candidate |
 | --- | --- |
-| Interface Quality 360° | Pack monté sous `.q360`, palette Bleu Nuit, Bleu Électrique et Cyan, pictogrammes SVG. Parcours et captures 360, 390 et 768 px générés par le navigateur de test. |
+| Interface Quality 360° | Panneau monté dans le Service Qualité sous `.q360.qv3`, CSS normatif et pictogrammes SVG repris de la référence. Le header et la barre générale restent les éléments SiteTeam. Parcours et captures à 360, 390, 768 et 1280 px. |
 | Plans 2D, maquette 3D, CPS | Référentiel commun, accès aux moteurs et routes existants selon permission. Aucun de ces trois outils dans le catalogue personnel. |
 | Organigramme | Pôles administratif et terrain, Directeur Qualité, N+1 existant, fiches interactives et affectations via les contrôles existants. Les administrateurs habilités peuvent ajouter un poste vacant et le déclarer pourvu dans la fiche avant l'affectation nominative. |
 | Espaces et raccourcis | Ajout, masquage, déplacement et restauration des raccourcis autorisés. Les préférences résident sur l’appareil par compte, organisation, projet et service. Aucun contenu métier n’est stocké dans ces réglages. Pas de synchronisation des préférences entre appareils. |
@@ -15,6 +15,10 @@ Cette branche converge sur la candidate #380 (incluant #378 et #379). La barre h
 | GED avancée | L’arborescence libre et synchronisée de chaque collaborateur, les copies d’objets entre dossiers, leur renommage par lot et le partage de dossiers n’ont pas de nouveau parcours dans cette candidate. |
 | Récolement disponible | Sélection des références lisibles du bureau et bordereau Excel avec chemins logiques des dossiers. Sélection à partir de l’affichage des sous-dossiers. Les filtres métier zone, lot, niveau, période et nature, le sommaire documentaire exhaustif et la détection des pièces manquantes ne sont pas disponibles dans ce lot. |
 | Supervision | Indicateurs réels bornés aux autorisations et à la couverture indiquée dans le tableau de bord. Aucun compteur simulé. |
+
+## Référence propriétaire V3
+
+Les [sources de #382](quality360-visual-v3/index.html) restent consultables en documentation. Le CSS normatif est repris à l’identique sous `www/css/quality360.css`, les symboles SVG sont repris avec des identifiants préfixés. L’interface intégrée reprend la structure de la référence et obtient ses libellés métier, ses droits et ses actions du projet actif.
 
 ## Recette Android et gate #354
 

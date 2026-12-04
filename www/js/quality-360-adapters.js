@@ -163,6 +163,19 @@ const Quality360Adapters = (() => {
             ({ id: task.id, title: str(task.nom), start: str(task.deb), end: str(task.fin) }));
         });
       },
+      async openMemberWorkspace(nodeId, kind) {
+        if (typeof nodeId !== 'string' || !usable()) return false;
+        const member = (App.project.team || []).find(person => person.id === nodeId);
+        if (!member || member.vacant) return false;
+        try {
+          if (kind === 'office' && can('monespace')) return await QualityReceptions.integrationOpenOffice(project, member,
+            () => can('monespace') && usable());
+          if (kind !== 'terrain' || !can('reception') || !await QualityReceptions.canOpen(project, nodeId) ||
+              !usable() || !can('reception')) return false;
+          QualityReceptions.open(project, member);
+          return true;
+        } catch { return false; }
+      },
       async openTeamMember(nodeId) {
         if (typeof nodeId !== 'string') return false;
         const { data } = await this.readTeams();

@@ -1353,6 +1353,13 @@ const QualityReceptions = (() => {
       JSON.stringify(latest.zones) === JSON.stringify(grant.zones);
   }
 
+  async function integrationOpenOffice(project, member, current) {
+    const ctx = context(project, 'monespace');
+    if (!ctx || !await officeScope(ctx, member?.id) || !current()) return false;
+    await openOffice(project, ctx, member);
+    return true;
+  }
+
   const integrationReference = (entry, project) => entry.record?.id === entry.id &&
     entry.record.projectId === project.id && !entry.record.deleted;
 
@@ -1425,6 +1432,6 @@ const QualityReceptions = (() => {
     };
   }
 
-  return { entry, sharedEntry, openShared, canOpen, glass, canManage, manage, open, officeEntry, bindOffice, assignOfficeTask, supervisionEntry, bindSupervision, integrationWorkspaces, integrationDirection, integrationOffice, integrationTables };
+  return { entry, sharedEntry, openShared, canOpen, glass, canManage, manage, open, officeEntry, bindOffice, assignOfficeTask, supervisionEntry, bindSupervision, integrationWorkspaces, integrationDirection, integrationOffice, integrationTables, integrationOpenOffice };
 
 })();

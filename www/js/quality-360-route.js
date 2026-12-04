@@ -29,7 +29,8 @@ const Quality360Route = (() => {
   }
 
   function current(session) {
-    return active === session && session.root.isConnected && App.section === 'quality360' && available() &&
+    return active === session && session.root.isConnected && App.section === session.section && available() &&
+      (!session.inline || session.host.closest('details')?.open) &&
       session.uid === Team.uid() && session.cid === Team.cid() && session.pid === App.project.id;
   }
 
@@ -37,8 +38,10 @@ const Quality360Route = (() => {
     if (!active) return;
     const allowed = current(active);
     if (allowed && active.access === accessKey()) return;
+    const { inline, host } = active;
     const leave = App.section === 'quality360';
     unmount();
+    if (inline) { if (allowed) render(host, true); return; }
     if (leave) {
       if (!allowed) App.section = 'ptools';
       return renderSection();
@@ -48,13 +51,14 @@ const Quality360Route = (() => {
   const permitted = section => destinations.includes(section) && sectionOn(section) && Team.canSection(section);
   const accessKey = () => destinations.map(section => permitted(section) ? Team.lvl(SECTION_MOD[section] || 'projet') : 0).join(',');
 
-  function render(host) {
-    if (!available()) return;
+  function render(host, inline = false) {
+    if (!available() || inline && (App.section !== 'ptools' || !host.closest('details')?.open)) return;
+    if (active?.host === host && current(active)) return;
     unmount();
     const root = document.createElement('div');
-    root.className = 'q360';
+    root.className = 'q360 qv3';
     host.appendChild(root);
-    const session = { root, controller: new AbortController(), uid: Team.uid(), cid: Team.cid(), pid: App.project.id, access: accessKey() };
+    const session = { root, host, inline, section: App.section, controller: new AbortController(), uid: Team.uid(), cid: Team.cid(), pid: App.project.id, access: accessKey() };
     active = session;
     const isCurrent = () => current(session) && session.access === accessKey();
     const openSection = section => {
@@ -82,6 +86,12 @@ const Quality360Route = (() => {
     }
   }
 
+  function syncInline(host) {
+    if (!host?.isConnected || App.section !== 'ptools') return;
+    if (host.closest('details')?.open) render(host, true);
+    else if (active?.host === host) unmount();
+  }
+
   window.addEventListener('pagehide', unmount);
-  return { register, available, render, unmount, revalidate };
+  return { register, available, render, syncInline, unmount, revalidate };
 })();

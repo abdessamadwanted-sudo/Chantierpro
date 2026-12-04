@@ -146,42 +146,56 @@ try {
   const stored = await baseline.evaluate(() => DB.get('receptions', 'shared-demo'));
   assert.equal(stored?.rows[0]?.element, 'Ouvrage fictif partagé', 'Le profil et la base locale existants restent utilisables après le redémarrage');
   const actualUI = await openWorkspace(accounts[0], 390, true);
-  await actualUI.evaluate(async () => { applyTheme('siteteam-dark'); App.section = 'quality360'; await renderSection(); });
-  await actualUI.locator('#content > .q360 h2').filter({ hasText: 'Quality 360°' }).waitFor();
-  await actualUI.locator('.q360 .q-tile').first().waitFor();
-  for (const width of [360, 390, 768]) {
-    await actualUI.setViewportSize({ width, height: 844 });
-    assert.ok(await actualUI.locator('.q360').evaluate(root => root.scrollWidth <= root.clientWidth + 1),
+  const enter = () => actualUI.evaluate(async () => { applyTheme('siteteam-dark'); App.section = 'ptools'; await renderSection(); });
+  await enter();
+  const q360 = actualUI.locator('[data-quality360-inline] > .q360');
+  await q360.getByRole('heading', { name: 'Service Qualité 360°', exact: true }).waitFor();
+  assert.equal(await actualUI.locator('.topbar .tb-title b').innerText(), 'Outils du projet');
+  assert.equal(await q360.locator('.q-director').count(), 1);
+  assert.equal(await q360.locator('.q-poles > .q-pole').count(), 2);
+  assert.deepEqual(await q360.locator('.q-modules .q-tile span').allTextContents(),
+    ['Suivi technique', 'Documents', 'Récolement', 'Planning', 'Mes tâches', 'Personnaliser']);
+  assert.deepEqual(await q360.evaluate(root => {
+    const styles = selector => getComputedStyle(root.querySelector(selector));
+    return [styles('.q-frame').backgroundColor, styles('.q-frame').borderTopColor, styles('.q-frame').borderRadius,
+      styles('.q-pole').minHeight, styles('.q-tile .ico').width,
+      styles('.q-modules').gridTemplateColumns.split(' ').length];
+  }), ['rgb(8, 21, 37)', 'rgb(103, 212, 232)', '22px', '132px', '30px', 3]);
+  await q360.scrollIntoViewIfNeeded();
+  for (const [width, height] of [[360, 800], [390, 844], [768, 1024], [1280, 900]]) {
+    await actualUI.setViewportSize({ width, height });
+    assert.ok(await q360.evaluate(root => root.scrollWidth <= root.clientWidth + 1),
       'Quality 360 sans débordement à ' + width + ' px');
-    await actualUI.screenshot({ path: screenshots + '/q360-accueil-' + width + '.png' });
+    await q360.screenshot({ path: screenshots + '/q360-v3-qualite-' + width + '.png' });
   }
-  const q360 = actualUI.locator('.q360');
-  await q360.getByRole('button', { name: 'Mon bureau', exact: true }).click();
-  await q360.getByText('Personnaliser mon bureau', { exact: true }).click();
+  await actualUI.setViewportSize({ width: 390, height: 844 });
+  await q360.getByRole('button', { name: 'Personnaliser', exact: true }).click();
   await q360.getByRole('button', { name: 'Ajouter Suivi technique', exact: true }).click();
-  await q360.locator('[aria-label="Mes raccourcis"]').getByRole('button', { name: 'Suivi technique', exact: true }).waitFor();
   await q360.getByRole('button', { name: 'Monter Suivi technique', exact: true }).click();
   await q360.getByRole('button', { name: 'Masquer Suivi technique', exact: true }).waitFor();
-  await actualUI.evaluate(async () => { App.section = 'ptools'; await renderSection(); App.section = 'quality360'; await renderSection(); });
-  await q360.getByRole('button', { name: 'Mon bureau', exact: true }).click();
+  await q360.getByRole('button', { name: '‹ Retour', exact: true }).click();
   await q360.locator('[aria-label="Mes raccourcis"]').getByRole('button', { name: 'Suivi technique', exact: true }).waitFor();
-  await q360.getByText('Personnaliser mon bureau', { exact: true }).click();
+  await q360.screenshot({ path: screenshots + '/q360-v3-bureau-terrain.png' });
+  await enter();
+  await q360.getByRole('button', { name: 'Personnaliser', exact: true }).click();
+  await q360.getByRole('button', { name: 'Masquer Suivi technique', exact: true }).waitFor();
   await q360.getByRole('button', { name: 'Restaurer les raccourcis', exact: true }).click();
   await q360.getByRole('button', { name: 'Ajouter Suivi technique', exact: true }).waitFor();
-  await actualUI.screenshot({ path: screenshots + '/q360-bureau-personnalisation.png' });
-  await q360.getByRole('button', { name: 'Équipes', exact: true }).click();
-  await q360.getByRole('button', { name: 'Ouvrir la fiche de Technicien 01', exact: true }).waitFor();
-  assert.equal(await q360.getByRole('button', { name: 'Plans 2D', exact: true }).isEnabled(), true);
-
-  await actualUI.screenshot({ path: screenshots + '/q360-organigramme.png' });
-
-  await q360.locator('nav').getByRole('button', { name: 'Suivi technique', exact: true }).click();
-  await actualUI.locator('.q360 .q-row').filter({ hasText: 'Réception ferraillage' }).waitFor();
+  await q360.screenshot({ path: screenshots + '/q360-v3-personnalisation.png' });
+  await enter();
+  await actualUI.screenshot({ path: screenshots + '/q360-v3-outils-projet-header.png' });
+  await q360.getByRole('button', { name: 'Terrain', exact: true }).click();
+  await q360.getByRole('button', { name: /^Technicien 01/ }).waitFor();
+  assert.equal(await q360.getByRole('button', { name: 'Plans', exact: true }).isEnabled(), true);
+  await q360.screenshot({ path: screenshots + '/q360-v3-organigramme-terrain.png' });
+  await q360.getByRole('button', { name: '‹ Retour', exact: true }).click();
+  await q360.getByRole('button', { name: 'Suivi technique', exact: true }).click();
+  await q360.locator('.q-row').filter({ hasText: 'Réception ferraillage' }).waitFor();
   await actualUI.context().setOffline(true);
-  await actualUI.locator('.q360 .q-status').filter({ hasText: 'Hors connexion' }).waitFor();
-  assert.equal(await actualUI.locator('.q360 .q-row').count(), 0);
+  await q360.locator('.q-status').filter({ hasText: 'Hors connexion' }).waitFor();
+  assert.equal(await q360.locator('.q-row').count(), 0);
   await actualUI.context().setOffline(false);
-  await actualUI.locator('.q360 .q-row').filter({ hasText: 'Réception ferraillage' }).waitFor();
+  await q360.locator('.q-row').filter({ hasText: 'Réception ferraillage' }).waitFor();
   await actualUI.context().close();
   const probe = await openWorkspace(accounts[0], 390, true, true);
   await probe.evaluate(async () => {
@@ -621,7 +635,7 @@ try {
   const documentsProbe = await openWorkspace(accounts[4], 390);
   await documentsProbe.evaluate(async () => { App.section = 'quality360'; await renderSection(); });
   const browserOffice = documentsProbe.locator('.q360');
-  await browserOffice.locator('nav').getByRole('button', { name: 'Documents', exact: true }).click();
+  await browserOffice.getByRole('button', { name: 'Récolement', exact: true }).click();
   await browserOffice.getByRole('checkbox', { name: 'Pièce justificative fictive.png', exact: true }).check();
   const bordereau = documentsProbe.waitForEvent('download');
   await browserOffice.getByRole('button', { name: 'Exporter le bordereau Excel', exact: true }).click();
@@ -707,9 +721,9 @@ try {
   await orgAdmin.evaluate(async () => { App.section = 'org'; await renderSection(); });
   await orgAdmin.getByRole('button', { name: 'Poste vacant', exact: true }).click();
   await orgAdmin.getByLabel('Nom', { exact: true }).fill('Contrôle terrassement fictif');
-  await orgAdmin.getByLabel('Poste', { exact: true }).selectOption('ctrl');
-  await orgAdmin.getByLabel('Branche', { exact: true }).selectOption('chantier');
-  await orgAdmin.getByLabel('Supérieur direct (N+1)', { exact: true }).selectOption('node-dir');
+  await orgAdmin.locator('[name=poste]').selectOption('ctrl');
+  await orgAdmin.locator('[name=branche]').selectOption('chantier');
+  await orgAdmin.locator('[name=parent]').selectOption('node-dir');
   await choose(orgAdmin, 'Enregistrer');
   const vacancy = await orgAdmin.waitForFunction(async name => {
     const local = await DB.get('projects', App.project.id);

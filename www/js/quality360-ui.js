@@ -1,170 +1,365 @@
-/* Quality 360 — bureau modulaire et accès aux moteurs du projet. */
+/* Structure et pictogrammes de docs/quality360-visual-v3/index.html. */
 (() => {
-'use strict';
-const modules=[
-['▥','Direction Qualité','direction','direction'],['♟','Équipe administrative','teams','teams'],['♟','Équipe terrain','teams','terrain'],['▣','Mon bureau','workspaces','office'],['▤','Suivi technique','historical','technical'],['▧','Gestion documentaire','myDocuments','documents'],['▦','Dossiers ouvrages','ouvrageFolders','ouvrage'],['⌖','Organisation spatiale','spatialData','spatial'],['▦','Mes tableaux','myTables','tables'],['✓','Mes tâches','myTasks','tasks'],['◷','Planning','planningData','planning'],['▱','Plans & études','links','drawings'],['◇','Maquette 3D & avancement','projectModelsData','models'],['▤','Agréments & Visas','links','documents'],['▤','PAQ & Procédures','links','documents'],['⚗','Laboratoire & Topographie','none','future'],['⚠','FNC & Réserves','none','future'],['▤','Matériaux & Étalonnage','none','future'],['▧','Archives & DOE','links','documents'],['◉','Communication & IA','none','future']];
-const moduleIcons = {
-  direction: 'grid', teams: 'team', terrain: 'org', office: 'user', technical: 'layers',
-  documents: 'folder', ouvrage: 'folder', spatial: 'pin', tables: 'grid', tasks: 'tasks',
-  planning: 'calendar', drawings: 'plans', models: 'cube', future: 'lock',
-};
-const messages={denied:'Accès non autorisé',offline:'Hors connexion — données masquées',stale:'Session expirée',unavailable:'Fonction indisponible dans ce contrat',empty:'Aucune donnée disponible'};
-function mount({root,signal,project,sections,openSection,adapters:a}){
-let generation=0, page='home', query='', category='Tous', caps=null, directionPage=0, editorOpen=false;
-const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=String(text);return n};
-const add=(parent,tag,cls,text)=>{const n=el(tag,cls,text);parent.append(n);return n};
-const btn=(parent,label,fn,cls='',disabled=false)=>{const b=add(parent,'button',cls,label);b.type='button';b.disabled=disabled;b.addEventListener('click',fn);return b};
-const live=()=>!signal.aborted&&!document.hidden&&navigator.onLine!==false;
-const open=s=>{if(live()&&s&&sections.includes(s))return a ? a.open(s) : openSection(s);return false};
-const link=(p,label,key,fallback)=>{const links=caps?.links?.[key]||[];const s=fallback ? links.find(route=>route===fallback) : links[0];btn(p,label,()=>open(s),'',!s||!sections.includes(s))};
-const panel=(p,title)=>{const n=add(p,'section','q-panel');add(n,'h3','',title);return n};
-const status=(p,s)=>add(p,'p','q-status',messages[s]||'Chargement…');
-const row=(p,title,detail)=>{const r=add(p,'div','q-row');const t=add(r,'div','q-label');add(t,'div','q-card-title',title);if(detail)add(t,'div','q-muted',detail);return r};
-const go=p=>{page=p;query='';directionPage=0;render()};
-async function read(p,method,fn,...args){const g=generation;if(!a||typeof a[method]!=='function'){status(p,'unavailable');return}const wait=status(p,'loading');try{const r=await a[method](...args);if(g!==generation||!live())return;wait.remove();if(!r||r.status!=='ready'||r.data==null){status(p,r?.status||'unavailable');return}fn(r.data)}catch(e){if(g===generation&&live()){wait.remove();status(p,'unavailable')}}}
-function render(){
-generation++;caps=null;root.replaceChildren();if(signal.aborted)return;
-const h=add(root,'header','q-header');const title=add(h,'div');add(title,'div','q-muted','SITETEAM  /  ENTERPRISE');add(title,'h2','','Quality 360°');btn(h,'↻ Actualiser',()=>render());
-add(root,'div','q-breadcrumb',project.name+' › Service Qualité'+(page==='home'?'':' › '+(modules.find(m=>m[3]===page)?.[1]||page)));
-if(!live()){status(root,'offline');return}
-const nav=add(root,'nav','q-nav');btn(nav,'Accueil Qualité',()=>go('home'));btn(nav,'Suivi technique',()=>go('technical'));btn(nav,'Mon bureau',()=>go('office'));btn(nav,'Équipes',()=>go('teams'));btn(nav,'Documents',()=>go('documents'));
-const host=add(root,'main','q-section');
-if(!a||a.version!==1){status(host,'unavailable');return}
-read(host,'capabilities',c=>{caps=c;draw(host)});
-}
-function draw(host){
-const toolbar=add(host,'div','q-nav');
-toolbar.setAttribute('aria-label','Référentiel commun du projet');
-link(toolbar,'Plans 2D','reference','plans');
-link(toolbar,'Maquette 3D','reference','maquette');
-link(toolbar,'CPS','reference','clauses');
-if(page==='home'){
-const hero=panel(host,'Centre de contrôle Qualité');hero.classList.add('q-hero');add(hero,'p','q-muted','Direction · Administratif · Terrain · Données du projet autorisées');direction(hero);
-const search=add(host,'input','q-search');search.type='search';search.placeholder='Rechercher un module…';search.setAttribute('aria-label','Rechercher un module');search.value=query;
-const categories={'Management':['direction','teams','terrain','office','tasks','planning'],'Technique':['technical','spatial','drawings','models','tables','future'],'Documents':['documents','ouvrage']};
-const filters=add(host,'div','q-category');const grid=add(host,'div','q-module-groups');
-function tiles(){grid.replaceChildren();for(const [group,targets] of Object.entries(categories)){if(category!=='Tous'&&category!==group)continue;const selected=modules.filter(m=>targets.includes(m[3])&&m[1].toLowerCase().includes(query.toLowerCase()));if(!selected.length)continue;const section=add(grid,'section','q-group');add(section,'h3','',group);const tiles=add(section,'div','q-grid');for(const [,label,cap,target] of selected){const b=btn(tiles,'',()=>go(target),'q-tile');add(b,'span','q-icon').innerHTML=icon(moduleIcons[target],'aria-hidden="true"');add(b,'span','q-card-title',label);add(b,'span','q-tag',cap==='none'||caps[cap]==='unavailable'?'À connecter':caps[cap]==='denied'?'Accès limité':'Ouvrir le module')}}}
-for(const name of ['Tous',...Object.keys(categories)]){const b=btn(filters,name,()=>{category=name;for(const child of filters.children)child.setAttribute('aria-pressed',String(child.textContent===category));tiles()});b.setAttribute('aria-pressed',String(name===category))}
-tiles();search.addEventListener('input',()=>{query=search.value;tiles()},{signal});return}
-const p=panel(host,modules.find(m=>m[3]===page)?.[1]||'Espace Qualité');
-switch(page){
-case 'direction':direction(p);break;
-case 'teams':case 'terrain':teamTree(p);break;
-case 'office':workspace(p);break;
-case 'technical':for(const [label,key,route] of [['Réception ferraillage','ferraillage','reception'],['Suivi bétonnage','beton','beton'],['Suivi décoffrage','decoffrage','beton']]){const r=row(p,label,'Moteur historique conservé');btn(r,'Ouvrir',()=>open(route),'',caps.historical?.[key]!=='available'||!sections.includes(route))}for(const [label,target] of [['Tableaux personnalisables','tables'],['Organisation spatiale','spatial'],['Dossiers ouvrages','ouvrage']])btn(p,label,()=>go(target));break;
-case 'tables':read(p,'readMyTables',d=>{for(const x of d.entries)row(p,x.title,x.columns.join(' · '));if(d.hasMore)add(p,'p','q-muted','Liste partielle')});link(p,'Créer / modifier dans Mon espace','workspaces','monespace');link(p,'Suivis historiques personnalisés','historical','reception');break;
-case 'documents':documents(p);break;
-case 'ouvrage':read(p,'readOuvrageFolders',d=>{for(const x of d){const box=add(p,'details','q-tree');add(box,'summary','',x.name);btn(box,'Ouvrir le dossier',()=>openPart(x.id,null));for(const f of x.folders)btn(box,'▧ '+f,()=>openPart(x.id,f))}});break;
-case 'tasks':read(p,'readMyTasks',d=>{for(const x of d.entries)row(p,x.title,[x.due,x.state==='overdue'?'En retard':x.state==='closed'?'Terminée':'Ouverte'].filter(Boolean).join(' · '));if(d.hasMore)add(p,'p','q-muted','Liste partielle')});link(p,'Gérer mes tâches','workspaces','monespace');break;
-case 'spatial':read(p,'readSpatial',d=>{for(const z of d.zones)row(p,z,'Zone');for(const x of d.rooms)row(p,x.name,x.level)});link(p,'Localisation','spatial');link(p,'Plans et repères','drawings','plans');break;
-case 'planning':read(p,'readPlanning',d=>{for(const x of d)row(p,x.title,x.start+' → '+x.end)});link(p,'Planning complet','planning');break;
-case 'drawings':link(p,'Plans et repères','drawings','plans');break;
-case 'models':for(const [label,route] of [['Maquette 3D','maquette'],['Modèles 3D','models3d'],['Avancement','avancement']])link(p,label,'drawings',route);break;
-default:status(p,'unavailable');
-}}
-function teamTree(p) {
-  link(p,'Gérer les postes et affectations','teams','org');
-  read(p,'readTeams',people=>{
-    const labels={admin:'Pôle administratif',chantier:'Pôle terrain'};
-    const director=people.find(person=>person.position==='dirq'&&!person.vacant);
-    function card(host,person){
-      const parent=people.find(item=>item.id===person.parentId);
-      const position=memPoste({poste:person.position})?.n||person.position;
-      const entry=row(host,person.name,[position,person.vacant?'Poste vacant':'',parent?'N+1 : '+parent.name:''].filter(Boolean).join(' · '));
-      btn(entry,'Ouvrir la fiche de '+person.name,async()=>{
-        const view=generation;
-        if(!await a.openTeamMember(person.id)&&live()&&view===generation)status(entry,'unavailable');
-      });
-    }
-    if(director&&page==='teams')card(p,director);
-    const org=add(p,'div','q-org');
-    for(const pole of page==='terrain'?['chantier']:['admin','chantier',null]){
-      const members=people.filter(person=>person.pole===pole&&person!==director);
-      if(!members.length&&pole===null)continue;
-      const branch=add(org,'details','q-tree');branch.open=true;
-      add(branch,'summary','',labels[pole]||'Postes non classés');
-      if(!members.length)status(branch,'empty');
-      for(const person of members)card(branch,person);
-    }
-  });
-}
+  'use strict';
+  const symbols = `
+<symbol id="q360-v3-layers" viewBox="0 0 24 24"><path d="m12 2 10 6-10 6L2 8zM2 12l10 6 10-6M2 16l10 6 10-6"/></symbol>
+<symbol id="q360-v3-cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></symbol>
+<symbol id="q360-v3-plans" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 10h18M10 10v11M16 15h5"/></symbol>
+<symbol id="q360-v3-book" viewBox="0 0 24 24"><path d="M12 6c-3-3-7-3-10-2v15c4-1 7 0 10 2 3-2 6-3 10-2V4c-3-1-7-1-10 2zm0 0v15"/></symbol>
+<symbol id="q360-v3-user" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M3 22v-2a9 9 0 0 1 18 0v2"/></symbol>
+<symbol id="q360-v3-hardhat" viewBox="0 0 24 24"><path d="M3 16v-2a9 9 0 0 1 5-8V4h8v2a9 9 0 0 1 5 8v2M8 6v7m8-7v7M2 16h20v4H2z"/></symbol>
+<symbol id="q360-v3-case" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 12h18M10 12v3h4v-3"/></symbol>
+<symbol id="q360-v3-folder" viewBox="0 0 24 24"><path d="M3 19V5h7l3 3h8v3M3 19l3-9h16l-3 9z"/></symbol>
+<symbol id="q360-v3-table" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 10h18M10 3v18"/></symbol>
+<symbol id="q360-v3-archive" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="5" rx="1"/><path d="M5 8v13h14V8M9 12h6"/></symbol>
+<symbol id="q360-v3-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6M17 2v6M3 10h18M8 14h1m5 0h1m-7 4h1m5 0h1"/></symbol>
+<symbol id="q360-v3-tasks" viewBox="0 0 24 24"><path d="m2 6 2 2 4-4m-6 9 2 2 4-4m-6 9 2 2 4-4M12 6h10M12 13h10M12 20h10"/></symbol>
+<symbol id="q360-v3-plus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/></symbol>
+  `;
+  const modules = [
+    ['technical', 'Suivi technique', 'table'],
+    ['documents', 'Documents', 'folder'],
+    ['recolement', 'Récolement', 'archive'],
+    ['planning', 'Planning', 'calendar'],
+    ['tasks', 'Mes tâches', 'tasks'],
+    ['customize', 'Personnaliser', 'plus'],
+  ];
+  const additional = [
+    ['tables', 'Mes tableaux', 'table'], ['ouvrage', 'Dossiers ouvrages', 'folder'],
+    ['spatial', 'Organisation spatiale', 'plans'],
+  ];
+  const moduleOf = id => [...modules, ...additional].find(item => item[0] === id);
+  const titles = { admin: 'Pôle administratif', terrain: 'Pôle terrain', direction: 'Direction Qualité' };
+  const messages = {
+    denied: 'Accès non autorisé', offline: 'Hors connexion — données masquées', stale: 'Accès à actualiser',
+    unavailable: 'Fonction indisponible', empty: 'Aucune donnée disponible', loading: 'Chargement…',
+  };
+  const ico = id => '<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#q360-v3-' + id + '"/></svg>';
 
-function workspace(p){
-  link(p,'Ouvrir le bureau complet','workspaces','monespace');
-  const layout=a.workspaceLayout();
-  if(layout.status!=='ready'){status(p,layout.status);return}
-  const {allowed,order}=layout.data;
-  const label=id=>modules.find(module=>module[3]===id)?.[1]||id;
-  const shortcuts=add(p,'div','q-nav');shortcuts.setAttribute('aria-label','Mes raccourcis');
-  for(const id of order)btn(shortcuts,label(id),()=>go(id));
-  const editor=add(p,'details','q-tree');add(editor,'summary','','Personnaliser mon bureau');
-  function save(next){
-    if(a.saveWorkspaceLayout(next)){editorOpen=true;render()}
-    else status(editor,'unavailable');
-  }
-  editor.open=editorOpen;
-  editor.addEventListener('toggle',()=>{if(editor.isConnected)editorOpen=editor.open});
-  for(const [index,id] of order.entries()){
-    const entry=row(editor,label(id));
-    const shift=delta=>{const next=order.slice();[next[index],next[index+delta]]=[next[index+delta],next[index]];save(next)};
-    btn(entry,'Monter '+label(id),()=>shift(-1),'',index===0);
-    btn(entry,'Descendre '+label(id),()=>shift(1),'',index===order.length-1);
-    btn(entry,'Masquer '+label(id),()=>save(order.filter(item=>item!==id)));
-  }
-  for(const id of allowed.filter(item=>!order.includes(item)))btn(editor,'Ajouter '+label(id),()=>save([...order,id]));
-  btn(editor,'Restaurer les raccourcis',()=>{
-    if(a.resetWorkspaceLayout()){editorOpen=true;render()}
-    else status(editor,'unavailable');
-  });
-  read(p,'readWorkspaces',data=>{
-    for(const space of data) {
-      const entry=row(p,space.self?'Mon espace nominatif':'Espace délégué',space.zones.join(' · ')||'Aucune zone terrain');
-      if(!space.self&&space.nodeId)btn(entry,'Consulter la fiche',()=>a.openTeamMember(space.nodeId));
-    }
-  });
-}
+  function mount({ root, signal, adapters: a }) {
+    let generation = 0, page = 'home', officeReturn = 'home', moduleReturn = 'home', directionPage = 0;
+    let caps, frame;
+    const live = () => !signal.aborted && !document.hidden && navigator.onLine;
+    const add = (parent, tag, cls, text) => {
+      const element = document.createElement(tag);
+      if (cls) element.className = cls;
+      if (text != null) element.textContent = text;
+      parent.append(element);
+      return element;
+    };
+    const symbol = (parent, id) => parent.insertAdjacentHTML('beforeend', ico(id));
+    const button = (parent, label, click, cls, disabled = false) => {
+      const element = add(parent, 'button', cls, label);
+      element.type = 'button';
+      element.disabled = disabled;
+      element.addEventListener('click', click);
+      return element;
+    };
+    const status = (parent, value) => add(parent, 'p', 'q-status', messages[value] || value);
+    const go = target => {
+      if (!live()) return;
+      page = target;
+      render();
+    };
+    const open = section => live() && a.open(section);
+    const links = key => caps?.links?.[key] || [];
+    const link = (parent, label, group, route) => button(parent, label, () => open(route), 'q-row', !links(group).includes(route));
 
-function documents(p){
-  link(p,'Ouvrir la GED du projet','documents','docq');
-  link(p,'Gérer mes références','workspaces','monespace');
-  read(p,'readMyDocuments',data=>{
-    const selected=new Set(), folders=new Map();
-    const exportButton=btn(p,'Exporter le bordereau Excel',async()=>{
-      const view=generation;
-      const fresh=await a.readMyDocuments();
-      if(!live()||generation!==view)return;
-      const entries=fresh.data?.entries.filter(item=>selected.has(item.id))||[];
-      if(!entries.length||entries.length!==selected.size){status(p,'unavailable');return}
-      const rows=[['Document','Dossier'],...entries.map(item=>[item.title,item.folders.join(' / ')])];
-      try{
-        const blob=await xlsxBlob([{name:'Bordereau',rows,head:1,widths:[45,65]}]);
-        if(live()&&generation===view)await shareBlob(blob,'Bordereau_Qualite.xlsx');
-      }catch{if(live()&&generation===view)status(p,'unavailable')}
-    },'q-primary',true);
-    for(const item of data.entries){
-      let host=p, prefix=[];
-      for(const name of item.folders){
-        prefix=[...prefix,name];const key=JSON.stringify(prefix);
-        if(!folders.has(key)){
-          const folder=add(host,'details','q-tree');folder.open=true;add(folder,'summary','',name);folders.set(key,folder);
-        }
-        host=folders.get(key);
+    async function read(parent, operation, accept, ...args) {
+      const view = generation;
+      const waiting = status(parent, 'loading');
+      try {
+        const result = await a[operation](...args);
+        if (view !== generation || !live()) return;
+        waiting.remove();
+        if (result.status === 'ready') accept(result.data);
+        else status(parent, result.status);
+      } catch {
+        if (view === generation && live()) { waiting.remove(); status(parent, 'unavailable'); }
       }
-      const label=add(host,'label','q-doc-check');const box=add(label,'input');box.type='checkbox';
-      add(label,'span','',item.title||'Document');
-      box.addEventListener('change',()=>{
-        if(box.checked)selected.add(item.id);else selected.delete(item.id);
-        exportButton.disabled=!selected.size;
+    }
+    function tile(parent, id, target = id) {
+      const [, title, picture] = moduleOf(id);
+      const element = button(parent, null, () => {
+        if (page === 'home' && target === 'customize') officeReturn = 'home';
+        moduleReturn = page;
+        go(target);
+      }, 'q-tile');
+      symbol(element, picture);
+      add(element, 'span', '', title);
+      return element;
+    }
+    function row(parent, title, detail, icon = 'user', click) {
+      const element = click ? button(parent, null, click, 'q-row') : add(parent, 'div', 'q-row');
+      symbol(element, icon);
+      const text = add(element, 'span');
+      add(text, 'strong', '', title);
+      if (detail) add(text, 'small', '', detail);
+      if (click) add(element, 'i', '', '›').setAttribute('aria-hidden', 'true');
+      return element;
+    }
+    function common() {
+      const bar = add(frame, 'div', 'q-common');
+      bar.setAttribute('aria-label', 'Référentiel commun du projet');
+      for (const [title, picture, section] of [['Plans', 'plans', 'plans'], ['Maquette 3D', 'cube', 'maquette'], ['CPS', 'book', 'clauses']]) {
+        const allowed = links('reference').includes(section);
+        const control = button(bar, null, () => open(section), '', !allowed);
+        if (!allowed) control.setAttribute('aria-label', title + ' — accès non autorisé');
+        symbol(control, picture);
+        control.append(document.createTextNode(title));
+      }
+    }
+    function home() {
+      add(frame, 'h2', 'q-title', 'Service Qualité 360°');
+      common();
+      const director = button(frame, null, () => { directionPage = 0; go('direction'); }, 'q-director');
+      symbol(director, 'user');
+      director.append(document.createTextNode('Directeur Qualité'));
+      frame.insertAdjacentHTML('beforeend', '<svg class="q-connect" aria-hidden="true" viewBox="0 0 300 34" preserveAspectRatio="none"><path d="M150 0V16H75V34M150 16H225V34"/></svg>');
+      const poles = add(frame, 'div', 'q-poles');
+      const captions = {};
+      for (const [id, label, picture] of [['admin', 'Administratif', 'case'], ['terrain', 'Terrain', 'hardhat']]) {
+        const pole = button(poles, null, () => go(id), 'q-pole');
+        pole.setAttribute('aria-label', label);
+        symbol(pole, picture);
+        add(pole, 'strong', '', label);
+        captions[id] = add(pole, 'small');
+        add(pole, 'span', '', 'Espaces individuels');
+      }
+      if (caps.teams === 'available') {
+        const view = generation;
+        a.readTeams().then(result => {
+          if (view !== generation || !live() || result.status !== 'ready') return;
+          for (const [key, pole] of [['admin', 'admin'], ['terrain', 'chantier']]) {
+            const people = result.data.filter(member => member.pole === pole && !member.vacant);
+            if (people.length) captions[key].textContent = people.length === 1 ? people[0].name : people.length + ' collaborateurs';
+          }
+        }).catch(() => {});
+      }
+      add(frame, 'hr', 'q-divider');
+      const grid = add(frame, 'div', 'q-modules');
+      for (const [id] of modules) tile(grid, id);
+    }
+    function teamList(people, workspaces) {
+      const selected = page === 'direction' ? people : people.filter(person => person.pole === (page === 'admin' ? 'admin' : 'chantier'));
+      if (!selected.length) { status(frame, 'empty'); return; }
+      const list = add(frame, 'div', 'q-list');
+      for (const person of selected) {
+        const parent = people.find(item => item.id === person.parentId);
+        const position = memPoste({ poste: person.position })?.n || person.position;
+        const grants = workspaces.find(item => item.nodeId === person.id);
+        const kind = person.pole === 'admin' && grants &&
+          (grants.office.documents || grants.office.tasks || grants.office.tables) ? 'office' :
+          grants?.zones.length ? 'terrain' : null;
+        const detail = [position, person.vacant ? 'Poste vacant' : '', parent ? 'N+1 : ' + parent.name : ''].filter(Boolean).join(' · ');
+        row(list, person.name, detail, 'user', async () => {
+          officeReturn = page;
+          if (grants?.self) { go('office'); return; }
+          const view = generation;
+          if (kind && await a.openMemberWorkspace(person.id, kind)) return;
+          if (view === generation && live() && !await a.openTeamMember(person.id) && view === generation) status(list, 'unavailable');
+        });
+      }
+    }
+    function team() {
+      read(frame, 'readTeams', async people => {
+        const view = generation;
+        const result = await a.readWorkspaces();
+        if (live() && view === generation) teamList(people, result.data || []);
+      });
+      link(frame, 'Gérer les postes et affectations', 'teams', 'org');
+      button(frame, 'Mon bureau', () => { officeReturn = page; go('office'); }, 'q-back');
+    }
+    function office() {
+      const model = a.workspaceLayout();
+      if (model.status !== 'ready') { status(frame, model.status); return; }
+      add(frame, 'p', 'q-label', 'Bureau nominatif');
+      const grid = add(frame, 'div', 'q-modules');
+      grid.setAttribute('aria-label', 'Mes raccourcis');
+      for (const id of model.data.order) tile(grid, id);
+      tile(grid, 'customize');
+      link(frame, 'Ouvrir le bureau complet', 'workspaces', 'monespace');
+      read(frame, 'readWorkspaces', spaces => {
+        const own = spaces.find(space => space.self);
+        if (own?.zones.length) row(frame, 'Zones affectées', own.zones.join(' · '), 'hardhat');
       });
     }
-    if(data.hasMore)add(p,'p','q-muted','Bordereau limité aux références affichées.');
-  });
-}
+    function customize() {
+      const model = a.workspaceLayout();
+      if (model.status !== 'ready') { status(frame, model.status); return; }
+      add(frame, 'small', '', 'Ajouter / masquer sans supprimer les données.');
+      const { allowed, order } = model.data;
+      const save = next => a.saveWorkspaceLayout(next) ? render() : status(frame, 'unavailable');
+      for (const [index, id] of order.entries()) {
+        const [, title, picture] = moduleOf(id);
+        row(frame, title, '', picture);
+        const actions = add(frame, 'div', 'q-row-actions');
+        const move = delta => {
+          const next = order.slice();
+          [next[index], next[index + delta]] = [next[index + delta], next[index]];
+          save(next);
+        };
+        button(actions, 'Monter ' + title, () => move(-1), 'q-back', index === 0);
+        button(actions, 'Descendre ' + title, () => move(1), 'q-back', index === order.length - 1);
+        button(actions, 'Masquer ' + title, () => save(order.filter(item => item !== id)), 'q-back');
+      }
+      for (const id of allowed.filter(item => !order.includes(item))) {
+        const [, title, picture] = moduleOf(id);
+        row(frame, 'Ajouter ' + title, '', picture, () => save([...order, id]));
+      }
+      button(frame, 'Restaurer les raccourcis', () => a.resetWorkspaceLayout() ? render() : status(frame, 'unavailable'), 'q-back');
+    }
+    function technical() {
+      for (const [title, key, section] of [
+        ['Réception ferraillage', 'ferraillage', 'reception'], ['Programme de bétonnage', 'beton', 'beton'],
+        ['Suivi décoffrage', 'decoffrage', 'beton'],
+      ]) {
+        const control = row(frame, title, caps.historical?.[key] === 'available' ? '' : 'Accès non autorisé', 'table', () => open(section));
+        control.disabled = caps.historical?.[key] !== 'available';
+      }
+      const grid = add(frame, 'div', 'q-modules');
+      for (const [id] of additional) tile(grid, id);
+    }
+    function documents(selectOnly) {
+      if (!selectOnly) {
+        link(frame, 'Ouvrir la GED du projet', 'documents', 'docq');
+        link(frame, 'Gérer mes références', 'workspaces', 'monespace');
+        const grid = add(frame, 'div', 'q-modules');
+        tile(grid, 'ouvrage');
+      }
+      read(frame, 'readMyDocuments', data => {
+        const panel = frame, selected = new Set(), folders = new Map();
+        const exportButton = selectOnly ? button(panel, 'Exporter le bordereau Excel', async () => {
+          const view = generation;
+          const fresh = await a.readMyDocuments();
+          if (!live() || view !== generation) return;
+          const entries = fresh.data?.entries.filter(item => selected.has(item.id)) || [];
+          if (!entries.length || entries.length !== selected.size) { status(panel, 'unavailable'); return; }
+          try {
+            const rows = [['Document', 'Dossier'], ...entries.map(item => [item.title, item.folders.join(' / ')])];
+            const blob = await xlsxBlob([{ name: 'Bordereau', rows, head: 1, widths: [45, 65] }]);
+            if (live() && view === generation) await shareBlob(blob, 'Bordereau_Qualite.xlsx');
+          } catch { if (live() && view === generation) status(panel, 'unavailable'); }
+        }, 'q-row', true) : null;
+        for (const item of data.entries) {
+          let host = panel;
+          const prefix = [];
+          for (const name of item.folders) {
+            prefix.push(name);
+            const key = JSON.stringify(prefix);
+            if (!folders.has(key)) {
+              const folder = add(host, 'details', 'q-disclosure');
+              folder.open = true;
+              add(folder, 'summary', '', name);
+              folders.set(key, folder);
+            }
+            host = folders.get(key);
+          }
+          if (!selectOnly) { row(host, item.title, '', 'folder'); continue; }
+          const label = add(host, 'label', 'q-row q-doc-check');
+          const box = add(label, 'input');
+          box.type = 'checkbox';
+          add(label, 'span', '', item.title || 'Document');
+          box.addEventListener('change', () => {
+            if (box.checked) selected.add(item.id);
+            else selected.delete(item.id);
+            exportButton.disabled = !selected.size;
+          });
+        }
+        if (data.hasMore) status(panel, 'Liste limitée aux références affichées.');
+      });
+    }
+    function direction() {
+      read(frame, 'readDirection', data => {
+        for (const [title, key] of [
+          ['Journées soumises', 'submittedDays'], ['Documents référencés', 'referencedDocuments'],
+          ['Tâches en retard', 'overdueTasks'],
+        ]) row(frame, title, data.metrics[key] ?? 'Indisponible', 'table');
+        const coverage = data.coverage;
+        add(frame, 'small', '', 'Périmètre par page : ' + coverage.membersPerPage + ' membres · ' +
+          coverage.zonesPerMember + ' zones/membre · ' + coverage.daysPerZone + ' jours/zone · ' +
+          coverage.referencesPerModule + ' références/module.');
+        if (directionPage) button(frame, 'Précédent', () => { directionPage--; render(); }, 'q-back');
+        if (data.hasMore) button(frame, 'Suivant', () => { directionPage++; render(); }, 'q-back');
+      }, directionPage);
+      team();
+    }
+    function details() {
+      switch (page) {
+        case 'direction': direction(); break;
+        case 'admin':
+        case 'terrain': team(); break;
+        case 'office': office(); break;
+        case 'customize': customize(); break;
+        case 'technical': technical(); break;
+        case 'documents': documents(false); break;
+        case 'recolement': documents(true); break;
+        case 'planning':
+          read(frame, 'readPlanning', items => items.forEach(item => row(frame, item.title, item.start + ' → ' + item.end, 'calendar')));
+          link(frame, 'Planning complet', 'planning', 'planning');
+          break;
+        case 'tasks':
+          read(frame, 'readMyTasks', data => data.entries.forEach(item => row(frame, item.title,
+            [item.due, item.state === 'overdue' ? 'En retard' : item.state === 'closed' ? 'Terminée' : 'Ouverte'].filter(Boolean).join(' · '), 'tasks')));
+          link(frame, 'Gérer mes tâches', 'workspaces', 'monespace');
+          break;
+        case 'tables':
+          read(frame, 'readMyTables', data => data.entries.forEach(item => row(frame, item.title, item.columns.join(' · '), 'table')));
+          link(frame, 'Créer ou modifier dans Mon espace', 'workspaces', 'monespace');
+          link(frame, 'Suivis historiques personnalisés', 'historical', 'reception');
+          break;
+        case 'ouvrage':
+          read(frame, 'readOuvrageFolders', items => {
+            for (const item of items) {
+              const folder = add(frame, 'details', 'q-disclosure');
+              add(folder, 'summary', '', item.name);
+              const openFolder = async name => {
+                if (!await a.openOuvrage(item.id, name) && live() && folder.isConnected) status(folder, 'unavailable');
+              };
+              row(folder, 'Ouvrir le dossier', '', 'folder', () => openFolder(null));
+              for (const name of item.folders) row(folder, name, '', 'folder', () => openFolder(name));
+            }
+          });
+          break;
+        case 'spatial':
+          read(frame, 'readSpatial', data => {
+            for (const zone of data.zones) row(frame, zone, 'Zone', 'plans');
+            for (const room of data.rooms) row(frame, room.name, room.level, 'plans');
+          });
+          link(frame, 'Localisation', 'spatial', 'localisation');
+          break;
+      }
+    }
 
-async function openPart(id,folder){if(!live())return;try{if(!await a.openOuvrage(id,folder)&&live())render()}catch(e){if(live())render()}}
-function direction(p){read(p,'readDirection',d=>{const grid=add(p,'div','q-grid');for(const [label,key] of [['Journées soumises','submittedDays'],['Documents référencés','referencedDocuments'],['Tâches en retard','overdueTasks']]){const c=add(grid,'div','q-panel q-metric');add(c,'div','q-value',d.metrics?.[key]??'—');add(c,'div','q-muted',label)}const v=d.coverage;add(p,'p','q-muted',v?'Page '+(d.page+1)+' · périmètre limité : '+v.membersPerPage+' membres, '+v.zonesPerMember+' zones/membre, '+v.daysPerZone+' jours/zone, '+v.referencesPerModule+' références/module. Non cumulable.':'Périmètre non disponible');if(page==='direction'){if(directionPage>0)btn(p,'Précédent',()=>{directionPage--;render()});if(d.hasMore)btn(p,'Suivant',()=>{directionPage++;render()})}else btn(p,'Supervision détaillée',()=>go('direction'))},directionPage)}
-function refresh(){caps=null;render()}
-document.addEventListener('visibilitychange',refresh,{signal});window.addEventListener('offline',refresh,{signal});window.addEventListener('online',refresh,{signal});const timer=setInterval(refresh,60000);render();return()=>{clearInterval(timer);generation++;caps=null;root.replaceChildren()};
-}
-Quality360Route.register(mount);
+    function render() {
+      generation++;
+      root.replaceChildren();
+      root.insertAdjacentHTML('afterbegin', '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>' + symbols + '</defs></svg>');
+      frame = add(root, 'section', 'q-frame');
+      if (!live()) {
+        add(frame, 'h2', 'q-title', 'Service Qualité 360°');
+        status(frame, document.hidden ? 'stale' : 'offline');
+        return;
+      }
+      const access = a.capabilities();
+      if (access.status !== 'ready') { status(frame, access.status); return; }
+      caps = access.data;
+      if (page === 'home') { home(); return; }
+      const back = page === 'office' ? officeReturn : page === 'customize' ? 'office' :
+        moduleOf(page) && moduleReturn === 'office' ? 'office' : 'home';
+      button(frame, '‹ Retour', () => go(back), 'q-back');
+      add(frame, 'h2', '', page === 'office' ? 'Mon bureau' : titles[page] || moduleOf(page)?.[1]);
+      if (page !== 'customize') common();
+      details();
+    }
+
+    document.addEventListener('visibilitychange', render, { signal });
+    window.addEventListener('offline', render, { signal });
+    window.addEventListener('online', render, { signal });
+    const timer = setInterval(render, 60_000);
+    render();
+    return () => { clearInterval(timer); generation++; };
+  }
+
+  Quality360Route.register(mount);
 })();
