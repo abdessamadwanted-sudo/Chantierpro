@@ -1,3 +1,10 @@
+## SiteTeam : v1.0.351
+
+- Qualité 360° Enterprise V4 : bureaux nominatifs et lecture déléguée, modules personnalisables, classement des références et registre avec orientation et dimensions d'affichage.
+- Plans filtrés sur les affectations et les métadonnées de zone, ouverture par le lecteur commun après contrôle de la révision.
+- Sommaire et bordereau Excel des pièces réellement autorisées, selon le critère choisi.
+- Tableau historique, règles Firebase, schéma IndexedDB et canal OTA officiels préservés sans régression.
+
 ## SiteTeam : v1.0.124
 
 - Sauvegarde par projet : « Sauvegarder ce projet dans Drive » crée un ZIP au nom du projet dans SiteTeam / Sauvegardes, et on garde les 2 plus récentes.
