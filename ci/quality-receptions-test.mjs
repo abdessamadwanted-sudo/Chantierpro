@@ -50,6 +50,11 @@ const seed = async () => env.withSecurityRulesDisabled(async ctx => {
   batch.set(ref.collection('m').doc('projet').collection('r').doc('projects__' + projectId),
     { store: 'projects', id: projectId, projectId, data: JSON.stringify(project),
       updatedAt: Date.now(), srv: new Date() });
+  for (const [id, zone] of [['plan-qv-zone-01', 'zone-01'], ['plan-qv-zone-02', 'zone-02']]) {
+    const plan = { id, projectId, name: 'Plan fictif ' + zone, zone, updatedAt: 41 };
+    batch.set(ref.collection('m').doc('plans').collection('r').doc('plans__' + id),
+      { store: 'plans', id, projectId, updatedAt: plan.updatedAt, data: JSON.stringify(plan) });
+  }
   const attachment = { id: 'qv-piece-test', projectId, updatedAt: 42, name: 'Pièce justificative fictive.png', mime: 'image/png' };
   batch.set(ref.collection('m').doc('files').collection('r').doc('files__' + attachment.id),
     { id: attachment.id, store: 'files', projectId, deleted: false, updatedAt: attachment.updatedAt, data: JSON.stringify(attachment) });
@@ -146,6 +151,10 @@ try {
   const stored = await baseline.evaluate(() => DB.get('receptions', 'shared-demo'));
   assert.equal(stored?.rows[0]?.element, 'Ouvrage fictif partagé', 'Le profil et la base locale existants restent utilisables après le redémarrage');
   const actualUI = await openWorkspace(accounts[0], 390, true);
+  await actualUI.evaluate(() => renderHome());
+  await actualUI.locator('.home2').waitFor();
+  await actualUI.screenshot({ path: screenshots + '/q360-v4-accueil-site.png' });
+  await actualUI.evaluate(async fixture => { await openProject(fixture, 'ptools'); }, project);
   const enter = () => actualUI.evaluate(async () => { applyTheme('siteteam-dark'); App.section = 'ptools'; await renderSection(); });
   await enter();
   const q360 = actualUI.locator('[data-quality360-inline] > .q360');
@@ -198,7 +207,14 @@ try {
   await q360.getByRole('button', { name: 'Masquer Suivi technique', exact: true }).waitFor();
   await q360.getByRole('button', { name: '‹ Retour', exact: true }).click();
   await q360.locator('[aria-label="Mes raccourcis"]').getByRole('button', { name: 'Suivi technique', exact: true }).waitFor();
-  await q360.screenshot({ path: screenshots + '/q360-v3-bureau-terrain.png' });
+  await q360.screenshot({ path: screenshots + '/q360-v4-bureau-terrain.png' });
+  await q360.getByRole('button', { name: 'Plans de ma zone', exact: true }).click();
+  await q360.getByText('zone-01', { exact: true }).waitFor();
+  assert.equal(await q360.getByText('zone-02', { exact: true }).count(), 0);
+  await q360.getByText('zone-01', { exact: true }).click();
+  await q360.getByRole('button', { name: /^Plan fictif zone-01/ }).waitFor();
+  assert.equal(await q360.getByText('Plan fictif zone-02', { exact: true }).count(), 0);
+  await q360.screenshot({ path: screenshots + '/q360-v4-plans-de-zone.png' });
   await enter();
   await q360.getByRole('button', { name: 'Personnaliser', exact: true }).click();
   await q360.getByRole('button', { name: 'Masquer Suivi technique', exact: true }).waitFor();
@@ -215,12 +231,12 @@ try {
   await q360.screenshot({ path: screenshots + '/q360-v3-organigramme-terrain.png' });
   await q360.getByRole('button', { name: '‹ Retour', exact: true }).click();
   await q360.locator('.q-modules').getByRole('button', { name: 'Suivi technique', exact: true }).click();
-  await q360.locator('.q-row').filter({ hasText: 'Réception ferraillage' }).waitFor();
+  await q360.getByRole('button', { name: 'Réception ferraillage', exact: true }).waitFor();
   await actualUI.context().setOffline(true);
   await q360.locator('.q-status').filter({ hasText: 'Hors connexion' }).waitFor();
   assert.equal(await q360.locator('.q-row').count(), 0);
   await actualUI.context().setOffline(false);
-  await q360.locator('.q-row').filter({ hasText: 'Réception ferraillage' }).waitFor();
+  await q360.getByRole('button', { name: 'Réception ferraillage', exact: true }).waitFor();
   await actualUI.context().close();
   const probe = await openWorkspace(accounts[0], 390, true, true);
   await probe.evaluate(async () => {
@@ -597,6 +613,11 @@ try {
   await bureau.getByLabel('Visa', { exact: true }).fill('Copie fictive');
   await choose(bureau, 'Enregistrer');
   await office.getByRole('cell', { name: 'Copie fictive' }).waitFor();
+  await office.getByRole('button', { name: 'Vertical', exact: true }).click();
+  await office.getByRole('columnheader', { name: 'Champs', exact: true }).waitFor();
+  await office.getByRole('cell', { name: 'Copie fictive' }).waitFor();
+  await office.getByRole('button', { name: 'Horizontal', exact: true }).click();
+  await office.getByRole('columnheader', { name: 'Visa', exact: true }).waitFor();
   const registryDownload = bureau.waitForEvent('download');
   await office.getByRole('button', { name: 'Exporter le registre', exact: true }).click();
   await choose(bureau, 'Excel');
@@ -662,11 +683,27 @@ try {
   await browserOffice.getByRole('button', { name: 'Personnaliser', exact: true }).click();
   await browserOffice.getByRole('button', { name: '‹ Retour', exact: true }).click();
   await browserOffice.getByRole('heading', { name: 'Mon bureau', exact: true }).waitFor();
-  await browserOffice.screenshot({ path: screenshots + '/q360-v3-bureau-administratif.png' });
+  await browserOffice.screenshot({ path: screenshots + '/q360-v4-bureau-administratif.png' });
+  await browserOffice.getByRole('textbox', { name: 'Nouveau dossier', exact: true }).fill('Laboratoire fictif');
+  await browserOffice.getByRole('button', { name: '+ Créer', exact: true }).click();
+  await browserOffice.getByText('Laboratoire fictif', { exact: true }).waitFor();
+  await browserOffice.getByRole('button', { name: '+ Sous-dossier', exact: true }).click();
+  await documentsProbe.locator('.sheet [name=name]').fill('Béton 28 jours');
+  await choose(documentsProbe, 'Enregistrer');
+  await browserOffice.getByText('Béton 28 jours', { exact: true }).waitFor();
+  await browserOffice.getByRole('button', { name: /^Béton 28 jours/ }).click();
+  await browserOffice.getByRole('button', { name: 'Renommer le dossier', exact: true }).click();
+  await documentsProbe.locator('.sheet [name=name]').fill('Essais béton fictifs');
+  await choose(documentsProbe, 'Enregistrer');
+  await browserOffice.getByRole('heading', { name: 'Essais béton fictifs', exact: true }).waitFor();
+  await documentsProbe.screenshot({ path: screenshots + '/q360-v4-classement.png' });
+  await browserOffice.getByRole('button', { name: '‹ Retour', exact: true }).click();
   await browserOffice.getByRole('button', { name: '‹ Retour', exact: true }).click();
 
   await browserOffice.getByRole('button', { name: 'Récolement', exact: true }).click();
   await browserOffice.getByRole('checkbox', { name: 'Pièce justificative fictive.png', exact: true }).check();
+  await browserOffice.getByRole('button', { name: 'Préparer le dossier', exact: true }).click();
+  await browserOffice.getByRole('heading', { name: 'Sommaire par ouvrage', exact: true }).waitFor();
   const bordereau = documentsProbe.waitForEvent('download');
   await browserOffice.getByRole('button', { name: 'Exporter le bordereau Excel', exact: true }).click();
   assert.equal((await readFile(await (await bordereau).path())).subarray(0, 2).toString(), 'PK');

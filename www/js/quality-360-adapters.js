@@ -7,7 +7,7 @@ const Quality360Adapters = (() => {
     documents: ['docq', 'fichiers'],
     spatial: ['localisation', 'lotsuivi'],
     planning: ['planning', 'tasks'],
-    drawings: ['plans', 'models3d', 'maquette', 'avancement'],
+    drawings: ['plans', 'models3d', 'maquette', 'avancement', 'photos'],
     reference: ['plans', 'maquette', 'clauses'],
     historical: ['reception', 'beton'],
   });
@@ -67,14 +67,17 @@ const Quality360Adapters = (() => {
     }
 
     // Ne stocker que des identifiants de modules, dans l'identité de montage.
-    const settingsKey = 'q360.layout.v1.' + JSON.stringify([Team.uid(), Team.cid(), project.id, 'qualite']);
-    const workspaceModules = ['technical', 'documents', 'ouvrage', 'tables', 'tasks', 'planning', 'spatial'];
+    const workspaceKey = JSON.stringify([Team.uid(), Team.cid(), project.id, 'qualite']);
+    const settingsKey = 'q360.layout.v1.' + workspaceKey;
+    const foldersKey = 'q360.folders.v1.' + workspaceKey;
+    const workspaceModules = ['technical', 'documents', 'recolement', 'ouvrage', 'tables', 'tasks', 'planning', 'spatial', 'zones', 'photos'];
     const defaultModules = ['tables', 'documents', 'tasks'];
     function workspaceLayout() {
       if (!current() || ST.preview()) return result('stale');
       const allowed = workspaceModules.filter(id => ({
         technical: can('reception') || can('beton'), documents: can('docq'), ouvrage: can('docq'),
         tables: can('monespace'), tasks: can('tasks'), planning: can('planning'), spatial: can('localisation'),
+        recolement: can('docq'), zones: can('plans') && can('reception'), photos: can('photos'),
       })[id]);
       let saved;
       try { saved = JSON.parse(localStorage.getItem(settingsKey)); } catch { /* Réglages locaux illisibles. */ }
@@ -82,8 +85,50 @@ const Quality360Adapters = (() => {
       return result('ready', { allowed, order: [...new Set(source.filter(id => allowed.includes(id)))] });
     }
 
+    function personalFolders() {
+      try {
+        const list = JSON.parse(localStorage.getItem(foldersKey));
+        if (Array.isArray(list)) return list;
+      } catch { /* Préférences réinitialisables. */ }
+      return [];
+    }
+
+    const officeDocuments = (node, metadata) => QualityReceptions.integrationOffice(project, 'files', usable, node, metadata);
+    const liveSection = section => () => usable() && can(section);
+
+    async function zonePlans(nodeId) {
+      const spaces = await QualityReceptions.integrationWorkspaces(project, usable);
+      const space = spaces?.find(item => nodeId ? item.nodeId === nodeId : item.self);
+      const zones = [...new Set(space?.zones || [])];
+      if (!zones.length || !usable()) return { zones: [] };
+      const store = firebase.firestore().collection('companies').doc(Team.cid())
+        .collection('projects').doc(project.id).collection('m').doc('plans').collection('r');
+      const [metadata, snapshot] = await Promise.all([
+        projectMetadata(),
+        store.where('store', '==', 'plans').limit(300).get({ source: 'server' }),
+      ]);
+      const confirmed = (await QualityReceptions.integrationWorkspaces(project, usable))
+        ?.find(item => nodeId ? item.nodeId === nodeId : item.self);
+      if (!usable() || !confirmed?.zones?.length) return { zones: [] };
+      const rooms = Array.isArray(metadata?.locs) ? metadata.locs : [];
+      const byZone = new Map(zones.filter(zone => confirmed.zones.includes(zone)).map(zone => [zone, []]));
+      for (const doc of snapshot.docs) {
+        const envelope = doc.data();
+        if (envelope.deleted || envelope.projectId !== project.id) continue;
+        let plan;
+        try { plan = JSON.parse(envelope.data); } catch { continue; }
+        if (plan?.id !== envelope.id || plan.projectId !== project.id || plan.deleted || !isCurrentPlan(plan)) continue;
+        const assigned = new Set([plan.zone, ...strings(plan.zones), ...rooms.filter(room => room?.planId === plan.id).map(room => room.zone)]);
+        for (const zone of assigned) {
+          if (byZone.has(zone)) byZone.get(zone).push({ id: plan.id, name: str(plan.name), revision: envelope.updatedAt ?? null });
+        }
+      }
+      return { zones: [...byZone].map(([name, plans]) => ({ name, plans })), hasMore: snapshot.size === 300 };
+    }
+
     return Object.freeze({
       version: 1,
+      actorName: () => current() ? str(Team.me()?.name) : '',
       workspaceLayout,
       saveWorkspaceLayout(order) {
         const layout = workspaceLayout();
@@ -140,6 +185,76 @@ const Quality360Adapters = (() => {
       readMyDocuments() {
         return read('docq', () => QualityReceptions.integrationOffice(project, 'files', usable));
       },
+      readOfficeDocuments(nodeId = null) {
+        return read('docq', () => officeDocuments(nodeId, true));
+      },
+      readFolderTree() {
+        return read('docq', async () => {
+          if (!await officeDocuments(null, false) || !usable()) return null;
+          return { folders: personalFolders() };
+        });
+      },
+      async saveFolder({ id, parent = null, name }) {
+        const title = str(name).trim();
+        if (!title || title.length > 100 || !can('docq') || !usable()) return false;
+        try {
+          if (!await officeDocuments(null, false) || !usable() || !can('docq')) return false;
+          const list = personalFolders();
+          const existing = id && list.find(folder => folder.id === id);
+          if (id && !existing || parent && !list.some(folder => folder.id === parent) || list.length >= 200 && !existing) return false;
+          const container = existing ? existing.parent : parent;
+          if (list.some(folder => folder.parent === container && folder.id !== id &&
+              folder.name.toLocaleLowerCase('fr') === title.toLocaleLowerCase('fr'))) return false;
+          if (existing) existing.name = title;
+          else list.push({ id: DB.uid(), parent: container, name: title, entries: [] });
+          localStorage.setItem(foldersKey, JSON.stringify(list));
+          return true;
+        } catch { return false; }
+      },
+      async addFolderDocument(folderId) {
+        if (!liveSection('docq')() || !personalFolders().some(folder => folder.id === folderId)) return false;
+        try {
+          const id = await QualityReceptions.integrationPickDocument(project, liveSection('docq'));
+          if (!id || !liveSection('docq')()) return false;
+          const list = personalFolders();
+          const folder = list.find(item => item.id === folderId);
+          if (!folder) return false;
+          folder.entries = [...new Set([...folder.entries, id])];
+          localStorage.setItem(foldersKey, JSON.stringify(list));
+          return true;
+        } catch { return false; }
+      },
+      async openOfficeDocument(id, nodeId = null) {
+        if (typeof id !== 'string' || !liveSection('docq')()) return false;
+        try { return await QualityReceptions.integrationDocument(project, id, nodeId, liveSection('docq')); }
+        catch { return false; }
+      },
+      readZonePlans(nodeId = null) {
+        return read('plans', () => zonePlans(nodeId));
+      },
+      async openZonePlan(zone, id, nodeId = null) {
+        if (typeof zone !== 'string' || typeof id !== 'string') return false;
+        const { data } = await read('plans', () => zonePlans(nodeId));
+        const access = data?.zones.find(item => item.name === zone)?.plans.find(item => item.id === id);
+        if (!access) return false;
+        const plan = await DB.get('plans', id);
+        if (!liveSection('plans')() || !plan || plan.projectId !== project.id || !isCurrentPlan(plan) ||
+            plan.deleted || access.revision != null && plan.updatedAt !== access.revision) return false;
+        openPlanViewer(plan, planCtx(() => {}));
+        return true;
+      },
+      async openPersonalRegisters() {
+        if (!usable()) return false;
+        try {
+          if (can('monespace') && await QualityReceptions.integrationOpenOffice(project, null,
+            liveSection('monespace'), 'registers')) return true;
+          if (!can('reception')) return false;
+          const spaces = await QualityReceptions.integrationWorkspaces(project, usable);
+          if (!liveSection('reception')() || !spaces?.some(space => space.self && space.zones.length)) return false;
+          QualityReceptions.open(project, null, { registers: true });
+          return true;
+        } catch { return false; }
+      },
       readMyTasks() {
         return read('tasks', () => QualityReceptions.integrationOffice(project, 'tasks', usable));
       },
@@ -185,6 +300,12 @@ const Quality360Adapters = (() => {
         return openSection('org');
       },
       open(section) { return can(section) && openSection(section); },
+      openDocCategory(category) {
+        if (!['paq', 'visa', 'labo', 'pv', 'archive'].includes(category) || !can('docq') || !usable()) return false;
+        App.docView = 'type';
+        App.docCat = category;
+        return openSection('docq');
+      },
       async openOuvrage(partId, folder = null) {
         if (typeof partId !== 'string' || !(folder === null || typeof folder === 'string')) return false;
         const { status, data } = await read('docq', listParties);

@@ -493,14 +493,14 @@ const QualityReceptions = (() => {
     }
   }
 
-  function open(project, member = null) {
+  function open(project, member = null, options = {}) {
     const ctx = context(project);
     if (!ctx) return;
     const panel = sheet('<div class="qr-panel" aria-live="polite"></div>', { title: 'Suivi technique professionnel' });
     const root = $('.qr-panel', panel.el);
     if (!root) { panel.close(); return; }
 
-    let generation = 0, saving = false, activeScope = '', activeDay = null, kind = 'Ferraillage', custom = false;
+    let generation = 0, saving = false, activeScope = '', activeDay = null, kind = 'Ferraillage', custom = options.registers === true;
     const filters = {}, pageSizes = new Map(), registerViews = new Map();
     let activeRegisters = null;
     const scopeLabel = table => (table.uid === ctx.uid ? 'Mon tableau' :
@@ -820,23 +820,37 @@ const QualityReceptions = (() => {
         return [{ id: doc.id, jour: row.day, valeurs: values, rev: row.rev }];
       } catch { return []; }
     });
+    const vertical = view.orientation === 'vertical';
+    const textValue = value => esc(typeof value === 'boolean' ? (value ? 'Oui' : 'Non') : value ?? '');
+    const rowActions = row => `<button class="btn ghost small" data-reg-row="${esc(row.id)}">Modifier</button>
+      <button class="btn ghost small" data-reg-copy="${esc(row.id)}">Copier la ligne</button>`;
+    const verticalTable = model && `<table class="rec"><thead><tr><th scope="col">Champs</th>
+      ${data.map(row => `<th scope="col">${esc(fmtDate(row.jour))}</th>`).join('')}</tr></thead><tbody>
+      ${model.champs.map(field => `<tr><th scope="row">${esc(field.libelle)}</th>
+        ${data.map(row => `<td>${textValue(row.valeurs[field.id])}</td>`).join('')}</tr>`).join('')}
+      ${owner ? `<tr><th scope="row">Actions</th>${data.map(row => `<td>${rowActions(row)}</td>`).join('')}</tr>` : ''}</tbody></table>`;
     root.innerHTML = `<label>Tableau<select data-reg-select><option value="">Choisir un tableau</option>
       ${list.map(item => `<option value="${esc(item.id)}">${esc(item.nom)}</option>`).join('')}</select></label>
       ${owner ? `<div class="qv-office-nav"><button class="btn small" data-reg-new>${icon('plus')} Créer un tableau</button>
         ${model ? '<button class="btn ghost small" data-reg-edit>Modifier le tableau</button><button class="btn ghost small" data-reg-row="">Ajouter une ligne</button>' : ''}</div>` : ''}
+      ${model ? '<div class="q-actions qv-office-nav"><button class="q-back btn ghost small" data-reg-orient="horizontal">Horizontal</button><button class="q-back btn ghost small" data-reg-orient="vertical">Vertical</button></div>' : ''}
       ${model && data.length ? `<div class="qv-office-nav">
-        <label>Filtrer les lignes<input type="search" data-reg-filter></label>
-        <button class="btn ghost small" data-reg-sort>Trier par date</button>
+        ${!vertical ? '<label>Filtrer les lignes<input type="search" data-reg-filter></label><button class="btn ghost small" data-reg-sort>Trier par date</button>' : ''}
         ${owner ? '<button class="btn ghost small" data-reg-export>Exporter le registre</button>' : ''}
       </div>` : ''}
-      ${model ? `<div class="rec-wrap"><table class="rec"><thead><tr><th scope="col">Date</th>
+      ${model ? `<div class="rec-wrap q-table-wrap">${vertical ? verticalTable : `<table class="rec"><thead><tr><th scope="col">Date</th>
         ${model.champs.map(field => `<th scope="col">${esc(field.libelle)}</th>`).join('')}
         ${owner ? '<th scope="col">Actions</th>' : ''}</tr></thead><tbody>
         ${data.map(row => `<tr><td>${esc(fmtDate(row.jour))}</td>${model.champs.map(field => {
           const value = row.valeurs[field.id];
           return `<td>${esc(typeof value === 'boolean' ? (value ? 'Oui' : 'Non') : (value ?? ''))}</td>`;
         }).join('')}${owner ? `<td><button class="btn ghost small" data-reg-row="${esc(row.id)}">Modifier</button> <button class="btn ghost small" data-reg-copy="${esc(row.id)}">Copier la ligne</button></td>` : ''}</tr>`).join('')}
-      </tbody></table></div>${data.length ? '' : '<p>Aucune ligne enregistrée.</p>'}` : ''}`;
+      </tbody></table>`}</div>${data.length ? '' : '<p>Aucune ligne enregistrée.</p>'}` : ''}`;
+    $$('[data-reg-orient]', root).forEach(control => {
+      const orientation = control.dataset.regOrient;
+      control.setAttribute('aria-pressed', String(orientation === (vertical ? 'vertical' : 'horizontal')));
+      control.onclick = () => { view.orientation = orientation; refresh(); };
+    });
     const select = $('[data-reg-select]', root);
     select.value = model?.id || '';
     select.onchange = () => { view.id = select.value; refresh(); };
@@ -1187,11 +1201,11 @@ const QualityReceptions = (() => {
     refresh();
   }
 
-  async function openOffice(project, ctx, member) {
+  async function openOffice(project, ctx, member, initialTab = 'home') {
     const panel = sheet('<div class="qv-office" aria-live="polite"></div>', { title: member ? member.name : 'Espace administratif individuel' });
     panel.el.classList.add('qv-glass-menu');
     const root = $('.qv-office', panel.el);
-    let tab = 'home', filter = 'all', round = 0;
+    let tab = initialTab, filter = 'all', round = 0;
     const register = { id: '' };
     const limitByModule = { files: 100, reserves: 100 };
     const active = () => root.isConnected && !document.hidden && navigator.onLine &&
@@ -1353,29 +1367,60 @@ const QualityReceptions = (() => {
       JSON.stringify(latest.zones) === JSON.stringify(grant.zones);
   }
 
-  async function integrationOpenOffice(project, member, current) {
+  async function integrationOpenOffice(project, member, current, tab) {
     const ctx = context(project, 'monespace');
     if (!ctx || !await officeScope(ctx, member?.id) || !current()) return false;
-    await openOffice(project, ctx, member);
+    await openOffice(project, ctx, member, tab);
     return true;
   }
 
   const integrationReference = (entry, project) => entry.record?.id === entry.id &&
     entry.record.projectId === project.id && !entry.record.deleted;
 
-  async function integrationOffice(project, kind, current) {
+  async function integrationOfficeGrant(ctx, nodeId) {
+    const own = await officeScope(ctx);
+    if (!nodeId || own?.[1].nodeId === nodeId) return own;
+    return officeScope(ctx, nodeId);
+  }
+
+  async function integrationDocument(project, id, nodeId, current) {
+    const ctx = context(project, 'docq'), tool = officeModules().find(item => item.store === 'files');
+    if (!ctx || !tool) return false;
+    const grant = await integrationOfficeGrant(ctx, nodeId);
+    if (!grant || !current() || !(await officeRefs(ctx, grant[0], tool).doc(id).get({ source: 'server' })).exists || !current()) return false;
+    await openReference(ctx, tool.store, id, current);
+    return true;
+  }
+
+  async function integrationPickDocument(project, current) {
+    const ctx = context(project, 'docq'), tool = officeModules().find(item => item.store === 'files');
+    if (!ctx || !tool || !await officeScope(ctx) || !current()) return null;
+    const id = await pickOfficeItem(ctx, tool, current, 'Rattacher un document du projet');
+    if (!id || !current()) return null;
+    const ref = officeRefs(ctx, ctx.uid, tool).doc(id);
+    if (!(await ref.get({ source: 'server' })).exists) {
+      if (!current()) return null;
+      await ref.set({ by: ctx.uid, at: firebase.firestore.FieldValue.serverTimestamp() });
+    }
+    return current() ? id : null;
+  }
+
+  async function integrationOffice(project, kind, current, nodeId, metadata = false) {
     const tool = officeModules().find(item => item.store === kind);
     const ctx = tool && context(project, 'monespace');
     if (!ctx) return null;
-    const own = await officeScope(ctx);
+    const own = await integrationOfficeGrant(ctx, nodeId);
     if (!own || !current()) return null;
-    const module = await readOfficeModule(ctx, ctx.uid, tool, 20);
-    const latest = await officeScope(ctx);
+    const module = await readOfficeModule(ctx, own[0], tool, 20);
+    const latest = await integrationOfficeGrant(ctx, nodeId);
     if (!current() || !latest || !sameIntegrationGrant(own[1], latest[1]) ||
         !officeModules().some(item => item.store === kind)) return null;
     const text = value => typeof value === 'string' ? value : '';
     const entries = module.entries.filter(entry => integrationReference(entry, project)).map(({ id, record }) => kind === 'files' ?
-      { id, title: text(record.name), folders: Array.isArray(record.qPath) ? record.qPath.slice(1).filter(x => typeof x === 'string') : [] } :
+      { id, title: text(record.name), folders: Array.isArray(record.qPath) ? record.qPath.slice(1).filter(x => typeof x === 'string') : [],
+        ...(metadata ? { ouvrage: text(record.partId), zone: text(record.zone), niveau: text(record.niv || record.level),
+          lot: text(record.lotId || record.lot), periode: text(record.docDate).slice(0, 7),
+          nature: text(record.rubrique || record.docCat) } : {}) } :
       { id, title: text(record.title), due: text(record.due),
         state: isLifted(record) ? 'closed' : isLate(record) ? 'overdue' : 'open' });
     return { entries, hasMore: module.more };
@@ -1432,6 +1477,6 @@ const QualityReceptions = (() => {
     };
   }
 
-  return { entry, sharedEntry, openShared, canOpen, glass, canManage, manage, open, officeEntry, bindOffice, assignOfficeTask, supervisionEntry, bindSupervision, integrationWorkspaces, integrationDirection, integrationOffice, integrationTables, integrationOpenOffice };
+  return { entry, sharedEntry, openShared, canOpen, glass, canManage, manage, open, officeEntry, bindOffice, assignOfficeTask, supervisionEntry, bindSupervision, integrationWorkspaces, integrationDirection, integrationOffice, integrationTables, integrationOpenOffice, integrationPickDocument, integrationDocument };
 
 })();

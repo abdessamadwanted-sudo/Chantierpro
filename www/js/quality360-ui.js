@@ -26,7 +26,8 @@
   ];
   const additional = [
     ['tables', 'Mes tableaux', 'table'], ['ouvrage', 'Dossiers ouvrages', 'folder'],
-    ['spatial', 'Organisation spatiale', 'plans'],
+    ['spatial', 'Organisation spatiale', 'plans'], ['zones', 'Plans de ma zone', 'plans'],
+    ['photos', 'Photos', 'folder'],
   ];
   const moduleOf = id => [...modules, ...additional].find(item => item[0] === id);
   const titles = { admin: 'Pôle administratif', terrain: 'Pôle terrain', direction: 'Direction Qualité' };
@@ -38,7 +39,7 @@
 
   function mount({ root, signal, adapters: a }) {
     let generation = 0, page = 'home', officeReturn = 'home', moduleReturn = 'home', directionPage = 0;
-    let caps, frame;
+    let caps, frame, officeMember = null, folderId = null;
     const live = () => !signal.aborted && !document.hidden && navigator.onLine;
     const add = (parent, tag, cls, text) => {
       const element = document.createElement(tag);
@@ -81,7 +82,7 @@
     function tile(parent, id, target = id) {
       const [, title, picture] = moduleOf(id);
       const element = button(parent, null, () => {
-        if (page === 'home' && target === 'customize') officeReturn = 'home';
+        if (page === 'home') { officeMember = null; if (target === 'customize') officeReturn = 'home'; }
         moduleReturn = page;
         go(target);
       }, 'q-tile');
@@ -118,7 +119,7 @@
       };
       const management = group('Management');
       for (const [title, target, picture] of [['Direction Qualité', 'direction', 'user'], ['Espaces individuels', 'office', 'case']]) {
-        const control = button(management, null, () => { officeReturn = 'home'; go(target); }, 'q-tile');
+        const control = button(management, null, () => { officeReturn = 'home'; officeMember = null; go(target); }, 'q-tile');
         symbol(control, picture); add(control, 'span', '', title);
       }
       nav(management, 'Organigramme', 'user', 'teams', 'org');
@@ -129,9 +130,16 @@
       nav(technique, 'Maquette 3D', 'cube', 'reference', 'maquette');
       const documentation = group('Documentation technique', true);
       nav(documentation, 'CPS & Normes', 'book', 'reference', 'clauses');
-      tile(documentation, 'documents'); tile(documentation, 'ouvrage'); tile(documentation, 'recolement');
-      // Les rubriques restent à classer via la GED réelle, aucun faux écran métier.
-      add(block, 'small', 'q-label', 'PAQ, agréments, visas et archives : classement dans la GED selon les droits et les rubriques disponibles.');
+      for (const [label, category] of [
+        ['PAQ & Procédures', 'paq'], ['Agréments & Visas', 'visa'], ['Rapports laboratoire', 'labo'], ['Fiches de réception', 'pv'],
+      ]) {
+        const control = button(documentation, null, () => a.openDocCategory(category), 'q-tile',
+          !links('documents').includes('docq'));
+        symbol(control, 'folder'); add(control, 'span', '', label);
+      }
+      tile(documentation, 'ouvrage'); tile(documentation, 'recolement');
+      const archive = button(documentation, null, () => a.openDocCategory('archive'), 'q-tile', !links('documents').includes('docq'));
+      symbol(archive, 'archive'); add(archive, 'span', '', 'Archives & DOE');
     }
     function home() {
       add(frame, 'h2', 'q-title', 'Service Qualité 360°');
@@ -178,9 +186,9 @@
         const detail = [position, person.vacant ? 'Poste vacant' : '', parent ? 'N+1 : ' + parent.name : ''].filter(Boolean).join(' · ');
         row(list, person.name, detail, 'user', async () => {
           officeReturn = page;
-          if (grants?.self) { go('office'); return; }
+          officeMember = grants?.self ? null : person;
+          if (grants?.self || kind) { go('office'); return; }
           const view = generation;
-          if (kind && await a.openMemberWorkspace(person.id, kind)) return;
           if (view === generation && live() && !await a.openTeamMember(person.id) && view === generation) status(list, 'unavailable');
         });
       }
@@ -192,55 +200,133 @@
         if (live() && view === generation) teamList(people, result.data || []);
       });
       link(frame, 'Gérer les postes et affectations', 'teams', 'org');
-      button(frame, 'Mon bureau', () => { officeReturn = page; go('office'); }, 'q-back');
+      button(frame, 'Mon bureau', () => { officeReturn = page; officeMember = null; go('office'); }, 'q-back');
     }
+    function profile(name, description) {
+      const card = add(frame, 'div', 'q-profile');
+      symbol(card, 'user');
+      const identity = add(card, 'div');
+      add(identity, 'h3', '', name || 'Mon espace');
+      add(identity, 'p', '', description);
+      add(identity, 'small', '', 'Espace nominatif · Accès contrôlé');
+      return identity;
+    }
+
     function office() {
       const model = a.workspaceLayout();
       if (model.status !== 'ready') { status(frame, model.status); return; }
-      const profile = add(frame, 'div', 'q-profile');
-      symbol(profile, 'user');
-      const identity = add(profile, 'div');
-      const identityTitle = add(identity, 'h3', '', 'Mon espace');
-      const identityDetail = add(identity, 'p', '', 'Bureau nominatif');
-      add(identity, 'small', '', 'Accès contrôlé');
+      const identity = profile(officeMember?.name || a.actorName(), 'Bureau nominatif');
+      const subtitle = identity.querySelector('p');
       add(frame, 'h3', '', 'Mes modules');
       const grid = add(frame, 'div', 'q-modules');
       grid.setAttribute('aria-label', 'Mes raccourcis');
-      for (const id of model.data.order) tile(grid, id);
-      tile(grid, 'customize');
-      link(frame, 'Ouvrir le bureau complet', 'workspaces', 'monespace');
+      if (!officeMember) {
+        for (const id of model.data.order) tile(grid, id);
+        tile(grid, 'customize');
+        link(frame, 'Ouvrir le bureau complet', 'workspaces', 'monespace');
+      }
       read(frame, 'readWorkspaces', spaces => {
-        const own = spaces.find(space => space.self);
-        if (!own) return;
-        if (own.zones.length) {
-          identityDetail.textContent = 'Pôle terrain · Zones ' + own.zones.join(' · ');
-          add(frame, 'h3', '', 'Zones affectées');
-          for (const zone of own.zones) row(frame, zone, 'Zone affectée', 'folder');
-          if (links('reference').includes('plans')) row(frame, 'Plans du projet', 'Référentiel commun', 'plans', () => open('plans'));
-        }
-        if (own.nodeId && caps.teams === 'available') read(identity, 'readTeams', people => {
-          const member = people.find(item => item.id === own.nodeId);
-          if (member) {
-            identityTitle.textContent = member.name || 'Mon espace';
-            if (!own.zones.length && member.pole === 'admin') identityDetail.textContent = 'Pôle administratif · Bureau nominatif';
+        const space = spaces.find(item => officeMember ? item.nodeId === officeMember.id : item.self);
+        if (!space) { if (officeMember) status(frame, 'denied'); return; }
+        const delegated = !!officeMember;
+        if (space.zones.length) {
+          subtitle.textContent = 'Pôle terrain · Zones ' + space.zones.join(' · ');
+          if (delegated || !model.data.order.includes('zones')) tile(grid, 'zones');
+          if (delegated) {
+            row(frame, 'Suivi technique individuel', '', 'table', () => a.openMemberWorkspace(officeMember.id, 'terrain'));
           }
-        });
-        if (own.office?.documents && caps.myDocuments === 'available') {
+        } else subtitle.textContent = 'Pôle administratif · Bureau nominatif';
+        if (space.office?.documents && caps.myDocuments === 'available') {
           add(frame, 'h3', '', 'Classement personnel');
-          documents(false, true);
+          if (delegated) {
+            tile(grid, 'documents');
+            row(frame, 'Consulter le bureau administratif', '', 'folder', () => a.openMemberWorkspace(officeMember.id, 'office'));
+          } else folderTree(null, true);
         }
+      });
+    }
+    function folderTree(parentId = null, compact = false) {
+      const host = frame;
+      read(host, 'readFolderTree', model => {
+        const container = add(host, 'div', 'q-folder-tree');
+        const items = model.folders;
+        const selected = parentId && items.find(item => item.id === parentId);
+        if (parentId && !selected) { status(host, 'unavailable'); return; }
+        const openFolder = id => {
+          folderId = id;
+          moduleReturn = 'office';
+          go('folder');
+        };
+        const refresh = async (input) => {
+          if (!await a.saveFolder(input)) { if (container.isConnected) status(container, 'Action refusée ou nom déjà utilisé.'); return; }
+          if (container.isConnected && live()) render();
+        };
+        const create = async parent => {
+          const answer = await formSheet('Nouveau sous-dossier', [{ name: 'name', label: 'Nom du dossier' }], { quality: true });
+          if (answer?.name && container.isConnected) await refresh({ parent, name: answer.name });
+        };
+        function tree(parent, node, depth) {
+          if (depth > 12) return;
+          for (const child of items.filter(item => item.parent === node)) {
+            const directory = add(parent, 'details');
+            directory.open = depth === 0;
+            const summary = add(directory, 'summary');
+            symbol(summary, 'folder'); add(summary, 'span', '', child.name);
+            const content = add(directory, 'div', 'q-subfolders');
+            tree(content, child.id, depth + 1);
+            row(content, 'Ouvrir le dossier', '', 'folder', () => openFolder(child.id));
+            button(content, '+ Sous-dossier', () => create(child.id), 'q-back');
+          }
+        }
+        tree(container, parentId, 0);
+        if (selected) {
+          host.querySelector('h2').textContent = selected.name;
+          profile(a.actorName(), 'Classement personnel');
+          const rename = async () => {
+            const answer = await formSheet('Renommer le dossier', [{ name: 'name', label: 'Nouveau nom', value: selected.name }], { quality: true });
+            if (answer?.name && container.isConnected) await refresh({ id: selected.id, name: answer.name });
+          };
+          button(host, '+ Sous-dossier', () => create(selected.id), 'q-back');
+          button(host, 'Renommer le dossier', rename, 'q-back');
+          button(host, 'Rattacher un document', async () => {
+            if (await a.addFolderDocument(selected.id) && live() && container.isConnected) render();
+          }, 'q-back');
+          read(host, 'readOfficeDocuments', data => {
+            for (const entry of data.entries.filter(item => selected.entries.includes(item.id))) {
+              row(host, entry.title, '', 'folder', async () => {
+                if (!await a.openOfficeDocument(entry.id) && host.isConnected) status(host, 'Document indisponible ou à synchroniser.');
+              });
+            }
+          });
+        } else {
+          const form = add(host, 'form', 'q-form');
+          const label = add(form, 'label', '', 'Nouveau dossier');
+          const input = add(label, 'input');
+          input.placeholder = 'Nom du dossier'; input.maxLength = 100; input.required = true;
+          const submit = add(form, 'button', 'q-back', '+ Créer'); submit.type = 'submit';
+          form.addEventListener('submit', async event => {
+            event.preventDefault();
+            submit.disabled = true;
+            await refresh({ name: input.value });
+            if (submit.isConnected) submit.disabled = false;
+          });
+        }
+        link(host, 'Importer ou scanner dans la GED', 'documents', 'docq');
+        if (!compact && !selected) documents(false, true);
       });
     }
     function customize() {
       const model = a.workspaceLayout();
       if (model.status !== 'ready') { status(frame, model.status); return; }
-      add(frame, 'small', '', 'Ajouter / masquer sans supprimer les données.');
+      profile(a.actorName(), 'Bureau nominatif');
+      add(frame, 'small', '', 'Masquer ne supprime aucune donnée. Les outils généraux restent hors du catalogue personnel.');
       const { allowed, order } = model.data;
       const save = next => a.saveWorkspaceLayout(next) ? render() : status(frame, 'unavailable');
       for (const [index, id] of order.entries()) {
         const [, title, picture] = moduleOf(id);
-        row(frame, title, '', picture);
-        const actions = add(frame, 'div', 'q-row-actions');
+        const config = add(frame, 'div', 'q-config-row');
+        row(config, title, 'Module affiché', picture);
+        const actions = add(config, 'div', 'q-actions');
         const move = delta => {
           const next = order.slice();
           [next[index], next[index + delta]] = [next[index + delta], next[index]];
@@ -250,6 +336,7 @@
         button(actions, 'Descendre ' + title, () => move(1), 'q-back', index === order.length - 1);
         button(actions, 'Masquer ' + title, () => save(order.filter(item => item !== id)), 'q-back');
       }
+      add(frame, 'h3', '', 'Bibliothèque de modules');
       for (const id of allowed.filter(item => !order.includes(item))) {
         const [, title, picture] = moduleOf(id);
         row(frame, 'Ajouter ' + title, '', picture, () => save([...order, id]));
@@ -257,67 +344,119 @@
       button(frame, 'Restaurer les raccourcis', () => a.resetWorkspaceLayout() ? render() : status(frame, 'unavailable'), 'q-back');
     }
     function technical() {
+      const tabs = add(frame, 'div', 'q-tabs');
       for (const [title, key, section] of [
         ['Réception ferraillage', 'ferraillage', 'reception'], ['Programme de bétonnage', 'beton', 'beton'],
         ['Suivi décoffrage', 'decoffrage', 'beton'],
       ]) {
-        const control = row(frame, title, caps.historical?.[key] === 'available' ? '' : 'Accès non autorisé', 'table', () => open(section));
-        control.disabled = caps.historical?.[key] !== 'available';
+        button(tabs, title, () => open(section), 'q-back', caps.historical?.[key] !== 'available');
       }
-      const grid = add(frame, 'div', 'q-modules');
-      for (const [id] of additional) tile(grid, id);
+      row(frame, 'Tableaux personnalisés', '', 'table', () => go('tables'));
     }
     function documents(selectOnly, compact = false) {
       if (!selectOnly && !compact) {
+        if (!officeMember) { folderTree(); return; }
         link(frame, 'Ouvrir la GED du projet', 'documents', 'docq');
-        link(frame, 'Gérer mes références', 'workspaces', 'monespace');
-        const grid = add(frame, 'div', 'q-modules');
-        tile(grid, 'ouvrage');
       }
-      read(frame, 'readMyDocuments', data => {
-        const panel = frame, selected = new Set(), folders = new Map();
-        const exportButton = selectOnly ? button(panel, 'Exporter le bordereau Excel', async () => {
-          const view = generation;
-          const fresh = await a.readMyDocuments();
-          if (!live() || view !== generation) return;
-          const entries = fresh.data?.entries.filter(item => selected.has(item.id)) || [];
-          if (!entries.length || entries.length !== selected.size) { status(panel, 'unavailable'); return; }
-          try {
-            const rows = [['Document', 'Dossier'], ...entries.map(item => [item.title, item.folders.join(' / ')])];
-            const blob = await xlsxBlob([{ name: 'Bordereau', rows, head: 1, widths: [45, 65] }]);
-            if (live() && view === generation) await shareBlob(blob, 'Bordereau_Qualite.xlsx');
-          } catch { if (live() && view === generation) status(panel, 'unavailable'); }
-        }, 'q-row', true) : null;
-        for (const item of data.entries) {
-          let host = panel;
-          const prefix = [];
-          for (const name of item.folders) {
-            prefix.push(name);
-            const key = JSON.stringify(prefix);
-            if (!folders.has(key)) {
-              const folder = add(host, 'details', 'q-disclosure');
-              folder.open = true;
-              const summary = add(folder, 'summary');
-              symbol(summary, 'folder');
-              add(summary, 'span', '', name);
-              folders.set(key, folder);
+      const host = frame, nodeId = officeMember?.id || null;
+      read(host, 'readOfficeDocuments', data => {
+        if (!selectOnly) {
+          const tree = add(host, 'div', 'q-folder-tree'), branches = new Map();
+          for (const item of data.entries) {
+            let parent = tree;
+            const path = [];
+            for (const name of item.folders) {
+              path.push(name);
+              const key = JSON.stringify(path);
+              if (!branches.has(key)) {
+                const directory = add(parent, 'details');
+                directory.open = true;
+                const summary = add(directory, 'summary');
+                symbol(summary, 'folder'); add(summary, 'span', '', name);
+                branches.set(key, add(directory, 'div', 'q-subfolders'));
+              }
+              parent = branches.get(key);
             }
-            host = folders.get(key);
+            row(parent, item.title, '', 'folder', async () => {
+              if (!await a.openOfficeDocument(item.id, nodeId) && parent.isConnected) status(parent, 'Document indisponible ou à synchroniser.');
+            });
           }
-          if (!selectOnly) { row(host, item.title, '', 'folder'); continue; }
-          const label = add(host, 'label', 'q-row q-doc-check');
-          const box = add(label, 'input');
-          box.type = 'checkbox';
-          add(label, 'span', '', item.title || 'Document');
-          box.addEventListener('change', () => {
-            if (box.checked) selected.add(item.id);
-            else selected.delete(item.id);
-            exportButton.disabled = !selected.size;
+        } else {
+          add(host, 'p', 'q-label', 'Composer le dossier à partir des pièces autorisées.');
+          const form = add(host, 'form', 'q-form'), field = add(form, 'label', '', 'Regrouper par');
+          const select = add(field, 'select');
+          const groups = [['ouvrage', 'Ouvrage'], ['zone', 'Zone'], ['niveau', 'Niveau'], ['lot', 'Lot'], ['periode', 'Période'], ['nature', 'Nature de réception']];
+          for (const [id, name] of groups) add(select, 'option', '', name).value = id;
+          const selected = new Set();
+          for (const item of data.entries) {
+            const label = add(form, 'label', 'q-check'), box = add(label, 'input');
+            box.type = 'checkbox'; add(label, 'span', '', item.title || 'Document');
+            box.onchange = () => { if (box.checked) selected.add(item.id); else selected.delete(item.id); };
+          }
+          const prepare = add(form, 'button', 'q-back', 'Préparer le dossier');
+          prepare.type = 'submit';
+          const summary = add(host, 'div', 'q-list');
+          form.onsubmit = async event => {
+            event.preventDefault();
+            const view = generation, group = select.value, ids = new Set(selected);
+            summary.replaceChildren();
+            if (!ids.size) { status(summary, 'Sélectionnez au moins une pièce.'); return; }
+            const refreshSelection = async () => {
+              const fresh = await a.readOfficeDocuments(nodeId);
+              const entries = fresh.data?.entries.filter(item => ids.has(item.id)) || [];
+              return entries.length === ids.size ? entries : null;
+            };
+            const valid = () => live() && view === generation;
+            const entries = await refreshSelection();
+            if (!valid()) return;
+            if (!entries) { status(summary, 'Accès aux pièces modifié.'); return; }
+            const title = groups.find(item => item[0] === group)[1];
+            const grouped = new Map();
+            for (const item of entries) {
+              const key = item[group] || 'Non renseigné';
+              if (!grouped.has(key)) grouped.set(key, []);
+              grouped.get(key).push(item.title);
+            }
+            add(summary, 'h3', '', 'Sommaire par ' + title.toLocaleLowerCase('fr'));
+            for (const [key, names] of grouped) row(summary, key, names.join(' · '), 'archive');
+            if (grouped.has('Non renseigné')) status(summary, 'Certaines pièces ne renseignent pas le critère sélectionné.');
+            button(summary, 'Exporter le bordereau Excel', async () => {
+              try {
+                const fresh = await refreshSelection();
+                if (!valid()) return;
+                if (!fresh) { status(summary, 'Accès aux pièces modifié.'); return; }
+                const rows = [['Document', title, 'Dossier'], ...fresh.map(item =>
+                  [item.title, item[group] || 'Non renseigné', item.folders.join(' / ')])];
+                rows.splice(1, rows.length - 1, ...rows.slice(1).sort((a, b) => a[1].localeCompare(b[1], 'fr')));
+                const blob = await xlsxBlob([{ name: 'Bordereau', rows, head: 1, widths: [45, 30, 65] }]);
+                if (valid()) await shareBlob(blob, 'Bordereau_Qualite.xlsx');
+              } catch { if (valid()) status(summary, 'unavailable'); }
+            }, 'q-back');
+          };
+        }
+        if (data.hasMore) status(host, 'Liste limitée aux références affichées.');
+      }, nodeId);
+    }
+
+    function zones() {
+      profile(officeMember?.name || a.actorName(), 'Pôle terrain');
+      add(frame, 'h3', '', 'Plans de ma zone');
+      add(frame, 'p', 'q-label', 'Références aux plans communs filtrées selon les affectations.');
+      const host = frame, nodeId = officeMember?.id || null;
+      read(host, 'readZonePlans', data => {
+        if (!data.zones.length) { status(host, 'Aucune zone autorisée.'); return; }
+        const folders = add(host, 'div', 'q-folder-tree');
+        for (const zone of data.zones) {
+          const detail = add(folders, 'details');
+          const summary = add(detail, 'summary'); symbol(summary, 'folder'); add(summary, 'span', '', zone.name);
+          const list = add(detail, 'div', 'q-subfolders');
+          if (!zone.plans.length) status(list, 'Aucun plan indexé pour cette zone.');
+          for (const plan of zone.plans) row(list, plan.name, '', 'plans', async () => {
+            if (!await a.openZonePlan(zone.name, plan.id, nodeId) && list.isConnected) status(list, 'Plan indisponible ou à synchroniser.');
           });
         }
-        if (compact) link(panel, 'Gérer le classement et les documents', 'workspaces', 'monespace');
-        if (data.hasMore) status(panel, 'Liste limitée aux références affichées.');
-      });
+      }, nodeId);
+      if (caps.myDocuments === 'available') row(host, 'Documents à classer', '', 'folder', () => go('documents'));
     }
     function direction() {
       read(frame, 'readDirection', data => {
@@ -343,6 +482,9 @@
         case 'customize': customize(); break;
         case 'technical': technical(); break;
         case 'documents': documents(false); break;
+        case 'folder': folderTree(folderId); break;
+        case 'zones': zones(); break;
+        case 'photos': link(frame, 'Photos du projet', 'drawings', 'photos'); break;
         case 'recolement': documents(true); break;
         case 'planning':
           read(frame, 'readPlanning', items => items.forEach(item => row(frame, item.title, item.start + ' → ' + item.end, 'calendar')));
@@ -355,7 +497,9 @@
           break;
         case 'tables':
           read(frame, 'readMyTables', data => data.entries.forEach(item => row(frame, item.title, item.columns.join(' · '), 'table')));
-          link(frame, 'Créer ou modifier dans Mon espace', 'workspaces', 'monespace');
+          button(frame, '+ Nouveau / Ouvrir le registre', async () => {
+            if (!await a.openPersonalRegisters() && live()) status(frame, 'Aucun registre autorisé.');
+          }, 'q-back');
           link(frame, 'Suivis historiques personnalisés', 'historical', 'reception');
           break;
         case 'ouvrage':
@@ -395,10 +539,11 @@
       if (access.status !== 'ready') { status(frame, access.status); return; }
       caps = access.data;
       if (page === 'home') { home(); return; }
-      const back = page === 'office' ? officeReturn : page === 'customize' ? 'office' :
+      const back = page === 'office' ? officeReturn : ['customize', 'folder'].includes(page) ? 'office' :
         moduleOf(page) && moduleReturn === 'office' ? 'office' : 'home';
       button(frame, '‹ Retour', () => go(back), 'q-back');
-      add(frame, 'h2', '', page === 'office' ? 'Mon bureau' : titles[page] || moduleOf(page)?.[1]);
+      add(frame, 'h2', '', page === 'office' ? (officeMember ? 'Espace de ' + officeMember.name : 'Mon bureau') :
+        page === 'folder' ? 'Classement personnel' : titles[page] || moduleOf(page)?.[1]);
       details();
     }
 

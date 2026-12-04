@@ -1,6 +1,6 @@
 # Quality 360° Enterprise · candidate de recette
 
-Cette branche converge sur la candidate #380 (incluant #378 et #379) et reprend la référence propriétaire V3 de #382. La barre horizontale du projet, son appui long, l’accueil, la sélection du pack et l’arbre des intervenants conservent leurs points d’entrée. Quality 360° reste derrière l’habilitation Entreprise, projet, Service Qualité et flag de pilote.
+Cette branche converge sur la candidate #380 (incluant #378 et #379) et reprend le Design V4 de #382 et le commit applicatif `6a69fea`. La barre horizontale du projet, son appui long, l’accueil, la sélection du pack et l’arbre des intervenants conservent leurs points d’entrée. Quality 360° reste derrière l’habilitation Entreprise, projet, Service Qualité et flag de pilote.
 
 | Fonction | État de la candidate |
 | --- | --- |
@@ -10,13 +10,15 @@ Cette branche converge sur la candidate #380 (incluant #378 et #379) et reprend 
 | Espaces et raccourcis | Ajout, masquage, déplacement et restauration des raccourcis autorisés. Les préférences résident sur l’appareil par compte, organisation, projet et service. Aucun contenu métier n’est stocké dans ces réglages. Pas de synchronisation des préférences entre appareils. |
 | Suivi technique historique | Réception ferraillage, Programme de bétonnage et Décoffrage par les routes existantes. Les onglets SuivisPerso historiques restent accessibles depuis Suivi technique. |
 | Registres nominatifs | Création, renommage, ajout et renommage de colonnes, réorganisation des colonnes avec les mêmes identifiants, édition des valeurs et de la date, copie de ligne avec nouvel identifiant, tri et filtre sur les 100 dernières lignes chargées. Export PDF ou XLSX pour le titulaire après relecture serveur. La réception nominative conserve ses outils existants pour les pièces, photos et références de plans. |
-| Tableaux avancés | Redimensionnement manuel, vue transposée, déplacement de lignes entre tableaux et changement du type d’une colonne existante restent à traiter. Les types continuent à être choisis à la création de la colonne. |
+| Tableaux avancés | Le registre offre les vues horizontale et verticale. Le redimensionnement manuel, le déplacement de lignes entre tableaux et le changement du type d’une colonne existante restent à traiter. Les types continuent à être choisis à la création de la colonne. |
 | Bureau documentaire | Raccourcis vers la GED et les références de bureau. Affichage des sous-dossiers déjà présents dans les références. Le classement par partie d’ouvrage et rubriques, l’ajout de pièces, les scans existants et le déplacement par rubrique s’effectuent dans la GED du projet. |
-| GED avancée | L’arborescence libre et synchronisée de chaque collaborateur, les copies d’objets entre dossiers, leur renommage par lot et le partage de dossiers n’ont pas de nouveau parcours dans cette candidate. |
-| Récolement disponible | Sélection des références lisibles du bureau et bordereau Excel avec chemins logiques des dossiers. Sélection à partir de l’affichage des sous-dossiers. Les filtres métier zone, lot, niveau, période et nature, le sommaire documentaire exhaustif et la détection des pièces manquantes ne sont pas disponibles dans ce lot. |
+| GED avancée | Arborescence personnelle libre, création, renommage et rattachement d’une référence existante après contrôle serveur. Les dossiers et classements locaux se conservent sur l’appareil, par compte et projet. L’import et le scan passent par la GED existante. La synchronisation des dossiers personnels entre appareils, la copie ou le déplacement inter-dossiers, et le partage de dossiers sont hors de cette candidate. |
+| Récolement disponible | Sélection des références lisibles du bureau, sommaire et bordereau Excel par ouvrage, zone, niveau, lot, période ou nature. Les métadonnées manquantes sont signalées. Le contrôle exhaustif des pièces attendues par ouvrage et les formats PDF/ZIP de récolement restent hors du lot. |
 | Supervision | Indicateurs réels bornés aux autorisations et à la couverture indiquée dans le tableau de bord. Aucun compteur simulé. |
 
-## Référence propriétaire V3
+## Référence propriétaire V4
+
+Le parcours Plans de ma zone expose les derniers indices portant une zone ou reliés à un local avec zone explicite. Il recoupe les affectations serveur et vérifie la révision locale avant l’ouverture dans le lecteur existant. Les plans sans métadonnée de rattachement restent accessibles selon leurs droits via le référentiel commun.
 
 Les [sources de #382](quality360-visual-v3/index.html) restent consultables en documentation. Le CSS normatif est repris à l’identique sous `www/css/quality360.css`, les symboles SVG sont repris avec des identifiants préfixés. L’interface intégrée reprend la structure de la référence et obtient ses libellés métier, ses droits et ses actions du projet actif.
 
