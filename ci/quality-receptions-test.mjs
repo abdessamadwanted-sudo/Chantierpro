@@ -146,7 +146,7 @@ try {
   const stored = await baseline.evaluate(() => DB.get('receptions', 'shared-demo'));
   assert.equal(stored?.rows[0]?.element, 'Ouvrage fictif partagé', 'Le profil et la base locale existants restent utilisables après le redémarrage');
   const actualUI = await openWorkspace(accounts[0], 390, true);
-  await actualUI.evaluate(async () => { App.section = 'quality360'; await renderSection(); });
+  await actualUI.evaluate(async () => { applyTheme('siteteam-dark'); App.section = 'quality360'; await renderSection(); });
   await actualUI.locator('#content > .q360 h2').filter({ hasText: 'Quality 360°' }).waitFor();
   await actualUI.locator('.q360 .q-tile').first().waitFor();
   for (const width of [360, 390, 768]) {
@@ -171,6 +171,8 @@ try {
   await actualUI.screenshot({ path: screenshots + '/q360-bureau-personnalisation.png' });
   await q360.getByRole('button', { name: 'Équipes', exact: true }).click();
   await q360.getByRole('button', { name: 'Ouvrir la fiche de Technicien 01', exact: true }).waitFor();
+  assert.equal(await q360.getByRole('button', { name: 'Plans 2D', exact: true }).isEnabled(), true);
+
   await actualUI.screenshot({ path: screenshots + '/q360-organigramme.png' });
 
   await q360.locator('nav').getByRole('button', { name: 'Suivi technique', exact: true }).click();
@@ -615,6 +617,14 @@ try {
   assert.equal(officeAdapters.rejectedFolder, false);
   assert.equal(officeAdapters.folders.status, 'ready');
   assert.equal(officeAdapters.openedFolder, true);
+  await bureauProbe.evaluate(async () => { App.section = 'quality360'; await renderSection(); });
+  const browserOffice = bureauProbe.locator('.q360');
+  await browserOffice.locator('nav').getByRole('button', { name: 'Documents', exact: true }).click();
+  await browserOffice.getByRole('checkbox', { name: 'Pièce justificative fictive.png', exact: true }).check();
+  const bordereau = bureauProbe.waitForEvent('download');
+  await browserOffice.getByRole('button', { name: 'Exporter le bordereau Excel', exact: true }).click();
+  assert.equal((await readFile(await (await bordereau).path())).subarray(0, 2).toString(), 'PK');
+  await bureauProbe.screenshot({ path: screenshots + '/q360-classement-bordereau.png' });
   await bureauProbe.context().close();
 
 
@@ -690,6 +700,27 @@ try {
   await overview.locator('[data-supervision-person]').first().waitFor();
   assert.equal(await overview.getByText('Contrôle documentaire', { exact: true }).count(), 0);
   assert.equal(await t1.getByRole('button', { name: 'Supervision Qualité', exact: true }).count(), 0);
+
+  const orgAdmin = await openWorkspace(accounts[3], 390);
+  await orgAdmin.evaluate(async () => { App.section = 'org'; await renderSection(); });
+  await orgAdmin.getByRole('button', { name: 'Poste vacant', exact: true }).click();
+  await orgAdmin.getByLabel('Nom', { exact: true }).fill('Contrôle terrassement fictif');
+  await orgAdmin.getByLabel('Poste', { exact: true }).selectOption('ctrl');
+  await orgAdmin.getByLabel('Branche', { exact: true }).selectOption('chantier');
+  await orgAdmin.getByLabel('Supérieur direct (N+1)', { exact: true }).selectOption('node-dir');
+  await choose(orgAdmin, 'Enregistrer');
+  const vacancy = await orgAdmin.waitForFunction(async name => {
+    const local = await DB.get('projects', App.project.id);
+    return local?.team?.find(person => person.name === name && person.vacant)?.id;
+  }, 'Contrôle terrassement fictif');
+  const vacancyId = await vacancy.jsonValue();
+  await orgAdmin.evaluate(async nodeId => {
+    App.q360OrgMember = { projectId: App.project.id, nodeId }; await renderSection();
+  }, vacancyId);
+  await orgAdmin.getByText('Contrôle terrassement fictif · Poste vacant', { exact: true }).waitFor();
+  assert.equal(await orgAdmin.getByRole('button', { name: 'Affectation Qualité', exact: true }).count(), 0);
+  await orgAdmin.screenshot({ path: screenshots + '/q360-poste-vacant.png' });
+  await orgAdmin.context().close();
 
   await probe.evaluate(async () => {
     Quality360Route.register(({ signal }) => {

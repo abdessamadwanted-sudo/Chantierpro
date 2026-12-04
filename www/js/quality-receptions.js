@@ -38,7 +38,7 @@ const QualityReceptions = (() => {
 
   function canManage(project, member) {
     const plan = Team.company()?.plan;
-    return Team.qualityV3() && !!project && App.project?.id === project.id && Team.ready() &&
+    return !member?.vacant && Team.qualityV3() && !!project && App.project?.id === project.id && Team.ready() &&
       Team.isAdmin() && !Team.sharedOf(project.id) && ['enterprise', 'business'].includes(plan)
       && (member?.service === 'qual' || member?.service === 'qualite' || tmRoleOf(roleOfMember(member)).s === 'qualite');
   }

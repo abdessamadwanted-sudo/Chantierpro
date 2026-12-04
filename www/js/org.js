@@ -384,6 +384,7 @@ async function renderOrg(root) {
 }
 async function orgEditMember(p, m, save, redraw, vacancy = false) {
   const others = p.team.filter(x => !m || x.id !== m.id);
+  const actor = vacancy || m?.vacant ? [Team.cid(), Team.uid()] : null;
   const r = await formSheet(m ? 'Modifier' : vacancy ? 'Nouveau poste vacant' : 'Nouvelle personne', [
     { name: 'name', label: 'Nom', value: m?.name },
     ...(m?.vacant ? [{ name: 'occupy', label: 'État du poste', type: 'select', value: 'vacant', options: [{ value: 'vacant', label: 'Vacant' }, { value: 'filled', label: 'Pourvu' }] }] : []),
@@ -397,8 +398,9 @@ async function orgEditMember(p, m, save, redraw, vacancy = false) {
     { name: 'interimTo', label: 'Intérim jusqu\'au', type: 'date', value: m?.interimTo || '' },
   ], { danger: m && !m.me ? 'Retirer' : null });
   if (!r) return;
-  if (vacancy && (App.project !== p || App.section !== 'org' || !Team.canSection('org') ||
-      !Team.isAdmin() || !QualityReceptions.glass(p) || !orgEdit('org') || !orgCanAdmin())) return;
+  if (actor && (Team.cid() !== actor[0] || Team.uid() !== actor[1] || App.project !== p ||
+      App.section !== 'org' || !Team.canSection('org') || !Team.isAdmin() ||
+      !QualityReceptions.glass(p) || !orgEdit('org') || !orgCanAdmin())) return;
   if (vacancy && posteOf(r.poste)?.svc.k !== 'qual') return toast('Choisissez un poste Qualité.');
   if (r.__danger) p.team.splice(p.team.indexOf(m), 1);
   else { const P = posteOf(r.poste); const { occupy, ...fields } = r; const o = { ...fields, service: P ? P.svc.k : (m && m.service) || '' };

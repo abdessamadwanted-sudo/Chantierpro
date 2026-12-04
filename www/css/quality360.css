@@ -26,3 +26,5 @@
 .q360 .q-doc-check input { width: 20px; height: 20px; margin: 0; accent-color: var(--q-blue); flex: none; }
 .q360 .q-nav button { white-space: nowrap; }
 .q360 .q-section button { max-width: 100%; overflow-wrap: anywhere; }
+.q360 input.q-search { background: #091c2d; border-color: #355c77; color: var(--q-text); }
+.q360 input.q-search::placeholder { color: #a9c4d9; }

@@ -126,10 +126,9 @@ const Quality360Adapters = (() => {
           const people = Array.isArray(source.team) ? source.team : [];
           const quality = people.filter(person => person && typeof person.id === 'string' &&
             (['qual', 'qualite'].includes(person.service) || tmRoleOf(roleOfMember(person)).s === 'qualite'));
-          const ids = new Set(quality.map(person => person.id));
           return quality.map(person => ({ id: person.id, name: str(person.name), position: str(person.poste), vacant: person.vacant === true,
             pole: ['admin', 'chantier'].includes(person.branche) ? person.branche : null,
-            parentId: ids.has(person.parent) ? person.parent : null }));
+            parentId: memParent(quality, person) }));
         });
       },
       readWorkspaces() {
