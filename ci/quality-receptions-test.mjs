@@ -617,15 +617,17 @@ try {
   assert.equal(officeAdapters.rejectedFolder, false);
   assert.equal(officeAdapters.folders.status, 'ready');
   assert.equal(officeAdapters.openedFolder, true);
-  await bureauProbe.evaluate(async () => { App.section = 'quality360'; await renderSection(); });
-  const browserOffice = bureauProbe.locator('.q360');
+  await bureauProbe.context().close();
+  const documentsProbe = await openWorkspace(accounts[4], 390);
+  await documentsProbe.evaluate(async () => { App.section = 'quality360'; await renderSection(); });
+  const browserOffice = documentsProbe.locator('.q360');
   await browserOffice.locator('nav').getByRole('button', { name: 'Documents', exact: true }).click();
   await browserOffice.getByRole('checkbox', { name: 'Pièce justificative fictive.png', exact: true }).check();
-  const bordereau = bureauProbe.waitForEvent('download');
+  const bordereau = documentsProbe.waitForEvent('download');
   await browserOffice.getByRole('button', { name: 'Exporter le bordereau Excel', exact: true }).click();
   assert.equal((await readFile(await (await bordereau).path())).subarray(0, 2).toString(), 'PK');
-  await bureauProbe.screenshot({ path: screenshots + '/q360-classement-bordereau.png' });
-  await bureauProbe.context().close();
+  await documentsProbe.screenshot({ path: screenshots + '/q360-classement-bordereau.png' });
+  await documentsProbe.context().close();
 
 
 

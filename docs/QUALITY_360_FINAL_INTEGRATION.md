@@ -25,3 +25,13 @@ Cette branche converge sur la candidate #380 (incluant #378 et #379). La barre h
 5. Vérifier GED, bordereau, transferts positifs et refus, coupure réseau, resynchronisation, restauration depuis une sauvegarde fictive et repli OTA isolé. Relever les preuves et comparer les règles déployées en lecture seule. Conserver la production et Chantier hors du projet Staging.
 
 La CI et l’APK de profil fictif couvrent la recette automatisée. Firebase, Cloud Run, Storage déployés, Android réel, restauration sur appareil et repli OTA réel restent ouverts dans #354. La publication et la fusion demandent la décision finale du propriétaire.
+
+| Groupe de critères #354 | Preuve présente et validation restante |
+| --- | --- |
+| Phase 0 · #353, F2–F5, concurrence, cache et tombstones | Correctifs intégrés dans la base de la candidate. Suite automatisée de non-régression. Le pointage F2–F5 et la preuve de non-perte sur deux appareils restent ouverts dans l’issue. |
+| Phase 0 · hors ligne et changement d’espace | Scénarios automatisés de perte de connexion, reconnexion, isolation et révocation. Rejouer interruption et changement d’identité avec deux appareils. |
+| Phase 0 · migrations, sauvegarde, restauration et OTA | Tests IndexedDB et compatibilité OTA du dépôt. Restauration sur Android, signature de distribution, réinstallation et rollback sur canal de recette restent à valider. |
+| Phase 0 · PDF et performance | Gestes, lecture multipage et SVG vérifiés en Chromium. Mesures RAM Android, PDF A0, quotas et consommation Firebase/IndexedDB à relever sur le profil connecté. |
+| Phase 1 · identité, Super Admin, Pack Manager | Parcours et refus automatisés. Confirmer récupération du même UID, code nominatif à usage unique, révocation, journal et accès d’urgence dans le projet isolé. |
+| Phase 1 · Firestore, Storage, Cloud Run, Drive et Chantier | Tests sur émulateurs et transfert authentifié. Comparaison des règles réellement déployées, transfert et révocation sur Cloud Run, ancien accès Drive, migration des références et témoin Chantier à valider. |
+| Phase 1 · charge et autorisation de diffusion | Charge progressive et budget à mesurer. Appareils réels, restauration démontrée et décision propriétaire restent requis avant toute invitation bêta. |
