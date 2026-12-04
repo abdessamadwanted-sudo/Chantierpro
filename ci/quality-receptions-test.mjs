@@ -55,7 +55,7 @@ const seed = async () => env.withSecurityRulesDisabled(async ctx => {
     batch.set(ref.collection('m').doc('plans').collection('r').doc('plans__' + id),
       { store: 'plans', id, projectId, updatedAt: plan.updatedAt, data: JSON.stringify(plan) });
   }
-  const attachment = { id: 'qv-piece-test', projectId, updatedAt: 42, name: 'Pièce justificative fictive.png', mime: 'image/png' };
+  const attachment = { id: 'qv-piece-test', projectId, updatedAt: 42, name: 'Pièce justificative fictive.png', mime: 'image/png', zone: 'zone-01' };
   batch.set(ref.collection('m').doc('files').collection('r').doc('files__' + attachment.id),
     { id: attachment.id, store: 'files', projectId, deleted: false, updatedAt: attachment.updatedAt, data: JSON.stringify(attachment) });
   const pdf = { ...attachment, id: 'qv-pv-test', name: 'PV fictif du jour.pdf', mime: 'application/pdf' };
@@ -745,10 +745,12 @@ try {
   await browserOffice.getByRole('button', { name: '‹ Retour', exact: true }).click();
   await browserOffice.getByRole('button', { name: '‹ Retour', exact: true }).click();
 
-  await browserOffice.getByRole('button', { name: 'Récolement', exact: true }).click();
+  await browserOffice.locator('.q-modules').getByRole('button', { name: 'Récolement', exact: true }).click();
   await browserOffice.getByRole('checkbox', { name: 'Pièce justificative fictive.png', exact: true }).check();
+  await browserOffice.getByLabel('Regrouper par', { exact: false }).selectOption('zone');
   await browserOffice.getByRole('button', { name: 'Préparer le dossier', exact: true }).click();
-  await browserOffice.getByRole('heading', { name: 'Sommaire par ouvrage', exact: true }).waitFor();
+  await browserOffice.getByRole('heading', { name: 'Sommaire par zone', exact: true }).waitFor();
+  await browserOffice.getByText('zone-01', { exact: true }).waitFor();
   const bordereau = documentsProbe.waitForEvent('download');
   await browserOffice.getByRole('button', { name: 'Exporter le bordereau Excel', exact: true }).click();
   assert.equal((await readFile(await (await bordereau).path())).subarray(0, 2).toString(), 'PK');
