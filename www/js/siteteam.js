@@ -577,6 +577,8 @@ const ST = (() => {
     </div>`;
     // Ne réutiliser que les nœuds déjà filtrés par ok(), qsAllowed() et les services de l'organisation.
     const panel = root.querySelector('.st-ptools-p');
+    const historicalProjectBar = liveRoot && Quality360Route.available(p)
+      ? [...panel.querySelectorAll(':scope > .st-hd, :scope > .st-qa, :scope > .st-qa + .st-thint2')] : [];
     // Un service configuré seul ouvre directement son dossier métier. Aucun groupe générique
     // ne remplace le dossier si le module est fermé. Les droits et flags restent inchangés.
     if (singleShell) {
@@ -606,7 +608,8 @@ const ST = (() => {
         serviceFocusByRoot.set(root,svcFocus); publishContext(serviceName);
         wrap.innerHTML = `<button class="st-focus-back" type="button" data-a="svcback">${icon('back')}<span>${singleShell?'Retour aux projets':'Retour aux services'}</span></button><div class="st-focus-context">${esc(p.name)} · ${esc(plan().l)} · ${esc(serviceName)}</div>`;
         selected.open = true; wrap.appendChild(selected);
-        panel.replaceChildren(wrap); panel.classList.remove('st-service-directory');
+        panel.replaceChildren(...(selected.querySelector('[data-quality360-inline]') ? historicalProjectBar : []), wrap);
+        panel.classList.remove('st-service-directory');
         wrap.querySelector('[data-a=svcback]').onclick = () => { svcFocus = null; serviceFocusByRoot.delete(root); publishContext(''); if(singleShell) return renderHome(); renderProjectTools(root); };
         // Le titre du service est un en-tête, pas un accordéon dans cet espace.
         selected.querySelector('summary').addEventListener('click', e => { e.preventDefault(); e.stopImmediatePropagation(); }, true);

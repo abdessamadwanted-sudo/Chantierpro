@@ -224,6 +224,21 @@ const Quality360Adapters = (() => {
           return true;
         } catch { return false; }
       },
+      async classifyFolderDocument({ from, to, id, copy = false }) {
+        if (!liveSection('docq')() || from === to || typeof id !== 'string') return false;
+        try {
+          const documents = await officeDocuments(null, false);
+          if (!liveSection('docq')() || !documents?.entries.some(entry => entry.id === id)) return false;
+          const folders = personalFolders();
+          const source = folders.find(item => item.id === from);
+          const target = folders.find(item => item.id === to);
+          if (!source?.entries.includes(id) || !target) return false;
+          target.entries = [...new Set([...target.entries, id])];
+          if (!copy) source.entries = source.entries.filter(entry => entry !== id);
+          localStorage.setItem(foldersKey, JSON.stringify(folders));
+          return true;
+        } catch { return false; }
+      },
       async openOfficeDocument(id, nodeId = null) {
         if (typeof id !== 'string' || !liveSection('docq')()) return false;
         try { return await QualityReceptions.integrationDocument(project, id, nodeId, liveSection('docq')); }

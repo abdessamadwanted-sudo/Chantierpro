@@ -565,6 +565,7 @@ const QualityReceptions = (() => {
           const registers = receptionRef(ctx, ctx.uid, table.zone).parent.collection('registers');
           activeRegisters = registers;
           content.classList.add('qv-office', 'qv-glass-menu');
+          if (options.registers) content.classList.add('qv3');
           content.innerHTML = `<b>Zone · ${esc(table.zone)}</b><div data-office-registers></div>`;
           const host = $('[data-office-registers]', content);
           await renderRegisters(host, project, ctx, registers, owner, viewState,
@@ -833,7 +834,13 @@ const QualityReceptions = (() => {
       ${list.map(item => `<option value="${esc(item.id)}">${esc(item.nom)}</option>`).join('')}</select></label>
       ${owner ? `<div class="qv-office-nav"><button class="btn small" data-reg-new>${icon('plus')} Créer un tableau</button>
         ${model ? '<button class="btn ghost small" data-reg-edit>Modifier le tableau</button><button class="btn ghost small" data-reg-row="">Ajouter une ligne</button>' : ''}</div>` : ''}
-      ${model ? '<div class="q-actions qv-office-nav"><button class="q-back btn ghost small" data-reg-orient="horizontal">Horizontal</button><button class="q-back btn ghost small" data-reg-orient="vertical">Vertical</button></div>' : ''}
+      ${model ? `<div class="q-actions qv-office-nav">
+        <button class="q-back btn ghost small" data-reg-orient="horizontal">Horizontal</button>
+        <button class="q-back btn ghost small" data-reg-orient="vertical">Vertical</button>
+      </div><details><summary>Dimensions d’affichage</summary><div class="q-actions">
+        <label>Largeur des colonnes<input data-reg-size="column" type="range" min="90" max="320" value="${view.column || 110}"></label>
+        <label>Hauteur des lignes<input data-reg-size="row" type="range" min="28" max="100" value="${view.row || 36}"></label>
+      </div></details>` : ''}
       ${model && data.length ? `<div class="qv-office-nav">
         ${!vertical ? '<label>Filtrer les lignes<input type="search" data-reg-filter></label><button class="btn ghost small" data-reg-sort>Trier par date</button>' : ''}
         ${owner ? '<button class="btn ghost small" data-reg-export>Exporter le registre</button>' : ''}
@@ -851,6 +858,19 @@ const QualityReceptions = (() => {
       control.setAttribute('aria-pressed', String(orientation === (vertical ? 'vertical' : 'horizontal')));
       control.onclick = () => { view.orientation = orientation; refresh(); };
     });
+    const size = () => {
+      const table = $('.rec', root);
+      if (!table) return;
+      for (const cell of table.querySelectorAll('th, td')) {
+        cell.style.minWidth = (view.column || 110) + 'px';
+        cell.style.height = (view.row || 36) + 'px';
+      }
+    };
+    $$('[data-reg-size]', root).forEach(control => control.oninput = () => {
+      view[control.dataset.regSize] = control.valueAsNumber;
+      size();
+    });
+    size();
     const select = $('[data-reg-select]', root);
     select.value = model?.id || '';
     select.onchange = () => { view.id = select.value; refresh(); };
@@ -1205,6 +1225,7 @@ const QualityReceptions = (() => {
     const panel = sheet('<div class="qv-office" aria-live="polite"></div>', { title: member ? member.name : 'Espace administratif individuel' });
     panel.el.classList.add('qv-glass-menu');
     const root = $('.qv-office', panel.el);
+    if (initialTab === 'registers') root.classList.add('qv3');
     let tab = initialTab, filter = 'all', round = 0;
     const register = { id: '' };
     const limitByModule = { files: 100, reserves: 100 };

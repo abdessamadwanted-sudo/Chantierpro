@@ -296,6 +296,19 @@
               row(host, entry.title, '', 'folder', async () => {
                 if (!await a.openOfficeDocument(entry.id) && host.isConnected) status(host, 'Document indisponible ou à synchroniser.');
               });
+              const targets = items.filter(item => item.id !== selected.id);
+              if (!targets.length) continue;
+              const actions = add(host, 'div', 'q-actions');
+              for (const copy of [true, false]) {
+                const label = copy ? 'Copier le classement' : 'Déplacer le classement';
+                button(actions, label, async () => {
+                  const to = await menu(label, targets.map(item => ({ value: item.id, label: item.name, icon: 'folder' })), { quality: true });
+                  if (!to || !host.isConnected) return;
+                  if (await a.classifyFolderDocument({ from: selected.id, to, id: entry.id, copy })) {
+                    if (host.isConnected) render();
+                  } else if (host.isConnected) status(host, 'Action refusée ou accès révoqué.');
+                }, 'q-back');
+              }
             }
           });
         } else {
