@@ -338,11 +338,13 @@ const ogCodeGet = (m) => { try { const c = JSON.parse(localStorage.getItem(ogCod
 const ogCodeSet = (m, c) => { try { c ? localStorage.setItem(ogCodeKey(m), JSON.stringify(c)) : localStorage.removeItem(ogCodeKey(m)); } catch (e) {} };
 window.OrgQ = { ORG_BR, PARTIES_OUVRAGE, POSTE_ROLE, roleOfMember, missionStats, orgVue, ogCodeGet, ogCodeSet };
 async function renderOrg(root) {
-  const p = App.project; if (orgMembers(p)) await DB.put('projects', p);
+  const p = App.project, requested = App.q360OrgMember;
+  App.q360OrgMember = null;
+  if (orgMembers(p)) await DB.put('projects', p);
   const collapsed = new Set(p.orgCollapsed || []), canE = orgEdit('org') && orgCanAdmin(), br = App.orgBr || '';
   const save = () => DB.put('projects', p), redraw = () => renderOrg(root);
   root.innerHTML = `<div class="og${QualityReceptions.glass(p) ? ' qv-org' : ''}"><div class="og-bar"><b>Organigramme</b><small>${p.team.length} personne(s)</small><span class="grow"></span>
-      ${canE ? `<button class="btn small" data-a="add">${icon('plus')} Personne</button>` : ''}<button class="btn small ghost" data-a="crews">👷 Équipes</button><button class="iconbtn" data-a="exp">${icon('share')}</button></div>
+      ${canE ? `<button class="btn small" data-a="add">${icon('plus')} Personne</button>${QualityReceptions.glass(p) && Team.isAdmin() ? '<button class="btn small ghost" data-a="vacant">Poste vacant</button>' : ''}` : ''}<button class="btn small ghost" data-a="crews">👷 Équipes</button><button class="iconbtn" data-a="exp">${icon('share')}</button></div>
     ${orgQ() ? `<div class="og-br">${[['', '👥', 'Tous'], ...ORG_BR].map(([k, e, l]) => `<button data-br="${k}" class="${br === k ? 'on' : ''}">${e} ${l}${k ? ` <i>${p.team.filter(m => m.branche === k).length}</i>` : ''}</button>`).join('')}</div>` : ''}
     <div class="og-vp"><div class="og-st"></div><div class="og-zc"><button data-z="in" aria-label="Zoom avant">＋</button><button data-z="out" aria-label="Zoom arrière">－</button><button data-z="fit" aria-label="Ajuster">⤢</button><button data-z="full" aria-label="Plein écran">⛶</button></div></div>${p.team.length <= 1 && canE ? '<div class="og-empty"><b>Créer l\'organigramme</b><span>1. Touchez « ＋ Personne »<br>2. Nom, service, poste et responsable (N+1)<br>3. L\'organigramme se dessine tout seul — exportez-le en PDF avec ⤴</span></div>' : ''}<div class="og-hint">Glissez pour déplacer · pincez ou ＋/－ pour zoomer · touchez une carte · ± pour plier une branche</div></div>`;
   const vp = $('.og-vp', root), stg = $('.og-st', root); let G;
@@ -361,6 +363,12 @@ async function renderOrg(root) {
   $$('.og-zc', root).forEach(x => ['pointerdown', 'pointerup'].forEach(ev => x.addEventListener(ev, e => e.stopPropagation())));
   $$('[data-br]', root).forEach(b => b.onclick = () => { App.orgBr = b.dataset.br; redraw(); });
   if (canE) ($('[data-a=add]', root)||{}).onclick = () => orgEditMember(p, null, save, redraw);
+  const vacancy = $('[data-a=vacant]', root);
+  if (vacancy) vacancy.onclick = () => orgEditMember(p, null, save, redraw, true);
+  if (requested?.projectId === p.id && App.project === p && root.isConnected && Team.canSection('org')) {
+    const member = p.team.find(person => person.id === requested.nodeId);
+    if (member) await orgFiche(p, member, canE, save, redraw);
+  }
   ($('[data-a=crews]', root)||{}).onclick = () => OrgCrews.list(p, canE);
   ($('[data-a=exp]', root)||{}).onclick = async () => {
     const v = await menu('Organigramme', [{ label: 'PDF (A4 / A3 paysage)', icon: 'pdf', value: 'pdf' }, { label: 'Image (WhatsApp)', icon: 'image', value: 'png' }]); if (!v) return;
@@ -374,11 +382,12 @@ async function renderOrg(root) {
     } catch (e) { ld.close(); alertBox('Export impossible : ' + (e.message || e)); }
   };
 }
-async function orgEditMember(p, m, save, redraw) {
+async function orgEditMember(p, m, save, redraw, vacancy = false) {
   const others = p.team.filter(x => !m || x.id !== m.id);
-  const r = await formSheet(m ? 'Modifier' : 'Nouvelle personne', [
+  const r = await formSheet(m ? 'Modifier' : vacancy ? 'Nouveau poste vacant' : 'Nouvelle personne', [
     { name: 'name', label: 'Nom', value: m?.name },
-    { name: 'poste', label: 'Poste', type: 'select', value: m?.poste || '', options: [{ value: '', label: '— autre —' }, ...SERVICES.flatMap(s => s.postes.map(x => ({ value: x.k, label: `${s.e} ${x.n}` })))] },
+    ...(m?.vacant ? [{ name: 'occupy', label: 'État du poste', type: 'select', value: 'vacant', options: [{ value: 'vacant', label: 'Vacant' }, { value: 'filled', label: 'Pourvu' }] }] : []),
+    { name: 'poste', label: 'Poste', type: 'select', value: m?.poste || '', options: [{ value: '', label: '— autre —' }, ...SERVICES.filter(s => !vacancy || s.k === 'qual').flatMap(s => s.postes.map(x => ({ value: x.k, label: `${s.e} ${x.n}` })))] },
     ...(orgQ() ? [{ name: 'branche', label: 'Branche', type: 'select', value: m?.branche || '', options: [{ value: '', label: '— non classé —' }, ...ORG_BR.map(([k, e, l]) => ({ value: k, label: `${e} ${l}` }))] }] : []),
     { name: 'role', label: 'Fonction / entreprise (texte libre)', value: m?.role },
     { name: 'phone', label: 'Téléphone', type: 'tel', value: m?.phone },
@@ -388,22 +397,28 @@ async function orgEditMember(p, m, save, redraw) {
     { name: 'interimTo', label: 'Intérim jusqu\'au', type: 'date', value: m?.interimTo || '' },
   ], { danger: m && !m.me ? 'Retirer' : null });
   if (!r) return;
+  if (vacancy && (App.project !== p || App.section !== 'org' || !Team.canSection('org') ||
+      !Team.isAdmin() || !QualityReceptions.glass(p) || !orgEdit('org') || !orgCanAdmin())) return;
+  if (vacancy && posteOf(r.poste)?.svc.k !== 'qual') return toast('Choisissez un poste Qualité.');
   if (r.__danger) p.team.splice(p.team.indexOf(m), 1);
-  else { const P = posteOf(r.poste); const o = { ...r, service: P ? P.svc.k : (m && m.service) || '' }; if (m) Object.assign(m, o); else p.team.push({ id: DB.uid(), ...o }); }
+  else { const P = posteOf(r.poste); const { occupy, ...fields } = r; const o = { ...fields, service: P ? P.svc.k : (m && m.service) || '' };
+    if (vacancy || m?.vacant) o.vacant = vacancy || occupy !== 'filled';
+    if (vacancy && !o.name.trim()) o.name = P.n;
+    if (m) Object.assign(m, o); else p.team.push({ id: DB.uid(), ...o }); }
   await save(); redraw();
 }
 async function orgFiche(p, m, canE, save, redraw) {
   const P = memPoste(m), L = p.team, par = L.find(x => x.id === memParent(L, m)), sub = L.filter(x => memParent(L, x) === m.id), it = m.interim && L.find(x => x.id === m.interim);
-  const team = typeof Team !== 'undefined' && Team.ready && Team.ready(), canCode = canE && team && Team.canInviteNow && Team.canInviteNow();
+  const team = typeof Team !== 'undefined' && Team.ready && Team.ready(), canCode = !m.vacant && canE && team && Team.canInviteNow && Team.canInviteNow();
   let xh = ''; try { xh = await OrgCrews.fiche(p, m, canE); } catch (e) {}
   const draw = () => {
     const cd = ogCodeGet(m), ms = missionsOf(m), ok = cd && (Date.now() - cd.at) < 7 * 864e5;
-    return `<div class="og-f" style="--c:${memColor(m)}"><div class="og-fa">${typeof OrgCrews !== 'undefined' ? OrgCrews.helmet(m, 44) : esc((m.name || '?')[0].toUpperCase())}</div><b>${esc(m.name || '')}${m.me ? ' (moi)' : ''}</b><span>${esc(P ? P.svc.e + ' ' + P.n : m.role || '')}</span>
+    return `<div class="og-f" style="--c:${memColor(m)}"><div class="og-fa">${typeof OrgCrews !== 'undefined' ? OrgCrews.helmet(m, 44) : esc((m.name || '?')[0].toUpperCase())}</div><b>${esc(m.name || '')}${m.me ? ' (moi)' : ''}${m.vacant ? ' · Poste vacant' : ''}</b><span>${esc(P ? P.svc.e + ' ' + P.n : m.role || '')}</span>
     ${m.branche ? `<small>${esc(orgBrLabel(m.branche))}</small>` : ''}${orgEnt() ? `<small>${m.volet === 'adm' ? '📁 Volet Administratif' : m.volet === 'ter' ? '🏗️ Volet Terrain' : '📁🏗️ Administratif + Terrain'}</small>` : ''}${par ? `<small>N+1 : ${esc(par.name)}</small>` : ''}${sub.length ? `<small>Équipe : ${sub.map(x => esc(x.name)).join(', ')}</small>` : ''}
     ${it && (!m.interimTo || m.interimTo >= todayISO()) ? `<small class="og-int">🔁 En congé · intérim : ${esc(it.name)}${m.interimTo ? ' jusqu\'au ' + fmtDate(m.interimTo) : ''}</small>` : ''}
     ${QualityReceptions.officeEntry(p, m)}
     ${QualityReceptions.entry(p, m)}
-    ${QualityReceptions.canManage(p, m) ? `<button type="button" class="btn ghost" data-a="quality-assignment">${icon('team')} Affectation Qualité</button>
+    ${!m.vacant && QualityReceptions.canManage(p, m) ? `<button type="button" class="btn ghost" data-a="quality-assignment">${icon('team')} Affectation Qualité</button>
       ${Team.lvl('reserves') >= 2 && Team.canSection('tasks') && sectionOn('tasks') ? `<button type="button" class="btn ghost" data-a="quality-office-task">${icon('tasks')} Affecter une tâche au bureau</button>` : ''}` : ''}
     <div class="og-fb">${m.phone ? `<a class="btn small" href="tel:${esc(m.phone)}">${icon('phone')} Appeler</a><button class="btn small ghost" data-wa>WhatsApp</button>` : ''}${canE ? `<button class="btn small ghost" data-ed>${icon('edit')} Modifier</button>` : ''}</div></div>
     ${orgQ() ? `<div class="og-sec"><h4>🎯 Missions <i>${ms.length}</i></h4>

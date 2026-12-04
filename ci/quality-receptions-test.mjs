@@ -149,7 +149,31 @@ try {
   await actualUI.evaluate(async () => { App.section = 'quality360'; await renderSection(); });
   await actualUI.locator('#content > .q360 h2').filter({ hasText: 'Quality 360°' }).waitFor();
   await actualUI.locator('.q360 .q-tile').first().waitFor();
-  await actualUI.getByRole('button', { name: '▤ Suivi technique', exact: true }).click();
+  for (const width of [360, 390, 768]) {
+    await actualUI.setViewportSize({ width, height: 844 });
+    assert.ok(await actualUI.locator('.q360').evaluate(root => root.scrollWidth <= root.clientWidth + 1),
+      'Quality 360 sans débordement à ' + width + ' px');
+    await actualUI.screenshot({ path: screenshots + '/q360-accueil-' + width + '.png' });
+  }
+  const q360 = actualUI.locator('.q360');
+  await q360.getByRole('button', { name: 'Mon bureau', exact: true }).click();
+  await q360.getByText('Personnaliser mon bureau', { exact: true }).click();
+  await q360.getByRole('button', { name: 'Ajouter Suivi technique', exact: true }).click();
+  await q360.locator('[aria-label="Mes raccourcis"]').getByRole('button', { name: 'Suivi technique', exact: true }).waitFor();
+  await q360.getByRole('button', { name: 'Monter Suivi technique', exact: true }).click();
+  await q360.getByRole('button', { name: 'Masquer Suivi technique', exact: true }).waitFor();
+  await actualUI.evaluate(async () => { App.section = 'ptools'; await renderSection(); App.section = 'quality360'; await renderSection(); });
+  await q360.getByRole('button', { name: 'Mon bureau', exact: true }).click();
+  await q360.locator('[aria-label="Mes raccourcis"]').getByRole('button', { name: 'Suivi technique', exact: true }).waitFor();
+  await q360.getByText('Personnaliser mon bureau', { exact: true }).click();
+  await q360.getByRole('button', { name: 'Restaurer les raccourcis', exact: true }).click();
+  await q360.getByRole('button', { name: 'Ajouter Suivi technique', exact: true }).waitFor();
+  await actualUI.screenshot({ path: screenshots + '/q360-bureau-personnalisation.png' });
+  await q360.getByRole('button', { name: 'Équipes', exact: true }).click();
+  await q360.getByRole('button', { name: 'Ouvrir la fiche de Technicien 01', exact: true }).waitFor();
+  await actualUI.screenshot({ path: screenshots + '/q360-organigramme.png' });
+
+  await q360.locator('nav').getByRole('button', { name: 'Suivi technique', exact: true }).click();
   await actualUI.locator('.q360 .q-row').filter({ hasText: 'Réception ferraillage' }).waitFor();
   await actualUI.context().setOffline(true);
   await actualUI.locator('.q360 .q-status').filter({ hasText: 'Hors connexion' }).waitFor();
@@ -529,6 +553,15 @@ try {
   await bureau.getByLabel('Visa', { exact: true }).fill('Retour reçu');
   await choose(bureau, 'Enregistrer');
   await office.getByRole('cell', { name: 'Retour reçu' }).waitFor();
+  await office.getByRole('button', { name: 'Copier la ligne', exact: true }).click();
+  await bureau.getByLabel('Visa', { exact: true }).fill('Copie fictive');
+  await choose(bureau, 'Enregistrer');
+  await office.getByRole('cell', { name: 'Copie fictive' }).waitFor();
+  const registryDownload = bureau.waitForEvent('download');
+  await office.getByRole('button', { name: 'Exporter le registre', exact: true }).click();
+  await choose(bureau, 'Excel');
+  assert.equal((await readFile(await (await registryDownload).path())).subarray(0, 2).toString(), 'PK');
+
   assert.equal(await office.getByRole('button', { name: 'Tableaux', exact: true }).getAttribute('aria-pressed'), 'true');
   assert.ok(await office.getByRole('button', { name: 'Tableaux', exact: true }).evaluate(button => getComputedStyle(button).backgroundImage.includes('gradient')));
   await bureau.screenshot({ path: screenshots + '/11-bureau-tableau-individuel.png' });

@@ -2,7 +2,7 @@
 
 ## Quality 360° · Contrat métier
 
-Le futur pack dispose d’adaptateurs en lecture seule pour les délégations, les indicateurs bornés de Supervision, les équipes, les espaces et registres nominatifs, la documentation par ouvrage, la localisation et le planning. Les opérations métier passent par les outils existants. Voir [les signatures et périmètres](QUALITY_360_ADAPTERS.md).
+Le pack dispose d’adaptateurs en lecture seule pour les délégations, les indicateurs bornés de Supervision, les équipes, les espaces et registres nominatifs, la documentation par ouvrage, la localisation et le planning. Les opérations métier passent par les outils existants. Voir [les signatures et périmètres](QUALITY_360_ADAPTERS.md) et [la matrice finale de recette](QUALITY_360_FINAL_INTEGRATION.md).
 
 ## Suivi technique professionnel · pilote Qualité V3
 

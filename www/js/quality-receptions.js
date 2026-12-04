@@ -772,6 +772,7 @@ const QualityReceptions = (() => {
     const choice = await menu('Modifier le tableau', [
       { value: 'name', label: 'Renommer le tableau', icon: 'edit' },
       ...(model.champs.length < 16 ? [{ value: 'add', label: 'Ajouter une colonne', icon: 'plus' }] : []),
+      ...(model.champs.length > 1 ? [{ value: 'order', label: 'Réorganiser les colonnes', icon: 'layers' }] : []),
       ...model.champs.map((field, index) => ({ value: index, label: 'Renommer la colonne « ' + field.libelle + ' »', icon: 'edit' })),
     ], { quality: true });
     if (choice == null || !valid()) return null;
@@ -780,6 +781,14 @@ const QualityReceptions = (() => {
       const field = await SuivisPerso.colForm(null, new Set(model.champs.map(column => column.id)), true, true);
       if (!field || !valid()) return null;
       updated.champs.push(field);
+    } else if (choice === 'order') {
+      const from = await menu('Colonne à déplacer', model.champs.map((field, index) =>
+        ({ value: index, label: field.libelle, icon: 'grid' })), { quality: true });
+      if (from == null || !valid()) return null;
+      const to = await menu('Nouvelle position', model.champs.map((_, index) =>
+        ({ value: index, label: 'Position ' + (index + 1), icon: 'grid' })), { quality: true });
+      if (to == null || to === from || !valid()) return null;
+      updated.champs.splice(to, 0, ...updated.champs.splice(from, 1));
     } else {
       const value = choice === 'name' ? model.nom : model.champs[choice].libelle;
       const form = await formSheet(choice === 'name' ? 'Renommer le tableau' : 'Renommer la colonne',
@@ -815,13 +824,18 @@ const QualityReceptions = (() => {
       ${list.map(item => `<option value="${esc(item.id)}">${esc(item.nom)}</option>`).join('')}</select></label>
       ${owner ? `<div class="qv-office-nav"><button class="btn small" data-reg-new>${icon('plus')} Créer un tableau</button>
         ${model ? '<button class="btn ghost small" data-reg-edit>Modifier le tableau</button><button class="btn ghost small" data-reg-row="">Ajouter une ligne</button>' : ''}</div>` : ''}
+      ${model && data.length ? `<div class="qv-office-nav">
+        <label>Filtrer les lignes<input type="search" data-reg-filter></label>
+        <button class="btn ghost small" data-reg-sort>Trier par date</button>
+        ${owner ? '<button class="btn ghost small" data-reg-export>Exporter le registre</button>' : ''}
+      </div>` : ''}
       ${model ? `<div class="rec-wrap"><table class="rec"><thead><tr><th scope="col">Date</th>
         ${model.champs.map(field => `<th scope="col">${esc(field.libelle)}</th>`).join('')}
         ${owner ? '<th scope="col">Actions</th>' : ''}</tr></thead><tbody>
         ${data.map(row => `<tr><td>${esc(fmtDate(row.jour))}</td>${model.champs.map(field => {
           const value = row.valeurs[field.id];
           return `<td>${esc(typeof value === 'boolean' ? (value ? 'Oui' : 'Non') : (value ?? ''))}</td>`;
-        }).join('')}${owner ? `<td><button class="btn ghost small" data-reg-row="${esc(row.id)}">Modifier</button></td>` : ''}</tr>`).join('')}
+        }).join('')}${owner ? `<td><button class="btn ghost small" data-reg-row="${esc(row.id)}">Modifier</button> <button class="btn ghost small" data-reg-copy="${esc(row.id)}">Copier la ligne</button></td>` : ''}</tr>`).join('')}
       </tbody></table></div>${data.length ? '' : '<p>Aucune ligne enregistrée.</p>'}` : ''}`;
     const select = $('[data-reg-select]', root);
     select.value = model?.id || '';
@@ -850,10 +864,71 @@ const QualityReceptions = (() => {
         await refresh();
       } catch (error) { if (current()) toast(error.message || 'Tableau indisponible.'); }
     };
-    $$('[data-reg-row]', root).forEach(button => button.onclick = async () => {
+    const body = $('tbody', root), filter = $('[data-reg-filter]', root), sort = $('[data-reg-sort]', root);
+    if (filter) filter.oninput = () => {
+      const query = filter.value.trim().toLocaleLowerCase('fr');
+      for (const row of body.rows) row.hidden = ![...row.cells].slice(0, model.champs.length + 1)
+        .some(cell => cell.textContent.toLocaleLowerCase('fr').includes(query));
+    };
+    if (sort) {
+      let ascending = false;
+      const lines = [...body.rows];
+      sort.onclick = () => {
+        ascending = !ascending;
+        body.append(...(ascending ? lines.slice().reverse() : lines));
+        sort.textContent = ascending ? 'Date croissante' : 'Date décroissante';
+      };
+    }
+    const doExport = $('[data-reg-export]', root);
+    if (doExport) doExport.onclick = async () => {
+      try {
+        if (!current()) return;
+        const format = await menu('Exporter le registre', [
+          { value: 'pdf', label: 'PDF', icon: 'report' }, { value: 'xlsx', label: 'Excel', icon: 'grid' },
+        ], { quality: true });
+        if (!format || !current()) return;
+        const [latest, latestRows] = await Promise.all([
+          registers.doc(model.id).get({ source: 'server' }),
+          rows.orderBy('day', 'desc').limit(100).get({ source: 'server' }),
+        ]);
+        if (!current() || !latest.exists || latest.data().rev !== model.rev ||
+            latestRows.size !== page.size || latestRows.docs.some((doc, index) =>
+              doc.id !== page.docs[index].id || doc.data().rev !== page.docs[index].data().rev)) {
+          if (current()) toast('Le registre a changé. Actualisez avant d’exporter.');
+          return;
+        }
+        const title = model.nom;
+        const headers = ['Date', ...model.champs.map(field => field.libelle)];
+        const lines = data.map(row => [row.jour, ...model.champs.map(field => {
+          const value = row.valeurs[field.id];
+          return typeof value === 'boolean' ? (value ? 'Oui' : 'Non') : value ?? '';
+        })]);
+        const note = 'Les 100 dernières lignes au maximum';
+        let blob;
+        if (format === 'xlsx') {
+          blob = await xlsxBlob([{ name: 'Registre', rows: [[note], headers, ...lines], title: true, head: 1 }]);
+        } else {
+          await loadScript('vendor/jspdf.umd.min.js');
+          if (!current()) return;
+          const report = newDoc(title, project);
+          report.text(note);
+          for (const line of lines) {
+            report.need(18);
+            report.text(line[0], { bold: true });
+            line.slice(1).forEach((value, index) => report.text(headers[index + 1] + ' : ' + value));
+          }
+          report.finish();
+          blob = report.doc.output('blob');
+        }
+        if (current()) await shareBlob(blob, safeName(title) + '.' + format);
+      } catch (error) { if (current()) toast(error.message || 'Export indisponible.'); }
+    };
+    $$('[data-reg-row], [data-reg-copy]', root).forEach(button => button.onclick = async () => {
       if (!current()) return;
+      const copied = data.find(row => row.id === button.dataset.regCopy);
       const existing = data.find(row => row.id === button.dataset.regRow);
-      await SuivisPerso.ligneForm(project, model, existing, { persist: async row => {
+      const initial = copied ? { ...copied, id: 'd_' + DB.uid() } : existing;
+      await SuivisPerso.ligneForm(project, model, initial, { persist: async row => {
         if (!current()) throw new Error('Ce tableau doit être rouvert pour confirmer les droits.');
         const ref = rows.doc(row.id);
         await firebase.firestore().runTransaction(async tx => {

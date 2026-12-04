@@ -15,3 +15,14 @@
 .q360 .q-group{margin-top:20px}.q360 .q-group h3{color:#b8d9ee;letter-spacing:.02em}
 .q360 .q-org{display:grid;gap:10px;margin-top:12px}.q360 .q-org .q-row{border:1px solid #31536b;border-radius:12px;background:#0d2538;padding:12px}
 @media(min-width:768px){.q360 .q-grid{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}.q360 .q-org{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.q360 .q-icon svg { width: 23px; height: 23px; }
+.q360 .q-org { grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
+.q360 .q-org .q-tree { min-width: 0; margin-top: 0; }
+.q360 .q-tree summary { min-height: 44px; align-content: center; }
+.q360 .q-doc-check {
+  display: flex; gap: 12px; align-items: center; min-height: 44px;
+  padding: 6px 8px; overflow-wrap: anywhere;
+}
+.q360 .q-doc-check input { width: 20px; height: 20px; margin: 0; accent-color: var(--q-blue); flex: none; }
+.q360 .q-nav button { white-space: nowrap; }
+.q360 .q-section button { max-width: 100%; overflow-wrap: anywhere; }

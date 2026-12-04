@@ -8,6 +8,7 @@ const Quality360Adapters = (() => {
     spatial: ['localisation', 'lotsuivi'],
     planning: ['planning', 'tasks'],
     drawings: ['plans', 'models3d', 'maquette', 'avancement'],
+    reference: ['plans', 'maquette', 'clauses'],
     historical: ['reception', 'beton'],
   });
   const destinations = Object.freeze([...new Set(Object.values(routes).flat())]);
@@ -65,8 +66,41 @@ const Quality360Adapters = (() => {
         [{ id: part.id, name: str(part.nom), folders: strings(part.rub) }] : []);
     }
 
+    // Ne stocker que des identifiants de modules, dans l'identité de montage.
+    const settingsKey = 'q360.layout.v1.' + JSON.stringify([Team.uid(), Team.cid(), project.id, 'qualite']);
+    const workspaceModules = ['technical', 'documents', 'ouvrage', 'tables', 'tasks', 'planning', 'spatial'];
+    const defaultModules = ['tables', 'documents', 'tasks'];
+    function workspaceLayout() {
+      if (!current() || ST.preview()) return result('stale');
+      const allowed = workspaceModules.filter(id => ({
+        technical: can('reception') || can('beton'), documents: can('docq'), ouvrage: can('docq'),
+        tables: can('monespace'), tasks: can('tasks'), planning: can('planning'), spatial: can('localisation'),
+      })[id]);
+      let saved;
+      try { saved = JSON.parse(localStorage.getItem(settingsKey)); } catch { /* Réglages locaux illisibles. */ }
+      const source = Array.isArray(saved) ? saved : defaultModules;
+      return result('ready', { allowed, order: [...new Set(source.filter(id => allowed.includes(id)))] });
+    }
+
     return Object.freeze({
       version: 1,
+      workspaceLayout,
+      saveWorkspaceLayout(order) {
+        const layout = workspaceLayout();
+        if (layout.status !== 'ready' || !Array.isArray(order) || order.length > workspaceModules.length ||
+            new Set(order).size !== order.length || order.some(id => !layout.data.allowed.includes(id))) return false;
+        try {
+          localStorage.setItem(settingsKey, JSON.stringify(order));
+          return true;
+        } catch { return false; }
+      },
+      resetWorkspaceLayout() {
+        if (!current() || ST.preview()) return false;
+        try {
+          localStorage.removeItem(settingsKey);
+          return true;
+        } catch { return false; }
+      },
       capabilities() {
         if (!current()) return result('stale');
         const engine = (section, exists = true) => !exists ? 'unavailable' : can(section) ? 'available' : 'denied';
@@ -93,7 +127,7 @@ const Quality360Adapters = (() => {
           const quality = people.filter(person => person && typeof person.id === 'string' &&
             (['qual', 'qualite'].includes(person.service) || tmRoleOf(roleOfMember(person)).s === 'qualite'));
           const ids = new Set(quality.map(person => person.id));
-          return quality.map(person => ({ id: person.id, name: str(person.name), position: str(person.poste),
+          return quality.map(person => ({ id: person.id, name: str(person.name), position: str(person.poste), vacant: person.vacant === true,
             pole: ['admin', 'chantier'].includes(person.branche) ? person.branche : null,
             parentId: ids.has(person.parent) ? person.parent : null }));
         });
@@ -129,6 +163,14 @@ const Quality360Adapters = (() => {
           return tasks.filter(task => typeof task?.id === 'string').map(task =>
             ({ id: task.id, title: str(task.nom), start: str(task.deb), end: str(task.fin) }));
         });
+      },
+      async openTeamMember(nodeId) {
+        if (typeof nodeId !== 'string') return false;
+        const { data } = await this.readTeams();
+        if (!data?.some(member => member.id === nodeId) || !can('org') || !usable()) return false;
+        if (!(App.project.team || []).some(member => member.id === nodeId)) return false;
+        App.q360OrgMember = { projectId: project.id, nodeId };
+        return openSection('org');
       },
       open(section) { return can(section) && openSection(section); },
       async openOuvrage(partId, folder = null) {

@@ -2,7 +2,7 @@
 
 ## Quality 360° · Validation restante
 
-Le pack graphique reste à intégrer. La version de recette doit être vérifiée avec les services Firebase, Storage et Cloud Run configurés pour Staging, puis sur deux appareils. Les indicateurs globaux et les DTO des modèles et de l’avancement restent indisponibles. Voir [la matrice #354](QUALITY_360_RECETTE_354.md).
+Le pack graphique est intégré à la candidate. La version de recette doit être vérifiée avec les services Firebase, Storage et Cloud Run configurés pour Staging, puis sur deux appareils. Les indicateurs globaux et les DTO des modèles et de l’avancement restent indisponibles. Voir [la matrice #354](QUALITY_360_RECETTE_354.md).
 
 ## Suivi technique professionnel · limites de recette
 

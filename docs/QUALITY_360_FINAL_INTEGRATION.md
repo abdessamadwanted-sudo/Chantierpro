@@ -1,0 +1,27 @@
+# Quality 360° Enterprise · candidate de recette
+
+Cette branche converge sur la candidate #380 (incluant #378 et #379). La barre horizontale du projet, son appui long, l’accueil, la sélection du pack et l’arbre des intervenants conservent leurs points d’entrée. Quality 360° reste derrière l’habilitation Entreprise, projet, Service Qualité et flag de pilote.
+
+| Fonction | État de la candidate |
+| --- | --- |
+| Interface Quality 360° | Pack monté sous `.q360`, palette Bleu Nuit, Bleu Électrique et Cyan, pictogrammes SVG. Parcours et captures 360, 390 et 768 px générés par le navigateur de test. |
+| Plans 2D, maquette 3D, CPS | Référentiel commun, accès aux moteurs et routes existants selon permission. Aucun de ces trois outils dans le catalogue personnel. |
+| Organigramme | Pôles administratif et terrain, Directeur Qualité, N+1 existant, fiches interactives et affectations via les contrôles existants. Les administrateurs habilités peuvent ajouter un poste vacant et le déclarer pourvu dans la fiche avant l'affectation nominative. |
+| Espaces et raccourcis | Ajout, masquage, déplacement et restauration des raccourcis autorisés. Les préférences résident sur l’appareil par compte, organisation, projet et service. Aucun contenu métier n’est stocké dans ces réglages. Pas de synchronisation des préférences entre appareils. |
+| Suivi technique historique | Réception ferraillage, Programme de bétonnage et Décoffrage par les routes existantes. Les onglets SuivisPerso historiques restent accessibles depuis Suivi technique. |
+| Registres nominatifs | Création, renommage, ajout et renommage de colonnes, réorganisation des colonnes avec les mêmes identifiants, édition des valeurs et de la date, copie de ligne avec nouvel identifiant, tri et filtre sur les 100 dernières lignes chargées. Export PDF ou XLSX pour le titulaire après relecture serveur. La réception nominative conserve ses outils existants pour les pièces, photos et références de plans. |
+| Tableaux avancés | Redimensionnement manuel, vue transposée, déplacement de lignes entre tableaux et changement du type d’une colonne existante restent à traiter. Les types continuent à être choisis à la création de la colonne. |
+| Bureau documentaire | Raccourcis vers la GED et les références de bureau. Affichage des sous-dossiers déjà présents dans les références. Le classement par partie d’ouvrage et rubriques, l’ajout de pièces, les scans existants et le déplacement par rubrique s’effectuent dans la GED du projet. |
+| GED avancée | L’arborescence libre et synchronisée de chaque collaborateur, les copies d’objets entre dossiers, leur renommage par lot et le partage de dossiers n’ont pas de nouveau parcours dans cette candidate. |
+| Récolement disponible | Sélection des références lisibles du bureau et bordereau Excel avec chemins logiques des dossiers. Sélection à partir de l’affichage des sous-dossiers. Les filtres métier zone, lot, niveau, période et nature, le sommaire documentaire exhaustif et la détection des pièces manquantes ne sont pas disponibles dans ce lot. |
+| Supervision | Indicateurs réels bornés aux autorisations et à la couverture indiquée dans le tableau de bord. Aucun compteur simulé. |
+
+## Recette Android et gate #354
+
+1. Télécharger l’artefact de recette du commit testé. Vérifier `SHA256SUMS`, `SOURCE_COMMIT` et le paquet `com.siteteam.app.staging`. Installer le profil fictif à côté de l’application officielle pour valider le démarrage. Le profil fictif ne permet pas de tester la connexion réelle.
+2. Pour la recette connectée, construire ce même arbre avec un Firebase de test et le service Cloud Run isolé. Appliquer les règles de recette à ce projet exclusivement. Suivre le [protocole #354](QUALITY_360_RECETTE_354.md) et la [matrice Android](BETA_ANDROID_VALIDATION.md).
+3. Sur deux appareils, ouvrir un projet fictif. Comparer l’accueil, les raccourcis généraux et l’arbre des intervenants. Dans Quality 360°, créer un poste vacant, le pourvoir et lui affecter un compte fictif. Vérifier qu’un technicien extérieur au périmètre reste refusé, puis retirer la délégation dans une session ouverte.
+4. Ajouter, masquer et réordonner les modules. Contrôler que les données survivent à la réouverture et au changement d’identité. Créer un registre avec deux colonnes, les permuter, copier une ligne, filtrer, trier et ouvrir les exports. Rejouer les trois tableaux historiques avec pièces, PV, croquis et plans fictifs.
+5. Vérifier GED, bordereau, transferts positifs et refus, coupure réseau, resynchronisation, restauration depuis une sauvegarde fictive et repli OTA isolé. Relever les preuves et comparer les règles déployées en lecture seule. Conserver la production et Chantier hors du projet Staging.
+
+La CI et l’APK de profil fictif couvrent la recette automatisée. Firebase, Cloud Run, Storage déployés, Android réel, restauration sur appareil et repli OTA réel restent ouverts dans #354. La publication et la fusion demandent la décision finale du propriétaire.
