@@ -66,7 +66,7 @@ const seed = async () => env.withSecurityRulesDisabled(async ctx => {
     batch.set(db.collection('users').doc(actor.uid), { companyId, workspaces, personalCid: 'fictif-' + actor.uid });
     batch.set(company.collection('members').doc(actor.uid), {
       name: actor.name, role: actor.role, service: 'qualite', allProjects: true, projects: [], admin: !!actor.admin, postes: actor.office ? ['conducteur'] : [],
-      perms: { projet: 1, equipe: 1, files: actor === accounts[1] ? 2 : 1, plans: 1, reserves: actor.admin ? 2 : 1, reception: actor.office ? 0 : actor.zone ? 2 : 3 },
+      perms: { projet: actor.admin ? 3 : 1, equipe: actor.admin ? 3 : 1, files: actor === accounts[1] ? 2 : 1, plans: 1, reserves: actor.admin ? 2 : 1, reception: actor.office ? 0 : actor.zone ? 2 : 3 },
     });
     batch.set(ref.collection('qualityReceptionScopes').doc(actor.uid), actor.zone || actor.admin
       ? { zones: actor.zone ? [actor.zone] : [] }

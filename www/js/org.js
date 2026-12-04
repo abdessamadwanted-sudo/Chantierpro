@@ -344,7 +344,7 @@ async function renderOrg(root) {
   const collapsed = new Set(p.orgCollapsed || []), canE = orgEdit('org') && orgCanAdmin(), br = App.orgBr || '';
   const save = () => DB.put('projects', p), redraw = () => renderOrg(root);
   root.innerHTML = `<div class="og${QualityReceptions.glass(p) ? ' qv-org' : ''}"><div class="og-bar"><b>Organigramme</b><small>${p.team.length} personne(s)</small><span class="grow"></span>
-      ${canE ? `<button class="btn small" data-a="add">${icon('plus')} Personne</button>${QualityReceptions.glass(p) && Team.isAdmin() ? '<button class="btn small ghost" data-a="vacant">Poste vacant</button>' : ''}` : ''}<button class="btn small ghost" data-a="crews">👷 Équipes</button><button class="iconbtn" data-a="exp">${icon('share')}</button></div>
+      ${canE ? `<button class="btn small" data-a="add">${icon('plus')} Personne</button>${QualityReceptions.glass(p) && Team.isAdmin() && Team.lvl('projet') >= 2 ? '<button class="btn small ghost" data-a="vacant">Poste vacant</button>' : ''}` : ''}<button class="btn small ghost" data-a="crews">👷 Équipes</button><button class="iconbtn" data-a="exp">${icon('share')}</button></div>
     ${orgQ() ? `<div class="og-br">${[['', '👥', 'Tous'], ...ORG_BR].map(([k, e, l]) => `<button data-br="${k}" class="${br === k ? 'on' : ''}">${e} ${l}${k ? ` <i>${p.team.filter(m => m.branche === k).length}</i>` : ''}</button>`).join('')}</div>` : ''}
     <div class="og-vp"><div class="og-st"></div><div class="og-zc"><button data-z="in" aria-label="Zoom avant">＋</button><button data-z="out" aria-label="Zoom arrière">－</button><button data-z="fit" aria-label="Ajuster">⤢</button><button data-z="full" aria-label="Plein écran">⛶</button></div></div>${p.team.length <= 1 && canE ? '<div class="og-empty"><b>Créer l\'organigramme</b><span>1. Touchez « ＋ Personne »<br>2. Nom, service, poste et responsable (N+1)<br>3. L\'organigramme se dessine tout seul — exportez-le en PDF avec ⤴</span></div>' : ''}<div class="og-hint">Glissez pour déplacer · pincez ou ＋/－ pour zoomer · touchez une carte · ± pour plier une branche</div></div>`;
   const vp = $('.og-vp', root), stg = $('.og-st', root); let G;
@@ -399,7 +399,7 @@ async function orgEditMember(p, m, save, redraw, vacancy = false) {
   ], { danger: m && !m.me ? 'Retirer' : null });
   if (!r) return;
   if (actor && (Team.cid() !== actor[0] || Team.uid() !== actor[1] || App.project !== p ||
-      App.section !== 'org' || !Team.canSection('org') || !Team.isAdmin() ||
+      App.section !== 'org' || !Team.canSection('org') || !Team.isAdmin() || Team.lvl('projet') < 2 ||
       !QualityReceptions.glass(p) || !orgEdit('org') || !orgCanAdmin())) return;
   if (vacancy && posteOf(r.poste)?.svc.k !== 'qual') return toast('Choisissez un poste Qualité.');
   if (r.__danger) p.team.splice(p.team.indexOf(m), 1);

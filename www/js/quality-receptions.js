@@ -920,7 +920,7 @@ const QualityReceptions = (() => {
           report.finish();
           blob = report.doc.output('blob');
         }
-        if (current()) await shareBlob(blob, safeName(title) + '.' + format);
+        if (current()) await shareBlob(blob, safeName(title) + '.' + format, { ask: false });
       } catch (error) { if (current()) toast(error.message || 'Export indisponible.'); }
     };
     $$('[data-reg-row], [data-reg-copy]', root).forEach(button => button.onclick = async () => {
