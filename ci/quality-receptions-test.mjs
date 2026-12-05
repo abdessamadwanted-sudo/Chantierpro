@@ -1016,6 +1016,16 @@ try {
   await choose(administratorV6, 'PV fictif du jour.pdf');
   await administratorPanel.getByRole('button', { name: /^PV fictif du jour.pdf/ }).waitFor();
   await administratorV6.screenshot({ path: screenshots + '/q360-v6-bibliotheque-commune.png' });
+  await administratorPanel.getByRole('button', { name: 'Mettre le lien à la corbeille', exact: true }).click();
+  await administratorV6.locator('.sheet-bg [name=reason]').last().fill('Reclassement de recette');
+  await choose(administratorV6, 'Enregistrer');
+  await administratorPanel.getByText('Corbeille des liens (1)', { exact: true }).click();
+  await administratorPanel.getByRole('button', { name: 'Restaurer le lien', exact: true }).click();
+  await administratorV6.locator('.sheet-bg [name=reason]').last().fill('Classement restauré');
+  await choose(administratorV6, 'Enregistrer');
+  await administratorPanel.getByRole('button', { name: /^PV fictif du jour.pdf/ }).waitFor();
+  await administratorPanel.getByText('Historique du classement', { exact: true }).click();
+  await administratorPanel.getByText(/Classement restauré/).waitFor();
   await administratorPanel.getByRole('button', { name: 'Dossier parent', exact: true }).click();
   await administratorPanel.getByRole('button', { name: /^Pièces contractuelles/ }).waitFor();
   await administratorPanel.getByRole('button', { name: '‹ Retour', exact: true }).click();
