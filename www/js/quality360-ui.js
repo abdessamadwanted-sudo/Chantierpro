@@ -1095,7 +1095,7 @@
       root.classList.toggle('qv6', caps.v6);
       if (page === 'home') { if (caps.v6) v6Home(); else home(); return; }
       if (caps.v6 && page === 'direction' && !caps.director) { go('home'); return; }
-      const back = page === 'mandate' ? 'spatial' : page === 'office' ? officeReturn : ['customize', 'folder'].includes(page) ? 'office' :
+      const back = page === 'sharedLibrary' ? 'library' : page === 'mandate' ? 'spatial' : page === 'office' ? officeReturn : ['customize', 'folder'].includes(page) ? 'office' :
         moduleOf(page) && moduleReturn === 'office' ? 'office' : 'home';
       button(frame, '‹ Retour', () => go(back), 'q-back');
       add(frame, 'h2', '', page === 'office' ? (officeMember ? 'Espace de ' + officeMember.name : 'Mon bureau') :
