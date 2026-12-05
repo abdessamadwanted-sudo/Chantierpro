@@ -460,7 +460,10 @@
         ['Réception ferraillage', 'ferraillage', 'reception'], ['Programme de bétonnage', 'beton', 'beton'],
         ['Suivi décoffrage', 'decoffrage', 'beton'],
       ]) {
-        button(tabs, title, () => open(section), 'q-back', caps.historical?.[key] !== 'available');
+        button(tabs, title, () => {
+          if (caps.v6 && key === 'decoffrage') a.openDecoffrage();
+          else open(section);
+        }, 'q-back', caps.historical?.[key] !== 'available');
       }
       row(frame, 'Tableaux personnalisés', '', 'table', () => go('tables'));
     }
@@ -693,6 +696,38 @@
         if (next) button(list, 'Page suivante', () => { structurePages.push(next); render(); }, 'q-back');
       }, structureAxis, current?.id || '', structurePages.at(-1));
     }
+    function laboratory() {
+      if (links('documents').includes('docq'))
+        row(frame, 'Rapports d’essais', 'Documents classés dans la GED', 'folder', () => a.openDocCategory('labo'));
+      if (!links('services').includes('labo')) return;
+      link(frame, 'Registre des essais existants', 'services', 'labo');
+      add(frame, 'h3', '', 'Prélèvements de béton et échéances');
+      const host = add(frame, 'div', 'q-list');
+      read(host, 'readLaboratory', samples => {
+        const filter = add(host, 'input');
+        filter.type = 'search';
+        filter.placeholder = 'Rechercher un laboratoire ou un ouvrage';
+        filter.setAttribute('aria-label', 'Filtrer les prélèvements');
+        const labels = { mesure: 'Mesure saisie', 'date-manquante': 'Date indisponible', retard: 'En retard',
+          du: 'À effectuer aujourd’hui', attendu: 'Attendu' };
+        const entries = samples.map(sample => {
+          const section = add(host, 'details', 'q-disclosure');
+          const summary = add(section, 'summary');
+          symbol(summary, 'lab');
+          add(summary, 'span', '', [sample.name || 'Prélèvement', sample.laboratory, sample.date].filter(Boolean).join(' · '));
+          if (sample.concreteClass) status(section, 'Classe prescrite : ' + sample.concreteClass);
+          for (const check of sample.checks) {
+            const value = check.measurement === null ? labels[check.status] : check.measurement + ' ' + check.unit;
+            row(section, check.title, [check.due, value].filter(Boolean).join(' · '), 'calendar');
+          }
+          return [section, summary.textContent.toLocaleLowerCase('fr')];
+        });
+        filter.oninput = () => {
+          const term = filter.value.trim().toLocaleLowerCase('fr');
+          for (const [element, value] of entries) element.hidden = !value.includes(term);
+        };
+      });
+    }
     function details() {
       switch (page) {
         case 'direction': direction(); break;
@@ -711,11 +746,7 @@
           if (links('reference').includes('clauses')) link(frame, 'Clauses et normes', 'reference', 'clauses');
           if (links('documents').includes('fichiers')) link(frame, 'Fichiers du projet', 'documents', 'fichiers');
           break;
-        case 'laboratory':
-          if (links('documents').includes('docq'))
-            row(frame, 'Rapports d’essais', 'Documents classés dans la GED', 'folder', () => a.openDocCategory('labo'));
-          if (links('services').includes('labo')) link(frame, 'Registre des essais existants', 'services', 'labo');
-          break;
+        case 'laboratory': laboratory(); break;
         case 'admin':
         case 'terrain': team(); break;
         case 'office': office(); break;

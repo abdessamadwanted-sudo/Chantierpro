@@ -32,6 +32,8 @@ const companyId = 'qv3-company-' + runId, projectId = 'qv3-project-' + runId;
 const project = {
   id: projectId, name: 'Projet fictif · Béton et coffrage', type: 'batiment', zones: 'zone-01\nzone-02\nzone-03',
   plan: { tasks: [{ id: 'fixture-planning', nom: 'Jalon bureau fictif', deb: '2026-11-28', fin: '2026-12-03', av: '25' }] },
+  gs: { pre: [{ id: 'prelevement-v6', ouv: 'Poutre PK 01', lab: 'Laboratoire fictif',
+    date: '2026-03-01', cl: 'B30', slump: '12,5', r7: '16', r28: '' }] },
   team: accounts.map(actor => ({ id: actor.node, name: actor.name, poste: actor.zone ? 'tsq' : 'dirq',
     service: 'qualite', branche: actor.office ? 'admin' : 'chantier', parent: actor.zone ? 'node-dir' : '__none' })),
 };
@@ -920,6 +922,13 @@ try {
   await directorPanel.getByRole('heading', { name: 'Espace Directeur', exact: true }).waitFor();
   assert.equal(await directorV6.locator('.st-qa').count(), 1);
   await directorV6.screenshot({ path: screenshots + '/q360-v6-direction.png' });
+  await directorPanel.getByRole('button', { name: /^Suivi technique/ }).click();
+  await directorPanel.getByRole('button', { name: 'Suivi décoffrage', exact: true }).click();
+  const decoffrage = directorV6.locator('.fullpage').filter({ has: directorV6.getByRole('heading', { name: 'Suivi décoffrage' }) });
+  await decoffrage.waitFor();
+  await decoffrage.screenshot({ path: screenshots + '/q360-v6-decoffrage.png' });
+  await decoffrage.locator('[data-a=x]').click();
+  await directorPanel.getByRole('button', { name: '‹ Retour', exact: true }).click();
   await directorPanel.getByRole('button', { name: /^Suivi administratif/ }).click();
   const projection = directorPanel.getByRole('region', { name: 'Contrôles Terrain partagés' });
   await projection.getByText('Poutre PK 01', { exact: true }).waitFor();
@@ -940,6 +949,15 @@ try {
   await writeShared(true);
   await directorPanel.getByRole('button', { name: 'Exporter la page (Excel)', exact: true }).click();
   await directorPanel.getByText(/Les contrôles ou les droits ont changé/).waitFor();
+  await directorPanel.getByRole('button', { name: '‹ Retour', exact: true }).click();
+  await directorPanel.getByRole('button', { name: /^PV Laboratoire/ }).click();
+  const sample = directorPanel.locator('details').filter({ hasText: 'Laboratoire fictif' });
+  await sample.locator('summary').click();
+  await sample.getByText('2026-03-01 · 12.5 cm', { exact: true }).waitFor();
+  await sample.getByText('2026-03-08 · 16 MPa', { exact: true }).waitFor();
+  await sample.getByText('2026-03-29 · En retard', { exact: true }).waitFor();
+  assert.equal(await sample.getByText(/conforme/i).count(), 0);
+  await directorV6.screenshot({ path: screenshots + '/q360-v6-laboratoire.png' });
   await directorPanel.getByRole('button', { name: '‹ Retour', exact: true }).click();
   await directorPanel.getByRole('button', { name: /^Bibliothèque générale/ }).click();
   await directorPanel.getByRole('heading', { name: 'Bibliothèque générale', exact: true }).waitFor();

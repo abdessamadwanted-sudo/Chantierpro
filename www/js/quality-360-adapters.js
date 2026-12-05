@@ -17,6 +17,23 @@ const Quality360Adapters = (() => {
   const str = value => typeof value === 'string' ? value : '';
   const v6Enabled = () => Team.qualityV3() && !!Team.appCfg().fp?.qualityv6?.enterprise && Team.flag('qualityv6');
   const isDirector = () => Team.isAdmin() || Team.me()?.role === 'dirqualite';
+  function samplingChecks(sample, today) {
+    const start = str(sample.date);
+    const date = new Date(start + 'T00:00:00Z');
+    const valid = /^\d{4}-\d{2}-\d{2}$/.test(start) && Number.isFinite(date.valueOf()) &&
+      date.toISOString().slice(0, 10) === start;
+    const number = value => {
+      const text = String(value ?? '').trim().replace(',', '.');
+      return /^\d+(?:\.\d+)?$/.test(text) && Number.isFinite(+text) ? +text : null;
+    };
+    return [[0, 'slump', 'Béton frais', 'cm'], [7, 'r7', 'Résistance à 7 j', 'MPa'],
+      [28, 'r28', 'Résistance à 28 j', 'MPa']].map(([days, key, title, unit]) => {
+      const due = valid ? new Date(date.valueOf() + days * 86400000).toISOString().slice(0, 10) : '';
+      const measurement = number(sample[key]);
+      const status = measurement !== null ? 'mesure' : !due ? 'date-manquante' : due < today ? 'retard' : due === today ? 'du' : 'attendu';
+      return { title, measurement, unit, due, status };
+    });
+  }
   function freeze(value) {
     if (value && typeof value === 'object') {
       Object.values(value).forEach(freeze);
@@ -219,6 +236,18 @@ const Quality360Adapters = (() => {
       readWorkspaces() {
         return read('monespace', () => QualityReceptions.integrationWorkspaces(project, usable));
       },
+      readLaboratory() {
+        if (!v6Enabled()) return Promise.resolve(result('denied'));
+        return read('labo', async () => {
+          const source = await projectMetadata();
+          if (!source) return null;
+          const now = todayISO(), samples = Array.isArray(source.gs?.pre) ? source.gs.pre : [];
+          return samples.filter(sample => typeof sample?.id === 'string').map(sample => ({
+            id: sample.id, name: str(sample.ouv), laboratory: str(sample.lab), date: str(sample.date),
+            concreteClass: str(sample.cl), checks: samplingChecks(sample, now),
+          }));
+        });
+      },
       async readAdministrative(after = null) {
         if (after !== null && (typeof after !== 'string' || !after.startsWith('receptions__') || after.includes('/')))
           return result('unavailable');
@@ -417,6 +446,11 @@ const Quality360Adapters = (() => {
         return openSection('org');
       },
       open(section) { return can(section) && openSection(section); },
+      openDecoffrage() {
+        if (!v6Enabled() || !liveSection('beton')()) return false;
+        openDecof(App.project);
+        return true;
+      },
       openLibrary() {
         if (!liveSection('docq')()) return false;
         App.docView = 'type';
