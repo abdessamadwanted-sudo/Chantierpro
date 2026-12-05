@@ -651,6 +651,13 @@
         row(nav, 'Fiches de réception', '', 'folder', () => a.openDocCategory('pv'));
         row(nav, 'PV Laboratoire', '', 'lab', () => go('laboratory'));
       }
+      if (links('spatial').includes('localisation') && links('documents').includes('docq')) {
+        row(nav, 'Matrice des pièces par ouvrage', 'Choisir un périmètre, puis Affectation et ouvrages', 'table', () => {
+          structureAxis = 'location'; structurePath = []; structurePages = [null];
+          workPages = [null]; evidenceSelection = null;
+          go('spatial');
+        });
+      }
       if (links('services').includes('calc')) link(nav, 'Calculs et contrôles topographiques', 'services', 'calc');
       if (links('historical').includes('beton')) link(nav, 'Programme de bétonnage', 'historical', 'beton');
     }
