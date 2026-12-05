@@ -406,6 +406,7 @@ const Quality360Adapters = (() => {
             events: [...(ref.history || []), ref.event].filter(Boolean).map(event => ({
               by: nameOf(event.by), at: event.at?.toMillis?.() || null, reason: str(event.reason),
               fileRevision: event.fileRevision, archived: event.archived === true,
+              previousFileRevision: event.previousFileRevision, previousArchived: event.previousArchived === true,
             })) };
         }));
         if (!libraryAvailable()) return null;
@@ -467,7 +468,8 @@ const Quality360Adapters = (() => {
           const fileRevision = action === 'revision' ? fileMetadata(file)?.updatedAt : old.fileRevision;
           if (!fileRevision || action === 'revision' && (fileRevision === old.fileRevision || fileRevision !== doc.currentRevision)) return false;
           const nextArchived = action === 'archive';
-          const event = { by: actor, at: timestamp(), reason: motif, fileRevision, archived: nextArchived };
+          const event = { by: actor, at: timestamp(), reason: motif, fileRevision, archived: nextArchived,
+            previousFileRevision: old.fileRevision, previousArchived: archived };
           tx.update(ref, { fileRevision, archived: nextArchived, revision: revision + 1, event,
             history: revision === 1 ? [] : [...old.history, old.event] });
           return true;
