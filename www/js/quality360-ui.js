@@ -844,7 +844,7 @@
                     button(add(tr, 'td'), caption, () => openEvidence(work, kind), 'q-back');
                   }
                 }
-              }, visible.map(work => work.id));
+              }, scope.id, visible.map(work => work.id));
               if (offset > 0) button(output, 'Précédents dans cette page', () => { offset -= size; loadMatrix(); }, 'q-back');
               if (offset + size < works.length) button(output, 'Suivants dans cette page', () => { offset += size; loadMatrix(); }, 'q-back');
             };
