@@ -1062,7 +1062,7 @@ try {
   await administratorV6.locator('.sheet-bg [name=name]').last().fill('Pile de recette');
   await choose(administratorV6, 'Enregistrer');
   const workCard = administratorPanel.locator('details').filter({ hasText: 'P01 · Pile de recette' });
-  await workCard.locator('summary').click();
+  await workCard.locator(':scope > summary').click();
   const stableIdentity = await workCard.getByText(/^Identifiant : w_/).innerText();
   await workCard.getByRole('button', { name: 'Pièces et visas' }).click();
   await choose(administratorV6, 'Laboratoire 28 j');
@@ -1088,7 +1088,7 @@ try {
   await administratorV6.locator('.sheet-bg [name=name]').last().fill('Deuxième pile');
   await choose(administratorV6, 'Enregistrer');
   const secondCard = administratorPanel.locator('details').filter({ hasText: 'P02 · Deuxième pile' });
-  await secondCard.locator('summary').waitFor();
+  await secondCard.locator(':scope > summary').waitFor();
   await administratorPanel.getByRole('button', { name: 'Associer un PV à plusieurs ouvrages' }).click();
   await administratorV6.locator('.sheet-bg [name=kind]').last().selectOption('lab-28');
   await choose(administratorV6, 'Enregistrer');
@@ -1105,11 +1105,11 @@ try {
   await administratorV6.locator('.sheet-bg [name=reason]').last().fill('Passation PK');
   await choose(administratorV6, 'Appliquer');
   await administratorPanel.getByText('Technicien 02', { exact: true }).waitFor();
-  await workCard.locator('summary').click();
+  await workCard.locator(':scope > summary').click();
   assert.equal(await workCard.getByText(/^Identifiant : w_/).innerText(), stableIdentity);
   await administratorV6.screenshot({ path: screenshots + '/q360-v6-passation-ouvrage.png' });
-  const precheck = workCard.locator('details').filter({ has: administratorV6.getByText('Préparer le récolement de cet ouvrage', { exact: true }) });
-  await precheck.locator('summary').click();
+  const precheck = workCard.locator(':scope > details').filter({ has: administratorV6.getByText('Préparer le récolement de cet ouvrage', { exact: true }) });
+  await precheck.locator(':scope > summary').click();
   await precheck.getByRole('checkbox', { name: 'Laboratoire 28 j', exact: true }).check();
   await precheck.getByText('0/1 rubriques documentaires satisfaites sur cette lecture.', { exact: true }).waitFor();
   const preDownload = administratorV6.waitForEvent('download');
