@@ -347,3 +347,6 @@ Chaque nouvel envoi utilise un objet Storage distinct et transmet sa référence
 
 ### Quality V6 — liens de justificatifs communs (candidat non publié)
 Dans Affectation et ouvrages, un rapport GED peut être associé à deux ouvrages du même périmètre dans une transaction, répétable pour d'autres ouvrages. Le fichier et sa révision restent uniques, chaque lien conserve son auteur et son visa. Un lien existant à la même révision n'est pas écrasé ; une révision différente bloque le lot. Tests règles et navigateur ajoutés, verdict du dernier commit à vérifier. La sélection multi-périmètres, les exigences par ouvrage et le circuit de récolement exhaustif ne sont pas livrés.
+
+### Bibliothèque générale V6 — arborescence commune (candidat)
+Nouvelle entrée distincte du classement personnel et de la GED historique : dossiers récursifs partagés, création et renommage versionnés, références aux fichiers GED avec révision source vérifiée côté serveur. Lecture par les membres autorisés au module fichiers du projet Enterprise pilote, gestion réservée aux administrateurs ayant l'écriture fichiers. Aucun binaire dupliqué ni droit supplémentaire sur le document. Les tests règles et navigateur sont ajoutés ; vérifier la CI du dernier commit.
