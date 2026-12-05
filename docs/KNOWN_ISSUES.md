@@ -133,3 +133,6 @@ La synchronisation SiteTeam n’utilise plus les configurations Apps Script hist
 
 ### Quality V6 — limites de la liaison de rapports
 Sélection de deux ouvrages du même périmètre par opération ; catalogue GED borné à 150 documents et matrice paginée. Les liens à une ancienne révision ne sont pas écrasés : un circuit explicite de révision demeure à réaliser. La recette Firebase réelle, le stockage et le gate #354 restent obligatoires. Aucun déploiement des règles ou OTA par ce lot.
+
+### Bibliothèque générale V6 — couverture restante
+La vue commune initiale est bornée à 50 dossiers et 50 liens par niveau, et la sélection à 150 fichiers GED. Les parents et liens sont immuables pour protéger les données ; déplacement, corbeille/restauration, gestionnaires délégués, arborescences prédéfinies, historique complet des versions binaires, accès à l'interface depuis les autres services et pagination restent à intégrer. La règle nouvelle n'est pas déployée en production. Gate #354 ouvert.
