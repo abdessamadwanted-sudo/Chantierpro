@@ -622,10 +622,11 @@ service cloud.firestore {
               return next.diff(old).affectedKeys().hasOnly(['fileRevision', 'archived', 'revision', 'event', 'history'])
                 && next.revision is int && next.revision == version + 1
                 && next.archived is bool
-                && event.keys().hasOnly(['by', 'at', 'reason', 'fileRevision', 'archived'])
+                && event.keys().hasOnly(['by', 'at', 'reason', 'fileRevision', 'archived', 'previousFileRevision', 'previousArchived'])
                 && event.by == request.auth.uid && event.at == request.time
                 && qualityText(event.reason, 240) && event.reason.size() > 0
                 && event.fileRevision == next.fileRevision && event.archived == next.archived
+                && event.previousFileRevision == old.fileRevision && event.previousArchived == old.get('archived', false)
                 && next.history == (version == 1 ? [] : old.history.concat([old.event]))
                 && ((next.fileRevision == old.fileRevision && next.archived != old.get('archived', false))
                   || (next.archived == false && old.get('archived', false) == false
