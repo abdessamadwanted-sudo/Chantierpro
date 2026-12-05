@@ -1150,6 +1150,54 @@ service cloud.firestore {
             allow update: if signed() && workAccess('edit', 0) && workValues()
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ref', 'name', 'type', 'note', 'by', 'at', 'revision'])
               && request.resource.data.revision == resource.data.revision + 1;
+            // Récolement V6 : préparation persistante et demande de revue documentaire.
+            // Aucun état de validation finale ou d'archivage ne peut être écrit par ce module.
+            match /recolement/{dossierId} {
+              function dossierAccess(action, level) {
+                return dossierId == 'current' && workAccess(action, level)
+                  && exists(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityMandates/$(scopeId)/works/$(workId));
+              }
+              function dossierValues() {
+                let d = request.resource.data;
+                let event = d.event;
+                return d.keys().hasOnly(['requirements', 'state', 'author', 'createdAt', 'revision', 'event', 'history'])
+                  && d.requirements is list && d.requirements.size() > 0 && d.requirements.size() <= 11
+                  && d.requirements.toSet().size() == d.requirements.size()
+                  && d.requirements.hasOnly(['reception', 'lab-frais', 'lab-7', 'lab-28', 'lab-sol', 'lab-proctor',
+                    'lab-compactage', 'lab-autre', 'topo', 'listing-beton', 'autre'])
+                  && d.state in ['brouillon', 'a-revoir', 'a-corriger']
+                  && d.revision is int && event.keys().hasOnly(['by', 'at', 'reason', 'state', 'requirements'])
+                  && event.by == request.auth.uid && event.at == request.time
+                  && qualityText(event.reason, 240) && event.reason.size() > 0
+                  && event.state == d.state && event.requirements == d.requirements;
+              }
+              function dossierNext() {
+                let old = resource.data;
+                let next = request.resource.data;
+                return next.diff(old).affectedKeys().hasOnly(['requirements', 'state', 'revision', 'event', 'history'])
+                  && next.revision == old.revision + 1 && next.history == old.history.concat([old.event]);
+              }
+              function dossierEdit() {
+                let old = resource.data;
+                let next = request.resource.data;
+                return dossierAccess('edit', 2) && old.state in ['brouillon', 'a-corriger']
+                  && (next.state == 'brouillon' || next.state == 'a-revoir' && old.state == 'brouillon'
+                    && next.requirements == old.requirements);
+              }
+              function dossierReturn() {
+                let old = resource.data;
+                let next = request.resource.data;
+                return dossierAccess('review', 3) && old.state == 'a-revoir'
+                  && old.event.by != request.auth.uid && next.state == 'a-corriger'
+                  && next.requirements == old.requirements;
+              }
+              allow get: if signed() && dossierAccess('read', 1);
+              allow create: if signed() && dossierAccess('edit', 2) && dossierValues()
+                && request.resource.data.state == 'brouillon' && request.resource.data.revision == 1
+                && request.resource.data.author == request.auth.uid && request.resource.data.createdAt == request.time
+                && request.resource.data.history == [];
+              allow update: if signed() && dossierValues() && dossierNext() && (dossierEdit() || dossierReturn());
+            }
             match /evidence/{evidenceId} {
               function evidenceAccess(action, level) {
                 return workAccess(action, level)
