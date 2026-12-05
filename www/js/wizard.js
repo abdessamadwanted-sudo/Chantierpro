@@ -31,7 +31,7 @@ const Wizard = (() => {
     vrd: ['vrd', 'route', 'libre'], indus: ['industrie', 'libre'], ext: ['libre', 'vrd']
   });
   function scopeOptions(type) {
-    return (SCOPE_OPTIONS[type] || ['libre']).map(id => ({ id, label: SCOPE_MODELS[id].label }));
+    return (Object.prototype.hasOwnProperty.call(SCOPE_OPTIONS, type) ? SCOPE_OPTIONS[type] : ['libre']).map(id => ({ id, label: SCOPE_MODELS[id].label }));
   }
   function scopeModel(project = {}) {
     const opts = scopeOptions(project.type), requested = project.carac?.scopeProfile;
