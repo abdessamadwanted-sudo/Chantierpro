@@ -313,6 +313,51 @@ const Quality360Adapters = (() => {
         }));
       });
     }
+    const recolementOf = (scope, work) => mandate(scope).collection('works').doc(work).collection('recolement').doc('current');
+    const validRequirements = values => Array.isArray(values) && values.length > 0 && values.length <= evidenceTypes.length &&
+      new Set(values).size === values.length && values.every(kind => evidenceTypes.includes(kind));
+    async function readRecolementDraft(scope, work) {
+      if (!evidenceAvailable(scope, work)) return result('denied');
+      return read('docq', async () => {
+        const snap = await recolementOf(scope, work).get(server);
+        if (!evidenceAvailable(scope, work)) return null;
+        if (!snap.exists) return { revision: 0, state: 'brouillon', requirements: [], events: [], lastBySelf: false };
+        const d = snap.data();
+        if (!validRequirements(d.requirements)) return null;
+        return { revision: d.revision, state: d.state, requirements: d.requirements,
+          lastBySelf: d.event.by === Team.uid(),
+          events: [...d.history, d.event].map(event => ({ state: event.state, reason: str(event.reason),
+            requirements: event.requirements, by: nameOf(event.by), at: event.at?.toMillis?.() || null })) };
+      });
+    }
+    async function saveRecolementDraft(scope, work, { revision, requirements, state, reason }) {
+      const motif = str(reason).trim();
+      if (!evidenceAvailable(scope, work) || !validRequirements(requirements) || !Number.isSafeInteger(revision) ||
+          revision < 0 || !motif || motif.length > 240 || !['brouillon', 'a-revoir', 'a-corriger'].includes(state)) return false;
+      const actor = Team.uid(), ref = recolementOf(scope, work);
+      if (state === 'a-revoir') {
+        const matrix = await readEvidenceMatrix(scope, [work]);
+        const row = matrix.data?.[0];
+        if (matrix.status !== 'ready' || !row || row.limited || requirements.some(kind => {
+          const cell = row.cells[kind];
+          return !cell || !cell.received || cell.received !== cell.accepted || cell.rejected || cell.outdated;
+        })) return false;
+      }
+      try {
+        return await firebase.firestore().runTransaction(async tx => {
+          const snapshot = await tx.get(ref), old = snapshot.data();
+          if (!evidenceAvailable(scope, work) || actor !== Team.uid() || (old?.revision || 0) !== revision) return false;
+          if (!old && state !== 'brouillon') return false;
+          if (state !== 'brouillon' && JSON.stringify(requirements) !== JSON.stringify(old.requirements)) return false;
+          const event = { by: actor, at: timestamp(), reason: motif, state, requirements };
+          const change = { requirements, state, revision: revision + 1, event, history: old ? [...old.history, old.event] : [] };
+          if (old) tx.update(ref, change);
+          else tx.set(ref, { ...change, author: actor, createdAt: timestamp() });
+          return true;
+        });
+      } catch { return false; }
+    }
+
     // Le rapport reste dans la GED ; chaque ouvrage reçoit un lien indépendant et son propre visa.
     // Deux ouvrages maximum par opération atomique pour borner les lectures de règles Firestore.
     async function attachEvidenceMany(scope, works, kind) {
@@ -584,6 +629,7 @@ const Quality360Adapters = (() => {
       readMandate, transferMandate, readDelegates, saveDelegate, readWorks, saveWork,
       readEvidence, readEvidenceMatrix, attachEvidence, attachEvidenceMany, reviewEvidence, openEvidence,
       readLibrary, saveLibraryFolder, linkLibraryDocument, changeLibraryLink, openLibraryDocument,
+      readRecolementDraft, saveRecolementDraft,
       readLaboratory() {
         if (!v6Enabled()) return Promise.resolve(result('denied'));
         return read('labo', async () => {
