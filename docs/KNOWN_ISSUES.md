@@ -139,3 +139,6 @@ La vue commune initiale est bornée à 50 dossiers et 50 liens par niveau, et la
 
 ### V6 — limites corbeille et préparation de récolement
 Corbeille limitée aux références documentaires, non aux dossiers et binaires. Le journal mémorise les révisions, mais ne restaure pas un binaire ancien absent de la GED. Déplacement des dossiers, gestion déléguée de la bibliothèque, pagination et archivage des révisions binaires restent à réaliser. Le pré-contrôle par ouvrage n'est pas un dossier soumis/validé : exigences non persistées, lecture bornée, liaison des contrôles Terrain et réserves, workflow de visa, PDF/ZIP et archives finales restent ouverts. Aucune règle déployée ni OTA publiée ; recette réelle #354 ouverte.
+
+### V6 — limite du dossier de préparation
+Le serveur protège les états du brouillon et les rôles, mais la demande de revue n'est qu'une demande : la complétude de la matrice est vérifiée côté interface, pas encore attestée par un service serveur de validation. Il ne faut pas l'utiliser comme preuve de conformité ni de paiement. Le visa final, les exigences contractuelles approuvées, la liaison aux contrôles Terrain/réserves, l'instantané binaire immuable, les exports PDF/ZIP et l'archivage restent ouverts. Gate #354 et recette réelle obligatoires.
