@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 const src=readFileSync(new URL('../www/js/wizard.js',import.meta.url),'utf8');
-const W=vm.runInNewContext(src+'\nWizard;');
+// Le module expose aussi une entrée navigateur ; fournir un contexte minimal sans simuler les fonctions métier.
+const W=vm.runInNewContext(src+'\nWizard;', { window: {} });
 const json=v=>JSON.parse(JSON.stringify(v));
 test('modèles métier par type historique et sous-type choisi',()=>{
  const cases=[['route',null,'route','PK début / fin'],['equip','stade','stade','Secteur'],['equip','hopital','hopital','Service hospitalier'],['hydro','barrage','barrage','Plot'],['pont','dalot','dalot','Cellule'],['ga','tunnel','tunnel','Tube'],['hydro','port','port','Quai'],['route','ferroviaire','ferroviaire','PK'],['indus',null,'industrie','Système'],['vrd',null,'vrd','PK / Regard']];
