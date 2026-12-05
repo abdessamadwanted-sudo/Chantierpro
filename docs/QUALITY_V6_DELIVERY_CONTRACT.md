@@ -28,3 +28,6 @@
 - Guide métier indicatif dans Quality 360° (Technique et Organisation spatiale), sans créer de faux registres, documents ou affectations.
 - Tests unitaires CI ajoutés pour types, repli, libellés et compatibilité bâtiment ; résultats à vérifier.
 - Tous les autres points du contrat V6 ci-dessus demeurent à intégrer ou à vérifier sur les moteurs réels. Le gate #354 reste ouvert. Aucun changement du manifeste ni publication dans cette PR.
+
+## Référence visuelle obligatoire pour Codex
+Consulter [la maquette HTML autonome V6](quality-v6-visual-reference/index.html) et [le guide détaillé des écrans et parcours](quality-v6-visual-reference/README.md). Il s’agit d’une reconstruction de référence, pas d’un moteur de production ni d’une copie exacte du rendu du chat. Les exigences de ce contrat restent intégrales ; les fonctions simplifiées de la maquette doivent être implémentées sur les moteurs existants.
