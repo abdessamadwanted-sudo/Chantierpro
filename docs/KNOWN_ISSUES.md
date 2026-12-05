@@ -136,3 +136,6 @@ Sélection de deux ouvrages du même périmètre par opération ; catalogue GED 
 
 ### Bibliothèque générale V6 — couverture restante
 La vue commune initiale est bornée à 50 dossiers et 50 liens par niveau, et la sélection à 150 fichiers GED. Les parents et liens sont immuables pour protéger les données ; déplacement, corbeille/restauration, gestionnaires délégués, arborescences prédéfinies, historique complet des versions binaires, accès à l'interface depuis les autres services et pagination restent à intégrer. La règle nouvelle n'est pas déployée en production. Gate #354 ouvert.
+
+### V6 — limites corbeille et préparation de récolement
+Corbeille limitée aux références documentaires, non aux dossiers et binaires. Le journal mémorise les révisions, mais ne restaure pas un binaire ancien absent de la GED. Déplacement des dossiers, gestion déléguée de la bibliothèque, pagination et archivage des révisions binaires restent à réaliser. Le pré-contrôle par ouvrage n'est pas un dossier soumis/validé : exigences non persistées, lecture bornée, liaison des contrôles Terrain et réserves, workflow de visa, PDF/ZIP et archives finales restent ouverts. Aucune règle déployée ni OTA publiée ; recette réelle #354 ouverte.
