@@ -130,3 +130,6 @@ Un arrêt après un nouvel envoi Cloud et avant l’enregistrement local de sa r
 ### Drive collectif et recette privée
 
 La synchronisation SiteTeam n’utilise plus les configurations Apps Script historiques. Les réglages conservés et les fichiers déjà stockés ne sont pas supprimés. Avant une bêta, le propriétaire doit sauvegarder les fichiers distants concernés, publier les règles SiteTeam validées et archiver les déploiements collectifs encore actifs sans interrompre Chantier. Le mode Google personnel conserve les droits accordés par Google. Voir [la procédure Firebase et Android](BETA_FIREBASE_CONSOLE.md).
+
+### Quality V6 — limites de la liaison de rapports
+Sélection de deux ouvrages du même périmètre par opération ; catalogue GED borné à 150 documents et matrice paginée. Les liens à une ancienne révision ne sont pas écrasés : un circuit explicite de révision demeure à réaliser. La recette Firebase réelle, le stockage et le gate #354 restent obligatoires. Aucun déploiement des règles ou OTA par ce lot.
