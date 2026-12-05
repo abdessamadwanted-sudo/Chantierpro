@@ -1118,6 +1118,16 @@ try {
   assert.equal(preFile.suggestedFilename(), 'Precontrole_recolement.xlsx');
   assert.equal((await readFile(await preFile.path())).subarray(0, 2).toString(), 'PK');
   await administratorV6.screenshot({ path: screenshots + '/q360-v6-precontrole-recolement.png' });
+  await precheck.getByRole('button', { name: 'Enregistrer les exigences', exact: true }).click();
+  await administratorV6.locator('.sheet-bg [name=reason]').last().fill('Exigences du marché de recette');
+  await choose(administratorV6, 'Enregistrer');
+  await precheck.getByText('Brouillon · Révision 1', { exact: true }).waitFor();
+  assert.equal(await precheck.getByRole('checkbox', { name: 'Laboratoire 28 j', exact: true }).isChecked(), true);
+  await precheck.getByRole('button', { name: 'Demander une revue documentaire', exact: true }).click();
+  await administratorV6.locator('.sheet-bg [name=reason]').last().fill('Demande prématurée');
+  await choose(administratorV6, 'Enregistrer');
+  await precheck.getByText('Action refusée : droits, révision ou pièces à vérifier.', { exact: true }).waitFor();
+  await precheck.getByText('Brouillon · Révision 1', { exact: true }).waitFor();
   await administratorV6.context().close();
   console.log('Qualité V6 : navigation par rôle, bureau terrain, structure, passation, fiche ouvrage et pièces vérifiés.');
 } finally {
