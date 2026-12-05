@@ -360,7 +360,18 @@
       }
       button(frame, 'Restaurer les raccourcis', () => a.resetWorkspaceLayout() ? render() : status(frame, 'unavailable'), 'q-back');
     }
+    function projectScopeGuide(parent) {
+      const model = a.projectScopeModel?.();
+      if (!model) return;
+      const section = add(parent, 'details', 'q-disclosure');
+      add(section, 'summary', '', 'Modèle métier du projet · ' + model.label);
+      add(section, 'p', 'q-label', 'Organisation proposée : ' + model.path.join(' → '));
+      add(section, 'p', 'q-label', 'Familles indicatives : ' + (model.lots.join(' · ') || 'À définir'));
+      add(section, 'p', 'q-label', 'Références indicatives : ' + model.documents.join(' · '));
+      status(section, 'Aide à la configuration uniquement. Les données et accès actuels ne sont pas modifiés.');
+    }
     function technical() {
+      projectScopeGuide(frame);
       const tabs = add(frame, 'div', 'q-tabs');
       for (const [title, key, section] of [
         ['Réception ferraillage', 'ferraillage', 'reception'], ['Programme de bétonnage', 'beton', 'beton'],
@@ -533,6 +544,7 @@
           });
           break;
         case 'spatial':
+          projectScopeGuide(frame);
           read(frame, 'readSpatial', data => {
             for (const zone of data.zones) row(frame, zone, 'Zone', 'plans');
             for (const room of data.rooms) row(frame, room.name, room.level, 'plans');
