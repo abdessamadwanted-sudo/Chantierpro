@@ -353,3 +353,6 @@ Nouvelle entrée distincte du classement personnel et de la GED historique : dos
 
 ### V6 — corbeille des références GED et pré-contrôle par ouvrage (candidat)
 Les liens de bibliothèque peuvent être archivés/restaurés avec motif obligatoire, sans supprimer le fichier source ; adoption explicite de la révision GED actuelle avec historique immuable des révisions et états antérieurs. Dans une fiche ouvrage, pré-contrôle documentaire sur les rubriques applicables sélectionnées par l'utilisateur, lecture réelle des pièces et visas, distinction reçu/accepté/rejeté/révision indisponible ; export Excel après relecture serveur. Aucun visa ou archivage automatique. Recette règles et navigateur ajoutée, verdict du dernier commit à vérifier.
+
+### V6 — brouillon persistant du récolement et demande de revue (candidat)
+Fiche ouvrage : les rubriques applicables peuvent être enregistrées dans un dossier Firestore versionné. La demande de revue depuis l'interface relit la matrice et refuse une rubrique sans pièces acceptées ou une lecture partielle. Le retour pour correction est réservé à un réviseur autorisé distinct du demandeur, puis révision du brouillon. Auteur initial et historique des changements protégés par les règles. La demande de revue n'est jamais une validation ni un archivage. Tests règles et navigateur ajoutés, verdict du dernier commit à vérifier.
