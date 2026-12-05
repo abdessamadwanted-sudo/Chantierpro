@@ -34,11 +34,17 @@
   const moduleOf = id => [...modules, ...additional].find(item => item[0] === id);
   const titles = { admin: 'Pôle administratif', terrain: 'Pôle terrain', direction: 'Direction Qualité',
     team: 'Espace Équipe', delegation: 'Supervision déléguée', library: 'Bibliothèque générale',
-    laboratory: 'PV Laboratoire', administrative: 'Suivi administratif' };
+    laboratory: 'PV Laboratoire', administrative: 'Suivi administratif', mandate: 'Affectation et ouvrages' };
   const messages = {
     denied: 'Accès non autorisé', offline: 'Hors connexion — données masquées', stale: 'Accès à actualiser',
     unavailable: 'Fonction indisponible', empty: 'Aucune donnée disponible', loading: 'Chargement…',
   };
+  const evidenceLabels = {
+    reception: 'Fiche de réception', 'lab-frais': 'Béton frais', 'lab-7': 'Laboratoire 7 j', 'lab-28': 'Laboratoire 28 j',
+    'lab-sol': 'Essais de sol', 'lab-proctor': 'Proctor', 'lab-compactage': 'Compactage', 'lab-autre': 'Autres essais',
+    topo: 'PV Topographie', 'listing-beton': 'Listing béton', autre: 'Autre justificatif',
+  };
+  const evidenceStatuses = { recu: 'Reçu', 'a-verifier': 'À vérifier', accepte: 'Accepté', rejete: 'Rejeté' };
   const ico = id => '<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#q360-v3-' + id + '"/></svg>';
 
   function mount({ root, signal, adapters: a }) {
@@ -46,6 +52,7 @@
     let caps, frame, officeMember = null, folderId = null;
     const administrativePages = [null];
     let structureAxis = 'location', structurePath = [], structurePages = [null];
+    let workPages = [null], evidenceSelection = null;
     const live = () => !signal.aborted && !document.hidden && navigator.onLine;
     const add = (parent, tag, cls, text) => {
       const element = document.createElement(tag);
@@ -665,6 +672,13 @@
       if (current) {
         status(list, structurePath.map(node => node.name).join(' › '));
         button(list, 'Niveau parent', () => { structurePath.pop(); structurePages = [null]; render(); }, 'q-back');
+        if (structureAxis === 'location') {
+          row(list, 'Affectation et ouvrages', current.name, 'case', () => {
+            workPages = [null];
+            evidenceSelection = null;
+            go('mandate');
+          });
+        }
       }
       const edit = async node => {
         const answer = await formSheet(node ? 'Modifier le classement' : 'Ajouter un niveau de structure', [
@@ -695,6 +709,168 @@
         if (structurePages.length > 1) button(list, 'Page précédente', () => { structurePages.pop(); render(); }, 'q-back');
         if (next) button(list, 'Page suivante', () => { structurePages.push(next); render(); }, 'q-back');
       }, structureAxis, current?.id || '', structurePages.at(-1));
+    }
+    function mandateDetails() {
+      const host = frame, scope = structurePath.at(-1);
+      if (!scope) { status(host, 'unavailable'); return; }
+      profile(scope.name, scope.kind);
+      const show = (text, action) => button(host, text, action, 'q-back');
+      const save = async (operation, ...args) => {
+        if (!host.isConnected || !live()) return;
+        try {
+          if (await a[operation](...args)) { if (host.isConnected && live()) render(); }
+          else if (host.isConnected && live()) status(host, 'Modification refusée ou version modifiée entre-temps.');
+        } catch {
+          if (host.isConnected && live()) status(host, 'unavailable');
+        }
+      };
+      const fields = work => [
+        { name: 'ref', label: 'Référence', value: work?.ref || '' },
+        { name: 'name', label: 'Nom de l’ouvrage', value: work?.name || '' },
+        { name: 'type', label: 'Type', value: work?.type || '' },
+        { name: 'note', label: 'Observations', type: 'textarea', value: work?.note || '' },
+      ];
+      const editWork = async work => {
+        const data = await formSheet(work ? 'Modifier l’ouvrage' : 'Créer une fiche ouvrage', fields(work), { quality: true });
+        if (data) await save('saveWork', scope.id, { ...data, id: work?.id, revision: work?.revision });
+      };
+      if (evidenceSelection) {
+        const { work, kind, mayAttach, mayReview } = evidenceSelection;
+        add(host, 'h3', '', work.ref + ' · ' + evidenceLabels[kind]);
+        show('Retour à la fiche ouvrage', () => { evidenceSelection = null; render(); });
+        if (mayAttach) show('Associer une pièce du projet', () => save('attachEvidence', scope.id, work.id, kind));
+        read(host, 'readEvidence', data => {
+          for (const item of data.entries) {
+            const folder = add(host, 'details', 'q-disclosure');
+            add(folder, 'summary', '', item.title + ' · ' + evidenceStatuses[item.state]);
+            if (item.available) button(folder, 'Ouvrir la pièce', async () => {
+              if (!await a.openEvidence(scope.id, work.id, kind, item.file) && folder.isConnected && live())
+                status(folder, 'Synchronisez la dernière version de la pièce, puis réessayez.');
+            }, 'q-back');
+            for (const entry of item.events) row(folder, evidenceStatuses[entry.state],
+              [entry.by, entry.date ? new Date(entry.date).toLocaleString('fr') : '', entry.reason].filter(Boolean).join(' · '), 'tasks');
+            if (item.available && mayReview && !item.own) button(folder, 'Donner un visa', async () => {
+              const options = Object.entries(evidenceStatuses).filter(([state]) => state !== 'recu' && state !== item.state)
+                .map(([value,label]) => ({ value, label }));
+              const answer = await formSheet('Visa de la pièce', [
+                { name: 'state', label: 'Décision', type: 'select', options },
+                { name: 'reason', label: 'Motif (requis pour un rejet)', type: 'textarea' },
+              ], { quality: true });
+              if (answer) await save('reviewEvidence', scope.id, work.id, kind, item, answer.state, answer.reason);
+            }, 'q-back');
+          }
+          if (data.hasMore) status(host, 'Seules les 30 premières pièces sont affichées.');
+        }, scope.id, work.id, kind);
+        return;
+      }
+      read(host, 'readMandate', data => {
+        row(host, 'Titulaire', data.holder, 'user');
+        if (data.transfer && (data.members.length || data.occupied)) {
+          show(data.occupied ? 'Transférer ou laisser vacant' : 'Affecter un titulaire', async () => {
+            const options = [...data.members, ...(data.occupied ? [{ value: '', label: 'Poste vacant' }] : [])];
+            const answer = await formSheet('Passation du périmètre', [
+              { name: 'holder', label: 'Nouveau titulaire', type: 'select', value: options[0].value, options },
+              { name: 'reason', label: 'Motif', type: 'textarea' },
+            ], { quality: true, okLabel: 'Appliquer' });
+            if (answer) await save('transferMandate', scope.id, { ...answer, revision: data.revision });
+          });
+        }
+        if (data.history.length) {
+          const history = add(host, 'details', 'q-disclosure');
+          add(history, 'summary', '', 'Historique des passations');
+          for (const event of data.history.slice().reverse()) {
+            row(history, event.from + ' → ' + event.to, [
+              event.by, event.date ? new Date(event.date).toLocaleString('fr') : '', event.reason,
+            ].filter(Boolean).join(' · '), 'tasks');
+          }
+        }
+        if (!data.revision) return;
+        if (caps.editStructure) {
+          const grants = add(host, 'div', 'q-list');
+          add(grants, 'h3', '', 'Administration déléguée');
+          const editGrant = async grant => {
+            const answer = await formSheet(grant ? 'Modifier les droits' : 'Déléguer sur ce périmètre', [
+              ...(!grant ? [{ name: 'uid', label: 'Collaborateur', type: 'select', options: data.members }] : []),
+              { name: 'edit', label: 'Modifier les ouvrages', type: 'select', value: grant?.edit ? 'oui' : 'non', options: ['non', 'oui'] },
+              { name: 'transfer', label: 'Transférer le périmètre', type: 'select', value: grant?.transfer ? 'oui' : 'non', options: ['non', 'oui'] },
+              { name: 'review', label: 'Donner un visa aux pièces', type: 'select', value: grant?.review ? 'oui' : 'non', options: ['non', 'oui'] },
+            ], { quality: true, danger: grant ? 'Révoquer cette délégation' : null });
+            if (answer) await save('saveDelegate', scope.id, {
+              uid: grant?.uid || answer.uid, epoch: data.revision, revoke: answer.__danger === true,
+              edit: answer.edit === 'oui', transfer: answer.transfer === 'oui', review: answer.review === 'oui',
+            });
+          };
+          if (data.members.length) button(grants, 'Ajouter une délégation', () => editGrant(null), 'q-back');
+          read(grants, 'readDelegates', items => {
+            for (const item of items) row(grants, item.name,
+              ['Lecture', item.edit ? 'Écriture' : '', item.transfer ? 'Passation' : '', item.review ? 'Visa' : ''].filter(Boolean).join(' · '),
+              'shield', () => editGrant(item));
+          }, scope.id, data.revision);
+        }
+        add(host, 'h3', '', 'Fiches ouvrages');
+        if (data.edit) show('Créer une fiche ouvrage', () => editWork(null));
+        read(host, 'readWorks', ({ works, next }) => {
+          if (!works.length) status(host, 'Aucun ouvrage enregistré.');
+          const openEvidence = (work, kind) => {
+            evidenceSelection = { work, kind, mayAttach: data.edit, mayReview: data.review };
+            render();
+          };
+          if (works.length && links('documents').includes('docq')) {
+            const matrix = add(host, 'details', 'q-disclosure');
+            add(matrix, 'summary', '', 'Matrice des pièces et des visas');
+            const output = add(matrix, 'div', 'q-list'), size = 12;
+            let offset = 0;
+            const loadMatrix = () => {
+              const visible = works.slice(offset, offset + size);
+              output.replaceChildren();
+              const table = add(add(output, 'div', 'q-table-wrap q-administration-table'), 'table');
+              const headings = add(add(table, 'thead'), 'tr');
+              add(headings, 'th', '', 'Ouvrage').scope = 'col';
+              for (const title of Object.values(evidenceLabels)) add(headings, 'th', '', title).scope = 'col';
+              const rows = add(table, 'tbody');
+              read(output, 'readEvidenceMatrix', model => {
+                for (const entry of model) {
+                  const work = visible.find(item => item.id === entry.id);
+                  if (!work) continue;
+                  const tr = add(rows, 'tr');
+                  add(tr, 'th', '', work.ref + ' · ' + work.name + (entry.limited ? ' (liste partielle)' : '')).scope = 'row';
+                  for (const [kind, cell] of Object.entries(entry.cells)) {
+                    const caption = [
+                      cell.received ? cell.received + ' reçu(s)' : 'Aucune pièce',
+                      cell.accepted ? cell.accepted + ' acceptée(s)' : '',
+                      cell.rejected ? cell.rejected + ' rejetée(s)' : '',
+                      cell.outdated ? cell.outdated + ' révision(s) indisponible(s)' : '',
+                    ].filter(Boolean).join(' · ');
+                    button(add(tr, 'td'), caption, () => openEvidence(work, kind), 'q-back');
+                  }
+                }
+              }, visible.map(work => work.id));
+              if (offset > 0) button(output, 'Précédents dans cette page', () => { offset -= size; loadMatrix(); }, 'q-back');
+              if (offset + size < works.length) button(output, 'Suivants dans cette page', () => { offset += size; loadMatrix(); }, 'q-back');
+            };
+            matrix.ontoggle = () => { if (matrix.open && !output.hasChildNodes()) loadMatrix(); };
+          }
+          for (const work of works) {
+            const record = add(host, 'details', 'q-disclosure');
+            const heading = add(record, 'summary');
+            symbol(heading, 'folder');
+            add(heading, 'span', '', work.ref + ' · ' + work.name);
+            status(record, 'Identifiant : ' + work.id);
+            if (work.type) status(record, work.type);
+            if (work.note) status(record, work.note);
+            status(record, 'Créé par ' + work.author + ' · Révision ' + work.revision + ' par ' + work.by);
+            if (data.edit) button(record, 'Modifier la fiche', () => editWork(work), 'q-back');
+            if (links('documents').includes('docq')) button(record, 'Pièces et visas', async () => {
+              const kind = await menu('Type de justificatif', Object.entries(evidenceLabels).map(([value, label]) =>
+                ({ value, label, icon: 'file' })), { quality: true });
+              if (!kind || !host.isConnected || !live()) return;
+              openEvidence(work, kind);
+            }, 'q-back');
+          }
+          if (workPages.length > 1) show('Page précédente', () => { workPages.pop(); render(); });
+          if (next) show('Page suivante', () => { workPages.push(next); render(); });
+        }, scope.id, workPages.at(-1));
+      }, scope.id);
     }
     function laboratory() {
       if (links('documents').includes('docq'))
@@ -734,6 +910,7 @@
         case 'delegation': direction(); break;
         case 'team': team(); break;
         case 'administrative': administrative(); break;
+        case 'mandate': mandateDetails(); break;
         case 'library':
           if (links('documents').includes('docq')) {
             row(frame, 'Classement des documents', 'GED partagée du projet', 'book', () => a.openLibrary());
@@ -814,7 +991,7 @@
       root.classList.toggle('qv6', caps.v6);
       if (page === 'home') { if (caps.v6) v6Home(); else home(); return; }
       if (caps.v6 && page === 'direction' && !caps.director) { go('home'); return; }
-      const back = page === 'office' ? officeReturn : ['customize', 'folder'].includes(page) ? 'office' :
+      const back = page === 'mandate' ? 'spatial' : page === 'office' ? officeReturn : ['customize', 'folder'].includes(page) ? 'office' :
         moduleOf(page) && moduleReturn === 'office' ? 'office' : 'home';
       button(frame, '‹ Retour', () => go(back), 'q-back');
       add(frame, 'h2', '', page === 'office' ? (officeMember ? 'Espace de ' + officeMember.name : 'Mon bureau') :

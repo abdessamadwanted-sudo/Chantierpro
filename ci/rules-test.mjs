@@ -765,6 +765,21 @@ await t('Qualité V3 : un administrateur d’organisation peut renommer son espa
   await assertFails(qualityCompany(qAdmin).update({ qualityV3: true }));
 });
 await setQualityV3(true);
+await t('Synchronisation : la liste incrémentale autorisée évaluée sur plusieurs enregistrements', async () => {
+  const records = db => qualityProject(db).collection('m').doc('reception').collection('r');
+  const watermark = new Date('2026-01-01T00:00:00Z');
+  await env.withSecurityRulesDisabled(async ctx => {
+    const db = ctx.firestore(), batch = db.batch();
+    for (let i = 0; i < 60; i++) batch.set(records(db).doc('sync-haute-' + i),
+      { projectId: 'pilot', store: 'receptions', srv: new Date(watermark.valueOf() + i * 1000) });
+    await batch.commit();
+  });
+  const changed = db => records(db).where('srv', '>=', watermark).orderBy('srv').limit(40).get({ source: 'server' });
+  const permitted = await assertSucceeds(changed(q1));
+  if (permitted.size !== 40) throw new Error('Page incrémentale incomplète');
+  await assertFails(changed(qualityActor('quality-other-project')));
+  await assertFails(changed(other));
+});
 const qStructure = (db, id) => qualityProject(db).collection('qualityStructure').doc(id);
 const qNode = (parent, axis, kind, name) => ({
   parent, axis, kind, name, by: 'quality-admin', at: SRV(), revision: 1,
@@ -795,6 +810,78 @@ await t('Qualité V6 : seul l’administrateur modifie le libellé sur la révis
   await setQualityV3(false);
   try { await assertFails(qStructure(q1, 'q_pk').get({ source: 'server' })); }
   finally { await setQualityV3(true); }
+});
+const mandateOf = db => qualityProject(db).collection('qualityMandates').doc('q_pk');
+const workOf = db => mandateOf(db).collection('works').doc('w_pile');
+const labFileOf = db => qualityProject(db).collection('m').doc('files').collection('r').doc('files__pv-labo-piles');
+const mandateBy = (from, to, by, revision, history = []) => ({
+  holder: to, revision, history, last: { from, to, by, at: SRV(), reason: 'Passation de recette' },
+});
+await t('Qualité V6 : l’ouvrage conserve son identifiant et son auteur après passation atomique', async () => {
+  await assertFails(qualityProject(qAdmin).collection('qualityMandates').doc('q_lot')
+    .set(mandateBy('', q1id, 'quality-admin', 1)));
+  await assertSucceeds(mandateOf(qAdmin).set(mandateBy('', q1id, 'quality-admin', 1)));
+  const work = { ref: 'P01', name: 'Pile de recette', type: 'Pile', note: '', author: q1id,
+    by: q1id, at: SRV(), createdAt: SRV(), revision: 1 };
+  await assertSucceeds(workOf(q1).set(work));
+  await assertSucceeds(workOf(q1).parent.doc('w_seconde_pile').set({ ...work, ref: 'P02' }));
+  await assertFails(workOf(q2).get({ source: 'server' }));
+  await assertFails(workOf(qualityActor('quality-other-service')).get({ source: 'server' }));
+  const grant = mandateOf(qAdmin).collection('delegates').doc(qDirId);
+  await assertSucceeds(grant.set({ epoch: 1, read: true, edit: false, transfer: true, review: true, by: 'quality-admin', at: SRV() }));
+  await assertSucceeds(workOf(qDirector).get({ source: 'server' }));
+  await assertFails(workOf(qDirector).update({ name: 'Sans droit d’édition', by: qDirId, at: SRV(), revision: 2 }));
+  await assertFails(mandateOf(q1).collection('delegates').doc(q1id)
+    .set({ epoch: 1, read: true, edit: true, transfer: true, by: q1id, at: SRV() }));
+  const fileActors = [[q1id, 2], [q2id, 2], [qDirId, 3], ['quality-admin', 4]];
+  await env.withSecurityRulesDisabled(async ctx => {
+    const db = ctx.firestore();
+    await Promise.all(fileActors.map(([uid, level]) => qualityCompany(db).collection('members').doc(uid)
+      .update({ 'perms.files': level })));
+    await labFileOf(db).set({ store: 'files', id: 'pv-labo-piles', projectId: 'pilot', updatedAt: 41 });
+  });
+  try {
+    const evidence = db => workOf(db).collection('evidence').doc('lab-28__pv-labo-piles');
+    const link = { kind: 'lab-28', file: 'pv-labo-piles', fileRevision: 41,
+      state: 'recu', author: q1id, createdAt: SRV(), event: {}, history: [], revision: 1 };
+    const visa = by => ({ state: 'accepte', revision: 2, event: { by, at: SRV(), state: 'accepte', reason: '' }, history: [] });
+    await assertFails(workOf(q1).collection('evidence').doc('lab-28__fichier-inexistant')
+      .set({ ...link, file: 'fichier-inexistant' }));
+    await assertSucceeds(evidence(q1).set(link));
+    await assertSucceeds(workOf(q1).parent.doc('w_seconde_pile').collection('evidence').doc('lab-28__pv-labo-piles').set(link));
+    await assertFails(evidence(q2).get({ source: 'server' }));
+    await assertFails(evidence(q1).update(visa(q1id)));
+    await assertSucceeds(evidence(qDirector).update(visa(qDirId)));
+    const first = (await mandateOf(qAdmin).get()).data();
+    await assertFails(mandateOf(qDirector).set(mandateBy(q1id, qDirId, qDirId, 2, [first.last])));
+    await assertFails(mandateOf(qDirector).set(mandateBy(q1id, q2id, qDirId, 2)));
+    await assertSucceeds(mandateOf(qDirector).set(mandateBy(q1id, q2id, qDirId, 2, [first.last])));
+    await assertFails(workOf(q1).get({ source: 'server' }));
+    await assertFails(workOf(q1).update({ note: 'Écriture tardive', by: q1id, at: SRV(), revision: 2 }));
+    await assertFails(workOf(qDirector).get({ source: 'server' }));
+    await assertFails(evidence(q1).get({ source: 'server' }));
+    const proof = await evidence(q2).get({ source: 'server' });
+    if (proof.data().state !== 'accepte' || proof.data().file !== 'pv-labo-piles' || proof.data().fileRevision !== 41)
+      throw new Error('Le visa a été modifié pendant la passation');
+    await env.withSecurityRulesDisabled(ctx => labFileOf(ctx.firestore()).update({ updatedAt: 42 }));
+    await assertFails(evidence(qAdmin).update({ state: 'rejete', revision: 3,
+      history: [proof.data().event], event: { by: 'quality-admin', at: SRV(), state: 'rejete', reason: 'Révision changée' } }));
+    const after = await workOf(q2).get({ source: 'server' });
+    if (after.id !== 'w_pile' || after.data().author !== q1id) throw new Error('Identité de l’ouvrage modifiée');
+    await assertFails(workOf(q2).update({ author: q2id, by: q2id, at: SRV(), revision: 2 }));
+    await assertFails(workOf(q2).delete());
+    await assertSucceeds(workOf(q2).update({ ref: 'P01 bis', by: q2id, at: SRV(), revision: 2 }));
+    const second = (await mandateOf(qAdmin).get()).data();
+    await assertSucceeds(mandateOf(qAdmin).set(mandateBy(q2id, '', 'quality-admin', 3, [...second.history, second.last])));
+    await assertFails(workOf(q2).get({ source: 'server' }));
+    await assertSucceeds(workOf(qAdmin).get({ source: 'server' }));
+  } finally {
+    await env.withSecurityRulesDisabled(async ctx => {
+      const db = ctx.firestore();
+      await Promise.all(fileActors.map(([uid]) => qualityCompany(db).collection('members').doc(uid)
+        .update({ 'perms.files': firebase.firestore.FieldValue.delete() })));
+    });
+  }
 });
 await t('Qualité V3 : désactiver la fonction coupe les lectures puis la réactivation retrouve la donnée', async () => {
   await setQualityV3(false);

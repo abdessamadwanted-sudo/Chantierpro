@@ -992,6 +992,8 @@ try {
   assert.equal(await memberV6.locator('.qr-panel [data-qr-scope]').count(), 0);
   await memberV6.context().close();
 
+  await env.withSecurityRulesDisabled(ctx => ctx.firestore().collection('companies').doc(companyId)
+    .collection('members').doc(accounts[3].uid).update({ 'perms.files': 4 }));
   const administratorV6 = await authorizeV6(accounts[3]);
   const administratorPanel = administratorV6.locator('[data-quality360-inline] > .qv6');
   for (const name of ['Maquette 3D', 'Modèles 3D', 'Avancement', 'Planning'])
@@ -1014,8 +1016,45 @@ try {
   await administratorPanel.getByRole('button', { name: /^Couche de forme/ }).waitFor();
   assert.equal(await administratorPanel.getByRole('button', { name: /^Tronçon de recette/ }).count(), 0);
   await administratorV6.screenshot({ path: screenshots + '/q360-v6-structure.png' });
+  await administratorPanel.getByRole('button', { name: 'Organisation spatiale', exact: true }).click();
+  await administratorPanel.getByRole('button', { name: /^Tronçon de recette/ }).click();
+  await administratorPanel.getByRole('button', { name: /^PK 1\+250/ }).click();
+  await administratorPanel.getByRole('button', { name: /^Affectation et ouvrages/ }).click();
+  await administratorPanel.getByRole('button', { name: 'Affecter un titulaire', exact: true }).click();
+  await administratorV6.locator('.sheet-bg [name=holder]').last().selectOption(accounts[0].uid);
+  await administratorV6.locator('.sheet-bg [name=reason]').last().fill('Attribution initiale');
+  await choose(administratorV6, 'Appliquer');
+  await administratorPanel.getByText('Technicien 01', { exact: true }).waitFor();
+  await administratorPanel.getByRole('button', { name: 'Créer une fiche ouvrage' }).click();
+  await administratorV6.locator('.sheet-bg [name=ref]').last().fill(' P01 ');
+  await administratorV6.locator('.sheet-bg [name=name]').last().fill('Pile de recette');
+  await choose(administratorV6, 'Enregistrer');
+  const workCard = administratorPanel.locator('details').filter({ hasText: 'P01 · Pile de recette' });
+  await workCard.locator('summary').click();
+  const stableIdentity = await workCard.getByText(/^Identifiant : w_/).innerText();
+  await workCard.getByRole('button', { name: 'Pièces et visas' }).click();
+  await choose(administratorV6, 'Laboratoire 28 j');
+  await administratorPanel.getByRole('button', { name: 'Associer une pièce du projet' }).click();
+  await choose(administratorV6, 'PV fictif du jour.pdf');
+  await administratorPanel.getByText('PV fictif du jour.pdf · Reçu', { exact: true }).waitFor();
+  await administratorV6.screenshot({ path: screenshots + '/q360-v6-pieces-ouvrage.png' });
+  await administratorPanel.getByRole('button', { name: 'Retour à la fiche ouvrage' }).click();
+  await administratorPanel.getByText('Matrice des pièces et des visas', { exact: true }).click();
+  await administratorPanel.getByRole('button', { name: '1 reçu(s)', exact: true }).waitFor();
+  await administratorV6.screenshot({ path: screenshots + '/q360-v6-matrice-ouvrage.png' });
+  await administratorPanel.getByRole('button', { name: '1 reçu(s)', exact: true }).click();
+  await administratorPanel.getByText('PV fictif du jour.pdf · Reçu', { exact: true }).waitFor();
+  await administratorPanel.getByRole('button', { name: 'Retour à la fiche ouvrage' }).click();
+  await administratorPanel.getByRole('button', { name: 'Transférer ou laisser vacant' }).click();
+  await administratorV6.locator('.sheet-bg [name=holder]').last().selectOption(accounts[1].uid);
+  await administratorV6.locator('.sheet-bg [name=reason]').last().fill('Passation PK');
+  await choose(administratorV6, 'Appliquer');
+  await administratorPanel.getByText('Technicien 02', { exact: true }).waitFor();
+  await workCard.locator('summary').click();
+  assert.equal(await workCard.getByText(/^Identifiant : w_/).innerText(), stableIdentity);
+  await administratorV6.screenshot({ path: screenshots + '/q360-v6-passation-ouvrage.png' });
   await administratorV6.context().close();
-  console.log('Qualité V6 : navigation par rôle, bureau terrain, GED projet, projection administrative et structure à deux axes vérifiés.');
+  console.log('Qualité V6 : navigation par rôle, bureau terrain, structure, passation, fiche ouvrage et pièces vérifiés.');
 } finally {
   await browser.close();
   await env.cleanup();

@@ -4,7 +4,7 @@
 
 Le pack graphique est intégré à la candidate. La version de recette doit être vérifiée avec les services Firebase, Storage et Cloud Run configurés pour Staging, puis sur deux appareils. Les indicateurs globaux et les DTO des modèles et de l’avancement restent indisponibles. Voir [la matrice #354](QUALITY_360_RECETTE_354.md).
 
-La projection administrative V6 couvre les lignes Terrain partagées déjà synchronisées. La liaison des contrôles à un référentiel d’ouvrages, la matrice documentaire avec visas, le registre de PV multi-ouvrages et la passation atomique sont encore nécessaires. Les nouvelles règles de structure sont à vérifier dans le projet Firebase de recette. Voir [le contrat V6](QUALITY_V6_DELIVERY_CONTRACT.md).
+La projection administrative V6 couvre les lignes Terrain partagées déjà synchronisées. Les fiches V6 ont des identifiants durables et acceptent des justificatifs visés par pièce. Leur matrice affiche les pièces reçues, acceptées, rejetées ou révisées, par type. Le rattachement des lignes historiques, les exigences par ouvrage, les échéances et les résultats des rapports multi-ouvrages restent à intégrer. La passation V6 couvre un périmètre spatial entre comptes déjà membres. Les invitations de remplacement, l’intérim daté et la reprise des anciens tableaux et tâches nécessitent encore un flux dédié. Les règles candidates sont à vérifier dans le projet Firebase de recette. Voir [le contrat V6](QUALITY_V6_DELIVERY_CONTRACT.md).
 
 ## Suivi technique professionnel · limites de recette
 

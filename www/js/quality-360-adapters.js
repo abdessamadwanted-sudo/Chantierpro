@@ -145,6 +145,221 @@ const Quality360Adapters = (() => {
       .collection('projects').doc(project.id).collection('qualityStructure');
     const structureAvailable = () => v6Enabled() && liveSection('localisation')();
     const canEditStructure = () => structureAvailable() && Team.isAdmin();
+    const server = { source: 'server' };
+    const timestamp = () => firebase.firestore.FieldValue.serverTimestamp();
+    const mandate = id => structure().parent.collection('qualityMandates').doc(id);
+    const validWork = id => typeof id === 'string' && /^w_[A-Za-z0-9_-]{1,60}$/.test(id);
+    const evidenceTypes = ['reception', 'lab-frais', 'lab-7', 'lab-28', 'lab-sol', 'lab-proctor',
+      'lab-compactage', 'lab-autre', 'topo', 'listing-beton', 'autre'];
+    const evidenceStates = ['a-verifier', 'accepte', 'rejete'];
+    const fileKey = id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(id);
+    const nameOf = uid => Team.members().find(member => member.uid === uid)?.name || 'Collaborateur';
+    const memberOptions = () => Team.members().filter(member => member.service === 'qualite' && member.uid)
+      .map(member => ({ value: member.uid, label: member.name || 'Collaborateur' }));
+
+    async function readMandate(id) {
+      if (!validNode(id) || !structureAvailable()) return result('denied');
+      return read('localisation', async () => {
+        const ref = mandate(id), admin = canEditStructure(), actor = Team.uid();
+        const [snapshot, ownGrant] = await Promise.all([
+          ref.get(server), admin ? null : ref.collection('delegates').doc(actor).get(server),
+        ]);
+        if (!structureAvailable()) return null;
+        const data = snapshot.data(), grant = ownGrant?.data(), revision = data?.revision || 0;
+        const valid = grant?.epoch === revision && data?.holder !== actor;
+        const transfer = admin || valid && grant.transfer;
+        const edit = admin || can('reception') && Team.lvl('reception') >= 2 && (data?.holder === actor || valid && grant.edit);
+        return {
+          revision, holder: data?.holder ? nameOf(data.holder) : 'Poste vacant', occupied: !!data?.holder,
+          edit, transfer, review: (admin || valid && grant.review) && can('docq') && Team.lvl('files') >= 3,
+          members: transfer ? memberOptions().filter(member => member.value !== data?.holder && (admin || member.value !== actor)) : [],
+          history: (data ? [...data.history, data.last] : []).map(event => ({
+            from: event.from ? nameOf(event.from) : 'Poste vacant', to: event.to ? nameOf(event.to) : 'Poste vacant',
+            by: nameOf(event.by), date: event.at?.toMillis?.() || null, reason: str(event.reason),
+          })),
+        };
+      });
+    }
+
+    async function transferMandate(id, input) {
+      const reason = str(input.reason).trim();
+      if (!validNode(id) || !structureAvailable() || !reason || reason.length > 240 ||
+          typeof input.holder !== 'string' || !Number.isSafeInteger(input.revision)) return false;
+      const actor = Team.uid(), ref = mandate(id);
+      try {
+        return await firebase.firestore().runTransaction(async tx => {
+          const before = (await tx.get(ref)).data();
+          const previous = before?.holder || '', revision = before?.revision || 0;
+          if (!structureAvailable() || revision !== input.revision || previous === input.holder) return false;
+          tx.set(ref, {
+            holder: input.holder, revision: revision + 1,
+            history: before ? [...before.history, before.last] : [],
+            last: { from: previous, to: input.holder, by: actor, at: timestamp(), reason },
+          });
+          return true;
+        });
+      } catch { return false; }
+    }
+
+    async function readDelegates(id, revision) {
+      if (!validNode(id) || !canEditStructure()) return result('denied');
+      return read('localisation', async () => {
+        const snapshot = await mandate(id).collection('delegates').where('epoch', '==', revision).get(server);
+        return canEditStructure() ? snapshot.docs.map(doc => ({ uid: doc.id, name: nameOf(doc.id),
+          edit: doc.data().edit === true, transfer: doc.data().transfer === true, review: doc.data().review === true })) : null;
+      });
+    }
+
+    async function saveDelegate(id, { uid, epoch, edit, transfer, review, revoke }) {
+      if (!validNode(id) || !canEditStructure() || !fileKey(uid) ||
+          !revoke && !memberOptions().some(person => person.value === uid)) return false;
+      const ref = mandate(id).collection('delegates').doc(uid);
+      try {
+        if (revoke) await ref.delete();
+        else await ref.set({ epoch, read: true, edit: edit === true, transfer: transfer === true, review: review === true,
+          by: Team.uid(), at: timestamp() });
+        return structureAvailable();
+      } catch { return false; }
+    }
+
+    async function readWorks(id, after = null) {
+      if (!validNode(id) || after != null && !validWork(after) || !structureAvailable()) return result('denied');
+      return read('localisation', async () => {
+        let query = mandate(id).collection('works').orderBy(firebase.firestore.FieldPath.documentId()).limit(51);
+        if (after) query = query.startAfter(after);
+        const snapshot = await query.get(server), docs = snapshot.docs.slice(0, 50);
+        return { works: docs.map(doc => {
+          const item = doc.data();
+          return { id: doc.id, ref: str(item.ref), name: str(item.name), type: str(item.type), note: str(item.note),
+            revision: item.revision, author: nameOf(item.author), by: nameOf(item.by) };
+        }), next: snapshot.size > docs.length ? docs.at(-1).id : null };
+      });
+    }
+
+    async function saveWork(scope, input) {
+      if (!validNode(scope) || !structureAvailable() || input.id != null && !validWork(input.id)) return false;
+      const data = Object.fromEntries(['ref', 'name', 'type', 'note'].map(key => [key, str(input[key]).trim()]));
+      if (!data.ref || !data.name || data.ref.length > 80 || data.name.length > 160 ||
+          data.type.length > 80 || data.note.length > 2000) return false;
+      const actor = Team.uid(), ref = mandate(scope).collection('works').doc(input.id || 'w_' + DB.uid());
+      try {
+        return await firebase.firestore().runTransaction(async tx => {
+          const before = (await tx.get(ref)).data(), revision = before?.revision || 0;
+          if (!structureAvailable() || revision !== (input.revision ?? 0) || !!before !== !!input.id) return false;
+          const values = { ...data, by: actor, at: timestamp(), revision: revision + 1 };
+          if (before) tx.update(ref, values);
+          else tx.set(ref, { ...values, author: actor, createdAt: timestamp() });
+          return true;
+        });
+      } catch { return false; }
+    }
+
+    const evidenceOf = (scope, work) => mandate(scope).collection('works').doc(work).collection('evidence');
+    const evidenceAvailable = (scope, work) => validNode(scope) && validWork(work) && structureAvailable() && can('docq');
+    const projectFiles = () => structure().parent.collection('m').doc('files').collection('r');
+    function fileMetadata(snapshot) {
+      const outer = snapshot.data();
+      if (outer?.store !== 'files' || outer.projectId !== project.id || outer.deleted ||
+          !fileKey(outer.id) || snapshot.id !== 'files__' + outer.id ||
+          !Number.isSafeInteger(outer.updatedAt) || outer.updatedAt <= 0) return null;
+      try {
+        const source = JSON.parse(outer.data);
+        if (source?.id !== outer.id || source.projectId !== project.id || source.deleted) return null;
+        return { id: outer.id, title: str(source.name), updatedAt: outer.updatedAt };
+      } catch { return null; }
+    }
+    async function readEvidence(scope, work, kind) {
+      if (!evidenceAvailable(scope, work) || !evidenceTypes.includes(kind)) return result('denied');
+      return read('docq', async () => {
+        const ref = evidenceOf(scope, work);
+        const items = await ref.where('kind', '==', kind).limit(31).get(server);
+        const entries = await Promise.all(items.docs.slice(0, 30).map(async doc => {
+          const item = doc.data();
+          if (!fileKey(item.file)) return null;
+          const file = fileMetadata(await projectFiles().doc('files__' + item.file).get(server));
+          const available = file?.updatedAt === item.fileRevision;
+          return {
+            file: item.file, title: available ? file.title : 'Révision de la pièce indisponible', available,
+            state: item.state, revision: item.revision, own: item.author === Team.uid(),
+            events: [...item.history, item.event].filter(event => event?.state).map(event =>
+              ({ state: event.state, by: nameOf(event.by), reason: str(event.reason), date: event.at?.toMillis?.() || null })),
+          };
+        }));
+        return evidenceAvailable(scope, work) ? { entries: entries.filter(Boolean), hasMore: items.size > 30 } : null;
+      });
+    }
+    async function readEvidenceMatrix(scope, ids) {
+      if (!Array.isArray(ids) || ids.length > 12 || new Set(ids).size !== ids.length ||
+          ids.some(id => !evidenceAvailable(scope, id))) return result('denied');
+      return read('docq', async () => {
+        const fileReads = new Map();
+        const needs = id => {
+          if (!fileReads.has(id)) fileReads.set(id, projectFiles().doc('files__' + id).get(server).then(fileMetadata));
+          return fileReads.get(id);
+        };
+        return Promise.all(ids.map(async id => {
+          const snapshot = await evidenceOf(scope, id).limit(31).get(server);
+          const cells = Object.fromEntries(evidenceTypes.map(kind => [kind, { received: 0, accepted: 0, outdated: 0, rejected: 0 }]));
+          await Promise.all(snapshot.docs.slice(0, 30).map(async doc => {
+            const item = doc.data();
+            if (!evidenceTypes.includes(item.kind) || !fileKey(item.file)) return;
+            const file = await needs(item.file), cell = cells[item.kind];
+            if (!file || file.updatedAt !== item.fileRevision) { cell.outdated++; return; }
+            cell.received++;
+            if (item.state === 'accepte') cell.accepted++;
+            if (item.state === 'rejete') cell.rejected++;
+          }));
+          return { id, cells, limited: snapshot.size > 30 };
+        }));
+      });
+    }
+    async function attachEvidence(scope, work, kind) {
+      if (!evidenceAvailable(scope, work) || !evidenceTypes.includes(kind) || Team.lvl('files') < 2) return false;
+      try {
+        const snapshot = await projectFiles().where('store', '==', 'files').limit(150).get(server);
+        if (!evidenceAvailable(scope, work)) return false;
+        const options = snapshot.docs.map(fileMetadata).filter(Boolean).map(file =>
+          ({ value: file.id, revision: file.updatedAt, label: file.title || file.id, icon: 'file' }));
+        if (!options.length) return false;
+        const file = await menu('Associer une pièce du projet', options, { quality: true });
+        const selected = options.find(option => option.value === file);
+        if (!selected || !evidenceAvailable(scope, work)) return false;
+        await evidenceOf(scope, work).doc(kind + '__' + file).set({
+          kind, file, fileRevision: selected.revision, author: Team.uid(), createdAt: timestamp(),
+          state: 'recu', event: {}, history: [], revision: 1,
+        });
+        return evidenceAvailable(scope, work);
+      } catch { return false; }
+    }
+    async function reviewEvidence(scope, work, kind, item, state, reason) {
+      if (!evidenceAvailable(scope, work) || !evidenceTypes.includes(kind) || !evidenceStates.includes(state) ||
+          !fileKey(item.file) || str(reason).length > 240 || Team.lvl('files') < 3) return false;
+      const ref = evidenceOf(scope, work).doc(kind + '__' + item.file), actor = Team.uid();
+      try {
+        return await firebase.firestore().runTransaction(async tx => {
+          const previous = (await tx.get(ref)).data();
+          if (!evidenceAvailable(scope, work) || !previous || previous.revision !== item.revision) return false;
+          tx.update(ref, { state, revision: previous.revision + 1, event: { state, by: actor, at: timestamp(), reason: str(reason) },
+            history: previous.event?.state ? [...previous.history, previous.event] : previous.history });
+          return true;
+        });
+      } catch { return false; }
+    }
+    async function openEvidence(scope, work, kind, file) {
+      if (!evidenceAvailable(scope, work) || !evidenceTypes.includes(kind) || !fileKey(file)) return false;
+      try {
+        const ref = evidenceOf(scope, work).doc(kind + '__' + file);
+        const [grant, snapshot, local] = await Promise.all([
+          ref.get(server), projectFiles().doc('files__' + file).get(server), DB.get('files', file),
+        ]);
+        const currentFile = fileMetadata(snapshot);
+        if (!grant.exists || !currentFile || grant.data().fileRevision !== currentFile.updatedAt ||
+            !evidenceAvailable(scope, work) || !local?.blob ||
+            local.projectId !== project.id || local.deleted || local.updatedAt !== currentFile.updatedAt) return false;
+        await openFileRecord(local, currentFile.title);
+        return true;
+      } catch { return false; }
+    }
 
     async function zonePlans(nodeId) {
       const spaces = await QualityReceptions.integrationWorkspaces(project, usable);
@@ -236,6 +451,8 @@ const Quality360Adapters = (() => {
       readWorkspaces() {
         return read('monespace', () => QualityReceptions.integrationWorkspaces(project, usable));
       },
+      readMandate, transferMandate, readDelegates, saveDelegate, readWorks, saveWork,
+      readEvidence, readEvidenceMatrix, attachEvidence, reviewEvidence, openEvidence,
       readLaboratory() {
         if (!v6Enabled()) return Promise.resolve(result('denied'));
         return read('labo', async () => {
