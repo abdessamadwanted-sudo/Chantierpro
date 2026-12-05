@@ -358,6 +358,76 @@ const Quality360Adapters = (() => {
       } catch { return false; }
     }
 
+    // Export de préparation : pièces acceptées, révisions exactes, et aucune décision de conformité créée.
+    async function exportRecolementPieces(scope, work, requirements, format) {
+      if (!evidenceAvailable(scope, work) || !validRequirements(requirements) || !['zip', 'pdf'].includes(format)) return null;
+      const actor = Team.uid(), alive = () => actor === Team.uid() && evidenceAvailable(scope, work);
+      const inspect = async () => {
+        const [workSnap, evidenceSnap] = await Promise.all([
+          mandate(scope).collection('works').doc(work).get(server), evidenceOf(scope, work).limit(31).get(server),
+        ]);
+        if (!alive() || !workSnap.exists || evidenceSnap.size > 30) return null;
+        const selected = evidenceSnap.docs.filter(doc => requirements.includes(doc.data().kind));
+        if (!requirements.every(kind => selected.some(doc => doc.data().kind === kind))) return null;
+        const items = [], files = new Map();
+        for (const doc of selected) {
+          const link = doc.data();
+          if (!fileKey(link.file) || link.state !== 'accepte' || !Number.isSafeInteger(link.revision)) return null;
+          if (!files.has(link.file)) files.set(link.file, fileMetadata(await projectFiles().doc('files__' + link.file).get(server)));
+          const source = files.get(link.file);
+          if (!alive() || !source || source.updatedAt !== link.fileRevision) return null;
+          items.push({ id: doc.id, kind: link.kind, file: link.file, revision: link.fileRevision, visaRevision: link.revision,
+            title: source.title });
+        }
+        return { work, scope, workRevision: workSnap.data().revision, requirements: [...requirements], items };
+      };
+      try {
+        const before = await inspect();
+        if (!before) return null;
+        const manifest = { ...before, status: 'Preparation documentaire non validee' };
+        const unique = [...new Map(before.items.map(item => [item.file, item])).values()];
+        const files = [], limit = 40 * 1024 * 1024;
+        let total = 0;
+        for (const item of unique) {
+          const local = await DB.get('files', item.file);
+          if (!alive() || local?.projectId !== project.id || local.deleted || local.updatedAt !== item.revision ||
+              !(local.blob instanceof Blob) || !local.blob.size) return null;
+          total += local.blob.size;
+          if (total > limit) return null;
+          const cleanName = str(item.title).replace(/[^\p{L}\p{N}._ -]/gu, '_').replace(/^\.+/, '').slice(0, 120) || 'document';
+          const bytes = new Uint8Array(await local.blob.arrayBuffer());
+          files.push({ item, bytes, name: String(files.length + 1).padStart(2, '0') + '_' + cleanName });
+        }
+        if (!alive()) return null;
+        let blob;
+        if (format === 'zip') {
+          await loadScript('vendor/fflate.min.js');
+          const entries = Object.create(null);
+          manifest.files = files.map(({item, name}) => ({ id: item.file, revision: item.revision, path: 'pieces/' + name }));
+          entries['sommaire.json'] = new TextEncoder().encode(JSON.stringify(manifest, null, 2));
+          for (const file of files) entries['pieces/' + file.name] = file.bytes;
+          blob = new Blob([fflate.zipSync(entries, { level: 0 })], { type: 'application/zip' });
+        } else {
+          if (!files.every(file => String.fromCharCode(...file.bytes.slice(0, 5)) === '%PDF-')) return null;
+          if (!window.PDFLib) await loadScript('lib/pdf-lib.min.js');
+          if (!window.PDFLib) return null;
+          const pdf = await PDFLib.PDFDocument.create();
+          pdf.setTitle('Preparation documentaire non validee');
+          for (const file of files) {
+            if (!alive()) return null;
+            const source = await PDFLib.PDFDocument.load(file.bytes);
+            if (pdf.getPageCount() + source.getPageCount() > 250) return null;
+            for (const page of await pdf.copyPages(source, source.getPageIndices())) pdf.addPage(page);
+          }
+          if (!pdf.getPageCount()) return null;
+          blob = new Blob([await pdf.save()], { type: 'application/pdf' });
+        }
+        const after = await inspect();
+        if (!alive() || !after || JSON.stringify(before) !== JSON.stringify(after)) return null;
+        return blob;
+      } catch { return null; }
+    }
+
     // Le rapport reste dans la GED ; chaque ouvrage reçoit un lien indépendant et son propre visa.
     // Deux ouvrages maximum par opération atomique pour borner les lectures de règles Firestore.
     async function attachEvidenceMany(scope, works, kind) {
@@ -629,7 +699,7 @@ const Quality360Adapters = (() => {
       readMandate, transferMandate, readDelegates, saveDelegate, readWorks, saveWork,
       readEvidence, readEvidenceMatrix, attachEvidence, attachEvidenceMany, reviewEvidence, openEvidence,
       readLibrary, saveLibraryFolder, linkLibraryDocument, changeLibraryLink, openLibraryDocument,
-      readRecolementDraft, saveRecolementDraft,
+      readRecolementDraft, saveRecolementDraft, exportRecolementPieces,
       readLaboratory() {
         if (!v6Enabled()) return Promise.resolve(result('denied'));
         return read('labo', async () => {
