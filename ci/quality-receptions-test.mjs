@@ -1128,6 +1128,38 @@ try {
   await choose(administratorV6, 'Enregistrer');
   await precheck.getByText('Action refusée : droits, révision ou pièces à vérifier.', { exact: true }).waitFor();
   await precheck.getByText('Brouillon · Révision 1', { exact: true }).waitFor();
+  // La préparation refusée ne permet aucun téléchargement de pièces non acceptées.
+  assert.equal(await precheck.getByRole('button', { name: 'ZIP des pièces acceptées', exact: true }).count(), 0);
+  const workId = stableIdentity.replace('Identifiant : ', '');
+  // Fixture de recette : le visa d'un autre acteur est simulé dans l'émulateur, jamais en production.
+  await env.withSecurityRulesDisabled(async ctx => {
+    const ref = ctx.firestore().collection('companies').doc(companyId).collection('projects').doc(projectId);
+    const nodes = await ref.collection('qualityStructure').where('name', '==', 'PK 1+250').get();
+    assert.equal(nodes.size, 1);
+    await ref.collection('qualityMandates').doc(nodes.docs[0].id).collection('works').doc(workId)
+      .collection('evidence').doc('lab-28__qv-pv-test').update({
+        state: 'accepte', revision: 2, event: { state: 'accepte', by: accounts[2].uid, at: new Date(), reason: 'Visa fictif de recette' },
+      });
+  });
+  await administratorV6.evaluate(async () => {
+    if (!window.PDFLib) await loadScript('lib/pdf-lib.min.js');
+    const pdf = await PDFLib.PDFDocument.create();
+    pdf.addPage([300, 400]);
+    const blob = new Blob([await pdf.save()], { type: 'application/pdf' });
+    await DB.putRaw('files', { id: 'qv-pv-test', projectId: App.project.id, updatedAt: 42,
+      name: 'PV fictif du jour.pdf', mime: 'application/pdf', blob });
+    window.dispatchEvent(new Event('online'));
+  });
+  await workCard.locator(':scope > summary').click();
+  await precheck.locator(':scope > summary').click();
+  await precheck.getByText('1/1 rubriques documentaires satisfaites sur cette lecture.', { exact: true }).waitFor();
+  for (const [label, extension, signature] of [['ZIP des pièces acceptées', 'zip', 'PK'], ['PDF assemblé (pièces PDF uniquement)', 'pdf', '%PDF-']]) {
+    const download = administratorV6.waitForEvent('download');
+    await precheck.getByRole('button', { name: label, exact: true }).click();
+    const file = await download;
+    assert.equal(file.suggestedFilename(), 'Preparation_recolement_non_validee.' + extension);
+    assert.equal((await readFile(await file.path())).subarray(0, signature.length).toString(), signature);
+  }
   await administratorV6.context().close();
   console.log('Qualité V6 : navigation par rôle, bureau terrain, structure, passation, fiche ouvrage et pièces vérifiés.');
 } finally {
