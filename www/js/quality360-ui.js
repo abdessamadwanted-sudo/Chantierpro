@@ -170,6 +170,8 @@
         }).catch(() => {});
       }
       add(frame, 'hr', 'q-divider');
+      if (!caps.privateAccess) status(frame, 'Les outils du projet restent accessibles. Les bureaux individuels et les données nominatives nécessitent l’activation par l’organisation.');
+
       const grid = add(frame, 'div', 'q-modules');
       for (const [id] of modules) tile(grid, id);
       categories();

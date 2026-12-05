@@ -2041,7 +2041,7 @@ try {
     o.path = M.path('org0_size1').map(n => n.id).join('>') === 'root>professional>organizations>org0>org0_size1';
     o.count = M.count('root') > 400 && M.count('org0') > 20; o.find = M.find('qualité').length > 3 && M.find('').length === 0;
     o.status = M.status(M.byId.get('legacy_ptb')) === 'réel' && M.status(M.byId.get('personal')) === 'implémenté' && M.status(M.byId.get('aut_5')) === 'placeholder';
-    const ws = [{ cid: 'x', name: 'Autre' }, { cid: 'y', name: 'Sgtm' }]; o.alias = Studio.aliasResolve(ws, 'x').cid === 'y'; Studio.aliasSet({ cid: 'x' }); o.alias2 = Studio.aliasResolve(ws, 'y').cid === 'x'; Studio.aliasSet(null); o.alias3 = Studio.aliasResolve([{ cid: 'z', name: 'Z' }], 'z').cid === 'z';
+    const ws = [{ cid: 'x', name: 'Autre' }, { cid: 'y', name: 'Sgtm' }]; o.alias = Studio.aliasResolve(ws, 'x').cid === 'x'; Studio.aliasSet({ cid: 'x' }); o.alias2 = Studio.aliasResolve(ws, 'y').cid === 'x'; Studio.aliasSet(null); o.alias3 = Studio.aliasResolve([{ cid: 'z', name: 'Z' }], 'z').cid === 'z';
     o.denied = (await Studio.open()) === null;
     const sup = Team.isSuper; Team.isSuper = () => true;
     const st = await Studio.open(); Team.isSuper = sup;

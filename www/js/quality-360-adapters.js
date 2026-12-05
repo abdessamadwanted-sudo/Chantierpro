@@ -150,6 +150,7 @@ const Quality360Adapters = (() => {
         if (!current()) return result('stale');
         const engine = (section, exists = true) => !exists ? 'unavailable' : can(section) ? 'available' : 'denied';
         return result('ready', {
+          privateAccess: Team.qualityV3(),
           links: Object.fromEntries(Object.entries(routes).map(([area, sections]) => [area, sections.filter(can)])),
           direction: engine('monespace'), teams: engine('org'), workspaces: engine('monespace'),
           ouvrageFolders: engine('docq', !!window.QualiteDocs && Team.flag('qdocs')),

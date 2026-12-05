@@ -145,6 +145,19 @@ try {
   assert.ok(standardHeaders.includes('Observation'));
   assert.equal(await standardGrid.locator('[data-a=paste]').count(), 1);
 
+  const standardQuality = await openWorkspace(accounts[0], 390);
+  await standardQuality.evaluate(async () => { App.section = 'ptools'; await renderSection(); });
+  const standardPanel = standardQuality.locator('[data-quality360-inline] > .q360');
+  await standardPanel.getByRole('heading', { name: 'Service Qualité 360°', exact: true }).waitFor();
+  assert.equal(await standardQuality.evaluate(() => Team.qualityV3()), false);
+  await standardPanel.getByText(/Les bureaux individuels et les données nominatives/).waitFor();
+  await standardQuality.screenshot({ path: screenshots + '/q360-v4-enterprise-sans-pilote.png' });
+  await standardPanel.locator('.q-modules').getByRole('button', { name: 'Suivi technique', exact: true }).click();
+  await standardPanel.getByRole('button', { name: 'Réception ferraillage', exact: true }).click();
+  await standardQuality.waitForFunction(() => App.section === 'reception');
+  assert.equal(await standardQuality.locator('[data-a=quality-receptions]').count(), 0);
+  await standardQuality.context().close();
+
   await setQualityV3(true);
   await baseline.reload();
   await baseline.waitForFunction(() => typeof Team !== 'undefined' && Team.qualityV3());
@@ -871,11 +884,11 @@ try {
   });
   await mount.waitFor({ state: 'attached' });
   await setQualityV3(false);
-  await probe.waitForFunction(() => !Team.qualityV3() && App.section === 'ptools');
-  await mount.waitFor({ state: 'detached' });
+  await probe.waitForFunction(() => !Team.qualityV3() && App.section === 'quality360' && q360Probe.disposed === 3);
+  await mount.waitFor({ state: 'attached' });
   assert.deepEqual(await probe.evaluate(() => [q360Probe.disposed, q360Probe.aborted]), [3, 3]);
   await probe.context().close();
-  console.log('Quality 360 : démontage sur révocation du drapeau serveur vérifié.');
+  console.log('Quality 360 : renouvellement de la session sur révocation du drapeau serveur vérifié.');
   await t1.reload();
   await t1.waitForFunction(() => typeof Team !== 'undefined' && Team.ready() && !Team.qualityV3());
   const blocked = await t1.evaluate(async ({ cid, projectId, uid }) => {
