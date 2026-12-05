@@ -4,9 +4,10 @@ const Quality360Route = (() => {
   let component = null, active = null, inlineEnabled = false;
 
   function available(project = App.project) {
-    return Boolean(component && project && App.project?.id === project.id && Team.qualityV3() &&
+    return Boolean(component && project && App.project?.id === project.id && Team.ready() && !ST.preview() && !Team.sharedOf(project.id) &&
       Team.company()?.plan === 'enterprise' && Team.flag('svcqual') &&
-      QualityReceptions.glass(project) && Team.canProject(project.id) && Team.canSection('quality360'));
+      (Team.me()?.service === 'qualite' || Team.isAdmin() && ST.configuredServices().includes('qualite')) &&
+      Team.canProject(project.id) && Team.canSection('quality360'));
   }
 
   function register(mount, { inline = false } = {}) {
@@ -51,7 +52,8 @@ const Quality360Route = (() => {
   }
 
   const permitted = section => destinations.includes(section) && sectionOn(section) && Team.canSection(section);
-  const accessKey = () => destinations.map(section => permitted(section) ? Team.lvl(SECTION_MOD[section] || 'projet') : 0).join(',');
+  const accessKey = () => [Team.qualityV3(), ...destinations.map(section =>
+    permitted(section) ? Team.lvl(SECTION_MOD[section] || 'projet') : 0)].join(',');
 
   function render(host, inline = false) {
     if (!available() || inline && (!inlineEnabled || App.section !== 'ptools' || !host.closest('details')?.open)) return;

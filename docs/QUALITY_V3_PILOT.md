@@ -21,7 +21,7 @@ La vérification des codes bêta dans Firebase couvre un autre parcours que les 
 ## Checklist à exécuter
 
 - [ ] Créer deux organisations fictives isolées, deux projets dans l’organisation pilote, un Directeur Qualité, deux techniciens, un Document Controller et un compte extérieur. Relever les identifiants du commit, des règles et du paquet.
-- [ ] Dans la seule recette isolée, préparer le pack Enterprise BTP et activer `companies/{cid}.qualityV3` sur l’organisation fictive via un administrateur serveur. Vérifier que l’organisation témoin sans activation conserve l’interface standard.
+- [ ] Dans la seule recette isolée, préparer le pack Enterprise BTP et activer `companies/{cid}.qualityV3` sur l’organisation fictive via un administrateur serveur. Vérifier que l’organisation témoin Enterprise avec service Qualité autorisé voit le panneau V4 et garde l’accès aux outils du projet, tandis que ses bureaux et données nominatives restent protégés.
 - [ ] Sur chaque fiche, associer le compte et les zones ou ouvrir le bureau. Vérifier N+1, missions, historique et délégation explicite. Chercher un tableau, un registre ou une pièce depuis le compte hors périmètre et vérifier le refus serveur.
 - [ ] Donner deux bureaux au Directeur. Rattacher le même fichier ou la même tâche aux deux bureaux et vérifier le comptage distinct. Vérifier les échéances, l’accès aux bureaux depuis la synthèse et le retrait immédiat des droits à l’actualisation.
 - [ ] Créer un tableau Ferraillage et un tableau Bétonnage sur la même date. Créer un tableau personnalisé puis le renommer et lui ajouter une colonne facultative. Vérifier cellules et vues historiques après redémarrage.
