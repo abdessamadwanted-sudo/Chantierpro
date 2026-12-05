@@ -998,6 +998,28 @@ try {
   const administratorPanel = administratorV6.locator('[data-quality360-inline] > .qv6');
   for (const name of ['Maquette 3D', 'Modèles 3D', 'Avancement', 'Planning'])
     await administratorV6.locator('.st-qa').getByRole('button', { name, exact: true }).waitFor();
+  await administratorPanel.getByRole('button', { name: /^Bibliothèque générale/ }).click();
+  await administratorPanel.getByRole('button', { name: /^Arborescence commune/ }).click();
+  await administratorPanel.getByRole('button', { name: 'Créer un dossier partagé', exact: true }).click();
+  await administratorV6.locator('.sheet-bg [name=name]').last().fill('Marchés recette');
+  await choose(administratorV6, 'Enregistrer');
+  await administratorPanel.getByRole('button', { name: /^Marchés recette/ }).click();
+  await administratorPanel.getByRole('button', { name: 'Créer un dossier partagé', exact: true }).click();
+  await administratorV6.locator('.sheet-bg [name=name]').last().fill('CPS recette');
+  await choose(administratorV6, 'Enregistrer');
+  await administratorPanel.getByRole('button', { name: /^CPS recette/ }).click();
+  await administratorPanel.getByRole('button', { name: 'Renommer le dossier partagé', exact: true }).click();
+  await administratorV6.locator('.sheet-bg [name=name]').last().fill('Pièces contractuelles');
+  await choose(administratorV6, 'Enregistrer');
+  await administratorPanel.getByRole('heading', { name: 'Pièces contractuelles', exact: true }).waitFor();
+  await administratorPanel.getByRole('button', { name: 'Classer un fichier GED existant', exact: true }).click();
+  await choose(administratorV6, 'PV fictif du jour.pdf');
+  await administratorPanel.getByRole('button', { name: /^PV fictif du jour.pdf/ }).waitFor();
+  await administratorV6.screenshot({ path: screenshots + '/q360-v6-bibliotheque-commune.png' });
+  await administratorPanel.getByRole('button', { name: 'Dossier parent', exact: true }).click();
+  await administratorPanel.getByRole('button', { name: /^Pièces contractuelles/ }).waitFor();
+  await administratorPanel.getByRole('button', { name: '‹ Retour', exact: true }).click();
+  await administratorPanel.getByRole('button', { name: '‹ Retour', exact: true }).click();
   await administratorPanel.getByRole('button', { name: /^Structure du projet/ }).click();
   await administratorPanel.getByRole('button', { name: 'Ajouter un niveau', exact: true }).click();
   const fillStructure = async (kind, name) => {
