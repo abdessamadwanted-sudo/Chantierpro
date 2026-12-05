@@ -344,3 +344,6 @@ Le Pack Manager existant active et consomme les codes pack dans un même lot Fir
 ### Références des nouveaux fichiers Cloud
 
 Chaque nouvel envoi utilise un objet Storage distinct et transmet sa référence aux autres appareils. Les fichiers présents avant le changement restent lisibles avec leur référence enregistrée. Les objets restent soumis aux droits Storage du projet.
+
+### Quality V6 — liens de justificatifs communs (candidat non publié)
+Dans Affectation et ouvrages, un rapport GED peut être associé à deux ouvrages du même périmètre dans une transaction, répétable pour d'autres ouvrages. Le fichier et sa révision restent uniques, chaque lien conserve son auteur et son visa. Un lien existant à la même révision n'est pas écrasé ; une révision différente bloque le lot. Tests règles et navigateur ajoutés, verdict du dernier commit à vérifier. La sélection multi-périmètres, les exigences par ouvrage et le circuit de récolement exhaustif ne sont pas livrés.
