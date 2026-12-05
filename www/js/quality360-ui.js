@@ -822,6 +822,21 @@
             evidenceSelection = { work, kind, mayAttach: data.edit, mayReview: data.review };
             render();
           };
+          if (works.length >= 2 && data.edit && links('documents').includes('docq')) {
+            show('Associer un PV à plusieurs ouvrages', async () => {
+              const options = works.map(work => ({ value: work.id, label: work.ref + ' · ' + work.name }));
+              const answer = await formSheet('PV commun · deux ouvrages du périmètre', [
+                { name: 'first', label: 'Premier ouvrage', type: 'select', options, value: options[0].value },
+                { name: 'second', label: 'Deuxième ouvrage', type: 'select', options, value: options[1].value },
+                { name: 'kind', label: 'Type de rapport', type: 'select', value: 'lab-28',
+                  options: Object.entries(evidenceLabels).map(([value, label]) => ({ value, label })) },
+              ], { quality: true });
+              if (!answer || !host.isConnected || !live()) return;
+              if (answer.first === answer.second) { status(host, 'Choisissez deux ouvrages distincts.'); return; }
+              await save('attachEvidenceMany', scope.id, [answer.first, answer.second], answer.kind);
+            });
+            status(host, 'Un seul PDF source ; deux liens par opération, visas indépendants.');
+          }
           if (works.length && links('documents').includes('docq')) {
             const matrix = add(host, 'details', 'q-disclosure');
             add(matrix, 'summary', '', 'Matrice des pièces et des visas');
