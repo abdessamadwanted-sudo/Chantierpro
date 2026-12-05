@@ -36,3 +36,6 @@
 
 ## Référence visuelle obligatoire pour Codex
 Consulter [la maquette HTML autonome V6](quality-v6-visual-reference/index.html) et [le guide détaillé des écrans et parcours](quality-v6-visual-reference/README.md). Il s’agit d’une reconstruction de référence, pas d’un moteur de production ni d’une copie exacte du rendu du chat. Les exigences de ce contrat restent intégrales ; les fonctions simplifiées de la maquette doivent être implémentées sur les moteurs existants.
+
+## Reprise après interruption Codex — 5 décembre 2026
+Le parcours de la matrice documentaire échouait sur `1 reçu(s)` dans la CI du commit `7c6e69e` : l'interface appelait `readEvidenceMatrix` sans transmettre l'identifiant du périmètre. Correctif `cc19090` intégré à la branche. Export Excel de la tranche de matrice, avec relecture serveur avant et après génération et contrôle de révisions ; essai de téléchargement ajouté au parcours existant. Un raccourci depuis Suivi administratif conduit à la sélection du périmètre, sans créer une nouvelle source de données. Ces ajouts restent à valider sur la CI du dernier commit ; la couverture documentaire exhaustive, les liaisons durables avec les contrôles historiques, les autres exigences du contrat et la recette réelle #354 restent à terminer. Ne pas publier sur la seule base d'un APK fictif.
