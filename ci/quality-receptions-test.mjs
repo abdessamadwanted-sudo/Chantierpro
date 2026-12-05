@@ -1041,6 +1041,11 @@ try {
   await administratorPanel.getByRole('button', { name: 'Retour à la fiche ouvrage' }).click();
   await administratorPanel.getByText('Matrice des pièces et des visas', { exact: true }).click();
   await administratorPanel.getByRole('button', { name: '1 reçu(s)', exact: true }).waitFor();
+  const matrixDownload = administratorV6.waitForEvent('download');
+  await administratorPanel.getByRole('button', { name: 'Exporter la matrice (Excel)', exact: true }).click();
+  const matrixFile = await matrixDownload;
+  assert.equal(matrixFile.suggestedFilename(), 'Matrice_justificatifs_Qualite.xlsx');
+  assert.equal((await readFile(await matrixFile.path())).subarray(0, 2).toString(), 'PK');
   await administratorV6.screenshot({ path: screenshots + '/q360-v6-matrice-ouvrage.png' });
   await administratorPanel.getByRole('button', { name: '1 reçu(s)', exact: true }).click();
   await administratorPanel.getByText('PV fictif du jour.pdf · Reçu', { exact: true }).waitFor();
