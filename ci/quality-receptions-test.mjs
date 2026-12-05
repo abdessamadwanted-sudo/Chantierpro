@@ -906,6 +906,7 @@ try {
   const authorizeV6 = actor => openWorkspace(actor, 390, true).then(async page => {
     await page.evaluate(async () => {
       Team.applyFlags({ ...Team.appCfg().fp, qualityv6: { enterprise: 'pub' } });
+      applyTheme('siteteam-dark');
       App.section = 'ptools';
       await renderSection();
     });
@@ -921,7 +922,19 @@ try {
   const directorPanel = directorV6.locator('[data-quality360-inline] > .qv6');
   await directorPanel.getByRole('heading', { name: 'Espace Directeur', exact: true }).waitFor();
   assert.equal(await directorV6.locator('.st-qa').count(), 1);
+  for (const name of ['Principale', 'Plans', 'Suivi technique'])
+    await directorV6.locator('.st-qa').getByRole('button', { name, exact: true }).waitFor();
   await directorV6.screenshot({ path: screenshots + '/q360-v6-direction.png' });
+  const directorBar = directorV6.locator('.st-qa');
+  await directorBar.getByRole('button', { name: 'Principale', exact: true }).click({ button: 'right' });
+  await choose(directorV6, 'Retirer ce raccourci');
+  assert.equal(await directorBar.getByRole('button', { name: 'Principale', exact: true }).count(), 0);
+  await directorBar.getByRole('button', { name: 'Plans', exact: true }).click({ button: 'right' });
+  await choose(directorV6, 'Ajouter un raccourci');
+  await directorV6.locator('.sheet select[name=k]').selectOption('qhome');
+  await choose(directorV6, 'Ajouter');
+  await directorBar.getByRole('button', { name: 'Principale', exact: true }).waitFor();
+  assert.equal(await directorV6.evaluate(() => localStorage.getItem('qa.hid')), null);
   await directorPanel.getByRole('button', { name: /^Suivi technique/ }).click();
   await directorPanel.getByRole('button', { name: 'Suivi décoffrage', exact: true }).click();
   const decoffrage = directorV6.locator('.fullpage').filter({ has: directorV6.getByRole('heading', { name: 'Suivi décoffrage' }) });
@@ -981,6 +994,8 @@ try {
 
   const administratorV6 = await authorizeV6(accounts[3]);
   const administratorPanel = administratorV6.locator('[data-quality360-inline] > .qv6');
+  for (const name of ['Maquette 3D', 'Modèles 3D', 'Avancement', 'Planning'])
+    await administratorV6.locator('.st-qa').getByRole('button', { name, exact: true }).waitFor();
   await administratorPanel.getByRole('button', { name: /^Structure du projet/ }).click();
   await administratorPanel.getByRole('button', { name: 'Ajouter un niveau', exact: true }).click();
   const fillStructure = async (kind, name) => {

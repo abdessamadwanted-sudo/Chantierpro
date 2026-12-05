@@ -101,5 +101,6 @@ const Quality360Route = (() => {
   window.addEventListener('pagehide', unmount);
   const projectBarAvailable = project => available(project) &&
     (!Quality360Adapters.v6Enabled() || Quality360Adapters.isDirector());
-  return { register, available, render, syncInline, unmount, revalidate, projectBarAvailable };
+  const directorBar = project => available(project) && Quality360Adapters.v6Enabled() && Quality360Adapters.isDirector();
+  return { register, available, render, syncInline, unmount, revalidate, projectBarAvailable, directorBar };
 })();

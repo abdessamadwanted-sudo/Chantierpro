@@ -474,11 +474,30 @@ const ST = (() => {
     let opened = null; try { opened = JSON.parse(localStorage.getItem('ptools.open') || 'null'); } catch (e) {}
     if (!Array.isArray(opened)) opened = G.length ? [G[0][0]] : [];
     // v1.0.109 : raccourcis du haut = ordre et masquage choisis (appui long) ; Plans en premier par défaut
-    const qaSpec = { plansqa: ['plansqa', (SECTIONS.plans || {}).icon || 'layers', 'Plans', '#4f46e5'], avjour: ['avjour', 'trend', 'Avancement du jour', '#0d9488'], newpv: ['newpv', 'form', 'Nouveau PV', '#2563eb'], pbatch: ['pbatch', 'camera', 'Photos en masse', '#7c3aed'] };
+    const configured = configuredServices(Team.company() || {});
+    const v6Bar = liveRoot && Quality360Route.directorBar(p) &&
+      (svcFocus?.service === 'qual' || (configured.length === 1 && configured[0] === 'qualite'));
+    const v6Shortcuts = {
+      qhome: ['qhome', 'home', 'Principale', '#2058a6'],
+      reception: ['reception', 'layers', 'Suivi technique', '#b72b48'],
+      maquette: ['maquette', 'cube', 'Maquette 3D', '#2566ce'],
+      models3d: ['models3d', 'cube', 'Modèles 3D', '#168447'],
+      avancement: ['avancement', 'grid', 'Avancement', '#235eaa'],
+      planning: ['planning', 'gantt', 'Planning', '#168447'],
+    };
+    const qaSpec = { ...(v6Bar ? v6Shortcuts : {}), plansqa: ['plansqa', (SECTIONS.plans || {}).icon || 'layers', 'Plans', '#4f46e5'], avjour: ['avjour', 'trend', 'Avancement du jour', '#0d9488'], newpv: ['newpv', 'form', 'Nouveau PV', '#2563eb'], pbatch: ['pbatch', 'camera', 'Photos en masse', '#7c3aed'] };
     const qaAvail = { plansqa: ok('plans'), avjour: typeof openAvJour === 'function' && ok('avancement'), newpv: typeof pvCreate === 'function' && Team.canSection('forms') !== false, pbatch: typeof openPhotoBatch === 'function' };
-    let qaOrd = [], qaHid = []; try { qaOrd = JSON.parse(localStorage.getItem('qa.ord') || '[]'); qaHid = JSON.parse(localStorage.getItem('qa.hid') || '[]'); } catch (e) {}
+    if (v6Bar) Object.assign(qaAvail, Object.fromEntries(Object.keys(v6Shortcuts).map(k => [k, k === 'qhome' || ok(k)])));
+    const qaKey = name => v6Bar ? 'qa.v6.' + JSON.stringify([Team.uid(), Team.cid(), p.id, name]) : 'qa.' + name;
+    const qaRead = name => {
+      try {
+        const values = JSON.parse(localStorage.getItem(qaKey(name)) ?? localStorage.getItem('qa.' + name) ?? '[]');
+        return Array.isArray(values) ? values : [];
+      } catch { return []; }
+    };
+    const qaOrd = qaRead('ord'), qaHid = qaRead('hid');
     // v1.0.112 : sections ajoutées par l'utilisateur (bouton ＋) ; chaque raccourci garde son ordre
-    let qaAdd = []; try { qaAdd = JSON.parse(localStorage.getItem('qa.add') || '[]'); } catch (e) {}
+    const qaAdd = qaRead('add');
     // outils annexes (groupe « Outils ») utilisables aussi comme raccourcis : clés « x:… »
     const XT = { anom: ['alert', 'Tableau des anomalies'], due: ['calendar', 'Tableau des échéances'], bons: ['form', 'Bons & modèles à remplir'], dwg: ['layers', 'DWG → PDF · plans'], pdf: ['pdf', 'Outils PDF'], photo: ['camera', 'Studio photo'], board: ['brush', 'Tableau de dessin'] };
     const runX = (k) => { if (k === 'dwg' && typeof planToolsMenu === 'function') planToolsMenu(null); if (k === 'pdf') openPdfTools(); if (k === 'photo') photoStudioTool(); if (k === 'suivis' && typeof openSuivis === 'function') openSuivis(p); if (k === 'board') openBoardTool(); if (k === 'bons' && typeof openBons === 'function') openBons(p); if (k === 'due' && typeof openDueTable === 'function') openDueTable(p); if (k === 'anom' && typeof openAnomalies === 'function') openAnomalies(p); };
@@ -486,14 +505,14 @@ const ST = (() => {
     const qaCol = (k) => QA_PAL[[...String(k)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % QA_PAL.length];
     const qaSpecOf = (k) => qaSpec[k] || (k.startsWith('x:') && XT[k.slice(2)] && qaAdd.includes(k) ? [k, XT[k.slice(2)][0], XT[k.slice(2)][1], '#B7791F'] : null) || (qaAdd.includes(k) && SECTIONS[k] ? [k, SECTIONS[k].icon || 'grid', toolName(k), qaCol(k)] : null);
     const qaAvailOf = (k) => (k in qaAvail) ? qaAvail[k] : k.startsWith('x:') ? qaAdd.includes(k) : (qaAdd.includes(k) && ok(k));
-    const qaKeys = [...qaOrd.filter(k => qaSpecOf(k)), ...[...Object.keys(qaSpec), ...qaAdd].filter(k => !qaOrd.includes(k))];
+    const qaDefaults = v6Bar ? ['qhome', 'plansqa', ...Object.keys(qaSpec).filter(k => k !== 'plansqa' && k !== 'qhome')] : Object.keys(qaSpec);
+    const qaKeys = [...new Set([...qaOrd.filter(k => qaSpecOf(k)), ...qaDefaults, ...qaAdd])];
     const QA = qaKeys.filter(k => qaAvailOf(k) && !qaHid.includes(k)).map(k => qaSpecOf(k)).filter(Boolean);
-    const qaSave = (ord, hid, add) => { try { localStorage.setItem('qa.ord', JSON.stringify(ord)); localStorage.setItem('qa.hid', JSON.stringify(hid)); if (add) localStorage.setItem('qa.add', JSON.stringify(add)); } catch (e) {} };
+    const qaSave = (ord, hid, add) => { try { localStorage.setItem(qaKey('ord'), JSON.stringify(ord)); localStorage.setItem(qaKey('hid'), JSON.stringify(hid)); if (add) localStorage.setItem(qaKey('add'), JSON.stringify(add)); } catch (e) {} };
     // v1.0.2xx : réservé au pack Enterprise (Basic et autres packs : liste d'origine) — le service Qualité se déplie en deux volets — Administratif (bureau) et Terrain (chantier) — plus un volet Commun ; la répartition se règle (⚙️)
     // organisation partenaire invitée (Team.sharedOf) : son rôle dans le projet (bet, architecte, bcontrole…) lui ouvre SON espace d'intervenant, et seulement lui — jamais l'Entreprise ni les autres intervenants ; ses outils restent bornés par les accès (voir / modifier) donnés à l'invitation
     const IV_OF_ROLE = { mo: 'moa', mod: 'moa', architecte: 'archi', bet: 'bet', bcontrole: 'bc', labo: 'labo', topoext: 'topo' };
     const partnerSh = () => { try { return Team.sharedOf(p.id) || null; } catch (e) { return null; } };
-    const configured = configuredServices(company0);
     const singleKey = focusEnabled && !partnerSh() && !Team.isPerso() && configured.length===1 ? configured[0] : '';
     const singleShell = singleKey ? SVC_SHELLS.find(S=>SVC_TM_KEY[S.k]===singleKey) : null;
 
@@ -605,7 +624,7 @@ const ST = (() => {
         const wrap = document.createElement('section'); wrap.className = 'st-service-focus'; wrap.style.cssText = selected.style.cssText;
         wrap.dataset.serviceFocus = selected.dataset.sg || selected.dataset.g;
         const serviceName=selected.querySelector('.st-node-copy b')?.textContent || '';
-        svcFocus={scope:focusScope,key:focusKey(selected),label:serviceName};
+        svcFocus={scope:focusScope,key:focusKey(selected),label:serviceName,service:selected.dataset.sg || selected.dataset.g};
         serviceFocusByRoot.set(root,svcFocus); publishContext(serviceName);
         wrap.innerHTML = `<button class="st-focus-back" type="button" data-a="svcback">${icon('back')}<span>${singleShell?'Retour aux projets':'Retour aux services'}</span></button><div class="st-focus-context">${esc(p.name)} · ${esc(plan().l)} · ${esc(serviceName)}</div>`;
         selected.open = true; wrap.appendChild(selected);
@@ -619,7 +638,7 @@ const ST = (() => {
         serviceNodes.forEach(d => {
           const sum = d.querySelector('summary');
           if (!sum) return;
-          sum.addEventListener('click', e => { e.preventDefault(); e.stopImmediatePropagation(); svcFocus = {scope:focusScope,key:focusKey(d),label:d.querySelector('.st-node-copy b')?.textContent || ''}; serviceFocusByRoot.set(root,svcFocus); publishContext(svcFocus.label); renderProjectTools(root); root.scrollTop=0; }, true);
+          sum.addEventListener('click', e => { e.preventDefault(); e.stopImmediatePropagation(); svcFocus = {scope:focusScope,key:focusKey(d),label:d.querySelector('.st-node-copy b')?.textContent || '',service:d.dataset.sg || d.dataset.g}; serviceFocusByRoot.set(root,svcFocus); publishContext(svcFocus.label); renderProjectTools(root); root.scrollTop=0; }, true);
         });
       }
     }
@@ -685,9 +704,19 @@ const ST = (() => {
     const pb = root.querySelector('[data-a=pbatch]'); if (pb) pb.onclick = () => openPhotoBatch(p);
     const pl = root.querySelector('[data-a=plansqa]'); if (pl) pl.onclick = () => { App.section = 'plans'; App.search = ''; renderSection(); };
     // v1.0.112 : ＋ → choisir n'importe quelle section pour le raccourci du haut
-    root.querySelectorAll('.st-qa-b').forEach(b => { const k = b.dataset.a; if (k && qaAdd.includes(k)) b.onclick = () => { if (k.startsWith('x:')) return runX(k.slice(2)); App.section = k; App.search = ''; renderSection(); }; });
+    root.querySelectorAll('.st-qa-b').forEach(b => { const k = b.dataset.a;
+      if (v6Bar && k === 'qhome') { b.onclick = () => { renderProjectTools(root); root.scrollTop = 0; }; return; }
+      if (k && (qaAdd.includes(k) || v6Bar && Object.prototype.hasOwnProperty.call(v6Shortcuts, k))) b.onclick = () => {
+        if (k.startsWith('x:')) return runX(k.slice(2));
+        if (!ok(k)) return;
+        if (v6Bar && k === 'reception') App.recTab = null;
+        App.section = k; App.search = ''; renderSection();
+      };
+    });
     const qaAddFlow = async () => {
       const opts = [...Object.keys(SECTIONS).filter(k => k !== 'dashboard' && ok(k) && !QA.some(q => q[0] === k)).map(k => ({ value: k, label: toolName(k) })), ...Object.keys(XT).filter(x => !QA.some(q => q[0] === 'x:' + x)).map(x => ({ value: 'x:' + x, label: XT[x][1] + ' (outil)' }))];
+      if (v6Bar) for (const k of ['qhome', 'plansqa', 'avjour', 'newpv', 'pbatch'])
+        if (qaAvailOf(k) && !QA.some(q => q[0] === k)) opts.unshift({ value: k, label: qaSpec[k][2] });
       if (!opts.length) { toast('Toutes les sections sont déjà en raccourci'); return; }
       const r = await formSheet('Ajouter un raccourci', [{ name: 'k', label: 'Section', type: 'select', value: opts[0].value, options: opts }], { okLabel: 'Ajouter' });
       if (!r || !r.k) return; const add = qaAdd.includes(r.k) || qaSpec[r.k] ? qaAdd : [...qaAdd, r.k]; qaSave(qaKeys.includes(r.k) ? qaKeys : [...qaKeys, r.k], qaHid.filter(x => x !== r.k), add); renderProjectTools(root); };
