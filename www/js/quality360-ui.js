@@ -949,12 +949,42 @@
           libraryPath.push(child.id); render();
         });
         if (!data.children.length && !data.documents.length) status(host, 'Ce dossier est vide.');
-        for (const doc of data.documents) {
-          row(host, doc.title, 'Révision ' + doc.revision + ' · ' +
-            (doc.available ? 'Disponible après synchronisation' : 'Révision indisponible'), 'book', async () => {
+        const showDocs = (container, docs) => {
+          for (const doc of docs) {
+            const item = add(container, 'div', 'q-list');
+            const subtitle = 'Révision ' + doc.revision + ' · ' + (doc.archived ? 'Lien archivé' :
+              doc.available ? 'Disponible après synchronisation' : 'Révision indisponible');
+            if (doc.archived) row(item, doc.title, subtitle, 'archive');
+            else row(item, doc.title, subtitle, 'book', async () => {
               if (!await a.openLibraryDocument(parent, doc.id) && host.isConnected && live())
                 status(host, 'La révision originale est indisponible ou l’accès a changé.');
             });
+            if (doc.events.length) {
+              const history = add(item, 'details', 'q-disclosure');
+              add(history, 'summary', '', 'Historique du classement');
+              for (const event of doc.events.slice().reverse()) row(history,
+                event.previousFileRevision + ' → ' + event.fileRevision,
+                [event.archived ? 'Archivé' : event.previousArchived ? 'Restauré' : 'Révisé',
+                  event.reason, event.by, event.at ? new Date(event.at).toLocaleString('fr') : ''].filter(Boolean).join(' · '), 'archive');
+            }
+            if (!data.manage) continue;
+            const change = async (action, title) => {
+              const answer = await formSheet(title, [{ name: 'reason', label: 'Motif obligatoire', type: 'textarea' }], { quality: true });
+              if (answer && host.isConnected && live()) await save('changeLibraryLink', parent, doc, action, answer.reason);
+            };
+            button(item, doc.archived ? 'Restaurer le lien' : 'Mettre le lien à la corbeille',
+              () => change(doc.archived ? 'restore' : 'archive', doc.archived ? 'Restaurer le classement' : 'Archiver le classement (fichier conservé)'), 'q-back');
+            if (!doc.archived && doc.currentRevision && doc.currentRevision !== doc.revision)
+              button(item, 'Adopter la nouvelle révision GED', () => change('revision',
+                'Remplacer la référence ' + doc.revision + ' par ' + doc.currentRevision), 'q-back');
+          }
+        };
+        showDocs(host, data.documents.filter(doc => !doc.archived));
+        const archived = data.documents.filter(doc => doc.archived);
+        if (archived.length) {
+          const trash = add(host, 'details', 'q-disclosure');
+          add(trash, 'summary', '', 'Corbeille des liens (' + archived.length + ')');
+          showDocs(trash, archived);
         }
         if (data.limited) status(host, 'Vue limitée aux 50 premiers dossiers et 50 premières pièces.');
         if (!data.manage) return;
