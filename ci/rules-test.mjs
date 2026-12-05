@@ -924,6 +924,26 @@ await t('Qualité V6 : bibliothèque commune isolée, arborescence et référenc
     await assertSucceeds(link(q1).get({ source: 'server' }));
     await assertFails(link(qualityActor('quality-other-project')).get({ source: 'server' }));
     await assertFails(link(qAdmin).update({ fileRevision: 43 }));
+    const eventFor = (previous, previousArchived, next, archived, reason) => ({
+      by: 'quality-admin', at: SRV(), reason, previousFileRevision: previous, previousArchived, fileRevision: next, archived,
+    });
+    const archive = { archived: true, revision: 2, event: eventFor(42, false, 42, true, 'Classement à corriger'), history: [] };
+    await assertFails(link(q1).update(archive));
+    await assertSucceeds(link(qAdmin).update(archive));
+    const archived = (await link(qAdmin).get({ source: 'server' })).data();
+    const restore = { archived: false, revision: 3, event: eventFor(42, true, 42, false, 'Classement rétabli'), history: [archived.event] };
+    await assertFails(link(qAdmin).update({ ...restore, history: [] }));
+    await assertSucceeds(link(qAdmin).update(restore));
+    const restored = (await link(qAdmin).get({ source: 'server' })).data();
+    await env.withSecurityRulesDisabled(ctx => labFileOf(ctx.firestore()).update({ updatedAt: 43 }));
+    const nextRevision = { archived: false, fileRevision: 43, revision: 4,
+      event: eventFor(42, false, 43, false, 'Indice suivant'), history: [...restored.history, restored.event] };
+    await assertFails(link(qAdmin).update({ ...nextRevision, event: eventFor(41, false, 43, false, 'Indice falsifié') }));
+    await assertSucceeds(link(qAdmin).update(nextRevision));
+    const latest = (await link(qAdmin).get({ source: 'server' })).data();
+    if (latest.fileRevision !== 43 || latest.history.length !== 2 || latest.event.previousFileRevision !== 42 ||
+        latest.by !== 'quality-admin') throw new Error('Historique ou auteur du classement perdu');
+    await assertFails(link(qAdmin).delete());
     await assertFails(folder(qAdmin, 'f_cps').delete());
     await setQualityV3(false);
     try { await assertFails(link(q1).get({ source: 'server' })); }
