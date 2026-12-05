@@ -350,3 +350,6 @@ Dans Affectation et ouvrages, un rapport GED peut être associé à deux ouvrage
 
 ### Bibliothèque générale V6 — arborescence commune (candidat)
 Nouvelle entrée distincte du classement personnel et de la GED historique : dossiers récursifs partagés, création et renommage versionnés, références aux fichiers GED avec révision source vérifiée côté serveur. Lecture par les membres autorisés au module fichiers du projet Enterprise pilote, gestion réservée aux administrateurs ayant l'écriture fichiers. Aucun binaire dupliqué ni droit supplémentaire sur le document. Les tests règles et navigateur sont ajoutés ; vérifier la CI du dernier commit.
+
+### V6 — corbeille des références GED et pré-contrôle par ouvrage (candidat)
+Les liens de bibliothèque peuvent être archivés/restaurés avec motif obligatoire, sans supprimer le fichier source ; adoption explicite de la révision GED actuelle avec historique immuable des révisions et états antérieurs. Dans une fiche ouvrage, pré-contrôle documentaire sur les rubriques applicables sélectionnées par l'utilisateur, lecture réelle des pièces et visas, distinction reçu/accepté/rejeté/révision indisponible ; export Excel après relecture serveur. Aucun visa ou archivage automatique. Recette règles et navigateur ajoutée, verdict du dernier commit à vérifier.
