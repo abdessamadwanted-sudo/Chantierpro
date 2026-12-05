@@ -578,7 +578,7 @@ const ST = (() => {
     </div>`;
     // Ne réutiliser que les nœuds déjà filtrés par ok(), qsAllowed() et les services de l'organisation.
     const panel = root.querySelector('.st-ptools-p');
-    const historicalProjectBar = liveRoot && Quality360Route.available(p)
+    const historicalProjectBar = liveRoot && Quality360Route.projectBarAvailable(p)
       ? [...panel.querySelectorAll(':scope > .st-hd, :scope > .st-qa, :scope > .st-qa + .st-thint2')] : [];
     // Un service configuré seul ouvre directement son dossier métier. Aucun groupe générique
     // ne remplace le dossier si le module est fermé. Les droits et flags restent inchangés.

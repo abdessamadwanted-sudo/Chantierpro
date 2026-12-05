@@ -899,6 +899,90 @@ try {
   }, { cid: companyId, projectId, uid: accounts[0].uid });
   assert.equal(blocked, true, 'La désactivation révoque aussi un accès direct au tableau');
   console.log('Qualité V3 : Suivi technique, PV et photos, bureau individuel, GED, tâches, échéances, tableaux et consultation déléguée vérifiés.');
+
+  await setQualityV3(true);
+  const authorizeV6 = actor => openWorkspace(actor, 390, true).then(async page => {
+    await page.evaluate(async () => {
+      Team.applyFlags({ ...Team.appCfg().fp, qualityv6: { enterprise: 'pub' } });
+      App.section = 'ptools';
+      await renderSection();
+    });
+    return page;
+  });
+  const sharedDay = { id: 'qv6-shared', projectId, date: '2026-12-01', type: 'Bétonnage',
+    rows: [{ id: 'line-pk', element: 'Poutre PK 01', zone: 'PK 1+250', niv: '', status: 'ok', classe: 'B30' }] };
+  const writeShared = deleted => env.withSecurityRulesDisabled(ctx => ctx.firestore()
+    .doc(`companies/${companyId}/projects/${projectId}/m/reception/r/receptions__${sharedDay.id}`)
+    .set({ store: 'receptions', id: sharedDay.id, projectId, deleted, data: JSON.stringify(sharedDay) }));
+  await writeShared(false);
+  const directorV6 = await authorizeV6(accounts[2]);
+  const directorPanel = directorV6.locator('[data-quality360-inline] > .qv6');
+  await directorPanel.getByRole('heading', { name: 'Espace Directeur', exact: true }).waitFor();
+  assert.equal(await directorV6.locator('.st-qa').count(), 1);
+  await directorV6.screenshot({ path: screenshots + '/q360-v6-direction.png' });
+  await directorPanel.getByRole('button', { name: /^Suivi administratif/ }).click();
+  const projection = directorPanel.getByRole('region', { name: 'Contrôles Terrain partagés' });
+  await projection.getByText('Poutre PK 01', { exact: true }).waitFor();
+  assert.match(await projection.innerText(), /PK 1\+250\s+—\s+2026-12-01\s+Bétonnage\s+Bétonné\s+B30/);
+  assert.equal(await projection.getByText('Dalle Z01', { exact: true }).count(), 0, 'La projection partagée ne lit aucun tableau nominatif');
+  const downloadAdministrative = directorV6.waitForEvent('download');
+  await directorPanel.getByRole('button', { name: 'Exporter la page (Excel)', exact: true }).click();
+  const administrativeFile = await downloadAdministrative;
+  assert.equal(administrativeFile.suggestedFilename(), 'Suivi_administratif.xlsx');
+  assert.equal((await readFile(await administrativeFile.path())).subarray(0, 2).toString(), 'PK');
+  await directorV6.screenshot({ path: screenshots + '/q360-v6-suivi-administratif.png' });
+  sharedDay.rows[0].element = 'Poutre PK actualisée';
+  await writeShared(false);
+  await directorPanel.getByRole('button', { name: '‹ Retour', exact: true }).click();
+  await directorPanel.getByRole('button', { name: /^Suivi administratif/ }).click();
+  await projection.getByText('Poutre PK actualisée', { exact: true }).waitFor();
+  assert.equal(await projection.getByText('Poutre PK 01', { exact: true }).count(), 0, 'Les modifications Terrain sont relues au serveur');
+  await writeShared(true);
+  await directorPanel.getByRole('button', { name: 'Exporter la page (Excel)', exact: true }).click();
+  await directorPanel.getByText(/Les contrôles ou les droits ont changé/).waitFor();
+  await directorPanel.getByRole('button', { name: '‹ Retour', exact: true }).click();
+  await directorPanel.getByRole('button', { name: /^Bibliothèque générale/ }).click();
+  await directorPanel.getByRole('heading', { name: 'Bibliothèque générale', exact: true }).waitFor();
+  await directorV6.screenshot({ path: screenshots + '/q360-v6-bibliotheque.png' });
+  await directorPanel.getByRole('button', { name: /^Classement des documents/ }).click();
+  await directorV6.waitForFunction(() => App.section === 'docq' && App.docView === 'type');
+  await directorV6.context().close();
+
+  const memberV6 = await authorizeV6(accounts[0]);
+  const memberPanel = memberV6.locator('[data-quality360-inline] > .qv6');
+  await memberPanel.getByRole('heading', { name: 'Espace Équipe', exact: true }).waitFor();
+  assert.equal(await memberPanel.getByRole('button', { name: /Espace Directeur/ }).count(), 0);
+  assert.equal(await memberV6.locator('.st-qa').count(), 0);
+  await memberPanel.getByRole('button', { name: /Mon bureau.*Technicien 01/ }).click();
+  await memberPanel.getByRole('button', { name: 'Suivi technique individuel', exact: true }).waitFor();
+  await memberV6.screenshot({ path: screenshots + '/q360-v6-bureau-terrain.png' });
+  await memberPanel.getByRole('button', { name: 'Suivi technique individuel', exact: true }).click();
+  await memberV6.locator('.qr-panel .qr-reception').waitFor();
+  assert.equal(await memberV6.locator('.qr-panel [data-qr-scope]').count(), 0);
+  await memberV6.context().close();
+
+  const administratorV6 = await authorizeV6(accounts[3]);
+  const administratorPanel = administratorV6.locator('[data-quality360-inline] > .qv6');
+  await administratorPanel.getByRole('button', { name: /^Structure du projet/ }).click();
+  await administratorPanel.getByRole('button', { name: 'Ajouter un niveau', exact: true }).click();
+  const fillStructure = async (kind, name) => {
+    await administratorV6.locator('.sheet-bg [name=kind]').last().fill(kind);
+    await administratorV6.locator('.sheet-bg [name=name]').last().fill(name);
+    await choose(administratorV6, 'Enregistrer');
+  };
+  await fillStructure('Tronçon', 'Tronçon de recette');
+  await administratorPanel.getByRole('button', { name: /^Tronçon de recette/ }).click();
+  await administratorPanel.getByRole('button', { name: 'Ajouter un niveau', exact: true }).click();
+  await fillStructure('PK', 'PK 1+250');
+  await administratorPanel.getByRole('button', { name: /^PK 1\+250/ }).waitFor();
+  await administratorPanel.getByRole('button', { name: 'Organisation technique', exact: true }).click();
+  await administratorPanel.getByRole('button', { name: 'Ajouter un niveau', exact: true }).click();
+  await fillStructure('Lot', 'Couche de forme');
+  await administratorPanel.getByRole('button', { name: /^Couche de forme/ }).waitFor();
+  assert.equal(await administratorPanel.getByRole('button', { name: /^Tronçon de recette/ }).count(), 0);
+  await administratorV6.screenshot({ path: screenshots + '/q360-v6-structure.png' });
+  await administratorV6.context().close();
+  console.log('Qualité V6 : navigation par rôle, bureau terrain, GED projet, projection administrative et structure à deux axes vérifiés.');
 } finally {
   await browser.close();
   await env.cleanup();

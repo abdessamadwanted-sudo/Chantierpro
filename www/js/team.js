@@ -924,6 +924,30 @@ service cloud.firestore {
           allow create: if signed() && qualityScopeAdmin() && qualityScopeWrite(uid, {});
           allow update: if signed() && qualityScopeAdmin() && qualityScopeWrite(uid, resource.data);
         }
+        // Référentiel descriptif V6. Une position ne constitue jamais une autorisation.
+        match /qualityStructure/{node} {
+          function structureNode() {
+            let next = request.resource.data;
+            return node.matches('q_[A-Za-z0-9_-]{1,60}')
+              && next.keys().hasOnly(['axis', 'parent', 'kind', 'name', 'by', 'at', 'revision'])
+              && next.axis in ['location', 'technical']
+              && next.kind is string && next.kind.size() > 0 && next.kind.size() <= 60
+              && next.name is string && next.name.size() > 0 && next.name.size() <= 120
+              && next.by == request.auth.uid && next.at == request.time && next.revision is int;
+          }
+          function structureParent() {
+            let next = request.resource.data;
+            return next.parent == '' || (next.parent is string && next.parent.matches('q_[A-Za-z0-9_-]{1,60}')
+              && next.parent != node
+              && get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityStructure/$(next.parent)).data.axis == next.axis);
+          }
+          allow get, list: if signed() && (qualityProjectMember('projet') || qualityScopeAdmin());
+          allow create: if signed() && qualityScopeAdmin() && structureNode() && structureParent()
+            && request.resource.data.revision == 1;
+          allow update: if signed() && qualityScopeAdmin() && structureNode()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'kind', 'by', 'at', 'revision'])
+            && request.resource.data.revision == resource.data.revision + 1;
+        }
         // Les références de bureau n'accordent jamais de droits sur les documents ou tâches d'origine.
         function qualityOfficeAccess(uid, mod) {
           let grant = qualityScope(uid);
@@ -1178,6 +1202,7 @@ const Team = (() => {
   // réglées dans le Centre de contrôle (config/app.fp, config/app.testers), sans mise à jour de l'application
   const FLAG_DEFS = { svclink: 'Liaison service interne ↔ intervenant du projet (Pro et plus)', materiaux: 'Module Matériaux : suivi du ferraillage, tonnage théorique/réel, écarts, stock (Pro et plus)',svcqual: 'Service Qualité (volets Administratif / Terrain, organigramme géré par l\'admin)', monespace: 'Mon espace', missionzone: 'Documentation par mission / zone + alertes « À traiter »', terraindoc: 'Terrain → Documentation (bouton PV, envoi automatique)', qdocs: 'Documentation qualité par partie d\'ouvrage + rangement Drive', orgq: 'Organigramme Qualité (branches, missions, code d\'accès)', svctravaux: 'Service Travaux (volets)', svchse: 'Service HSE (volets)', svctopo: 'Service Topographique (volets)', svclabo: 'Service Laboratoire (volets)', tabproj: 'Table de projet (réserves · RFI · visas, tableau de bord interactif)', espbet: 'Espace BET (volets)', esparchi: 'Espace Architecte / MOE (volets)', esplabo: 'Espace Laboratoire externe (volets)', espmoa: 'Espace Maître d\'ouvrage / AMO (volets)', espbc: 'Espace Bureau de contrôle (volets)', esptopo: 'Espace Topographe externe (volets)', espat: 'Espace Assistance technique / Délégué (volets)' };
   // par défaut : Enterprise = tout en « dev » ; Business = Service Qualité + Travaux (et ce qui les accompagne) + Espaces des intervenants (la documentation Terrain reste Enterprise)
+  FLAG_DEFS.qualityv6 = 'Qualité 360° V6 (recette Enterprise)';
   const BIZ_FLAGS = ['svcqual', 'svctravaux', 'monespace', 'missionzone', 'qdocs', 'orgq', 'tabproj', 'espbet', 'esparchi', 'esplabo', 'espmoa', 'espbc', 'esptopo', 'espat'];
   const FLAG_DEFAULT = Object.fromEntries(Object.keys(FLAG_DEFS).map(k => [k, BIZ_FLAGS.includes(k) ? { business: 'dev', enterprise: 'dev' } : { enterprise: 'dev' }]));
   FLAG_DEFAULT.svclink = { pro: 'dev', business: 'dev', enterprise: 'dev' };

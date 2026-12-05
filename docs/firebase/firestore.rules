@@ -545,6 +545,30 @@ service cloud.firestore {
           allow create: if signed() && qualityScopeAdmin() && qualityScopeWrite(uid, {});
           allow update: if signed() && qualityScopeAdmin() && qualityScopeWrite(uid, resource.data);
         }
+        // Référentiel descriptif V6. Une position ne constitue jamais une autorisation.
+        match /qualityStructure/{node} {
+          function structureNode() {
+            let next = request.resource.data;
+            return node.matches('q_[A-Za-z0-9_-]{1,60}')
+              && next.keys().hasOnly(['axis', 'parent', 'kind', 'name', 'by', 'at', 'revision'])
+              && next.axis in ['location', 'technical']
+              && next.kind is string && next.kind.size() > 0 && next.kind.size() <= 60
+              && next.name is string && next.name.size() > 0 && next.name.size() <= 120
+              && next.by == request.auth.uid && next.at == request.time && next.revision is int;
+          }
+          function structureParent() {
+            let next = request.resource.data;
+            return next.parent == '' || (next.parent is string && next.parent.matches('q_[A-Za-z0-9_-]{1,60}')
+              && next.parent != node
+              && get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityStructure/$(next.parent)).data.axis == next.axis);
+          }
+          allow get, list: if signed() && (qualityProjectMember('projet') || qualityScopeAdmin());
+          allow create: if signed() && qualityScopeAdmin() && structureNode() && structureParent()
+            && request.resource.data.revision == 1;
+          allow update: if signed() && qualityScopeAdmin() && structureNode()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'kind', 'by', 'at', 'revision'])
+            && request.resource.data.revision == resource.data.revision + 1;
+        }
         // Les références de bureau n'accordent jamais de droits sur les documents ou tâches d'origine.
         function qualityOfficeAccess(uid, mod) {
           let grant = qualityScope(uid);

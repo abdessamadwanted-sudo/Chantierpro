@@ -765,6 +765,37 @@ await t('Qualité V3 : un administrateur d’organisation peut renommer son espa
   await assertFails(qualityCompany(qAdmin).update({ qualityV3: true }));
 });
 await setQualityV3(true);
+const qStructure = (db, id) => qualityProject(db).collection('qualityStructure').doc(id);
+const qNode = (parent, axis, kind, name) => ({
+  parent, axis, kind, name, by: 'quality-admin', at: SRV(), revision: 1,
+});
+await t('Qualité V6 : le référentiel conserve deux axes et des périmètres sans zone', async () => {
+  await assertSucceeds(qStructure(qAdmin, 'q_route').set(qNode('', 'location', 'Tronçon', 'Tronçon 01')));
+  await assertSucceeds(qStructure(qAdmin, 'q_pk').set(qNode('q_route', 'location', 'PK', 'PK 1+250')));
+  await assertSucceeds(qStructure(qAdmin, 'q_plot').set(qNode('', 'location', 'Plot', 'Plot P03')));
+  await assertSucceeds(qStructure(qAdmin, 'q_travee').set(qNode('', 'location', 'Travée', 'Travée T03')));
+  await assertSucceeds(qStructure(qAdmin, 'q_lot').set(qNode('', 'technical', 'Lot', 'Génie civil')));
+  await assertSucceeds(qStructure(q1, 'q_pk').get({ source: 'server' }));
+});
+await t('Qualité V6 : un nœud ne peut pas changer de parent, d’axe ou de projet', async () => {
+  await assertFails(qStructure(qAdmin, 'q_invalide').set(qNode('q_lot', 'location', 'PK', 'PK 0+000')));
+  await assertFails(qStructure(qAdmin, 'q_absent').set(qNode('q_inconnu', 'technical', 'Famille', 'Réseaux')));
+  await assertFails(qStructure(qAdmin, 'q_cycle').set(qNode('q_cycle', 'location', 'PK', 'Boucle')));
+  await assertFails(qStructure(qAdmin, 'q_pk').update({ parent: '', revision: 2, at: SRV() }));
+  await assertFails(qStructure(qAdmin, 'q_pk').delete());
+  await assertFails(qStructure(qualityActor('quality-other-project'), 'q_pk').get());
+  await assertFails(qStructure(qualityActor('quality-other-service'), 'q_pk').get());
+  await assertFails(qStructure(other, 'q_pk').get());
+});
+await t('Qualité V6 : seul l’administrateur modifie le libellé sur la révision courante', async () => {
+  await assertFails(qStructure(q1, 'q_pk').update({ name: 'Altéré', revision: 2, by: q1id, at: SRV() }));
+  await assertFails(qStructure(qDirector, 'q_pk').update({ name: 'Altéré', revision: 2, by: qDirId, at: SRV() }));
+  await assertSucceeds(qStructure(qAdmin, 'q_pk').update({ name: 'PK 1+260', revision: 2, at: SRV() }));
+  await assertFails(qStructure(qAdmin, 'q_pk').update({ name: 'Révision concurrente', revision: 2, at: SRV() }));
+  await setQualityV3(false);
+  try { await assertFails(qStructure(q1, 'q_pk').get({ source: 'server' })); }
+  finally { await setQualityV3(true); }
+});
 await t('Qualité V3 : désactiver la fonction coupe les lectures puis la réactivation retrouve la donnée', async () => {
   await setQualityV3(false);
   try { await assertFails(qualityRows(q1, q1id, 'zone-01').doc('r1').get({ source: 'server' })); }

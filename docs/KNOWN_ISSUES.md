@@ -4,6 +4,8 @@
 
 Le pack graphique est intégré à la candidate. La version de recette doit être vérifiée avec les services Firebase, Storage et Cloud Run configurés pour Staging, puis sur deux appareils. Les indicateurs globaux et les DTO des modèles et de l’avancement restent indisponibles. Voir [la matrice #354](QUALITY_360_RECETTE_354.md).
 
+La projection administrative V6 couvre les lignes Terrain partagées déjà synchronisées. La liaison des contrôles à un référentiel d’ouvrages, la matrice documentaire avec visas, le registre de PV multi-ouvrages et la passation atomique sont encore nécessaires. Les nouvelles règles de structure sont à vérifier dans le projet Firebase de recette. Voir [le contrat V6](QUALITY_V6_DELIVERY_CONTRACT.md).
+
 ## Suivi technique professionnel · limites de recette
 
 L’administration des habilitations est disponible dans l’organigramme des organisations autorisées. Les dépôts de pièces privées exigent un service de transfert validé. Le motif métier de correction, la génération de PV et la validation Android de la capture, le Gantt individuel, les fonctions GED avancées et la migration des tableaux historiques restent à traiter. La validation Firebase, Cloud Run et Android réel s’inscrit dans #354. Voir [les lots restant à traiter](QUALITY_SPACES_V3_STAGING.md#lots-suivants).

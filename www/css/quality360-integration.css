@@ -10,3 +10,9 @@
 .q360.qv3 .q-doc-check input { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
 .q360.qv3 .q-disclosure > summary { cursor: pointer; min-height: 44px; padding: 10px 0; }
 .q360.qv3 [aria-label="Mes raccourcis"] { margin-bottom: 6px; }
+
+.q360.qv6 .q-frame > nav { display: grid; gap: 8px; }
+.q360.qv6 .q-administration-table { background: var(--surface-menu); color: var(--texte); }
+.q360.qv6 .q-administration-table th { background: var(--surface); }
+.q360.qv6 .q-administration-table :is(th, td) { border-color: var(--trait); }
+.q360.qv6 .q-administration-table:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

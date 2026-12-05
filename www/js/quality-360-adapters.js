@@ -10,10 +10,13 @@ const Quality360Adapters = (() => {
     drawings: ['plans', 'models3d', 'maquette', 'avancement', 'photos'],
     reference: ['plans', 'maquette', 'clauses'],
     historical: ['reception', 'beton'],
+    services: ['labo', 'forms', 'calc', 'visa', 'suiviq', 'histo', 'settings'],
   });
   const destinations = Object.freeze([...new Set(Object.values(routes).flat())]);
   const strings = list => Array.isArray(list) ? list.filter(value => typeof value === 'string') : [];
   const str = value => typeof value === 'string' ? value : '';
+  const v6Enabled = () => Team.qualityV3() && !!Team.appCfg().fp?.qualityv6?.enterprise && Team.flag('qualityv6');
+  const isDirector = () => Team.isAdmin() || Team.me()?.role === 'dirqualite';
   function freeze(value) {
     if (value && typeof value === 'object') {
       Object.values(value).forEach(freeze);
@@ -66,6 +69,29 @@ const Quality360Adapters = (() => {
         [{ id: part.id, name: str(part.nom), folders: strings(part.rub) }] : []);
     }
 
+    async function administrativeRows(after) {
+      let query = firebase.firestore().collection('companies').doc(Team.cid())
+        .collection('projects').doc(project.id).collection('m').doc('reception').collection('r')
+        .where('store', '==', 'receptions').orderBy(firebase.firestore.FieldPath.documentId()).limit(41);
+      if (after) query = query.startAfter(after);
+      const snapshot = await query.get({ source: 'server' });
+      // Les valeurs terrain proviennent des journées partagées, sans écriture de lignes dérivées.
+      const records = snapshot.docs.slice(0, 40);
+      const rows = records.flatMap(doc => {
+        const outer = doc.data();
+        if (outer.deleted || outer.projectId !== project.id || doc.id !== 'receptions__' + outer.id) return [];
+        let source;
+        try { source = JSON.parse(outer.data); } catch { return []; }
+        if (source?.id !== outer.id || source.projectId !== project.id || source.deleted || !Array.isArray(source.rows)) return [];
+        const kind = kindOf(source);
+        return source.rows.filter(row => str(row?.element).trim()).map(row => ({
+          name: str(row.element), scope: str(row.zone), level: str(row.niv), date: str(source.date),
+          kind, status: stLabel(kind, row.status), className: str(row.classe),
+        }));
+      }).sort((left, right) => right.date.localeCompare(left.date));
+      return { rows, next: snapshot.size > records.length ? records.at(-1).id : null };
+    }
+
     // Ne stocker que des identifiants de modules, dans l'identité de montage.
     const workspaceKey = JSON.stringify([Team.uid(), Team.cid(), project.id, 'qualite']);
     const settingsKey = 'q360.layout.v1.' + workspaceKey;
@@ -95,6 +121,13 @@ const Quality360Adapters = (() => {
 
     const officeDocuments = (node, metadata) => QualityReceptions.integrationOffice(project, 'files', usable, node, metadata);
     const liveSection = section => () => usable() && can(section);
+
+    const validAxis = axis => ['location', 'technical'].includes(axis);
+    const validNode = id => typeof id === 'string' && /^q_[A-Za-z0-9_-]{1,60}$/.test(id);
+    const structure = () => firebase.firestore().collection('companies').doc(Team.cid())
+      .collection('projects').doc(project.id).collection('qualityStructure');
+    const structureAvailable = () => v6Enabled() && liveSection('localisation')();
+    const canEditStructure = () => structureAvailable() && Team.isAdmin();
 
     async function zonePlans(nodeId) {
       const spaces = await QualityReceptions.integrationWorkspaces(project, usable);
@@ -151,12 +184,14 @@ const Quality360Adapters = (() => {
         if (!current()) return result('stale');
         const engine = (section, exists = true) => !exists ? 'unavailable' : can(section) ? 'available' : 'denied';
         return result('ready', {
-          privateAccess: Team.qualityV3(),
+          privateAccess: Team.qualityV3(), v6: v6Enabled(), director: isDirector(),
+          manageAssignments: Team.qualityV3() && Team.isAdmin(),
           links: Object.fromEntries(Object.entries(routes).map(([area, sections]) => [area, sections.filter(can)])),
           direction: engine('monespace'), teams: engine('org'), workspaces: engine('monespace'),
           ouvrageFolders: engine('docq', !!window.QualiteDocs && Team.flag('qdocs')),
           myDocuments: engine('docq'), myTasks: engine('tasks'), myTables: engine('monespace'),
           planningData: engine('planning'), spatialData: engine('localisation'),
+          editStructure: canEditStructure(),
           projectModelsData: 'unavailable', fullProjectIndicators: 'unavailable',
           historical: { ferraillage: engine('reception'), beton: engine('beton'),
             decoffrage: engine('beton') },
@@ -165,6 +200,9 @@ const Quality360Adapters = (() => {
       readDirection(page = 0) {
         if (!Number.isSafeInteger(page) || page < 0 || page > Math.floor(Number.MAX_SAFE_INTEGER / 10) - 1) return Promise.resolve(result('unavailable'));
         return read('monespace', () => QualityReceptions.integrationDirection(project, page, usable));
+      },
+      readDelegation() {
+        return read('monespace', () => QualityReceptions.integrationHasDelegation(project, usable));
       },
       readTeams() {
         return read('org', async () => {
@@ -180,6 +218,13 @@ const Quality360Adapters = (() => {
       },
       readWorkspaces() {
         return read('monespace', () => QualityReceptions.integrationWorkspaces(project, usable));
+      },
+      async readAdministrative(after = null) {
+        if (after !== null && (typeof after !== 'string' || !after.startsWith('receptions__') || after.includes('/')))
+          return result('unavailable');
+        if (!v6Enabled() || !can('reception') || !can('docq')) return result('denied');
+        const response = await read('reception', () => administrativeRows(after));
+        return can('docq') && v6Enabled() ? response : result('denied');
       },
       readMyTables() {
         return read('monespace', () => QualityReceptions.integrationTables(project, usable));
@@ -272,6 +317,15 @@ const Quality360Adapters = (() => {
           return true;
         } catch { return false; }
       },
+      async openOwnTechnical() {
+        if (!liveSection('reception')()) return false;
+        try {
+          const spaces = await QualityReceptions.integrationWorkspaces(project, liveSection('reception'));
+          if (!spaces?.some(space => space.self && space.zones.length) || !liveSection('reception')()) return false;
+          QualityReceptions.open(project, null, { ownOnly: true });
+          return true;
+        } catch { return false; }
+      },
       readMyTasks() {
         return read('tasks', () => QualityReceptions.integrationOffice(project, 'tasks', usable));
       },
@@ -285,6 +339,52 @@ const Quality360Adapters = (() => {
           return { zones: [...new Set(zones)], rooms: rooms.map(room =>
             ({ id: room.id, name: str(room.name), level: str(room.niv) })) };
         });
+      },
+      readStructure(axis, parent = '', after = null) {
+        if (!validAxis(axis) || parent !== '' && !validNode(parent) || after !== null && !validNode(after))
+          return Promise.resolve(result('unavailable'));
+        if (!v6Enabled()) return Promise.resolve(result('denied'));
+        return read('localisation', async () => {
+          const collection = structure(), source = { source: 'server' };
+          if (parent) {
+            const selected = await collection.doc(parent).get(source);
+            if (selected.data()?.axis !== axis || !structureAvailable()) return null;
+          }
+          let query = collection.where('axis', '==', axis).where('parent', '==', parent)
+            .orderBy(firebase.firestore.FieldPath.documentId()).limit(51);
+          if (after) query = query.startAfter(after);
+          const snapshot = await query.get(source);
+          if (!structureAvailable()) return null;
+          const docs = snapshot.docs.slice(0, 50);
+          return { nodes: docs.map(doc => {
+            const value = doc.data();
+            return { id: doc.id, name: str(value.name), kind: str(value.kind), revision: value.revision };
+          }), next: snapshot.size > docs.length ? docs.at(-1).id : null };
+        });
+      },
+      async saveStructure({ axis, parent = '', id = null, revision = 0, name, kind }) {
+        const label = str(name).trim(), type = str(kind).trim();
+        if (!canEditStructure() || !validAxis(axis) || parent !== '' && !validNode(parent) ||
+            id !== null && !validNode(id) || !Number.isSafeInteger(revision) ||
+            !label || label.length > 120 || !type || type.length > 60) return false;
+        const collection = structure(), target = collection.doc(id || 'q_' + DB.uid());
+        const by = Team.uid(), at = firebase.firestore.FieldValue.serverTimestamp();
+        try {
+          return await firebase.firestore().runTransaction(async transaction => {
+            if (!canEditStructure()) return false;
+            const stored = await transaction.get(target), previous = stored.data();
+            if (!canEditStructure()) return false;
+            const values = { name: label, kind: type, by, at, revision: revision + 1 };
+            if (id) {
+              if (previous?.axis !== axis || previous.parent !== parent || previous.revision !== revision) return false;
+              transaction.update(target, values);
+            } else {
+              if (stored.exists || revision !== 0) return false;
+              transaction.set(target, { ...values, axis, parent });
+            }
+            return true;
+          });
+        } catch { return false; }
       },
       readPlanning() {
         return read('planning', async () => {
@@ -317,8 +417,14 @@ const Quality360Adapters = (() => {
         return openSection('org');
       },
       open(section) { return can(section) && openSection(section); },
+      openLibrary() {
+        if (!liveSection('docq')()) return false;
+        App.docView = 'type';
+        App.docCat = null;
+        return openSection('docq');
+      },
       openDocCategory(category) {
-        if (!['paq', 'visa', 'labo', 'pv', 'archive'].includes(category) || !can('docq') || !usable()) return false;
+        if (!['paq', 'proc', 'pc', 'ft', 'visa', 'labo', 'pv', 'archive'].includes(category) || !can('docq') || !usable()) return false;
         App.docView = 'type';
         App.docCat = category;
         return openSection('docq');
@@ -339,5 +445,5 @@ const Quality360Adapters = (() => {
       },
     });
   }
-  return Object.freeze({ create, destinations });
+  return Object.freeze({ create, destinations, v6Destinations: Object.freeze(routes.services), v6Enabled, isDirector });
 })();
