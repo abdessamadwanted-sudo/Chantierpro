@@ -917,6 +917,69 @@
             if (work.note) status(record, work.note);
             status(record, 'Créé par ' + work.author + ' · Révision ' + work.revision + ' par ' + work.by);
             if (data.edit) button(record, 'Modifier la fiche', () => editWork(work), 'q-back');
+            if (links('documents').includes('docq')) {
+              const preparation = add(record, 'details', 'q-disclosure');
+              add(preparation, 'summary', '', 'Préparer le récolement de cet ouvrage');
+              const panel = add(preparation, 'div', 'q-list');
+              const load = () => {
+                panel.replaceChildren();
+                read(panel, 'readEvidenceMatrix', model => {
+                  const entry = model.find(item => item.id === work.id);
+                  if (!entry) { status(panel, 'unavailable'); return; }
+                  status(panel, 'Préparation uniquement : sélectionner les justificatifs applicables selon le marché. Aucun visa ni archivage automatique.');
+                  const form = add(panel, 'div', 'q-form'), selected = new Set();
+                  const output = add(panel, 'div', 'q-list');
+                  const check = () => {
+                    output.replaceChildren();
+                    if (!selected.size) { status(output, 'Sélectionnez les exigences du dossier.'); return; }
+                    const counts = [...selected].map(kind => {
+                      const cell = entry.cells[kind];
+                      const ok = !entry.limited && cell.received > 0 && cell.received === cell.accepted && !cell.rejected && !cell.outdated;
+                      return { kind, cell, ok };
+                    });
+                    const passed = counts.filter(item => item.ok).length;
+                    status(output, passed + '/' + counts.length + ' rubriques documentaires satisfaites sur cette lecture.');
+                    if (entry.limited) status(output, 'Lecture partielle : impossible de conclure à la complétude.');
+                    for (const {kind, cell, ok} of counts) row(output, evidenceLabels[kind],
+                      ok ? 'Pièces acceptées' : [cell.received ? cell.received + ' reçue(s)' : 'Pièce manquante',
+                        cell.accepted + ' acceptée(s)', cell.rejected ? cell.rejected + ' rejetée(s)' : '',
+                        cell.outdated ? cell.outdated + ' révision(s) indisponible(s)' : ''].filter(Boolean).join(' · '),
+                      'file', () => openEvidence(work, kind));
+                    status(output, 'Le contrôle Terrain, les réserves et les exigences contractuelles restent à vérifier avant soumission.');
+                    button(output, 'Exporter le pré-contrôle (Excel)', async () => {
+                      const view = generation, kinds = [...selected];
+                      const fresh = await a.readEvidenceMatrix(scope.id, [work.id]);
+                      if (view !== generation || !output.isConnected || !live()) return;
+                      if (fresh.status !== 'ready' || JSON.stringify(fresh.data) !== JSON.stringify(model)) {
+                        status(output, 'Les pièces ou les droits ont changé. Actualisez la lecture.'); return;
+                      }
+                      try {
+                        const columns = ['Ouvrage ID', 'Référence', 'Périmètre', 'Justificatif', 'Reçus', 'Acceptés', 'Rejetés', 'Révisions indisponibles', 'Lecture'];
+                        const rows = kinds.map(kind => { const cell = entry.cells[kind]; return [
+                          work.id, work.ref, scope.name, evidenceLabels[kind], cell.received, cell.accepted, cell.rejected, cell.outdated,
+                          entry.limited ? 'Partielle' : 'Pré-contrôle non validé',
+                        ]; });
+                        const blob = await xlsxBlob([{ name: 'Pré-contrôle documentaire', rows: [columns, ...rows], head: 1 }]);
+                        const verified = await a.readEvidenceMatrix(scope.id, [work.id]);
+                        if (view !== generation || !output.isConnected || !live()) return;
+                        if (verified.status !== 'ready' || JSON.stringify(verified.data) !== JSON.stringify(model)) {
+                          status(output, 'Les pièces ou les droits ont changé avant l’export.'); return;
+                        }
+                        await shareBlob(blob, 'Precontrole_recolement.xlsx');
+                      } catch { if (view === generation && live() && output.isConnected) status(output, 'unavailable'); }
+                    }, 'q-back');
+                  };
+                  for (const [kind, label] of Object.entries(evidenceLabels)) {
+                    const line = add(form, 'label', 'q-check'), input = add(line, 'input');
+                    input.type = 'checkbox';
+                    add(line, 'span', '', label);
+                    input.onchange = () => { if (input.checked) selected.add(kind); else selected.delete(kind); check(); };
+                  }
+                  check();
+                }, scope.id, [work.id]);
+              };
+              preparation.ontoggle = () => { if (preparation.open && !panel.hasChildNodes()) load(); };
+            }
             if (links('documents').includes('docq')) button(record, 'Pièces et visas', async () => {
               const kind = await menu('Type de justificatif', Object.entries(evidenceLabels).map(([value, label]) =>
                 ({ value, label, icon: 'file' })), { quality: true });
