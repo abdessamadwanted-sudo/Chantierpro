@@ -379,6 +379,88 @@ const Quality360Adapters = (() => {
       } catch { return false; }
     }
 
+    const validFolder = id => typeof id === 'string' && /^f_[A-Za-z0-9_-]{1,60}$/.test(id);
+    const library = () => structure().parent.collection('qualityLibrary');
+    const libraryAvailable = () => v6Enabled() && liveSection('docq')() && Team.lvl('files') >= 1;
+    const libraryManager = () => libraryAvailable() && Team.isAdmin() && Team.lvl('files') >= 2;
+    async function readLibrary(parent = '') {
+      if (!libraryAvailable() || parent !== '' && !validFolder(parent)) return result('denied');
+      return read('docq', async () => {
+        const folderRef = parent ? library().doc(parent) : null;
+        const [folder, children, refs] = await Promise.all([
+          folderRef ? folderRef.get(server) : null,
+          library().where('parent', '==', parent).limit(51).get(server),
+          folderRef ? folderRef.collection('references').limit(51).get(server) : null,
+        ]);
+        if (!libraryAvailable() || folderRef && !folder.exists) return null;
+        const dto = doc => ({ id: doc.id, name: str(doc.data().name), parent: str(doc.data().parent),
+          revision: doc.data().revision, author: nameOf(doc.data().author), by: nameOf(doc.data().by) });
+        const documents = await Promise.all((refs?.docs || []).slice(0, 50).map(async doc => {
+          const ref = doc.data();
+          if (!fileKey(doc.id) || ref.file !== doc.id) return null;
+          const currentFile = fileMetadata(await projectFiles().doc('files__' + doc.id).get(server));
+          const available = currentFile?.updatedAt === ref.fileRevision;
+          return { id: doc.id, revision: ref.fileRevision, available, title: currentFile?.title || 'Pièce indisponible',
+            by: nameOf(ref.by), at: ref.at?.toMillis?.() || null };
+        }));
+        if (!libraryAvailable()) return null;
+        return { folder: folder ? dto(folder) : null, children: children.docs.slice(0, 50).map(dto),
+          documents: documents.filter(Boolean), limited: children.size > 50 || (refs?.size || 0) > 50,
+          manage: libraryManager() };
+      });
+    }
+    async function saveLibraryFolder({ id, parent = '', name, revision = 0 }) {
+      const title = str(name).trim();
+      if (!libraryManager() || !title || title.length > 100 || parent !== '' && !validFolder(parent) ||
+          id != null && !validFolder(id)) return false;
+      const actor = Team.uid(), ref = library().doc(id || 'f_' + DB.uid());
+      try {
+        return await firebase.firestore().runTransaction(async tx => {
+          const snapshot = await tx.get(ref);
+          if (!libraryManager() || actor !== Team.uid() || snapshot.exists !== !!id ||
+              (snapshot.data()?.revision || 0) !== revision) return false;
+          const change = { name: title, by: actor, at: timestamp(), revision: revision + 1 };
+          if (snapshot.exists) tx.update(ref, change);
+          else tx.set(ref, { ...change, parent, author: actor, createdAt: timestamp() });
+          return true;
+        });
+      } catch { return false; }
+    }
+    async function linkLibraryDocument(folderId) {
+      if (!libraryManager() || !validFolder(folderId)) return false;
+      try {
+        const snapshot = await projectFiles().where('store', '==', 'files').limit(150).get(server);
+        if (!libraryManager()) return false;
+        const options = snapshot.docs.map(fileMetadata).filter(Boolean).map(file =>
+          ({ value: file.id, revision: file.updatedAt, label: file.title || file.id, icon: 'file' }));
+        const file = await menu('Classer un fichier GED existant', options, { quality: true });
+        const chosen = options.find(option => option.value === file);
+        if (!chosen || !libraryManager()) return false;
+        const actor = Team.uid(), ref = library().doc(folderId).collection('references').doc(file);
+        return await firebase.firestore().runTransaction(async tx => {
+          const [old, source] = await Promise.all([tx.get(ref), tx.get(projectFiles().doc('files__' + file))]);
+          if (!libraryManager() || actor !== Team.uid() || fileMetadata(source)?.updatedAt !== chosen.revision) return false;
+          if (old.exists) return old.data().fileRevision === chosen.revision;
+          tx.set(ref, { file, fileRevision: chosen.revision, by: actor, at: timestamp() });
+          return true;
+        });
+      } catch { return false; }
+    }
+    async function openLibraryDocument(folderId, file) {
+      if (!libraryAvailable() || !validFolder(folderId) || !fileKey(file)) return false;
+      try {
+        const [ref, source, local] = await Promise.all([
+          library().doc(folderId).collection('references').doc(file).get(server),
+          projectFiles().doc('files__' + file).get(server), DB.get('files', file),
+        ]);
+        const currentFile = fileMetadata(source);
+        if (!libraryAvailable() || !ref.exists || !currentFile || ref.data().fileRevision !== currentFile.updatedAt ||
+            !local?.blob || local.deleted || local.projectId !== project.id || local.updatedAt !== currentFile.updatedAt) return false;
+        await openFileRecord(local, currentFile.title);
+        return true;
+      } catch { return false; }
+    }
+
     async function zonePlans(nodeId) {
       const spaces = await QualityReceptions.integrationWorkspaces(project, usable);
       const space = spaces?.find(item => nodeId ? item.nodeId === nodeId : item.self);
@@ -471,6 +553,7 @@ const Quality360Adapters = (() => {
       },
       readMandate, transferMandate, readDelegates, saveDelegate, readWorks, saveWork,
       readEvidence, readEvidenceMatrix, attachEvidence, attachEvidenceMany, reviewEvidence, openEvidence,
+      readLibrary, saveLibraryFolder, linkLibraryDocument, openLibraryDocument,
       readLaboratory() {
         if (!v6Enabled()) return Promise.resolve(result('denied'));
         return read('labo', async () => {
