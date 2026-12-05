@@ -944,6 +944,57 @@ service cloud.firestore {
           allow create: if signed() && qualityScopeAdmin() && qualityScopeWrite(uid, {});
           allow update: if signed() && qualityScopeAdmin() && qualityScopeWrite(uid, resource.data);
         }
+        // Bibliothèque commune V6 : classement partagé, sans droit supplémentaire sur le fichier source.
+        match /qualityLibrary/{folderId} {
+          function libraryAccess(level, manager) {
+            let actor = mem(cid);
+            let profile = get(/databases/$(db)/documents/users/$(request.auth.uid)).data;
+            let company = co(cid);
+            let project = get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)).data;
+            return profile.get('companyId', '') == cid && profile.get('blocked', false) != true
+              && project.get('deleted', false) == false && company.get('qualityV3', false) == true
+              && company.get('plan', '') == 'enterprise' && coLive(company)
+              && (actor.get('until', null) == null || actor.until > request.time)
+              && actor.get('perms', {}).get('files', 0) >= level && !('files' in company.get('modsOff', []))
+              && (!manager || actor.get('admin', false) == true)
+              && (actor.get('admin', false) || (actor.get('allProjects', false) || pid in actor.get('projects', []))
+                && (company.get('teamsVersion', 0) != 1 || project.get('teamEnabled', false) == false
+                  || request.auth.uid in project.get('teamUids', [])));
+          }
+          function libraryFolder() {
+            let d = request.resource.data;
+            return folderId.matches('f_[A-Za-z0-9_-]{1,60}')
+              && d.keys().hasOnly(['parent', 'name', 'author', 'createdAt', 'by', 'at', 'revision'])
+              && qualityText(d.name, 100) && d.name.size() > 0
+              && d.by == request.auth.uid && d.at == request.time && d.revision is int;
+          }
+          allow get, list: if signed() && libraryAccess(1, false);
+          allow create: if signed() && libraryAccess(2, true) && libraryFolder()
+            && request.resource.data.author == request.auth.uid && request.resource.data.createdAt == request.time
+            && request.resource.data.revision == 1
+            && (request.resource.data.parent == '' || (request.resource.data.parent is string
+              && request.resource.data.parent.matches('f_[A-Za-z0-9_-]{1,60}') && request.resource.data.parent != folderId
+              && exists(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityLibrary/$(request.resource.data.parent))));
+          // Parent et auteur immuables : pas de cycle, de suppression en cascade ni de perte historique.
+          allow update: if signed() && libraryAccess(2, true) && libraryFolder()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'by', 'at', 'revision'])
+            && request.resource.data.revision == resource.data.revision + 1;
+          match /references/{fileId} {
+            function libraryReference() {
+              let d = request.resource.data;
+              let rid = 'files__' + fileId;
+              let source = get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/m/files/r/$(rid)).data;
+              return fileId.matches('[A-Za-z0-9_-]{1,128}')
+                && exists(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityLibrary/$(folderId))
+                && d.keys().hasOnly(['file', 'fileRevision', 'by', 'at'])
+                && d.file == fileId && d.by == request.auth.uid && d.at == request.time
+                && source.store == 'files' && source.id == fileId && source.projectId == pid && !source.get('deleted', false)
+                && d.fileRevision is int && d.fileRevision > 0 && source.updatedAt == d.fileRevision;
+            }
+            allow get, list: if signed() && libraryAccess(1, false);
+            allow create: if signed() && libraryAccess(2, true) && libraryReference();
+          }
+        }
         // Référentiel descriptif V6. Une position ne constitue jamais une autorisation.
         match /qualityStructure/{node} {
           function structureNode() {
