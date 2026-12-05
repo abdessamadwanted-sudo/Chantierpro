@@ -21,10 +21,10 @@ const Studio = (() => {
   }
   const aliasGet = () => { try { return JSON.parse(localStorage.getItem(ALIAS_KEY) || 'null'); } catch (e) { return null; } };
   const aliasSet = (v) => { try { v ? localStorage.setItem(ALIAS_KEY, JSON.stringify(v)) : localStorage.removeItem(ALIAS_KEY); } catch (e) {} };
-  // espace réel PTB : choix enregistré, sinon « Sgtm », sinon l'espace courant — toujours un espace auquel l'utilisateur appartient
+  // espace réel PTB : choix enregistré, sinon l'espace courant — toujours un espace auquel l'utilisateur appartient
   function aliasResolve(ws, cur) {
     const a = aliasGet(), L = ws || []; if (a && L.some(w => w.cid === a.cid)) return L.find(w => w.cid === a.cid);
-    return L.find(w => /sgtm/i.test(w.name || '')) || L.find(w => w.cid === cur) || L[0] || null;
+    return L.find(w => w.cid === cur) || L[0] || null;
   }
   const routeKey = () => ROUTE_KEY + ((typeof Team !== 'undefined' && Team.uid && Team.uid()) || 'anon');
   async function load() { if (load.c) return load.c; const r = await fetch('assets/studio.json'); if (!r.ok) throw new Error('catalogue introuvable'); return (load.c = await r.json()); }
