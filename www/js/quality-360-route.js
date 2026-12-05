@@ -51,8 +51,10 @@ const Quality360Route = (() => {
     }
   }
 
-  const permitted = section => destinations.includes(section) && sectionOn(section) && Team.canSection(section);
-  const accessKey = () => [Team.qualityV3(), ...destinations.map(section =>
+  const permitted = section => destinations.includes(section) &&
+    (!Quality360Adapters.v6Destinations.includes(section) || Quality360Adapters.v6Enabled()) &&
+    sectionOn(section) && Team.canSection(section);
+  const accessKey = () => [Team.qualityV3(), Quality360Adapters.v6Enabled(), Quality360Adapters.isDirector(), ...destinations.map(section =>
     permitted(section) ? Team.lvl(SECTION_MOD[section] || 'projet') : 0)].join(',');
 
   function render(host, inline = false) {
@@ -97,5 +99,8 @@ const Quality360Route = (() => {
   }
 
   window.addEventListener('pagehide', unmount);
-  return { register, available, render, syncInline, unmount, revalidate };
+  const projectBarAvailable = project => available(project) &&
+    (!Quality360Adapters.v6Enabled() || Quality360Adapters.isDirector());
+  const directorBar = project => available(project) && Quality360Adapters.v6Enabled() && Quality360Adapters.isDirector();
+  return { register, available, render, syncInline, unmount, revalidate, projectBarAvailable, directorBar };
 })();

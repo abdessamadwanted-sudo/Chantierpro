@@ -479,11 +479,15 @@ service cloud.firestore {
     function partOf(cid, pid, o) { return get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/partners/$(o)).data; }
     function pOk(cid, pid, mod, n) {
       let o = wsOf();
-      return signed() && o != '' && o != cid && isMem(o) && live(o) && live(cid)
-        && exists(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/partners/$(o))
-        && partOf(cid, pid, o).get('status', '') == 'actif' && partOf(cid, pid, o).mods.get(mod, 0) >= n
-        && memOf(o, request.auth.uid).perms.get(mod, 0) >= n
-        && (memOf(o, request.auth.uid).allProjects == true || pid in memOf(o, request.auth.uid).projects);
+      return signed() && o != '' && o != cid && exists(memPath(o)) && okUser() && partnerModule(cid, pid, o, mod, n);
+    }
+    function partnerModule(cid, pid, o, mod, n) {
+      let member = mem(o);
+      let partner = partOf(cid, pid, o);
+      return (member.get('until', null) == null || member.until > request.time)
+        && partner != null && partner.get('status', '') == 'actif' && partner.mods.get(mod, 0) >= n
+        && member.perms.get(mod, 0) >= n && (member.allProjects == true || pid in member.projects)
+        && live(o) && live(cid);
     }
     // groupement (JV) : l'administrateur de l'organisation « mandataire » gère aussi les partenaires du projet
     function mandAdmin(cid, pid) {
@@ -772,9 +776,25 @@ service cloud.firestore {
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['jv', 'teamEnabled', 'teamUids', 'affectations']) || isAdmin(cid));
         allow delete: if isAdmin(cid);
         match /m/{mod}/r/{rid} {
-          allow read: if (isMem(cid) && canProj(cid, pid) && lvl(cid, mod) >= 1) || pOk(cid, pid, mod, 1);
-          allow create, update: if ((isMem(cid) && canProj(cid, pid) && lvl(cid, mod) >= 2) || pOk(cid, pid, mod, 2)) && (mod != 'forms' || vOk(cid));
-          allow delete: if (isMem(cid) && canProj(cid, pid) && lvl(cid, mod) >= 2) || pOk(cid, pid, mod, 2);
+          // Une décision de synchronisation réutilise l'adhésion au lieu de relancer
+          // le contrôle administrateur à chaque étape du périmètre et de l'équipe.
+          function moduleMember(level) {
+            let member = mem(cid);
+            let path = /databases/$(db)/documents/companies/$(cid)/projects/$(pid);
+            let project = get(path).data;
+            return (member.get('until', null) == null || member.until > request.time)
+              && member.perms.get(mod, 0) >= level
+              && (member.admin == true || member.allProjects == true || pid in member.projects)
+              && (project == null || !teamsOn(cid) || member.admin == true || project.get('teamEnabled', false) == false
+                || request.auth.uid in project.get('teamUids', []))
+              && live(cid);
+          }
+          function moduleAccess(level) {
+            return signed() && ((exists(memPath(cid)) && okUser() && moduleMember(level)) || pOk(cid, pid, mod, level));
+          }
+          allow read: if moduleAccess(1);
+          allow create, update: if moduleAccess(2) && (mod != 'forms' || vOk(cid));
+          allow delete: if moduleAccess(2);
         }
         // Qualité V3 : affectations nominatives et validation tracée des réceptions.
         function qualityProjectMember(mod) {
@@ -923,6 +943,299 @@ service cloud.firestore {
             && resource.data.reviewerUid == request.auth.uid);
           allow create: if signed() && qualityScopeAdmin() && qualityScopeWrite(uid, {});
           allow update: if signed() && qualityScopeAdmin() && qualityScopeWrite(uid, resource.data);
+        }
+        // Bibliothèque commune V6 : classement partagé, sans droit supplémentaire sur le fichier source.
+        match /qualityLibrary/{folderId} {
+          function libraryAccess(level, manager) {
+            let actor = mem(cid);
+            let profile = get(/databases/$(db)/documents/users/$(request.auth.uid)).data;
+            let company = co(cid);
+            let project = get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)).data;
+            return profile.get('companyId', '') == cid && profile.get('blocked', false) != true
+              && project.get('deleted', false) == false && company.get('qualityV3', false) == true
+              && company.get('plan', '') == 'enterprise' && coLive(company)
+              && (actor.get('until', null) == null || actor.until > request.time)
+              && actor.get('perms', {}).get('files', 0) >= level && !('files' in company.get('modsOff', []))
+              && (!manager || actor.get('admin', false) == true)
+              && (actor.get('admin', false) || (actor.get('allProjects', false) || pid in actor.get('projects', []))
+                && (company.get('teamsVersion', 0) != 1 || project.get('teamEnabled', false) == false
+                  || request.auth.uid in project.get('teamUids', [])));
+          }
+          function libraryFolder() {
+            let d = request.resource.data;
+            return folderId.matches('f_[A-Za-z0-9_-]{1,60}')
+              && d.keys().hasOnly(['parent', 'name', 'author', 'createdAt', 'by', 'at', 'revision'])
+              && qualityText(d.name, 100) && d.name.size() > 0
+              && d.by == request.auth.uid && d.at == request.time && d.revision is int;
+          }
+          allow get, list: if signed() && libraryAccess(1, false);
+          allow create: if signed() && libraryAccess(2, true) && libraryFolder()
+            && request.resource.data.author == request.auth.uid && request.resource.data.createdAt == request.time
+            && request.resource.data.revision == 1
+            && (request.resource.data.parent == '' || (request.resource.data.parent is string
+              && request.resource.data.parent.matches('f_[A-Za-z0-9_-]{1,60}') && request.resource.data.parent != folderId
+              && exists(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityLibrary/$(request.resource.data.parent))));
+          // Parent et auteur immuables : pas de cycle, de suppression en cascade ni de perte historique.
+          allow update: if signed() && libraryAccess(2, true) && libraryFolder()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'by', 'at', 'revision'])
+            && request.resource.data.revision == resource.data.revision + 1;
+          match /references/{fileId} {
+            function libraryReference() {
+              let d = request.resource.data;
+              let rid = 'files__' + fileId;
+              let source = get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/m/files/r/$(rid)).data;
+              return fileId.matches('[A-Za-z0-9_-]{1,128}')
+                && exists(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityLibrary/$(folderId))
+                && d.keys().hasOnly(['file', 'fileRevision', 'by', 'at'])
+                && d.file == fileId && d.by == request.auth.uid && d.at == request.time
+                && source.store == 'files' && source.id == fileId && source.projectId == pid && !source.get('deleted', false)
+                && d.fileRevision is int && d.fileRevision > 0 && source.updatedAt == d.fileRevision;
+            }
+            // Une révision de classement conserve la référence précédente et le motif.
+            // La corbeille porte sur le lien, jamais sur le binaire GED.
+            function libraryChange() {
+              let old = resource.data;
+              let next = request.resource.data;
+              let version = old.get('revision', 1);
+              let event = next.event;
+              return next.diff(old).affectedKeys().hasOnly(['fileRevision', 'archived', 'revision', 'event', 'history'])
+                && next.revision is int && next.revision == version + 1
+                && next.archived is bool
+                && event.keys().hasOnly(['by', 'at', 'reason', 'fileRevision', 'archived', 'previousFileRevision', 'previousArchived'])
+                && event.by == request.auth.uid && event.at == request.time
+                && qualityText(event.reason, 240) && event.reason.size() > 0
+                && event.fileRevision == next.fileRevision && event.archived == next.archived
+                && event.previousFileRevision == old.fileRevision && event.previousArchived == old.get('archived', false)
+                && next.history == (version == 1 ? [] : old.history.concat([old.event]))
+                && ((next.fileRevision == old.fileRevision && next.archived != old.get('archived', false))
+                  || (next.archived == false && old.get('archived', false) == false
+                    && next.fileRevision != old.fileRevision && libraryCurrentRevision(next.fileRevision)));
+            }
+            function libraryCurrentRevision(revision) {
+              let rid = 'files__' + fileId;
+              let source = get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/m/files/r/$(rid)).data;
+              return source.store == 'files' && source.id == fileId && source.projectId == pid
+                && !source.get('deleted', false) && revision is int && revision > 0 && source.updatedAt == revision;
+            }
+            allow get, list: if signed() && libraryAccess(1, false);
+            allow create: if signed() && libraryAccess(2, true) && libraryReference();
+            allow update: if signed() && libraryAccess(2, true) && libraryChange();
+          }
+        }
+        // Référentiel descriptif V6. Une position ne constitue jamais une autorisation.
+        match /qualityStructure/{node} {
+          function structureNode() {
+            let next = request.resource.data;
+            return node.matches('q_[A-Za-z0-9_-]{1,60}')
+              && next.keys().hasOnly(['axis', 'parent', 'kind', 'name', 'by', 'at', 'revision'])
+              && next.axis in ['location', 'technical']
+              && next.kind is string && next.kind.size() > 0 && next.kind.size() <= 60
+              && next.name is string && next.name.size() > 0 && next.name.size() <= 120
+              && next.by == request.auth.uid && next.at == request.time && next.revision is int;
+          }
+          function structureParent() {
+            let next = request.resource.data;
+            return next.parent == '' || (next.parent is string && next.parent.matches('q_[A-Za-z0-9_-]{1,60}')
+              && next.parent != node
+              && get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityStructure/$(next.parent)).data.axis == next.axis);
+          }
+          allow get, list: if signed() && (qualityProjectMember('projet') || qualityScopeAdmin());
+          allow create: if signed() && qualityScopeAdmin() && structureNode() && structureParent()
+            && request.resource.data.revision == 1;
+          allow update: if signed() && qualityScopeAdmin() && structureNode()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'kind', 'by', 'at', 'revision'])
+            && request.resource.data.revision == resource.data.revision + 1;
+        }
+        // Le mandat suit un périmètre stable. Les dossiers et leurs auteurs ne
+        // changent pas de chemin lors d'une passation ou d'une révocation.
+        match /qualityMandates/{scopeId} {
+          function mandateAdmin() {
+            return qualityScopeAdmin() && co(cid).get('plan', '') == 'enterprise';
+          }
+          function mandateMember(mod) {
+            return qualityProjectMember(mod) && co(cid).get('plan', '') == 'enterprise';
+          }
+          function mandatePath() {
+            return /databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityMandates/$(scopeId);
+          }
+          function locationExists() {
+            return scopeId.matches('q_[A-Za-z0-9_-]{1,60}')
+              && get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityStructure/$(scopeId)).data.axis == 'location';
+          }
+          function delegation() {
+            return get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityMandates/$(scopeId)/delegates/$(request.auth.uid)).data;
+          }
+          function delegated(action) {
+            let mandate = get(mandatePath()).data;
+            return mandate != null && delegateAt(mandate.revision, action);
+          }
+          function delegateAt(revision, action) {
+            let grant = delegation();
+            return grant != null && grant.epoch == revision && grant.get(action, false) == true;
+          }
+          function auditMandate(history, previous, previousRev) {
+            let data = request.resource.data;
+            return data.keys().hasOnly(['holder', 'revision', 'last', 'history'])
+              && data.holder is string && data.holder.size() <= 128 && data.holder != previous
+              && (data.holder == '' || qualityActiveColleague(data.holder))
+              && data.revision == previousRev + 1 && data.last is map
+              && data.last.keys().hasOnly(['from', 'to', 'by', 'at', 'reason'])
+              && data.last.from == previous && data.last.to == data.holder
+              && data.last.by == request.auth.uid && data.last.at == request.time
+              && qualityText(data.last.reason, 240) && data.last.reason.size() > 0
+              && data.history == history;
+          }
+          allow get: if signed() && (mandateAdmin() || mandateMember('projet')
+            && (resource.data.holder == request.auth.uid || delegated('read')));
+          allow create: if signed() && mandateAdmin() && locationExists() && auditMandate([], '', 0);
+          allow update: if signed()
+            && (mandateAdmin() || mandateMember('projet') && delegated('transfer')
+              && request.resource.data.holder != request.auth.uid)
+            && auditMandate(resource.data.history.concat([resource.data.last]), resource.data.holder, resource.data.revision);
+
+          match /delegates/{uid} {
+            function validDelegate() {
+              let data = request.resource.data;
+              let current = get(mandatePath()).data;
+              return uid != request.auth.uid && uid != current.holder && qualityActiveColleague(uid)
+                && data.keys().hasOnly(['read', 'edit', 'transfer', 'review', 'epoch', 'by', 'at'])
+                && data.read is bool && data.edit is bool && data.transfer is bool
+                && data.get('review', false) is bool
+                && (!data.edit || data.read) && (!data.transfer || data.read) && (!data.get('review', false) || data.read)
+                && (data.read || data.edit || data.transfer || data.get('review', false))
+                && data.epoch == current.revision && data.by == request.auth.uid && data.at == request.time;
+            }
+            allow get: if signed() && (mandateAdmin() || uid == request.auth.uid && mandateMember('projet'));
+            allow list: if signed() && mandateAdmin();
+            allow create, update: if signed() && mandateAdmin() && validDelegate();
+            allow delete: if signed() && mandateAdmin();
+          }
+          match /works/{workId} {
+            // Un seul instantané par contrôle, même pour l’écriture ou le visa
+            // d’une pièce. Les règles de lecture et d’écriture partagent les mêmes bornes.
+            function workAccess(action, fileLevel) {
+              let actor = mem(cid);
+              let profile = get(/databases/$(db)/documents/users/$(request.auth.uid)).data;
+              let company = co(cid);
+              let project = get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)).data;
+              let current = get(mandatePath()).data;
+              let perms = actor.get('perms', {});
+              let off = company.get('modsOff', []);
+              return current != null && profile.get('companyId', '') == cid && profile.get('blocked', false) != true
+                && company.get('qualityV3', false) == true && company.get('plan', '') == 'enterprise' && coLive(company)
+                && project.get('deleted', false) == false && (actor.get('until', null) == null || actor.until > request.time)
+                && (fileLevel == 0 || perms.get('files', 0) >= fileLevel && !('files' in off))
+                && (actor.get('admin', false) == true || (
+                  actor.get('service', '') == 'qualite' && perms.get('projet', 0) >= 1 && !('projet' in off)
+                  && (actor.get('allProjects', false) || pid in actor.get('projects', []))
+                  && (company.get('teamsVersion', 0) != 1 || project.get('teamEnabled', false) == false
+                    || request.auth.uid in project.get('teamUids', []))
+                  && (action != 'edit' || perms.get('reception', 0) >= 2 && !('reception' in off))
+                  && (action != 'review' && current.holder == request.auth.uid || delegateAt(current.revision, action))
+                ));
+            }
+            function workValues() {
+              let data = request.resource.data;
+              return workId.matches('w_[A-Za-z0-9_-]{1,60}')
+                && data.keys().hasOnly(['ref', 'name', 'type', 'note', 'author', 'createdAt', 'by', 'at', 'revision'])
+                && qualityText(data.ref, 80) && data.ref.size() > 0
+                && qualityText(data.name, 160) && data.name.size() > 0
+                && qualityText(data.type, 80) && qualityText(data.note, 2000)
+                && data.by == request.auth.uid && data.at == request.time && data.revision is int;
+            }
+            allow get, list: if signed() && workAccess('read', 0);
+            allow create: if signed() && workAccess('edit', 0) && workValues()
+              && request.resource.data.author == request.auth.uid
+              && request.resource.data.createdAt == request.time && request.resource.data.revision == 1;
+            allow update: if signed() && workAccess('edit', 0) && workValues()
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ref', 'name', 'type', 'note', 'by', 'at', 'revision'])
+              && request.resource.data.revision == resource.data.revision + 1;
+            // Récolement V6 : préparation persistante et demande de revue documentaire.
+            // Aucun état de validation finale ou d'archivage ne peut être écrit par ce module.
+            match /recolement/{dossierId} {
+              function dossierAccess(action, level) {
+                return dossierId == 'current' && workAccess(action, level)
+                  && exists(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityMandates/$(scopeId)/works/$(workId));
+              }
+              function dossierValues() {
+                let d = request.resource.data;
+                let event = d.event;
+                return d.keys().hasOnly(['requirements', 'state', 'author', 'createdAt', 'revision', 'event', 'history'])
+                  && d.requirements is list && d.requirements.size() > 0 && d.requirements.size() <= 11
+                  && d.requirements.toSet().size() == d.requirements.size()
+                  && d.requirements.hasOnly(['reception', 'lab-frais', 'lab-7', 'lab-28', 'lab-sol', 'lab-proctor',
+                    'lab-compactage', 'lab-autre', 'topo', 'listing-beton', 'autre'])
+                  && d.state in ['brouillon', 'a-revoir', 'a-corriger']
+                  && d.revision is int && event.keys().hasOnly(['by', 'at', 'reason', 'state', 'requirements'])
+                  && event.by == request.auth.uid && event.at == request.time
+                  && qualityText(event.reason, 240) && event.reason.size() > 0
+                  && event.state == d.state && event.requirements == d.requirements;
+              }
+              function dossierNext() {
+                let old = resource.data;
+                let next = request.resource.data;
+                return next.diff(old).affectedKeys().hasOnly(['requirements', 'state', 'revision', 'event', 'history'])
+                  && next.revision == old.revision + 1 && next.history == old.history.concat([old.event]);
+              }
+              function dossierEdit() {
+                let old = resource.data;
+                let next = request.resource.data;
+                return dossierAccess('edit', 2) && old.state in ['brouillon', 'a-corriger']
+                  && (next.state == 'brouillon' || next.state == 'a-revoir' && old.state == 'brouillon'
+                    && next.requirements == old.requirements);
+              }
+              function dossierReturn() {
+                let old = resource.data;
+                let next = request.resource.data;
+                return dossierAccess('review', 3) && old.state == 'a-revoir'
+                  && old.event.by != request.auth.uid && next.state == 'a-corriger'
+                  && next.requirements == old.requirements;
+              }
+              allow get: if signed() && dossierAccess('read', 1);
+              allow create: if signed() && dossierAccess('edit', 2) && dossierValues()
+                && request.resource.data.state == 'brouillon' && request.resource.data.revision == 1
+                && request.resource.data.author == request.auth.uid && request.resource.data.createdAt == request.time
+                && request.resource.data.history == [];
+              allow update: if signed() && dossierValues() && dossierNext() && (dossierEdit() || dossierReturn());
+            }
+            match /evidence/{evidenceId} {
+              function evidenceAccess(action, level) {
+                return workAccess(action, level)
+                  && get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityMandates/$(scopeId)/works/$(workId)).data != null;
+              }
+              function evidenceFile(file, revision) {
+                let rid = 'files__' + file;
+                let doc = get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/m/files/r/$(rid)).data;
+                return doc.store == 'files' && doc.id == file && doc.projectId == pid && !doc.get('deleted', false)
+                  && revision is int && revision > 0 && doc.updatedAt == revision;
+              }
+              function addEvidence() {
+                let data = request.resource.data;
+                return data.keys().hasOnly(['kind', 'file', 'fileRevision', 'state', 'author', 'createdAt', 'event', 'history', 'revision'])
+                  && data.kind in ['reception', 'lab-frais', 'lab-7', 'lab-28', 'lab-sol', 'lab-proctor', 'lab-compactage', 'lab-autre', 'topo', 'listing-beton', 'autre']
+                  && data.file is string && data.file.matches('[A-Za-z0-9_-]{1,128}')
+                  && evidenceId == data.kind + '__' + data.file && evidenceFile(data.file, data.fileRevision)
+                  && data.state == 'recu' && data.author == request.auth.uid && data.createdAt == request.time
+                  && data.event == {} && data.history == [] && data.revision == 1;
+              }
+              function reviewEvidence() {
+                let next = request.resource.data;
+                let previous = resource.data;
+                return previous.author != request.auth.uid
+                  && next.diff(previous).affectedKeys().hasOnly(['state', 'event', 'history', 'revision'])
+                  && next.state in ['a-verifier', 'accepte', 'rejete'] && next.state != previous.state
+                  && next.event.keys().hasOnly(['by', 'at', 'state', 'reason'])
+                  && next.event.by == request.auth.uid && next.event.at == request.time && next.event.state == next.state
+                  && qualityText(next.event.reason, 240) && (next.state != 'rejete' || next.event.reason.size() > 0)
+                  && next.revision == previous.revision + 1
+                  && next.history == (previous.event == {} ? previous.history : previous.history.concat([previous.event]))
+                  && evidenceFile(previous.file, previous.fileRevision);
+              }
+              allow get, list: if signed() && evidenceAccess('read', 1);
+              allow create: if signed() && evidenceAccess('edit', 2) && addEvidence();
+              allow update: if signed() && evidenceAccess('review', 3) && reviewEvidence();
+            }
+          }
         }
         // Les références de bureau n'accordent jamais de droits sur les documents ou tâches d'origine.
         function qualityOfficeAccess(uid, mod) {
@@ -1178,6 +1491,7 @@ const Team = (() => {
   // réglées dans le Centre de contrôle (config/app.fp, config/app.testers), sans mise à jour de l'application
   const FLAG_DEFS = { svclink: 'Liaison service interne ↔ intervenant du projet (Pro et plus)', materiaux: 'Module Matériaux : suivi du ferraillage, tonnage théorique/réel, écarts, stock (Pro et plus)',svcqual: 'Service Qualité (volets Administratif / Terrain, organigramme géré par l\'admin)', monespace: 'Mon espace', missionzone: 'Documentation par mission / zone + alertes « À traiter »', terraindoc: 'Terrain → Documentation (bouton PV, envoi automatique)', qdocs: 'Documentation qualité par partie d\'ouvrage + rangement Drive', orgq: 'Organigramme Qualité (branches, missions, code d\'accès)', svctravaux: 'Service Travaux (volets)', svchse: 'Service HSE (volets)', svctopo: 'Service Topographique (volets)', svclabo: 'Service Laboratoire (volets)', tabproj: 'Table de projet (réserves · RFI · visas, tableau de bord interactif)', espbet: 'Espace BET (volets)', esparchi: 'Espace Architecte / MOE (volets)', esplabo: 'Espace Laboratoire externe (volets)', espmoa: 'Espace Maître d\'ouvrage / AMO (volets)', espbc: 'Espace Bureau de contrôle (volets)', esptopo: 'Espace Topographe externe (volets)', espat: 'Espace Assistance technique / Délégué (volets)' };
   // par défaut : Enterprise = tout en « dev » ; Business = Service Qualité + Travaux (et ce qui les accompagne) + Espaces des intervenants (la documentation Terrain reste Enterprise)
+  FLAG_DEFS.qualityv6 = 'Qualité 360° V6 (recette Enterprise)';
   const BIZ_FLAGS = ['svcqual', 'svctravaux', 'monespace', 'missionzone', 'qdocs', 'orgq', 'tabproj', 'espbet', 'esparchi', 'esplabo', 'espmoa', 'espbc', 'esptopo', 'espat'];
   const FLAG_DEFAULT = Object.fromEntries(Object.keys(FLAG_DEFS).map(k => [k, BIZ_FLAGS.includes(k) ? { business: 'dev', enterprise: 'dev' } : { enterprise: 'dev' }]));
   FLAG_DEFAULT.svclink = { pro: 'dev', business: 'dev', enterprise: 'dev' };

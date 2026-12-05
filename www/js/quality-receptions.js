@@ -522,7 +522,7 @@ const QualityReceptions = (() => {
       const request = generation;
       try {
         const data = await scope(ctx);
-        const assignments = data ? assigned(data, ctx.uid, member?.id) : [];
+        const assignments = data ? assigned(data, ctx.uid, member?.id).filter(([uid]) => !options.ownOnly || uid === ctx.uid) : [];
         if (!assignments.length || (member && assignments.length !== 1)) {
           if (request === generation && sameContext()) reset('Aucun périmètre autorisé.');
           return;
@@ -1498,6 +1498,15 @@ const QualityReceptions = (() => {
     };
   }
 
-  return { entry, sharedEntry, openShared, canOpen, glass, canManage, manage, open, officeEntry, bindOffice, assignOfficeTask, supervisionEntry, bindSupervision, integrationWorkspaces, integrationDirection, integrationOffice, integrationTables, integrationOpenOffice, integrationPickDocument, integrationDocument };
+  async function integrationHasDelegation(project, current) {
+    const ctx = context(project, 'monespace');
+    if (!ctx) return null;
+    const grants = await scope(ctx);
+    if (!current()) return null;
+    return Object.entries(grants?.supervised || {}).some(([uid, grant]) =>
+      uid !== ctx.uid && !!grant.nodeId && (!!grant.zones?.length || grant.office === true));
+  }
+
+  return { entry, sharedEntry, openShared, canOpen, glass, canManage, manage, open, officeEntry, bindOffice, assignOfficeTask, supervisionEntry, bindSupervision, integrationWorkspaces, integrationDirection, integrationHasDelegation, integrationOffice, integrationTables, integrationOpenOffice, integrationPickDocument, integrationDocument };
 
 })();
