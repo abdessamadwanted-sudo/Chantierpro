@@ -1108,6 +1108,16 @@ try {
   await workCard.locator('summary').click();
   assert.equal(await workCard.getByText(/^Identifiant : w_/).innerText(), stableIdentity);
   await administratorV6.screenshot({ path: screenshots + '/q360-v6-passation-ouvrage.png' });
+  const precheck = workCard.locator('details').filter({ has: administratorV6.getByText('Préparer le récolement de cet ouvrage', { exact: true }) });
+  await precheck.locator('summary').click();
+  await precheck.getByRole('checkbox', { name: 'Laboratoire 28 j', exact: true }).check();
+  await precheck.getByText('0/1 rubriques documentaires satisfaites sur cette lecture.', { exact: true }).waitFor();
+  const preDownload = administratorV6.waitForEvent('download');
+  await precheck.getByRole('button', { name: 'Exporter le pré-contrôle (Excel)', exact: true }).click();
+  const preFile = await preDownload;
+  assert.equal(preFile.suggestedFilename(), 'Precontrole_recolement.xlsx');
+  assert.equal((await readFile(await preFile.path())).subarray(0, 2).toString(), 'PK');
+  await administratorV6.screenshot({ path: screenshots + '/q360-v6-precontrole-recolement.png' });
   await administratorV6.context().close();
   console.log('Qualité V6 : navigation par rôle, bureau terrain, structure, passation, fiche ouvrage et pièces vérifiés.');
 } finally {
