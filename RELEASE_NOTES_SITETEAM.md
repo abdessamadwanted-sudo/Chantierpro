@@ -1,3 +1,9 @@
+## SiteTeam : v1.0.352
+
+- Qualité 360° V4 s’affiche dans le Service Qualité des projets Enterprise pour les membres autorisés, indépendamment du nom de l’organisation.
+- Les volets Administratif, Terrain et Commun restent accessibles, ainsi que les tableaux historiques Réception ferraillage, Suivi bétonnage et Suivi décoffrage.
+- Les bureaux individuels et les données nominatives restent soumis au pilote et aux autorisations existantes.
+
 ## SiteTeam : v1.0.351
 
 - Qualité 360° Enterprise V4 : bureaux nominatifs et lecture déléguée, modules personnalisables, classement des références et registre avec orientation et dimensions d'affichage.
