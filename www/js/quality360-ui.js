@@ -844,6 +844,40 @@
                     button(add(tr, 'td'), caption, () => openEvidence(work, kind), 'q-back');
                   }
                 }
+                // Exporter uniquement la tranche relue sur le serveur ; aucun état de visa issu du DOM.
+                const exportMatrix = button(output, 'Exporter la matrice (Excel)', async () => {
+                  exportMatrix.disabled = true;
+                  const view = generation, stillCurrent = () => view === generation && output.isConnected && live();
+                  try {
+                    const fresh = await a.readEvidenceMatrix(scope.id, visible.map(work => work.id));
+                    if (!stillCurrent()) return;
+                    if (fresh.status !== 'ready' || JSON.stringify(fresh.data) !== JSON.stringify(model)) {
+                      status(output, 'Les pièces ou les droits ont changé. Rouvrez la matrice avant d’exporter.');
+                      return;
+                    }
+                    const headings = ['Identifiant ouvrage', 'Référence', 'Ouvrage', 'Périmètre', 'Justificatif',
+                      'Reçus', 'Acceptés', 'Rejetés', 'Révisions indisponibles', 'Couverture'];
+                    const lines = fresh.data.flatMap(entry => {
+                      const work = visible.find(item => item.id === entry.id);
+                      if (!work) return [];
+                      return Object.entries(entry.cells).map(([kind, cell]) => [
+                        work.id, work.ref, work.name, scope.name, evidenceLabels[kind] || kind, cell.received,
+                        cell.accepted, cell.rejected, cell.outdated, entry.limited ? 'Partielle (30 pièces maximum)' : 'Page lue',
+                      ]);
+                    });
+                    const blob = await xlsxBlob([{ name: 'Matrice des justificatifs', rows: [headings, ...lines], head: 1 }]);
+                    if (stillCurrent()) {
+                      const verified = await a.readEvidenceMatrix(scope.id, visible.map(work => work.id));
+                      if (!stillCurrent()) return;
+                      if (verified.status !== 'ready' || JSON.stringify(verified.data) !== JSON.stringify(fresh.data)) {
+                        status(output, 'Les pièces ou les droits ont changé avant l’export.');
+                        return;
+                      }
+                      await shareBlob(blob, 'Matrice_justificatifs_Qualite.xlsx');
+                    }
+                  } catch { if (stillCurrent()) status(output, 'unavailable'); }
+                  finally { if (exportMatrix.isConnected) exportMatrix.disabled = false; }
+                }, 'q-back');
               }, scope.id, visible.map(work => work.id));
               if (offset > 0) button(output, 'Précédents dans cette page', () => { offset -= size; loadMatrix(); }, 'q-back');
               if (offset + size < works.length) button(output, 'Suivants dans cette page', () => { offset += size; loadMatrix(); }, 'q-back');
