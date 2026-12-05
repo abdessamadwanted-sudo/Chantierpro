@@ -849,6 +849,20 @@ await t('Qualité V6 : l’ouvrage conserve son identifiant et son auteur après
       .set({ ...link, file: 'fichier-inexistant' }));
     await assertSucceeds(evidence(q1).set(link));
     await assertSucceeds(workOf(q1).parent.doc('w_seconde_pile').collection('evidence').doc('lab-28__pv-labo-piles').set(link));
+    // Même fichier, liens distincts : si l’un des ouvrages n’existe pas, aucun lien du lot n’est créé.
+    const topoLink = { ...link, kind: 'topo' };
+    const topoFirst = workOf(q1).collection('evidence').doc('topo__pv-labo-piles');
+    const topoSecond = workOf(q1).parent.doc('w_seconde_pile').collection('evidence').doc('topo__pv-labo-piles');
+    const badBatch = q1.batch();
+    badBatch.set(topoFirst, topoLink);
+    badBatch.set(workOf(q1).parent.doc('w_inexistant').collection('evidence').doc('topo__pv-labo-piles'), topoLink);
+    await assertFails(badBatch.commit());
+    if ((await topoFirst.get({ source: 'server' })).exists) throw new Error('Lien partiel après rejet atomique');
+    const goodBatch = q1.batch();
+    goodBatch.set(topoFirst, topoLink);
+    goodBatch.set(topoSecond, topoLink);
+    await assertSucceeds(goodBatch.commit());
+    if (!(await topoSecond.get({ source: 'server' })).exists) throw new Error('Lien commun absent');
     await assertFails(evidence(q2).get({ source: 'server' }));
     await assertFails(evidence(q1).update(visa(q1id)));
     await assertSucceeds(evidence(qDirector).update(visa(qDirId)));
