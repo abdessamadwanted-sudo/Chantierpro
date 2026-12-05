@@ -991,8 +991,34 @@ service cloud.firestore {
                 && source.store == 'files' && source.id == fileId && source.projectId == pid && !source.get('deleted', false)
                 && d.fileRevision is int && d.fileRevision > 0 && source.updatedAt == d.fileRevision;
             }
+            // Une révision de classement conserve la référence précédente et le motif.
+            // La corbeille porte sur le lien, jamais sur le binaire GED.
+            function libraryChange() {
+              let old = resource.data;
+              let next = request.resource.data;
+              let version = old.get('revision', 1);
+              let event = next.event;
+              return next.diff(old).affectedKeys().hasOnly(['fileRevision', 'archived', 'revision', 'event', 'history'])
+                && next.revision is int && next.revision == version + 1
+                && next.archived is bool
+                && event.keys().hasOnly(['by', 'at', 'reason', 'fileRevision', 'archived'])
+                && event.by == request.auth.uid && event.at == request.time
+                && qualityText(event.reason, 240) && event.reason.size() > 0
+                && event.fileRevision == next.fileRevision && event.archived == next.archived
+                && next.history == (version == 1 ? [] : old.history.concat([old.event]))
+                && ((next.fileRevision == old.fileRevision && next.archived != old.get('archived', false))
+                  || (next.archived == false && old.get('archived', false) == false
+                    && next.fileRevision != old.fileRevision && libraryCurrentRevision(next.fileRevision)));
+            }
+            function libraryCurrentRevision(revision) {
+              let rid = 'files__' + fileId;
+              let source = get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/m/files/r/$(rid)).data;
+              return source.store == 'files' && source.id == fileId && source.projectId == pid
+                && !source.get('deleted', false) && revision is int && revision > 0 && source.updatedAt == revision;
+            }
             allow get, list: if signed() && libraryAccess(1, false);
             allow create: if signed() && libraryAccess(2, true) && libraryReference();
+            allow update: if signed() && libraryAccess(2, true) && libraryChange();
           }
         }
         // Référentiel descriptif V6. Une position ne constitue jamais une autorisation.
