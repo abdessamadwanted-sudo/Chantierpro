@@ -6,6 +6,39 @@ const Wizard = (() => {
   const TYPE_MODEL = { bat: 'immeuble', equip: 'stade', villa: 'villa', route: 'route', pont: 'pont', ga: 'pont', vrd: 'lotissement', indus: 'usine', hydro: 'reservoir' };
   const BUILD = ['bat', 'equip', 'villa', 'so', 'reno'];
   const ENV = [['petit', 'Petit'], ['moyen', 'Moyen'], ['grand', 'Grand'], ['complexe', 'Complexe']];
+  // Modèles indicatifs V6 : ils ne créent ni données fictives ni autorisations.
+  // Les identifiants historiques de type restent inchangés.
+  const SCOPE_MODELS = Object.freeze({
+    batiment: { label: 'Bâtiment', path: ['Bâtiment', 'Bloc', 'Niveau', 'Local', 'Ouvrage'], lots: ['Terrassement', 'Fondations', 'Gros œuvre', 'Étanchéité', 'Lots techniques', 'Finitions'], documents: ['Plans architecture', 'Plans structure', 'Études techniques'] },
+    stade: { label: 'Stade', path: ['Secteur', 'Zone', 'Bloc', 'Niveau', 'Ouvrage'], lots: ['Terrassement', 'Fondations', 'Gros œuvre', 'Préfabrication', 'Charpente métallique', 'Équipements sportifs'], documents: ['Plans tribunes', 'Plans gradins', 'Études couverture'] },
+    hopital: { label: 'Hôpital', path: ['Bâtiment', 'Niveau', 'Service hospitalier', 'Local', 'Équipement'], lots: ['Gros œuvre', 'CVC', 'Fluides médicaux', 'Électricité', 'Plomberie', 'Sécurité incendie', 'Finitions'], documents: ['Plans architecture', 'Fluides médicaux', 'Plans CVC', 'Plans de synthèse'] },
+    route: { label: 'Voirie et routes', path: ['Tronçon', 'Section', 'PK début / fin', 'Couche', 'Ouvrage'], lots: ['Terrassement', 'Assainissement', 'Couche de forme', 'GNT', 'Enrobés', 'Signalisation'], documents: ['Tracé en plan', 'Profil en long', 'Profils en travers', 'Études géotechniques', 'Études chaussée'] },
+    pont: { label: 'Pont et viaduc', path: ['Ouvrage d’art', 'Appui / Travée', 'Partie d’ouvrage', 'Élément'], lots: ['Fondations profondes', 'Pieux', 'Culées', 'Piles', 'Tablier', 'Précontrainte', 'Appareils d’appui'], documents: ['Plans ouvrages d’art', 'Notes de calcul', 'Plans précontrainte', 'Plans appuis'] },
+    dalot: { label: 'Dalot et ouvrages hydrauliques', path: ['Ouvrage', 'PK / Localisation', 'Cellule', 'Partie d’ouvrage'], lots: ['Fouilles', 'Radier', 'Piédroits', 'Dalle supérieure', 'Murs en aile', 'Remblai', 'Protection hydraulique'], documents: ['Études hydrauliques', 'Plans coffrage', 'Plans ferraillage', 'Profils'] },
+    barrage: { label: 'Barrage', path: ['Ouvrage principal', 'Secteur', 'Plot', 'Cote / Altitude', 'Partie d’ouvrage'], lots: ['Excavation', 'Fondations', 'Injection', 'Béton de masse', 'Étanchéité', 'Évacuateur de crues', 'Instrumentation'], documents: ['Études hydrauliques', 'Études géologiques', 'Plans plots', 'Plans injection', 'Auscultation'] },
+    hydraulique: { label: 'Hydraulique', path: ['Ouvrage', 'Secteur', 'Installation', 'Partie d’ouvrage'], lots: ['Terrassement', 'Génie civil', 'Étanchéité', 'Réseaux', 'Équipements'], documents: ['Études hydrauliques', 'Plans ouvrages', 'Essais'] },
+    vrd: { label: 'Réseaux et VRD', path: ['Réseau', 'Tronçon', 'PK / Regard', 'Élément'], lots: ['Eau potable', 'Assainissement', 'Voirie', 'Éclairage public', 'Électricité', 'Télécom'], documents: ['Plans réseaux', 'Profils en long', 'Détails regards', 'Plans de récolement'] },
+    industrie: { label: 'Industrie', path: ['Unité', 'Installation', 'Système', 'Équipement'], lots: ['Génie civil', 'Charpente', 'Tuyauterie', 'Électricité', 'Instrumentation', 'Équipements'], documents: ['Plans implantation', 'P&ID', 'Plans mécaniques', 'Fiches équipements'] },
+    tunnel: { label: 'Tunnel', path: ['Tube', 'Tronçon', 'PK', 'Partie d’ouvrage'], lots: ['Excavation', 'Soutènement', 'Revêtement', 'Étanchéité', 'Ventilation'], documents: ['Profils', 'Études géotechniques', 'Plans soutènement'] },
+    port: { label: 'Port', path: ['Terminal', 'Quai', 'Secteur', 'Ouvrage'], lots: ['Dragage', 'Terrassement', 'Quais', 'Digue', 'Réseaux'], documents: ['Plans portuaires', 'Études maritimes', 'Bathymétrie'] },
+    ferroviaire: { label: 'Ferroviaire', path: ['Ligne', 'Tronçon', 'PK', 'Équipement'], lots: ['Terrassement', 'Ouvrages d’art', 'Plateforme', 'Voie', 'Signalisation'], documents: ['Tracé', 'Profils', 'Plans voie', 'Études techniques'] },
+    libre: { label: 'Projet personnalisé', path: ['Périmètre', 'Ouvrage', 'Élément'], lots: [], documents: ['Études du projet'] }
+  });
+  const SCOPE_OPTIONS = Object.freeze({
+    bat: ['batiment', 'hopital', 'libre'], equip: ['batiment', 'stade', 'hopital', 'libre'], villa: ['batiment', 'libre'],
+    so: ['batiment', 'libre'], reno: ['batiment', 'libre'], route: ['route', 'ferroviaire', 'tunnel', 'libre'],
+    pont: ['pont', 'dalot', 'libre'], ga: ['pont', 'dalot', 'tunnel', 'libre'], hydro: ['hydraulique', 'barrage', 'dalot', 'port', 'libre'],
+    vrd: ['vrd', 'route', 'libre'], indus: ['industrie', 'libre'], ext: ['libre', 'vrd']
+  });
+  function scopeOptions(type) {
+    return (SCOPE_OPTIONS[type] || ['libre']).map(id => ({ id, label: SCOPE_MODELS[id].label }));
+  }
+  function scopeModel(project = {}) {
+    const opts = scopeOptions(project.type), requested = project.carac?.scopeProfile;
+    const id = opts.some(x => x.id === requested) ? requested : opts[0].id;
+    const value = SCOPE_MODELS[id];
+    return { id, label: value.label, path: [...value.path], lots: [...value.lots], documents: [...value.documents] };
+  }
   // lot du catalogue dont le nom correspond (sinon rien : on ne propose jamais un lot qui n'existe pas)
   const findLot = (re) => { for (const f of (typeof CAT_FAMILIES !== 'undefined' ? CAT_FAMILIES : [])) { const l = f.lots.find(x => re.test(x)); if (l) return [f.id, l]; } return null; };
   // moteur de suggestion explicable : chaque lot proposé dit POURQUOI
@@ -23,7 +56,7 @@ const Wizard = (() => {
   function zonesOf(st) {
     const c = st.carac, blocs = String(c.blocs || '').split(/[,;]+/).map(x => x.trim()).filter(Boolean), niv = [];
     if (BUILD.includes(st.type)) { for (let i = +c.ss || 0; i >= 1; i--) niv.push(`SS${i}`); niv.push('RDC'); for (let i = 1; i <= (+c.niv || 0); i++) niv.push(`R+${i}`); if ((+c.niv || 0) > 0) niv.push('Terrasse'); }
-    if (!niv.length) return blocs.length ? blocs.map(b => `Bloc ${b}`) : [];
+    if (!niv.length) return blocs;
     return blocs.length ? blocs.flatMap(b => niv.map(n => `Bloc ${b} · ${n}`)) : niv;
   }
   async function open() {
@@ -48,8 +81,9 @@ const Wizard = (() => {
         <label>Lieu / ville<input data-fi="address" value="${esc(st.fiche.address || '')}"></label>
         <label>Maître d'ouvrage (MOA)<input name="moa" data-fi="moa" value="${esc(st.fiche.moa || '')}"></label>
         <div class="wz-2"><label>Date de début<input type="date" data-fi="debut" value="${esc(st.fiche.debut || '')}"></label><label>Durée (mois)<input type="number" min="0" data-fi="duree" value="${esc(st.fiche.duree || '')}"></label></div></div>${foot('Continuer ›', true)}`;
-      if (k === 'Caractéristiques') { const c = st.carac, b = BUILD.includes(st.type);
+      if (k === 'Caractéristiques') { const c = st.carac, b = BUILD.includes(st.type); const profile = scopeModel({ type: st.type, carac: c });
         body = `<div class="fld">Envergure</div><div class="wz-seg">${ENV.map(([v, l]) => `<button data-env="${v}" class="${st.env === v ? 'on' : ''}">${l}</button>`).join('')}</div><div class="form">
+          <label>Modèle métier du projet<select data-ca="scopeProfile">${scopeOptions(st.type).map(x => `<option value="${esc(x.id)}"${x.id === profile.id ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</select></label>
           ${b ? `<div class="wz-2"><label>Niveaux au-dessus du RDC (R+…)<input type="number" min="0" data-ca="niv" value="${esc(c.niv || '')}" placeholder="Ex : 6"></label><label>Sous-sols<input type="number" min="0" data-ca="ss" value="${esc(c.ss || '')}" placeholder="0"></label></div>
             <label>Blocs (séparés par des virgules)<input data-ca="blocs" value="${esc(c.blocs || '')}" placeholder="Ex : A, B, C"></label>
             <label>Surface construite (m²)<input type="number" min="0" data-ca="surface" value="${esc(c.surface || '')}"></label>
@@ -66,9 +100,9 @@ const Wizard = (() => {
           ${CAT_FAMILIES.map(f => { const n = f.lots.filter(l => st.lots.has(f.id + '|' + l)).length;
             return `<details class="cat-fam"${n ? ' open' : ''}><summary>${esc(f.l)}${n ? ` <b>(${n})</b>` : ''}</summary><div class="cat-lots">${f.lots.map(l => `<label class="cat-ck"><input type="checkbox" data-lot="${esc(f.id + '|' + l)}" ${st.lots.has(f.id + '|' + l) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div></details>`; }).join('')}
           <small class="muted">Proposition interne SiteTeam, à adapter à votre marché (pas une nomenclature officielle).</small>${foot(`Continuer · ${st.lots.size} lot(s) ›`)}`; }
-      if (k === 'Zones') { if (!st.zonesTouched) st.zones = zonesOf(st).join('\n');
-        body = `<div class="form"><label>Zones / blocs / niveaux (une par ligne)<textarea data-zones style="min-height:220px" placeholder="Ex : Bloc A · RDC">${esc(st.zones)}</textarea></label></div>
-          <small class="muted">Générées depuis vos caractéristiques (sous-sols, niveaux, blocs). Organisation spatiale : séparée des lots (organisation technique).</small>${foot()}`; }
+      if (k === 'Zones') { if (!st.zonesTouched) st.zones = zonesOf(st).join('\n'); const profile = scopeModel({ type: st.type, carac: st.carac });
+        body = `<div class="form"><label>Périmètres du projet (une ligne par périmètre)<textarea data-zones style="min-height:220px" placeholder="Ex : Bloc A · RDC">${esc(st.zones)}</textarea></label></div>
+          <small class="muted">Modèle ${esc(profile.label)} : ${esc(profile.path.join(' → '))}. Les périmètres restent libres ; ne renseignez que les éléments réels du projet. Organisation spatiale distincte des lots.</small>${foot()}`; }
       if (k === 'Services') body = `<div class="muted" style="margin-bottom:8px">Services actifs sur ce projet</div><div class="wz-cks">${svcs.map(x => `<label class="tm-ck"><input type="checkbox" data-svc="${x.k}" ${st.services.has(x.k) ? 'checked' : ''}> ${esc(x.e || '')} ${esc(x.l)}</label>`).join('')}</div>${foot()}`;
       if (k === 'Récapitulatif') { const z = st.zones.split('\n').map(x => x.trim()).filter(Boolean);
         body = `<div class="wz-rec">
@@ -106,6 +140,6 @@ const Wizard = (() => {
     }
     draw();
   }
-  return { open, suggest, zonesOf };
+  return { open, suggest, zonesOf, scopeOptions, scopeModel };
 })();
 window.newProjectDialog = () => Wizard.open();
