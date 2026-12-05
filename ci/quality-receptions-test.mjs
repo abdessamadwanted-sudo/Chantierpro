@@ -1050,6 +1050,24 @@ try {
   await administratorPanel.getByRole('button', { name: '1 reçu(s)', exact: true }).click();
   await administratorPanel.getByText('PV fictif du jour.pdf · Reçu', { exact: true }).waitFor();
   await administratorPanel.getByRole('button', { name: 'Retour à la fiche ouvrage' }).click();
+  // Un même PV référencé par deux ouvrages, sans recréer le lien déjà existant.
+  await administratorPanel.getByRole('button', { name: 'Créer une fiche ouvrage' }).click();
+  await administratorV6.locator('.sheet-bg [name=ref]').last().fill('P02');
+  await administratorV6.locator('.sheet-bg [name=name]').last().fill('Deuxième pile');
+  await choose(administratorV6, 'Enregistrer');
+  const secondCard = administratorPanel.locator('details').filter({ hasText: 'P02 · Deuxième pile' });
+  await secondCard.locator('summary').waitFor();
+  await administratorPanel.getByRole('button', { name: 'Associer un PV à plusieurs ouvrages' }).click();
+  await administratorV6.locator('.sheet-bg [name=kind]').last().selectOption('lab-28');
+  await choose(administratorV6, 'Enregistrer');
+  await choose(administratorV6, 'PV fictif du jour.pdf');
+  await administratorPanel.getByText('Matrice des pièces et des visas', { exact: true }).click();
+  const matrixRows = administratorPanel.locator('table tbody tr');
+  await matrixRows.filter({ hasText: 'P01 · Pile de recette' }).getByRole('button', { name: '1 reçu(s)', exact: true }).waitFor();
+  await matrixRows.filter({ hasText: 'P02 · Deuxième pile' }).getByRole('button', { name: '1 reçu(s)', exact: true }).waitFor();
+  await matrixRows.filter({ hasText: 'P02 · Deuxième pile' }).getByRole('button', { name: '1 reçu(s)', exact: true }).click();
+  await administratorPanel.getByText('PV fictif du jour.pdf · Reçu', { exact: true }).waitFor();
+  await administratorPanel.getByRole('button', { name: 'Retour à la fiche ouvrage' }).click();
   await administratorPanel.getByRole('button', { name: 'Transférer ou laisser vacant' }).click();
   await administratorV6.locator('.sheet-bg [name=holder]').last().selectOption(accounts[1].uid);
   await administratorV6.locator('.sheet-bg [name=reason]').last().fill('Passation PK');
