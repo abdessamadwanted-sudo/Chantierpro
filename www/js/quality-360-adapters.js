@@ -313,24 +313,42 @@ const Quality360Adapters = (() => {
         }));
       });
     }
-    async function attachEvidence(scope, work, kind) {
-      if (!evidenceAvailable(scope, work) || !evidenceTypes.includes(kind) || Team.lvl('files') < 2) return false;
+    // Le rapport reste dans la GED ; chaque ouvrage reçoit un lien indépendant et son propre visa.
+    // Deux ouvrages maximum par opération atomique pour borner les lectures de règles Firestore.
+    async function attachEvidenceMany(scope, works, kind) {
+      if (!Array.isArray(works) || !works.length || works.length > 2 || new Set(works).size !== works.length ||
+          works.some(work => !evidenceAvailable(scope, work)) || !evidenceTypes.includes(kind) || Team.lvl('files') < 2) return false;
       try {
         const snapshot = await projectFiles().where('store', '==', 'files').limit(150).get(server);
-        if (!evidenceAvailable(scope, work)) return false;
+        if (works.some(work => !evidenceAvailable(scope, work))) return false;
         const options = snapshot.docs.map(fileMetadata).filter(Boolean).map(file =>
           ({ value: file.id, revision: file.updatedAt, label: file.title || file.id, icon: 'file' }));
         if (!options.length) return false;
         const file = await menu('Associer une pièce du projet', options, { quality: true });
         const selected = options.find(option => option.value === file);
-        if (!selected || !evidenceAvailable(scope, work)) return false;
-        await evidenceOf(scope, work).doc(kind + '__' + file).set({
-          kind, file, fileRevision: selected.revision, author: Team.uid(), createdAt: timestamp(),
-          state: 'recu', event: {}, history: [], revision: 1,
+        if (!selected || works.some(work => !evidenceAvailable(scope, work))) return false;
+        const actor = Team.uid();
+        const refs = works.map(work => evidenceOf(scope, work).doc(kind + '__' + file));
+        const done = await firebase.firestore().runTransaction(async tx => {
+          const [current, ...previous] = await Promise.all([
+            tx.get(projectFiles().doc('files__' + file)), ...refs.map(ref => tx.get(ref)),
+          ]);
+          if (Team.uid() !== actor || works.some(work => !evidenceAvailable(scope, work)) ||
+              fileMetadata(current)?.updatedAt !== selected.revision) return false;
+          // Ne jamais écraser un lien existant, son auteur ou son visa ; une ancienne révision reste visible.
+          if (previous.some(doc => doc.exists && doc.data().fileRevision !== selected.revision)) return false;
+          refs.forEach((ref, i) => {
+            if (!previous[i].exists) tx.set(ref, {
+              kind, file, fileRevision: selected.revision, author: actor, createdAt: timestamp(),
+              state: 'recu', event: {}, history: [], revision: 1,
+            });
+          });
+          return true;
         });
-        return evidenceAvailable(scope, work);
+        return done && works.every(work => evidenceAvailable(scope, work));
       } catch { return false; }
     }
+    const attachEvidence = (scope, work, kind) => attachEvidenceMany(scope, [work], kind);
     async function reviewEvidence(scope, work, kind, item, state, reason) {
       if (!evidenceAvailable(scope, work) || !evidenceTypes.includes(kind) || !evidenceStates.includes(state) ||
           !fileKey(item.file) || str(reason).length > 240 || Team.lvl('files') < 3) return false;
@@ -452,7 +470,7 @@ const Quality360Adapters = (() => {
         return read('monespace', () => QualityReceptions.integrationWorkspaces(project, usable));
       },
       readMandate, transferMandate, readDelegates, saveDelegate, readWorks, saveWork,
-      readEvidence, readEvidenceMatrix, attachEvidence, reviewEvidence, openEvidence,
+      readEvidence, readEvidenceMatrix, attachEvidence, attachEvidenceMany, reviewEvidence, openEvidence,
       readLaboratory() {
         if (!v6Enabled()) return Promise.resolve(result('denied'));
         return read('labo', async () => {
