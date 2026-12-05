@@ -401,7 +401,12 @@ const Quality360Adapters = (() => {
           const currentFile = fileMetadata(await projectFiles().doc('files__' + doc.id).get(server));
           const available = currentFile?.updatedAt === ref.fileRevision;
           return { id: doc.id, revision: ref.fileRevision, available, title: currentFile?.title || 'Pièce indisponible',
-            by: nameOf(ref.by), at: ref.at?.toMillis?.() || null };
+            by: nameOf(ref.by), at: ref.at?.toMillis?.() || null, archived: ref.archived === true,
+            linkRevision: ref.revision || 1, currentRevision: currentFile?.updatedAt || null,
+            events: [...(ref.history || []), ref.event].filter(Boolean).map(event => ({
+              by: nameOf(event.by), at: event.at?.toMillis?.() || null, reason: str(event.reason),
+              fileRevision: event.fileRevision, archived: event.archived === true,
+            })) };
         }));
         if (!libraryAvailable()) return null;
         return { folder: folder ? dto(folder) : null, children: children.docs.slice(0, 50).map(dto),
@@ -446,6 +451,29 @@ const Quality360Adapters = (() => {
         });
       } catch { return false; }
     }
+    async function changeLibraryLink(folderId, doc, action, reason) {
+      const motif = str(reason).trim();
+      if (!libraryManager() || !validFolder(folderId) || !fileKey(doc?.id) || !motif || motif.length > 240 ||
+          !['archive', 'restore', 'revision'].includes(action)) return false;
+      const actor = Team.uid(), ref = library().doc(folderId).collection('references').doc(doc.id);
+      try {
+        return await firebase.firestore().runTransaction(async tx => {
+          const [snapshot, file] = await Promise.all([tx.get(ref), tx.get(projectFiles().doc('files__' + doc.id))]);
+          if (!libraryManager() || actor !== Team.uid() || !snapshot.exists) return false;
+          const old = snapshot.data(), revision = old.revision || 1;
+          if (revision !== doc.linkRevision) return false;
+          const archived = old.archived === true;
+          if (action === 'archive' && archived || action === 'restore' && !archived || action === 'revision' && archived) return false;
+          const fileRevision = action === 'revision' ? fileMetadata(file)?.updatedAt : old.fileRevision;
+          if (!fileRevision || action === 'revision' && (fileRevision === old.fileRevision || fileRevision !== doc.currentRevision)) return false;
+          const nextArchived = action === 'archive';
+          const event = { by: actor, at: timestamp(), reason: motif, fileRevision, archived: nextArchived };
+          tx.update(ref, { fileRevision, archived: nextArchived, revision: revision + 1, event,
+            history: revision === 1 ? [] : [...old.history, old.event] });
+          return true;
+        });
+      } catch { return false; }
+    }
     async function openLibraryDocument(folderId, file) {
       if (!libraryAvailable() || !validFolder(folderId) || !fileKey(file)) return false;
       try {
@@ -454,7 +482,7 @@ const Quality360Adapters = (() => {
           projectFiles().doc('files__' + file).get(server), DB.get('files', file),
         ]);
         const currentFile = fileMetadata(source);
-        if (!libraryAvailable() || !ref.exists || !currentFile || ref.data().fileRevision !== currentFile.updatedAt ||
+        if (!libraryAvailable() || !ref.exists || ref.data().archived === true || !currentFile || ref.data().fileRevision !== currentFile.updatedAt ||
             !local?.blob || local.deleted || local.projectId !== project.id || local.updatedAt !== currentFile.updatedAt) return false;
         await openFileRecord(local, currentFile.title);
         return true;
@@ -553,7 +581,7 @@ const Quality360Adapters = (() => {
       },
       readMandate, transferMandate, readDelegates, saveDelegate, readWorks, saveWork,
       readEvidence, readEvidenceMatrix, attachEvidence, attachEvidenceMany, reviewEvidence, openEvidence,
-      readLibrary, saveLibraryFolder, linkLibraryDocument, openLibraryDocument,
+      readLibrary, saveLibraryFolder, linkLibraryDocument, changeLibraryLink, openLibraryDocument,
       readLaboratory() {
         if (!v6Enabled()) return Promise.resolve(result('denied'));
         return read('labo', async () => {
