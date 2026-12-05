@@ -877,6 +877,32 @@ await t('Qualité V6 : l’ouvrage conserve son identifiant et son auteur après
     const proof = await evidence(q2).get({ source: 'server' });
     if (proof.data().state !== 'accepte' || proof.data().file !== 'pv-labo-piles' || proof.data().fileRevision !== 41)
       throw new Error('Le visa a été modifié pendant la passation');
+    const dossier = db => workOf(db).collection('recolement').doc('current');
+    const requirements = ['lab-28', 'topo'];
+    const eventFor = (by, state, reason, kinds = requirements) => ({ by, at: SRV(), state, reason, requirements: kinds });
+    const draft = { requirements, state: 'brouillon', author: q2id, createdAt: SRV(), revision: 1,
+      event: eventFor(q2id, 'brouillon', 'Exigences du marché'), history: [] };
+    await assertFails(dossier(q1).set({ ...draft, author: q1id, event: eventFor(q1id, 'brouillon', 'Ancien titulaire') }));
+    await assertFails(dossier(q2).set({ ...draft, requirements: ['lab-28', 'lab-28'],
+      event: eventFor(q2id, 'brouillon', 'Doublon', ['lab-28', 'lab-28']) }));
+    await assertSucceeds(dossier(q2).set(draft));
+    await assertFails(dossier(q1).get({ source: 'server' }));
+    const d1 = (await dossier(q2).get({ source: 'server' })).data();
+    const requestReview = { state: 'a-revoir', revision: 2, event: eventFor(q2id, 'a-revoir', 'Demande de contrôle'),
+      history: [d1.event] };
+    await assertFails(dossier(q2).update({ ...requestReview, state: 'valide', event: eventFor(q2id, 'valide', 'Auto-validation') }));
+    await assertSucceeds(dossier(q2).update(requestReview));
+    const d2 = (await dossier(qAdmin).get({ source: 'server' })).data();
+    await assertFails(dossier(q2).update({ state: 'brouillon', revision: 3,
+      event: eventFor(q2id, 'brouillon', 'Modification après demande'), history: [...d2.history, d2.event] }));
+    await assertFails(dossier(q2).update({ state: 'a-corriger', revision: 3,
+      event: eventFor(q2id, 'a-corriger', 'Auto-visa'), history: [...d2.history, d2.event] }));
+    await assertSucceeds(dossier(qAdmin).update({ state: 'a-corriger', revision: 3,
+      event: eventFor('quality-admin', 'a-corriger', 'Justificatif à compléter'), history: [...d2.history, d2.event] }));
+    await assertFails(dossier(qAdmin).delete());
+    const d3 = (await dossier(q2).get({ source: 'server' })).data();
+    await assertSucceeds(dossier(q2).update({ state: 'brouillon', revision: 4,
+      event: eventFor(q2id, 'brouillon', 'Correction préparée'), history: [...d3.history, d3.event] }));
     await env.withSecurityRulesDisabled(ctx => labFileOf(ctx.firestore()).update({ updatedAt: 42 }));
     await assertFails(evidence(qAdmin).update({ state: 'rejete', revision: 3,
       history: [proof.data().event], event: { by: 'quality-admin', at: SRV(), state: 'rejete', reason: 'Révision changée' } }));
