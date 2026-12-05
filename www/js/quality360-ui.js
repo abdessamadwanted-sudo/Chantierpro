@@ -948,6 +948,23 @@
                         cell.outdated ? cell.outdated + ' révision(s) indisponible(s)' : ''].filter(Boolean).join(' · '),
                       'file', () => openEvidence(work, kind));
                     status(output, 'Le contrôle Terrain, les réserves et les exigences contractuelles restent à vérifier avant soumission.');
+                    if (passed === counts.length && !entry.limited) {
+                      const view = generation, kinds = [...selected];
+                      for (const [format, label] of [['zip', 'ZIP des pièces acceptées'], ['pdf', 'PDF assemblé (pièces PDF uniquement)']]) {
+                        const control = button(output, label, async () => {
+                          control.disabled = true;
+                          const alive = () => view === generation && output.isConnected && control.isConnected && live();
+                          try {
+                            const blob = await a.exportRecolementPieces(scope.id, work.id, kinds, format);
+                            if (!alive()) return;
+                            if (!blob) { status(output, 'Export refusé : pièce, révision, droit, format ou taille à vérifier. Synchronisez les pièces originales.'); return; }
+                            await shareBlob(blob, 'Preparation_recolement_non_validee.' + format);
+                          } catch { if (alive()) status(output, 'unavailable'); }
+                          finally { if (control.isConnected) control.disabled = false; }
+                        }, 'q-back');
+                      }
+                      status(output, 'Exports préparatoires uniquement : 40 Mo de fichiers originaux au maximum ; PDF assemblé limité à 250 pages.');
+                    }
                     button(output, 'Exporter le pré-contrôle (Excel)', async () => {
                       const view = generation, kinds = [...selected];
                       const fresh = await a.readEvidenceMatrix(scope.id, [work.id]);
