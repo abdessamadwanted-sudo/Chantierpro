@@ -129,6 +129,7 @@ const Quality360Adapters = (() => {
     return Object.freeze({
       version: 1,
       actorName: () => current() ? str(Team.me()?.name) : '',
+      projectScopeModel: () => current() && typeof Wizard !== 'undefined' ? freeze(Wizard.scopeModel(project)) : null,
       workspaceLayout,
       saveWorkspaceLayout(order) {
         const layout = workspaceLayout();
