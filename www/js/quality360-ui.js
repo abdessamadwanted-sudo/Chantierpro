@@ -927,6 +927,8 @@
                   const entry = model.find(item => item.id === work.id);
                   if (!entry) { status(panel, 'unavailable'); return; }
                   status(panel, 'Préparation uniquement : sélectionner les justificatifs applicables selon le marché. Aucun visa ni archivage automatique.');
+                  const draftPanel = add(panel, 'div', 'q-list');
+                  const states = { brouillon: 'Brouillon', 'a-revoir': 'Demande de revue', 'a-corriger': 'À corriger' };
                   const form = add(panel, 'div', 'q-form'), selected = new Set();
                   const output = add(panel, 'div', 'q-list');
                   const check = () => {
@@ -971,10 +973,50 @@
                   };
                   for (const [kind, label] of Object.entries(evidenceLabels)) {
                     const line = add(form, 'label', 'q-check'), input = add(line, 'input');
-                    input.type = 'checkbox';
+                    input.type = 'checkbox'; input.disabled = true;
                     add(line, 'span', '', label);
                     input.onchange = () => { if (input.checked) selected.add(kind); else selected.delete(kind); check(); };
                   }
+                  read(draftPanel, 'readRecolementDraft', draft => {
+                    const title = draft.revision ? states[draft.state] + ' · Révision ' + draft.revision : 'Aucun brouillon enregistré';
+                    add(draftPanel, 'h4', '', title);
+                    for (const input of form.querySelectorAll('input[type=checkbox]')) {
+                      const label = input.parentNode.textContent;
+                      const kind = Object.keys(evidenceLabels).find(key => evidenceLabels[key] === label);
+                      input.checked = draft.requirements.includes(kind);
+                      if (input.checked) selected.add(kind);
+                      input.disabled = !data.edit || draft.state === 'a-revoir';
+                    }
+                    check();
+                    const change = async (state, label) => {
+                      const requirements = state === 'brouillon' ? [...selected] : draft.requirements;
+                      if (!requirements.length) { status(draftPanel, 'Sélectionnez les exigences à enregistrer.'); return; }
+                      const answer = await formSheet(label, [{ name: 'reason', label: 'Motif obligatoire', type: 'textarea' }], { quality: true });
+                      if (!answer || !draftPanel.isConnected || !live()) return;
+                      const ok = await a.saveRecolementDraft(scope.id, work.id, { revision: draft.revision, requirements, state, reason: answer.reason });
+                      if (!draftPanel.isConnected || !live()) return;
+                      if (!ok) { status(draftPanel, 'Action refusée : droits, révision ou pièces à vérifier.'); return; }
+                      load();
+                    };
+                    if (data.edit && draft.state !== 'a-revoir')
+                      button(draftPanel, 'Enregistrer les exigences', () => change('brouillon', 'Enregistrer le brouillon'), 'q-back');
+                    if (data.edit && draft.revision && draft.state === 'brouillon')
+                      button(draftPanel, 'Demander une revue documentaire', () => {
+                        if (selected.size !== draft.requirements.length || draft.requirements.some(kind => !selected.has(kind))) {
+                          status(draftPanel, 'Enregistrez d’abord la sélection modifiée.'); return;
+                        }
+                        change('a-revoir', 'Demander une revue (pas de validation finale)');
+                      }, 'q-back');
+                    if (data.review && draft.state === 'a-revoir' && !draft.lastBySelf)
+                      button(draftPanel, 'Retourner pour correction', () => change('a-corriger', 'Motif du retour pour correction'), 'q-back');
+                    if (draft.events.length) {
+                      const history = add(draftPanel, 'details', 'q-disclosure');
+                      add(history, 'summary', '', 'Historique du dossier de préparation');
+                      for (const event of draft.events.slice().reverse()) row(history, states[event.state],
+                        [event.reason, event.by, event.at ? new Date(event.at).toLocaleString('fr') : '',
+                          event.requirements.map(kind => evidenceLabels[kind]).join(' · ')].filter(Boolean).join(' · '), 'archive');
+                    }
+                  }, scope.id, work.id);
                   check();
                 }, scope.id, [work.id]);
               };
