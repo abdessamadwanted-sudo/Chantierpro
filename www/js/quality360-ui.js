@@ -33,7 +33,7 @@
   ];
   const moduleOf = id => [...modules, ...additional].find(item => item[0] === id);
   const titles = { admin: 'Pôle administratif', terrain: 'Pôle terrain', direction: 'Direction Qualité',
-    team: 'Espace Équipe', delegation: 'Supervision déléguée', library: 'Bibliothèque générale',
+    team: 'Espace Équipe', delegation: 'Supervision déléguée', library: 'Bibliothèque générale', sharedLibrary: 'Arborescence commune',
     laboratory: 'PV Laboratoire', administrative: 'Suivi administratif', mandate: 'Affectation et ouvrages' };
   const messages = {
     denied: 'Accès non autorisé', offline: 'Hors connexion — données masquées', stale: 'Accès à actualiser',
@@ -53,6 +53,7 @@
     const administrativePages = [null];
     let structureAxis = 'location', structurePath = [], structurePages = [null];
     let workPages = [null], evidenceSelection = null;
+    let libraryPath = [];
     const live = () => !signal.aborted && !document.hidden && navigator.onLine;
     const add = (parent, tag, cls, text) => {
       const element = document.createElement(tag);
@@ -928,6 +929,49 @@
         }, scope.id, workPages.at(-1));
       }, scope.id);
     }
+    function commonLibrary() {
+      const host = frame, parent = libraryPath.at(-1) || '';
+      const save = async (operation, ...args) => {
+        try {
+          const ok = await a[operation](...args);
+          if (!host.isConnected || !live()) return;
+          if (ok) render();
+          else status(host, 'Action refusée, accès ou révision à actualiser.');
+        } catch { if (host.isConnected && live()) status(host, 'unavailable'); }
+      };
+      read(host, 'readLibrary', data => {
+        add(host, 'h3', '', data.folder?.name || 'Racine partagée');
+        if (data.folder) {
+          status(host, 'Révision du dossier : ' + data.folder.revision + ' · ' + data.folder.by);
+          button(host, 'Dossier parent', () => { libraryPath.pop(); render(); }, 'q-back');
+        }
+        for (const child of data.children) row(host, child.name, 'Dossier partagé', 'folder', () => {
+          libraryPath.push(child.id); render();
+        });
+        if (!data.children.length && !data.documents.length) status(host, 'Ce dossier est vide.');
+        for (const doc of data.documents) {
+          row(host, doc.title, 'Révision ' + doc.revision + ' · ' +
+            (doc.available ? 'Disponible après synchronisation' : 'Révision indisponible'), 'book', async () => {
+              if (!await a.openLibraryDocument(parent, doc.id) && host.isConnected && live())
+                status(host, 'La révision originale est indisponible ou l’accès a changé.');
+            });
+        }
+        if (data.limited) status(host, 'Vue limitée aux 50 premiers dossiers et 50 premières pièces.');
+        if (!data.manage) return;
+        const edit = async folder => {
+          const answer = await formSheet(folder ? 'Renommer le dossier partagé' : 'Nouveau dossier partagé',
+            [{ name: 'name', label: 'Nom du dossier', value: folder?.name || '' }], { quality: true });
+          if (answer && host.isConnected && live()) await save('saveLibraryFolder', {
+            id: folder?.id, parent, name: answer.name, revision: folder?.revision || 0,
+          });
+        };
+        button(host, 'Créer un dossier partagé', () => edit(null), 'q-back');
+        if (data.folder) {
+          button(host, 'Renommer le dossier partagé', () => edit(data.folder), 'q-back');
+          button(host, 'Classer un fichier GED existant', () => save('linkLibraryDocument', parent), 'q-back');
+        }
+      }, parent);
+    }
     function laboratory() {
       if (links('documents').includes('docq'))
         row(frame, 'Rapports d’essais', 'Documents classés dans la GED', 'folder', () => a.openDocCategory('labo'));
@@ -967,8 +1011,12 @@
         case 'team': team(); break;
         case 'administrative': administrative(); break;
         case 'mandate': mandateDetails(); break;
+        case 'sharedLibrary': commonLibrary(); break;
         case 'library':
           if (links('documents').includes('docq')) {
+            if (caps.v6) row(frame, 'Arborescence commune', 'Dossiers partagés et références GED', 'folder', () => {
+              libraryPath = []; go('sharedLibrary');
+            });
             row(frame, 'Classement des documents', 'GED partagée du projet', 'book', () => a.openLibrary());
             for (const [label, key] of [['PAQ', 'paq'], ['Procédures', 'proc'], ['Plans de contrôle', 'pc'],
               ['Matériaux et agréments', 'ft'], ['Fiches de réception', 'pv'], ['Archives', 'archive']]) {
