@@ -897,6 +897,44 @@ await t('Qualité V6 : l’ouvrage conserve son identifiant et son auteur après
     });
   }
 });
+await t('Qualité V6 : bibliothèque commune isolée, arborescence et référence GED immuable', async () => {
+  const actors = [['quality-admin', 4], [q1id, 2], ['quality-other-service', 1], ['quality-other-project', 1]];
+  const folder = (db, id = 'f_marches') => qualityProject(db).collection('qualityLibrary').doc(id);
+  const data = { parent: '', name: 'Marchés', author: 'quality-admin', createdAt: SRV(), by: 'quality-admin', at: SRV(), revision: 1 };
+  await env.withSecurityRulesDisabled(async ctx => {
+    const db = ctx.firestore();
+    await Promise.all(actors.map(([uid, level]) => qualityCompany(db).collection('members').doc(uid).update({ 'perms.files': level })));
+    await labFileOf(db).set({ store: 'files', id: 'pv-labo-piles', projectId: 'pilot', updatedAt: 42 });
+  });
+  try {
+    await assertFails(folder(q1).set({ ...data, author: q1id, by: q1id }));
+    await assertSucceeds(folder(qAdmin).set(data));
+    await assertSucceeds(folder(q1).get({ source: 'server' }));
+    await assertSucceeds(folder(qualityActor('quality-other-service')).get({ source: 'server' }));
+    await assertFails(folder(qualityActor('quality-other-project')).get({ source: 'server' }));
+    await assertFails(folder(q2).get({ source: 'server' }));
+    await assertFails(folder(qAdmin, 'f_bad').set({ ...data, parent: 'f_inexistant' }));
+    await assertSucceeds(folder(qAdmin, 'f_cps').set({ ...data, parent: 'f_marches', name: 'CPS' }));
+    await assertFails(folder(qAdmin).update({ parent: 'f_cps', by: 'quality-admin', at: SRV(), revision: 2 }));
+    await assertSucceeds(folder(qAdmin).update({ name: 'Marchés et contrats', by: 'quality-admin', at: SRV(), revision: 2 }));
+    const link = db => folder(db, 'f_cps').collection('references').doc('pv-labo-piles');
+    const proof = { file: 'pv-labo-piles', fileRevision: 42, by: 'quality-admin', at: SRV() };
+    await assertFails(link(qAdmin).set({ ...proof, fileRevision: 41 }));
+    await assertSucceeds(link(qAdmin).set(proof));
+    await assertSucceeds(link(q1).get({ source: 'server' }));
+    await assertFails(link(qualityActor('quality-other-project')).get({ source: 'server' }));
+    await assertFails(link(qAdmin).update({ fileRevision: 43 }));
+    await assertFails(folder(qAdmin, 'f_cps').delete());
+    await setQualityV3(false);
+    try { await assertFails(link(q1).get({ source: 'server' })); }
+    finally { await setQualityV3(true); }
+  } finally {
+    await env.withSecurityRulesDisabled(async ctx => {
+      const db = ctx.firestore();
+      await Promise.all(actors.map(([uid]) => qualityCompany(db).collection('members').doc(uid).update({ 'perms.files': firebase.firestore.FieldValue.delete() })));
+    });
+  }
+});
 await t('Qualité V3 : désactiver la fonction coupe les lectures puis la réactivation retrouve la donnée', async () => {
   await setQualityV3(false);
   try { await assertFails(qualityRows(q1, q1id, 'zone-01').doc('r1').get({ source: 'server' })); }
