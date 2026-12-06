@@ -47,7 +47,7 @@
   const evidenceStatuses = { recu: 'Reçu', 'a-verifier': 'À vérifier', accepte: 'Accepté', rejete: 'Rejeté' };
   const ico = id => '<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#q360-v3-' + id + '"/></svg>';
 
-  function mount({ root, signal, adapters: a }) {
+  function mount({ root, signal, adapters: a, registerNavigation }) {
     let generation = 0, page = 'home', officeReturn = 'home', moduleReturn = 'home', directionPage = 0;
     let caps, frame, officeMember = null, folderId = null;
     const administrativePages = [null];
@@ -76,6 +76,22 @@
       page = target;
       render();
     };
+    registerNavigation?.(target => {
+      if (!live() || !caps) return false;
+      const allowed = {
+        home: true, direction: caps.director, spatial: links('spatial').includes('localisation'),
+        admin: caps.teams === 'available', terrain: caps.teams === 'available',
+        office: caps.workspaces === 'available', technical: links('historical').length > 0,
+        administrative: caps.v6 && links('documents').includes('docq') && links('historical').includes('reception'),
+        laboratory: caps.v6 && links('services').includes('labo'), library: links('documents').includes('docq'),
+        recolement: links('documents').includes('docq'), planning: links('planning').includes('planning'),
+        tasks: links('planning').includes('tasks')
+      };
+      if (!allowed[target]) return false;
+      officeMember = null; officeReturn = 'home'; moduleReturn = 'home';
+      if (target === 'spatial') { structureAxis = 'location'; structurePath = []; structurePages = [null]; }
+      go(target); return true;
+    });
     const open = section => live() && a.open(section);
     const links = key => caps?.links?.[key] || [];
     const link = (parent, label, group, route) => button(parent, label, () => open(route), 'q-row', !links(group).includes(route));
