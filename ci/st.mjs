@@ -1067,7 +1067,7 @@ try {
       if (!document.querySelector('[data-f=st]') || !document.querySelector('[data-f=mon]')) bad.push('filtres statut/date absents');
       App.recResp = {}; App.recSearch = {}; await renderSection();
       const grid = typeof receptionGrid === 'function' ? receptionGrid(p, day) : '';
-      for (const c of ['Fiche Topo', 'Fiche Labo', 'Listing', 'Responsable ouvrage']) if (!grid.includes('<th class="rg">' + c + '</th>')) bad.push('colonne ' + c);
+      for (const c of ['Fiche Topo', 'Fiche Labo', 'Listing', 'Responsable ouvrage']) if (!grid.includes('<th class="rgc">' + c + '</th>')) bad.push('colonne ' + c);
       if (!/T-12/.test(grid) || !/LST-9/.test(grid)) bad.push('valeurs colonnes');
     } finally { await DB.del('receptions', day.id); App.recResp = {}; }
     return bad;
