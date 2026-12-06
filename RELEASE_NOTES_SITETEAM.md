@@ -1,3 +1,8 @@
+## SiteTeam : v1.0.356
+
+- Correctif Qualité : l'icône ≡ ouvre désormais en priorité le nouveau menu Qualité (Crystal Cyan) sur toutes les pages du service (Suivi technique, Bibliothèque générale, etc.), pas seulement en Espaces professionnels. Les anciens outils du projet restent accessibles, repliés sous « Autres outils du projet » — rien n'est supprimé.
+- Non vérifié : correspondance visuelle exacte sur appareil réel (à confirmer par le propriétaire). Gate #354 reste ouvert.
+
 ## SiteTeam : v1.0.355
 
 - Quality 360° « Crystal Cyan Enterprise » (PR #391) : nouvelle charte graphique (Titanium/Crystal Cyan/Deep Cyan, logo SITE blanc + TEAM bleu électrique), accueil service épuré, menu latéral métier reconstruit, Espaces professionnels par collaborateur autorisé.
