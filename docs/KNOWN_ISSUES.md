@@ -4,6 +4,8 @@
 
 Le pack graphique est intégré à la candidate. La version de recette doit être vérifiée avec les services Firebase, Storage et Cloud Run configurés pour Staging, puis sur deux appareils. Les indicateurs globaux et les DTO des modèles et de l’avancement restent indisponibles. Voir [la matrice #354](QUALITY_360_RECETTE_354.md).
 
+La projection administrative V6 couvre les lignes Terrain partagées déjà synchronisées. Les fiches V6 ont des identifiants durables et acceptent des justificatifs visés par pièce. Leur matrice affiche les pièces reçues, acceptées, rejetées ou révisées, par type. Le rattachement des lignes historiques, les exigences par ouvrage, les échéances et les résultats des rapports multi-ouvrages restent à intégrer. La passation V6 couvre un périmètre spatial entre comptes déjà membres. Les invitations de remplacement, l’intérim daté et la reprise des anciens tableaux et tâches nécessitent encore un flux dédié. Les règles candidates sont à vérifier dans le projet Firebase de recette. Voir [le contrat V6](QUALITY_V6_DELIVERY_CONTRACT.md).
+
 ## Suivi technique professionnel · limites de recette
 
 L’administration des habilitations est disponible dans l’organigramme des organisations autorisées. Les dépôts de pièces privées exigent un service de transfert validé. Le motif métier de correction, la génération de PV et la validation Android de la capture, le Gantt individuel, les fonctions GED avancées et la migration des tableaux historiques restent à traiter. La validation Firebase, Cloud Run et Android réel s’inscrit dans #354. Voir [les lots restant à traiter](QUALITY_SPACES_V3_STAGING.md#lots-suivants).
@@ -128,3 +130,26 @@ Un arrêt après un nouvel envoi Cloud et avant l’enregistrement local de sa r
 ### Drive collectif et recette privée
 
 La synchronisation SiteTeam n’utilise plus les configurations Apps Script historiques. Les réglages conservés et les fichiers déjà stockés ne sont pas supprimés. Avant une bêta, le propriétaire doit sauvegarder les fichiers distants concernés, publier les règles SiteTeam validées et archiver les déploiements collectifs encore actifs sans interrompre Chantier. Le mode Google personnel conserve les droits accordés par Google. Voir [la procédure Firebase et Android](BETA_FIREBASE_CONSOLE.md).
+
+### Quality V6 — limites de la liaison de rapports
+Sélection de deux ouvrages du même périmètre par opération ; catalogue GED borné à 150 documents et matrice paginée. Les liens à une ancienne révision ne sont pas écrasés : un circuit explicite de révision demeure à réaliser. La recette Firebase réelle, le stockage et le gate #354 restent obligatoires. Aucun déploiement des règles ou OTA par ce lot.
+
+### Bibliothèque générale V6 — couverture restante
+La vue commune initiale est bornée à 50 dossiers et 50 liens par niveau, et la sélection à 150 fichiers GED. Les parents et liens sont immuables pour protéger les données ; déplacement, corbeille/restauration, gestionnaires délégués, arborescences prédéfinies, historique complet des versions binaires, accès à l'interface depuis les autres services et pagination restent à intégrer. La règle nouvelle n'est pas déployée en production. Gate #354 ouvert.
+
+### V6 — limites corbeille et préparation de récolement
+Corbeille limitée aux références documentaires, non aux dossiers et binaires. Le journal mémorise les révisions, mais ne restaure pas un binaire ancien absent de la GED. Déplacement des dossiers, gestion déléguée de la bibliothèque, pagination et archivage des révisions binaires restent à réaliser. Le pré-contrôle par ouvrage n'est pas un dossier soumis/validé : exigences non persistées, lecture bornée, liaison des contrôles Terrain et réserves, workflow de visa, PDF/ZIP et archives finales restent ouverts. Aucune règle déployée ni OTA publiée ; recette réelle #354 ouverte.
+
+### V6 — limite du dossier de préparation
+Le serveur protège les états du brouillon et les rôles, mais la demande de revue n'est qu'une demande : la complétude de la matrice est vérifiée côté interface, pas encore attestée par un service serveur de validation. Il ne faut pas l'utiliser comme preuve de conformité ni de paiement. Le visa final, les exigences contractuelles approuvées, la liaison aux contrôles Terrain/réserves, l'instantané binaire immuable, les exports PDF/ZIP et l'archivage restent ouverts. Gate #354 et recette réelle obligatoires.
+
+### V6 — exports et gate de publication
+Les exports préparatoires PDF/ZIP sont bornés et nécessitent les binaires locaux dans leur révision exacte ; ils ne constituent pas une preuve d'archivage ou de validation définitive. Pas de validation serveur exhaustive des exigences contractuelles, réserves et contrôles Terrain, pas d'instantané immuable de décompte/DOE. La CI du lot bibliothèque initial acf6564 est verte ; les runs b2ce4b3 et 6390be2 ont échoué sur le sélecteur ambigu du navigateur dans une fiche ouvrage. Le correctif c67f3cc ne supprime aucune assertion et doit être confirmé par la CI suivante. Les règles Firebase/Storage et Cloud Run réels et la recette sur deux Android restent à prouver (#354). Pas de publication OTA par cette PR.
+
+### V6 — limites de l'attestation documentaire serveur
+
+L'attestation de recette couvre les rubriques déclarées dans un dossier soumis et la validité de leurs visas et révisions GED au moment de la transaction. Elle ne clôture pas les exigences contractuelles, les contrôles Terrain, les réserves ou le décompte. Elle ne capture aucun binaire immuable. Les pièces historiques demeurent à leur emplacement. Restent à livrer la référence contractuelle approuvée, le visa final et la réouverture tracée, l'archive binaire immuable, les décomptes, ainsi que les déplacements et versions binaires de la bibliothèque. Le service Cloud Run est limité au projet et au bucket de recette. Le gate #354 exige de vérifier la révision effectivement déployée de Firestore, Storage et Cloud Run avec des données fictives, puis l'installation compatible, l'OTA et le rollback sur Android réel avant publication.
+
+### Quality 360° — périmètre de l'OTA compatible
+
+Le ZIP de préparation peut être conservé par son destinataire. Ses empreintes servent à vérifier le contenu exporté. Le visa final, le rapprochement contractuel des pièces avec les décomptes et l'archive binaire immuable restent réservés à un service validé. Le filtre documentaire porte sur la tranche chargée. La mise à jour n'active aucun service Cloud Run et ne publie aucune règle Firebase. La bibliothèque commune et les autres fonctions Firestore propres à V6 conservent leur activation explicite par pilote Enterprise. Les contrôles réels du gate bêta #354 restent ouverts.

@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdir, readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import 'firebase/compat/firestore';
 import { verifyQuality360Viewer } from './quality-360-viewer.mjs';
+import fflate from '../www/vendor/fflate.min.js';
 
 const emulator = 'http://127.0.0.1:9099';
 const app = 'http://127.0.0.1:8765/?emu=1';
@@ -32,6 +34,8 @@ const companyId = 'qv3-company-' + runId, projectId = 'qv3-project-' + runId;
 const project = {
   id: projectId, name: 'Projet fictif · Béton et coffrage', type: 'batiment', zones: 'zone-01\nzone-02\nzone-03',
   plan: { tasks: [{ id: 'fixture-planning', nom: 'Jalon bureau fictif', deb: '2026-11-28', fin: '2026-12-03', av: '25' }] },
+  gs: { pre: [{ id: 'prelevement-v6', ouv: 'Poutre PK 01', lab: 'Laboratoire fictif',
+    date: '2026-03-01', cl: 'B30', slump: '12,5', r7: '16', r28: '' }] },
   team: accounts.map(actor => ({ id: actor.node, name: actor.name, poste: actor.zone ? 'tsq' : 'dirq',
     service: 'qualite', branche: actor.office ? 'admin' : 'chantier', parent: actor.zone ? 'node-dir' : '__none' })),
 };
@@ -776,6 +780,32 @@ try {
   const bordereau = documentsProbe.waitForEvent('download');
   await browserOffice.getByRole('button', { name: 'Exporter le bordereau Excel', exact: true }).click();
   assert.equal((await readFile(await (await bordereau).path())).subarray(0, 2).toString(), 'PK');
+  assert.equal(await browserOffice.getByRole('button', { name: 'Ouvrir les décomptes du projet', exact: true }).count(), 0);
+  const officeArchive = browserOffice.getByRole('button', { name: 'Exporter les pièces en ZIP', exact: true });
+  await documentsProbe.evaluate(async () => {
+    await DB.putRaw('files', { id: 'qv-piece-test', projectId: App.project.id, updatedAt: 41,
+      blob: new Blob(['ancienne révision de recette']) });
+  });
+  await officeArchive.click();
+  await browserOffice.getByText('ZIP indisponible. Vérifiez les droits et synchronisez les pièces à exporter (40 Mo max.).', { exact: true }).waitFor();
+  await documentsProbe.evaluate(async () => {
+    const file = await DB.get('files', 'qv-piece-test');
+    await DB.putRaw('files', { ...file, updatedAt: 42, blob: new Blob(['original de recette']) });
+  });
+  const archiveDownload = documentsProbe.waitForEvent('download');
+  await officeArchive.click();
+  const archiveFile = await archiveDownload;
+  assert.equal(archiveFile.suggestedFilename(), 'Preparation_recolement_non_validee.zip');
+  const archive = fflate.unzipSync(await readFile(await archiveFile.path()));
+  const manifest = JSON.parse(Buffer.from(archive['sommaire.json']).toString());
+  assert.equal(manifest.status, 'Preparation documentaire non validee');
+  assert.equal(manifest.criterion, 'zone');
+  assert.deepEqual(manifest.items.map(item => [item.file, item.group]), [['qv-piece-test', 'zone-01']]);
+  assert.equal(manifest.files.length, 1);
+  const piece = manifest.files[0];
+  assert.equal(piece.revision, 42);
+  assert.equal(Buffer.from(archive[piece.path]).toString(), 'original de recette');
+  assert.equal(piece.sha256, createHash('sha256').update(archive[piece.path]).digest('hex'));
   await documentsProbe.screenshot({ path: screenshots + '/q360-classement-bordereau.png' });
   await documentsProbe.context().close();
 
@@ -899,6 +929,311 @@ try {
   }, { cid: companyId, projectId, uid: accounts[0].uid });
   assert.equal(blocked, true, 'La désactivation révoque aussi un accès direct au tableau');
   console.log('Qualité V3 : Suivi technique, PV et photos, bureau individuel, GED, tâches, échéances, tableaux et consultation déléguée vérifiés.');
+
+  await setQualityV3(true);
+  const authorizeV6 = actor => openWorkspace(actor, 390, true).then(async page => {
+    await page.evaluate(async () => {
+      Team.applyFlags({ ...Team.appCfg().fp, qualityv6: { enterprise: 'pub' } });
+      applyTheme('siteteam-dark');
+      App.section = 'ptools';
+      await renderSection();
+    });
+    return page;
+  });
+  const sharedDay = { id: 'qv6-shared', projectId, date: '2026-12-01', type: 'Bétonnage',
+    rows: [{ id: 'line-pk', element: 'Poutre PK 01', zone: 'PK 1+250', niv: '', status: 'ok', classe: 'B30' }] };
+  const writeShared = deleted => env.withSecurityRulesDisabled(ctx => ctx.firestore()
+    .doc(`companies/${companyId}/projects/${projectId}/m/reception/r/receptions__${sharedDay.id}`)
+    .set({ store: 'receptions', id: sharedDay.id, projectId, deleted, data: JSON.stringify(sharedDay) }));
+  await writeShared(false);
+  const directorV6 = await authorizeV6(accounts[2]);
+  const directorPanel = directorV6.locator('[data-quality360-inline] > .qv6');
+  await directorPanel.getByRole('heading', { name: 'Espace Directeur', exact: true }).waitFor();
+  assert.equal(await directorV6.locator('.st-qa').count(), 1);
+  for (const name of ['Principale', 'Plans', 'Suivi technique'])
+    await directorV6.locator('.st-qa').getByRole('button', { name, exact: true }).waitFor();
+  await directorV6.screenshot({ path: screenshots + '/q360-v6-direction.png' });
+  const directorBar = directorV6.locator('.st-qa');
+  await directorBar.getByRole('button', { name: 'Principale', exact: true }).click({ button: 'right' });
+  await choose(directorV6, 'Retirer ce raccourci');
+  assert.equal(await directorBar.getByRole('button', { name: 'Principale', exact: true }).count(), 0);
+  await directorBar.getByRole('button', { name: 'Plans', exact: true }).click({ button: 'right' });
+  await choose(directorV6, 'Ajouter un raccourci');
+  await directorV6.locator('.sheet select[name=k]').selectOption('qhome');
+  await choose(directorV6, 'Ajouter');
+  await directorBar.getByRole('button', { name: 'Principale', exact: true }).waitFor();
+  assert.equal(await directorV6.evaluate(() => localStorage.getItem('qa.hid')), null);
+  await directorPanel.getByRole('button', { name: /^Suivi technique/ }).click();
+  await directorPanel.getByRole('button', { name: 'Suivi décoffrage', exact: true }).click();
+  const decoffrage = directorV6.locator('.fullpage').filter({ has: directorV6.getByRole('heading', { name: 'Suivi décoffrage' }) });
+  await decoffrage.waitFor();
+  await decoffrage.screenshot({ path: screenshots + '/q360-v6-decoffrage.png' });
+  await decoffrage.locator('[data-a=x]').click();
+  await directorPanel.getByRole('button', { name: '‹ Retour', exact: true }).click();
+  await directorPanel.getByRole('button', { name: /^Suivi administratif/ }).click();
+  const projection = directorPanel.getByRole('region', { name: 'Contrôles Terrain partagés' });
+  await projection.getByText('Poutre PK 01', { exact: true }).waitFor();
+  assert.match(await projection.innerText(), /PK 1\+250\s+—\s+2026-12-01\s+Bétonnage\s+Bétonné\s+B30/);
+  assert.equal(await projection.getByText('Dalle Z01', { exact: true }).count(), 0, 'La projection partagée ne lit aucun tableau nominatif');
+  const downloadAdministrative = directorV6.waitForEvent('download');
+  await directorPanel.getByRole('button', { name: 'Exporter la page (Excel)', exact: true }).click();
+  const administrativeFile = await downloadAdministrative;
+  assert.equal(administrativeFile.suggestedFilename(), 'Suivi_administratif.xlsx');
+  assert.equal((await readFile(await administrativeFile.path())).subarray(0, 2).toString(), 'PK');
+  await directorV6.screenshot({ path: screenshots + '/q360-v6-suivi-administratif.png' });
+  sharedDay.rows[0].element = 'Poutre PK actualisée';
+  await writeShared(false);
+  await directorPanel.getByRole('button', { name: '‹ Retour', exact: true }).click();
+  await directorPanel.getByRole('button', { name: /^Suivi administratif/ }).click();
+  await projection.getByText('Poutre PK actualisée', { exact: true }).waitFor();
+  assert.equal(await projection.getByText('Poutre PK 01', { exact: true }).count(), 0, 'Les modifications Terrain sont relues au serveur');
+  await writeShared(true);
+  await directorPanel.getByRole('button', { name: 'Exporter la page (Excel)', exact: true }).click();
+  await directorPanel.getByText(/Les contrôles ou les droits ont changé/).waitFor();
+  await directorPanel.getByRole('button', { name: '‹ Retour', exact: true }).click();
+  await directorPanel.getByRole('button', { name: /^PV Laboratoire/ }).click();
+  const sample = directorPanel.locator('details').filter({ hasText: 'Laboratoire fictif' });
+  await sample.locator('summary').click();
+  await sample.getByText('2026-03-01 · 12.5 cm', { exact: true }).waitFor();
+  await sample.getByText('2026-03-08 · 16 MPa', { exact: true }).waitFor();
+  await sample.getByText('2026-03-29 · En retard', { exact: true }).waitFor();
+  assert.equal(await sample.getByText(/conforme/i).count(), 0);
+  await directorV6.screenshot({ path: screenshots + '/q360-v6-laboratoire.png' });
+  await directorPanel.getByRole('button', { name: '‹ Retour', exact: true }).click();
+  await directorPanel.getByRole('button', { name: /^Bibliothèque générale/ }).click();
+  await directorPanel.getByRole('heading', { name: 'Bibliothèque générale', exact: true }).waitFor();
+  await directorV6.screenshot({ path: screenshots + '/q360-v6-bibliotheque.png' });
+  await directorPanel.getByRole('button', { name: /^Classement des documents/ }).click();
+  await directorV6.waitForFunction(() => App.section === 'docq' && App.docView === 'type');
+  await directorV6.context().close();
+
+  const memberV6 = await authorizeV6(accounts[0]);
+  const memberPanel = memberV6.locator('[data-quality360-inline] > .qv6');
+  await memberPanel.getByRole('heading', { name: 'Espace Équipe', exact: true }).waitFor();
+  assert.equal(await memberPanel.getByRole('button', { name: /Espace Directeur/ }).count(), 0);
+  assert.equal(await memberV6.locator('.st-qa').count(), 0);
+  await memberPanel.getByRole('button', { name: /Mon bureau.*Technicien 01/ }).click();
+  await memberPanel.getByRole('button', { name: 'Suivi technique individuel', exact: true }).waitFor();
+  await memberV6.screenshot({ path: screenshots + '/q360-v6-bureau-terrain.png' });
+  await memberPanel.getByRole('button', { name: 'Suivi technique individuel', exact: true }).click();
+  await memberV6.locator('.qr-panel .qr-reception').waitFor();
+  assert.equal(await memberV6.locator('.qr-panel [data-qr-scope]').count(), 0);
+  await memberV6.context().close();
+
+  await env.withSecurityRulesDisabled(ctx => ctx.firestore().collection('companies').doc(companyId)
+    .collection('members').doc(accounts[3].uid).update({ 'perms.files': 4, 'perms.finance': 1, 'perms.materiel': 1 }));
+  const administratorV6 = await authorizeV6(accounts[3]);
+  const administratorPanel = administratorV6.locator('[data-quality360-inline] > .qv6');
+  for (const name of ['Maquette 3D', 'Modèles 3D', 'Avancement', 'Planning'])
+    await administratorV6.locator('.st-qa').getByRole('button', { name, exact: true }).waitFor();
+  await administratorPanel.getByRole('button', { name: /^Bibliothèque générale/ }).click();
+  await administratorPanel.getByRole('button', { name: /^Arborescence commune/ }).click();
+  await administratorPanel.getByRole('button', { name: 'Créer un dossier partagé', exact: true }).click();
+  await administratorV6.locator('.sheet-bg [name=name]').last().fill('Marchés recette');
+  await choose(administratorV6, 'Enregistrer');
+  await administratorPanel.getByRole('button', { name: /^Marchés recette/ }).click();
+  await administratorPanel.getByRole('button', { name: 'Créer un dossier partagé', exact: true }).click();
+  await administratorV6.locator('.sheet-bg [name=name]').last().fill('CPS recette');
+  await choose(administratorV6, 'Enregistrer');
+  await administratorPanel.getByRole('button', { name: /^CPS recette/ }).click();
+  await administratorPanel.getByRole('button', { name: 'Renommer le dossier partagé', exact: true }).click();
+  await administratorV6.locator('.sheet-bg [name=name]').last().fill('Pièces contractuelles');
+  await choose(administratorV6, 'Enregistrer');
+  await administratorPanel.getByRole('heading', { name: 'Pièces contractuelles', exact: true }).waitFor();
+  await administratorPanel.getByRole('button', { name: 'Classer un fichier GED existant', exact: true }).click();
+  await choose(administratorV6, 'PV fictif du jour.pdf');
+  await administratorPanel.getByRole('button', { name: /^PV fictif du jour.pdf/ }).waitFor();
+  const libraryFilter = administratorPanel.getByRole('searchbox', { name: 'Rechercher dans ce dossier', exact: true });
+  await libraryFilter.fill('introuvable');
+  await administratorPanel.getByText('Aucun résultat dans les éléments affichés.', { exact: true }).waitFor();
+  assert.equal(await administratorPanel.getByRole('button', { name: /^PV fictif du jour.pdf/ }).count(), 0);
+  await libraryFilter.fill('FÍCTIF');
+  await administratorPanel.getByRole('button', { name: /^PV fictif du jour.pdf/ }).waitFor();
+  await libraryFilter.clear();
+  await administratorV6.screenshot({ path: screenshots + '/q360-v6-bibliotheque-commune.png' });
+  await administratorPanel.getByRole('button', { name: 'Mettre le lien à la corbeille', exact: true }).click();
+  await administratorV6.locator('.sheet-bg [name=reason]').last().fill('Reclassement de recette');
+  await choose(administratorV6, 'Enregistrer');
+  await administratorPanel.getByText('Corbeille des liens (1)', { exact: true }).click();
+  await administratorPanel.getByRole('button', { name: 'Restaurer le lien', exact: true }).click();
+  await administratorV6.locator('.sheet-bg [name=reason]').last().fill('Classement restauré');
+  await choose(administratorV6, 'Enregistrer');
+  await administratorPanel.getByRole('button', { name: /^PV fictif du jour.pdf/ }).waitFor();
+  await administratorPanel.getByText('Historique du classement', { exact: true }).click();
+  await administratorPanel.getByText(/Classement restauré/).waitFor();
+  await administratorPanel.getByRole('button', { name: 'Dossier parent', exact: true }).click();
+  await administratorPanel.getByRole('button', { name: /^Pièces contractuelles/ }).waitFor();
+  await administratorPanel.getByRole('button', { name: '‹ Retour', exact: true }).click();
+  await administratorPanel.getByRole('button', { name: '‹ Retour', exact: true }).click();
+  await administratorPanel.getByRole('button', { name: /^Structure du projet/ }).click();
+  await administratorPanel.getByRole('button', { name: 'Ajouter un niveau', exact: true }).click();
+  const fillStructure = async (kind, name) => {
+    await administratorV6.locator('.sheet-bg [name=kind]').last().fill(kind);
+    await administratorV6.locator('.sheet-bg [name=name]').last().fill(name);
+    await choose(administratorV6, 'Enregistrer');
+  };
+  await fillStructure('Tronçon', 'Tronçon de recette');
+  await administratorPanel.getByRole('button', { name: /^Tronçon de recette/ }).click();
+  await administratorPanel.getByRole('button', { name: 'Ajouter un niveau', exact: true }).click();
+  await fillStructure('PK', 'PK 1+250');
+  await administratorPanel.getByRole('button', { name: /^PK 1\+250/ }).waitFor();
+  await administratorPanel.getByRole('button', { name: 'Organisation technique', exact: true }).click();
+  await administratorPanel.getByRole('button', { name: 'Ajouter un niveau', exact: true }).click();
+  await fillStructure('Lot', 'Couche de forme');
+  await administratorPanel.getByRole('button', { name: /^Couche de forme/ }).waitFor();
+  assert.equal(await administratorPanel.getByRole('button', { name: /^Tronçon de recette/ }).count(), 0);
+  await administratorV6.screenshot({ path: screenshots + '/q360-v6-structure.png' });
+  await administratorPanel.getByRole('button', { name: 'Organisation spatiale', exact: true }).click();
+  await administratorPanel.getByRole('button', { name: /^Tronçon de recette/ }).click();
+  await administratorPanel.getByRole('button', { name: /^PK 1\+250/ }).click();
+  await administratorPanel.getByRole('button', { name: /^Affectation et ouvrages/ }).click();
+  await administratorPanel.getByRole('button', { name: 'Affecter un titulaire', exact: true }).click();
+  await administratorV6.locator('.sheet-bg [name=holder]').last().selectOption(accounts[0].uid);
+  await administratorV6.locator('.sheet-bg [name=reason]').last().fill('Attribution initiale');
+  await choose(administratorV6, 'Appliquer');
+  await administratorPanel.getByText('Technicien 01', { exact: true }).waitFor();
+  await administratorPanel.getByRole('button', { name: 'Créer une fiche ouvrage' }).click();
+  await administratorV6.locator('.sheet-bg [name=ref]').last().fill(' P01 ');
+  await administratorV6.locator('.sheet-bg [name=name]').last().fill('Pile de recette');
+  await choose(administratorV6, 'Enregistrer');
+  const workCard = administratorPanel.locator('details').filter({ hasText: 'P01 · Pile de recette' });
+  await workCard.locator(':scope > summary').click();
+  const stableIdentity = await workCard.getByText(/^Identifiant : w_/).innerText();
+  await workCard.getByRole('button', { name: 'Pièces et visas' }).click();
+  await choose(administratorV6, 'Laboratoire 28 j');
+  await administratorPanel.getByRole('button', { name: 'Associer une pièce du projet' }).click();
+  await choose(administratorV6, 'PV fictif du jour.pdf');
+  await administratorPanel.getByText('PV fictif du jour.pdf · Reçu', { exact: true }).waitFor();
+  await administratorV6.screenshot({ path: screenshots + '/q360-v6-pieces-ouvrage.png' });
+  await administratorPanel.getByRole('button', { name: 'Retour à la fiche ouvrage' }).click();
+  await administratorPanel.getByText('Matrice des pièces et des visas', { exact: true }).click();
+  await administratorPanel.getByRole('button', { name: '1 reçu(s)', exact: true }).waitFor();
+  const matrixDownload = administratorV6.waitForEvent('download');
+  await administratorPanel.getByRole('button', { name: 'Exporter la matrice (Excel)', exact: true }).click();
+  const matrixFile = await matrixDownload;
+  assert.equal(matrixFile.suggestedFilename(), 'Matrice_justificatifs_Qualite.xlsx');
+  assert.equal((await readFile(await matrixFile.path())).subarray(0, 2).toString(), 'PK');
+  await administratorV6.screenshot({ path: screenshots + '/q360-v6-matrice-ouvrage.png' });
+  await administratorPanel.getByRole('button', { name: '1 reçu(s)', exact: true }).click();
+  await administratorPanel.getByText('PV fictif du jour.pdf · Reçu', { exact: true }).waitFor();
+  await administratorPanel.getByRole('button', { name: 'Retour à la fiche ouvrage' }).click();
+  // Un même PV référencé par deux ouvrages, sans recréer le lien déjà existant.
+  await administratorPanel.getByRole('button', { name: 'Créer une fiche ouvrage' }).click();
+  await administratorV6.locator('.sheet-bg [name=ref]').last().fill('P02');
+  await administratorV6.locator('.sheet-bg [name=name]').last().fill('Deuxième pile');
+  await choose(administratorV6, 'Enregistrer');
+  const secondCard = administratorPanel.locator('details').filter({ hasText: 'P02 · Deuxième pile' });
+  await secondCard.locator(':scope > summary').waitFor();
+  await administratorPanel.getByRole('button', { name: 'Associer un PV à plusieurs ouvrages' }).click();
+  await administratorV6.locator('.sheet-bg [name=kind]').last().selectOption('lab-28');
+  await choose(administratorV6, 'Enregistrer');
+  await choose(administratorV6, 'PV fictif du jour.pdf');
+  await administratorPanel.getByText('PV associé aux deux ouvrages.', { exact: true }).waitFor();
+  await administratorPanel.getByText('Matrice des pièces et des visas', { exact: true }).click();
+  const matrixRows = administratorPanel.locator('table tbody tr');
+  await matrixRows.filter({ hasText: 'P01 · Pile de recette' }).getByRole('button', { name: '1 reçu(s)', exact: true }).waitFor();
+  await matrixRows.filter({ hasText: 'P02 · Deuxième pile' }).getByRole('button', { name: '1 reçu(s)', exact: true }).waitFor();
+  await matrixRows.filter({ hasText: 'P02 · Deuxième pile' }).getByRole('button', { name: '1 reçu(s)', exact: true }).click();
+  await administratorPanel.getByText('PV fictif du jour.pdf · Reçu', { exact: true }).waitFor();
+  await administratorPanel.getByRole('button', { name: 'Retour à la fiche ouvrage' }).click();
+  await administratorPanel.getByRole('button', { name: 'Transférer ou laisser vacant' }).click();
+  await administratorV6.locator('.sheet-bg [name=holder]').last().selectOption(accounts[1].uid);
+  await administratorV6.locator('.sheet-bg [name=reason]').last().fill('Passation PK');
+  await choose(administratorV6, 'Appliquer');
+  await administratorPanel.getByText('Technicien 02', { exact: true }).waitFor();
+  await workCard.locator(':scope > summary').click();
+  assert.equal(await workCard.getByText(/^Identifiant : w_/).innerText(), stableIdentity);
+  await administratorV6.screenshot({ path: screenshots + '/q360-v6-passation-ouvrage.png' });
+  const precheck = workCard.locator(':scope > details').filter({ has: administratorV6.getByText('Préparer le récolement de cet ouvrage', { exact: true }) });
+  await precheck.locator(':scope > summary').click();
+  await precheck.getByRole('checkbox', { name: 'Laboratoire 28 j', exact: true }).check();
+  await precheck.getByText('0/1 rubriques documentaires satisfaites sur cette lecture.', { exact: true }).waitFor();
+  const preDownload = administratorV6.waitForEvent('download');
+  await precheck.getByRole('button', { name: 'Exporter le pré-contrôle (Excel)', exact: true }).click();
+  const preFile = await preDownload;
+  assert.equal(preFile.suggestedFilename(), 'Precontrole_recolement.xlsx');
+  assert.equal((await readFile(await preFile.path())).subarray(0, 2).toString(), 'PK');
+  await administratorV6.screenshot({ path: screenshots + '/q360-v6-precontrole-recolement.png' });
+  await precheck.getByRole('button', { name: 'Enregistrer les exigences', exact: true }).click();
+  await administratorV6.locator('.sheet-bg [name=reason]').last().fill('Exigences du marché de recette');
+  await choose(administratorV6, 'Enregistrer');
+  await precheck.getByText('Brouillon · Révision 1', { exact: true }).waitFor();
+  assert.equal(await precheck.getByRole('checkbox', { name: 'Laboratoire 28 j', exact: true }).isChecked(), true);
+  await precheck.getByRole('button', { name: 'Demander une revue documentaire', exact: true }).click();
+  await administratorV6.locator('.sheet-bg [name=reason]').last().fill('Demande prématurée');
+  await choose(administratorV6, 'Enregistrer');
+  await precheck.getByText('Action refusée : droits, révision ou pièces à vérifier.', { exact: true }).waitFor();
+  await precheck.getByText('Brouillon · Révision 1', { exact: true }).waitFor();
+  // La préparation refusée ne permet aucun téléchargement de pièces non acceptées.
+  assert.equal(await precheck.getByRole('button', { name: 'ZIP des pièces acceptées', exact: true }).count(), 0);
+  const workId = stableIdentity.replace('Identifiant : ', '');
+  // Fixture de recette : le visa d'un autre acteur est simulé dans l'émulateur, jamais en production.
+  await env.withSecurityRulesDisabled(async ctx => {
+    const ref = ctx.firestore().collection('companies').doc(companyId).collection('projects').doc(projectId);
+    const nodes = await ref.collection('qualityStructure').where('name', '==', 'PK 1+250').get();
+    assert.equal(nodes.size, 1);
+    await ref.collection('qualityMandates').doc(nodes.docs[0].id).collection('works').doc(workId)
+      .collection('evidence').doc('lab-28__qv-pv-test').update({
+        state: 'accepte', revision: 2, event: { state: 'accepte', by: accounts[2].uid, at: new Date(), reason: 'Visa fictif de recette' },
+      });
+  });
+  await administratorV6.evaluate(async () => {
+    if (!window.PDFLib) await loadScript('lib/pdf-lib.min.js');
+    const pdf = await PDFLib.PDFDocument.create();
+    pdf.addPage([300, 400]);
+    const blob = new Blob([await pdf.save()], { type: 'application/pdf' });
+    await DB.putRaw('files', { id: 'qv-pv-test', projectId: App.project.id, updatedAt: 42,
+      name: 'PV fictif du jour.pdf', mime: 'application/pdf', blob });
+    window.dispatchEvent(new Event('online'));
+  });
+  await workCard.locator(':scope > summary').click();
+  await precheck.locator(':scope > summary').click();
+  await precheck.getByText('1/1 rubriques documentaires satisfaites sur cette lecture.', { exact: true }).waitFor();
+  for (const [label, extension, signature] of [['ZIP des pièces acceptées', 'zip', 'PK'], ['PDF assemblé (pièces PDF uniquement)', 'pdf', '%PDF-']]) {
+    const download = administratorV6.waitForEvent('download');
+    await precheck.getByRole('button', { name: label, exact: true }).click();
+    const file = await download;
+    assert.equal(file.suggestedFilename(), 'Preparation_recolement_non_validee.' + extension);
+    assert.equal((await readFile(await file.path())).subarray(0, signature.length).toString(), signature);
+  }
+  await precheck.getByRole('button', { name: 'Demander une revue documentaire', exact: true }).click();
+  await administratorV6.locator('.sheet-bg [name=reason]').last().fill('Soumission documentaire de recette');
+  await choose(administratorV6, 'Enregistrer');
+  await precheck.getByText('Demande de revue · Révision 2', { exact: true }).waitFor();
+  assert.equal(await precheck.getByRole('button', { name: 'Attester les pièces sur le serveur', exact: true }).count(), 0);
+  assert.equal(await precheck.getByRole('button', { name: 'Retourner pour correction', exact: true }).count(), 0);
+  await env.withSecurityRulesDisabled(async ctx => {
+    const db = ctx.firestore();
+    const project = db.collection('companies').doc(companyId).collection('projects').doc(projectId);
+    const nodes = await project.collection('qualityStructure').where('name', '==', 'PK 1+250').get();
+    assert.equal(nodes.size, 1);
+    const work = project.collection('qualityMandates').doc(nodes.docs[0].id).collection('works').doc(workId);
+    const draft = work.collection('recolement').doc('current');
+    const previous = (await draft.get()).data();
+    const event = { at: new Date(), by: accounts[2].uid, state: 'atteste-documentaire',
+      reason: 'Contrôle des pièces de recette', requirements: previous.requirements };
+    const batch = db.batch();
+    batch.update(draft, { revision: 3, state: event.state, event, history: [...previous.history, previous.event] });
+    batch.set(work.collection('recolementAttestations').doc('a_3'), {
+      at: event.at, by: event.by, dossierRevision: 3, evidence: [{ kind: 'lab-28', fileRevision: 42 }],
+    });
+    await batch.commit();
+  });
+  await administratorV6.evaluate(() => window.dispatchEvent(new Event('online')));
+  await workCard.locator(':scope > summary').click();
+  await precheck.locator(':scope > summary').click();
+  await precheck.getByText('Pièces contrôlées par le serveur · Révision 3', { exact: true }).waitFor();
+  await precheck.getByText('Révisions attestées', { exact: true }).click();
+  await precheck.getByText('1 pièce(s) · Révisions GED : 42', { exact: true }).waitFor();
+  await administratorV6.screenshot({ path: screenshots + '/q360-v6-attestation-documentaire.png' });
+  await administratorPanel.getByRole('button', { name: '‹ Retour', exact: true }).click();
+  await administratorPanel.getByRole('button', { name: '‹ Retour', exact: true }).click();
+  await administratorPanel.getByRole('button', { name: /^Récolement Préparer les pièces/ }).click();
+  await administratorPanel.getByRole('button', { name: 'Ouvrir les décomptes du projet', exact: true }).click();
+  await administratorV6.locator('.gs-tabs [data-tab=dec].on').waitFor();
+  assert.equal(await administratorV6.evaluate(() => App.section), 'gestion');
+  await administratorV6.context().close();
+  console.log('Qualité V6 : navigation par rôle, bureau terrain, structure, passation, fiche ouvrage et pièces vérifiés.');
 } finally {
   await browser.close();
   await env.cleanup();

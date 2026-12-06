@@ -2,10 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { coordinates, mayTransfer } from './access.mjs';
+import { recolementTarget } from './recolement.mjs';
 
 export const maxBytes = 50 * 1024 * 1024 - 1;
 
-export function createHandler({ verify, readAccess, bucket, origins, recordQualityAttachment, timestamp }) {
+export function createHandler({ verify, readAccess, bucket, origins, recordQualityAttachment, attestRecolement, timestamp }) {
   return async function handle(req, res) {
     const origin = req.headers.origin;
     const send = (status, body) => {
@@ -27,6 +28,13 @@ export function createHandler({ verify, readAccess, bucket, origins, recordQuali
       if (!token) return send(401);
       const identity = await verify(token).catch(() => null);
       if (!identity?.uid || !/^[A-Za-z0-9_-]{1,128}$/.test(identity.uid)) return send(401);
+
+      if (req.method === 'POST' && attestRecolement && req.url?.startsWith('/v1/quality-recolement/')) {
+        const dossier = recolementTarget(req.url);
+        if (!dossier || req.headers['transfer-encoding'] || Number(req.headers['content-length'] || 0) !== 0) return send(400);
+        const { status, ...body } = await attestRecolement(identity.uid, dossier);
+        return send(status, body);
+      }
 
       const path = /^\/v1\/objects\/(.+)$/.exec(req.url)?.[1];
       const target = path && coordinates(path);

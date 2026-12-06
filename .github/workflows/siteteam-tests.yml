@@ -25,8 +25,10 @@ jobs:
         run: for f in www/js/*.js; do node --check "$f" || exit 1; done
       - name: Vérification de la politique de publication
         run: node --test ci/release-version.test.mjs ci/verdict.test.mjs ci/ota-compatibility.test.mjs
-      - name: Annulation des envois Cloud
-        run: node --test ci/cloud-upload.test.mjs services/storage-transfer/handler.test.mjs
+      - name: Modèles métiers et périmètres de projet
+        run: node --test ci/project-scope-models.test.mjs
+      - name: Transferts Cloud et attestation documentaire
+        run: node --test ci/cloud-upload.test.mjs services/storage-transfer/*.test.mjs
       - name: Garde-fous (éléments DOM sans vérification)
         run: node ci/guards.mjs
       - name: Outils de test

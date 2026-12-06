@@ -4,6 +4,10 @@
 
 Le pack dispose d’adaptateurs en lecture seule pour les délégations, les indicateurs bornés de Supervision, les équipes, les espaces et registres nominatifs, la documentation par ouvrage, la localisation et le planning. Les opérations métier passent par les outils existants. Voir [les signatures et périmètres](QUALITY_360_ADAPTERS.md) et [la matrice finale de recette](QUALITY_360_FINAL_INTEGRATION.md).
 
+Le pilote V6 distingue Espace Directeur et Espace Équipe. Il réutilise les entrées de l’organigramme, du suivi nominatif, de la documentation du projet et du laboratoire. Le Suivi administratif projette en lecture seule les contrôles Terrain partagés depuis Firestore. La structure de projet sépare les arborescences spatiale et technique avec des identifiants stables. Elle s’ajoute au classement historique et son édition est réservée à l’administrateur de l’organisation en recette. Voir [le contrat et l’état de livraison](QUALITY_V6_DELIVERY_CONTRACT.md).
+
+Une fiche ouvrage est rattachée à un périmètre spatial V6. La passation change le titulaire du mandat, avec motif et journal serveur. Elle conserve le chemin, l’identifiant et l’auteur de la fiche, et rend les délégations de la révision précédente caduques. L’administrateur peut accorder séparément lecture, édition des fiches, passation et visa. Les justificatifs réutilisent les fichiers partagés existants. Chaque lien porte la révision de la pièce et son visa, sans recopier le binaire.
+
 ## Suivi technique professionnel · pilote Qualité V3
 
 Le pilote Qualité ajoute des tableaux personnels Réception et Bétonnage, avec les filtres et la grille existants de `reception.js`. `quality-receptions.js` gère la création et la saisie nominatives, la consultation depuis l’organigramme et le circuit de validation. Le pilote comprend l’affectation administrable, le partage nominatif, les exports PDF/CSV et les références à des plans ou pièces existants. Le service de transfert de recette prend en charge les pièces privées avec registre nominatif et retrait. Le pilote est fermé par défaut et contrôlé par organisation dans la même application. Les règles et le parcours sont testés sur émulateur et Chromium. Voir [la recette Qualité V3](QUALITY_SPACES_V3_STAGING.md).
@@ -340,3 +344,26 @@ Le Pack Manager existant active et consomme les codes pack dans un même lot Fir
 ### Références des nouveaux fichiers Cloud
 
 Chaque nouvel envoi utilise un objet Storage distinct et transmet sa référence aux autres appareils. Les fichiers présents avant le changement restent lisibles avec leur référence enregistrée. Les objets restent soumis aux droits Storage du projet.
+
+### Quality V6 — liens de justificatifs communs (candidat non publié)
+Dans Affectation et ouvrages, un rapport GED peut être associé à deux ouvrages du même périmètre dans une transaction, répétable pour d'autres ouvrages. Le fichier et sa révision restent uniques, chaque lien conserve son auteur et son visa. Un lien existant à la même révision n'est pas écrasé ; une révision différente bloque le lot. Tests règles et navigateur ajoutés, verdict du dernier commit à vérifier. La sélection multi-périmètres, les exigences par ouvrage et le circuit de récolement exhaustif ne sont pas livrés.
+
+### Bibliothèque générale V6 — arborescence commune (candidat)
+Nouvelle entrée distincte du classement personnel et de la GED historique : dossiers récursifs partagés, création et renommage versionnés, références aux fichiers GED avec révision source vérifiée côté serveur. Lecture par les membres autorisés au module fichiers du projet Enterprise pilote, gestion réservée aux administrateurs ayant l'écriture fichiers. Aucun binaire dupliqué ni droit supplémentaire sur le document. Les tests règles et navigateur sont ajoutés ; vérifier la CI du dernier commit.
+
+### V6 — corbeille des références GED et pré-contrôle par ouvrage (candidat)
+Les liens de bibliothèque peuvent être archivés/restaurés avec motif obligatoire, sans supprimer le fichier source ; adoption explicite de la révision GED actuelle avec historique immuable des révisions et états antérieurs. Dans une fiche ouvrage, pré-contrôle documentaire sur les rubriques applicables sélectionnées par l'utilisateur, lecture réelle des pièces et visas, distinction reçu/accepté/rejeté/révision indisponible ; export Excel après relecture serveur. Aucun visa ou archivage automatique. Recette règles et navigateur ajoutée, verdict du dernier commit à vérifier.
+
+### V6 — brouillon persistant du récolement et demande de revue (candidat)
+Fiche ouvrage : les rubriques applicables peuvent être enregistrées dans un dossier Firestore versionné. La demande de revue depuis l'interface relit la matrice et refuse une rubrique sans pièces acceptées ou une lecture partielle. Le retour pour correction est réservé à un réviseur autorisé distinct du demandeur, puis révision du brouillon. Auteur initial et historique des changements protégés par les règles. La demande de revue n'est jamais une validation ni un archivage. Tests règles et navigateur ajoutés, verdict du dernier commit à vérifier.
+
+### V6 — assemblage préparatoire PDF/ZIP des justificatifs acceptés (candidat)
+Export par ouvrage et rubriques sélectionnées, uniquement lorsque chaque justificatif sélectionné est accepté et sa révision courante vérifiée. Relecture des droits, des visas, de l'ouvrage et des révisions avant et après assemblage ; fichiers locaux synchronisés exigés. ZIP avec sommaire JSON et originaux dédupliqués, PDF assemblé uniquement si toutes les pièces sont des PDF lisibles. Limites 40 Mo d'originaux, 30 liens et 250 pages PDF. Les fichiers sont explicitement nommés préparation non validée ; ce n'est ni une archive définitive ni un visa. Tests navigateur ajoutés (refus avant acceptation et téléchargements après visa fictif). Correctif de sélecteur du parcours imbriqué également intégré. Verdict final à vérifier.
+
+### V6 — attestation documentaire de récolement en recette (candidat)
+
+Sur un dossier soumis, le service de transfert de recette vérifie dans une transaction Firestore le compte, le projet, le mandat, la délégation de revue, la séparation avec l'auteur et le demandeur, les rubriques exigées, les visas et les révisions GED. Le service refuse la revue au-delà de 30 liens. En cas de succès, il enregistre l'état `atteste-documentaire` et un manifeste append-only des pièces, réviseurs et révisions. La fiche ouvrage affiche le réviseur, la date et les révisions GED par rubrique via une vue filtrée du manifeste. Toute écriture directe est refusée. Aucun fichier n'est copié. Les pièces attestées restent des références à une révision précise. Le bouton de revue n'est disponible qu'avec le profil de recette configuré.
+
+### Quality 360° — exports préparatoires et décomptes
+
+Le récolement du bureau individuel permet d'exporter les pièces sélectionnées dans un ZIP avec sommaire, classement, révision et empreinte SHA-256 de chaque original. Il utilise les références et les autorisations existantes du bureau, relues après l'assemblage, ainsi que les binaires IndexedDB synchronisés. Les ZIP de préparation par ouvrage comportent les mêmes empreintes. La bibliothèque commune V6 propose un filtre sur le dossier chargé. Le raccourci des décomptes ouvre le moteur historique lorsque l'utilisateur dispose des accès Finance et Gestion.
