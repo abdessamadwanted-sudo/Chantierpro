@@ -697,12 +697,12 @@ async function openDrawer(opts = {}) {
     const nav = document.createElement('nav'); nav.className = 'q-drawer-menu'; nav.setAttribute('aria-label', 'Service Qualité');
     const entries = [
       ['home','Accueil Qualité','home',true],
-      ['direction','Direction Qualité','team',Quality360Adapters.isDirector()],
-      ['spatial','Périmètres et ouvrages','layers',Team.canSection('localisation')],
-      ['admin','Équipe administrative','folder',Team.canSection('org')],
-      ['terrain','Équipe terrain','hard',Team.canSection('org')],
-      ['office','Mon espace professionnel','team',Team.canSection('monespace')],
-      ['technical','Suivi technique','layers',Team.canSection('reception') || Team.canSection('beton')],
+      ['direction','Organigramme & affectations','team',Quality360Adapters.isDirector()],
+      ['team','Espaces professionnels','team',Team.canSection('org')],
+      ['spatial','Périmètres terrain','layers',Team.canSection('localisation')],
+      ['admin','Espaces administratifs','folder',Team.canSection('org')],
+
+      ['technical',Quality360Adapters.isDirector() ? 'Suivi général' : 'Suivi technique','layers',Team.canSection('reception') || Team.canSection('beton')],
       ['administrative','Suivi administratif','table',Quality360Adapters.v6Enabled() && Team.canSection('docq') && Team.canSection('reception')],
       ['laboratory','Laboratoire','form',Quality360Adapters.v6Enabled() && Team.canSection('labo')],
       ['library','Bibliothèque générale','folder',Team.canSection('docq')],
