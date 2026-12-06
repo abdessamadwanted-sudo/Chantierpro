@@ -78,7 +78,10 @@ const seed = async () => env.withSecurityRulesDisabled(async ctx => {
       perms: { projet: actor.admin ? 3 : 1, equipe: actor.admin ? 3 : 1, files: actor === accounts[1] ? 2 : 1, plans: 1, reserves: actor.admin ? 2 : 1, reception: actor.office ? 0 : actor.zone ? 2 : 3 },
     });
     batch.set(ref.collection('qualityReceptionScopes').doc(actor.uid), actor.zone || actor.admin
-      ? { zones: actor.zone ? [actor.zone] : [] }
+      // nodeId lie le dossier de droits au nœud project.team du titulaire, comme le fait manage()
+      // en production (Affectation Qualité) ; sans lui, le V6 ne peut pas se reconnaître lui-même
+      // dans sa propre liste « Espace Équipe ».
+      ? { zones: actor.zone ? [actor.zone] : [], nodeId: actor.zone ? actor.node : null }
       : { zones: [], supervised: Object.fromEntries(accounts.filter(row => row.zone)
         .map(row => [row.uid, { nodeId: row.node, zones: [row.zone], review: true }])) });
     if (actor.zone) {
