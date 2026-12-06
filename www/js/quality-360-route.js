@@ -125,7 +125,7 @@ const Quality360Route = (() => {
       ['planning', 'Planning', 'calendar', permitted('planning')],
       ['tasks', 'Mes tâches', 'tasks', permitted('tasks')],
       ['histo', 'Historique', 'history', sectionOn('histo') && Team.canSection('histo')],
-      ['memberships', 'Memberships', 'team', !Team.isPerso() && organization],
+      ['memberships', 'Memberships', 'team', Team.canInvite()],
       ['settings', 'Paramètres', 'settings', sectionOn('settings') && Team.canSection('settings')],
     ].filter(entry => entry[3]).map(([key, label, picture]) => [key, label, picture]);
   }
@@ -133,7 +133,7 @@ const Quality360Route = (() => {
   function navigate(page) {
     if (!active || !current(active) || active.access !== accessKey() || !available()) return false;
     if (!menu().some(([key]) => key === page)) return false;
-    if (page === 'memberships') { Team.openCompany('mem'); return true; }
+    if (page === 'memberships') { Team.openCompany('membership'); return true; }
     if (page === 'histo' || page === 'settings') { App.section = page; App.search = ''; renderSection(); return true; }
     return active.navigate?.(page) === true;
   }

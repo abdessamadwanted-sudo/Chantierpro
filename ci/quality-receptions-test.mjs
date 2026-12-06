@@ -1074,7 +1074,7 @@ try {
   const memberPanel = memberV6.locator('[data-quality360-inline] > .qv6');
   await memberPanel.locator('.q-frame:empty').waitFor();
   await memberV6.locator('.topbar [data-a=drawer]').click();
-  assert.equal(await memberV6.locator('.q-drawer-menu [data-quality-page=direction]').count(), 0);
+  assert.equal(await memberV6.locator('.q-drawer-menu [data-quality-page=direction], .q-drawer-menu [data-quality-page=memberships]').count(), 0);
   await memberV6.locator('.q-drawer-menu [data-quality-page=team]').click();
   await memberV6.locator('.drawer.q-premium-drawer').waitFor({ state: 'detached' });
   assert.equal(await memberV6.locator('.st-qa').count(), 1, 'Bandeau commun au collaborateur');
@@ -1102,6 +1102,8 @@ try {
   await memberships.getByRole('heading', { name: 'Memberships', exact: true }).waitFor();
   await memberships.getByText('Sièges occupés', { exact: true }).waitFor();
   await memberships.getByRole('button', { name: 'Journal des accès', exact: true }).waitFor();
+  for (const tab of ['Membres', 'Invitations', 'Permissions', 'Abonnement'])
+    await memberships.locator('.tm-tabs').getByRole('button', { name: tab, exact: true }).waitFor();
   await memberships.getByRole('button', { name: 'Actifs', exact: true }).click();
   assert.ok(await memberships.locator('[data-membership-row=active]:visible').count());
   assert.equal(await memberships.locator('[data-membership-row=suspended]:visible').count(), 0);

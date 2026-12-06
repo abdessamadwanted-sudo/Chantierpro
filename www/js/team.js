@@ -3307,7 +3307,9 @@ const Team = (() => {
 
   // ---------- page « Mon entreprise » ----------
   async function openCompany(tab = 'org') {
-    if (!S.ready) return;
+    const membership = tab === 'membership';
+    if (!S.ready || membership && !canInvite()) return;
+    if (membership) tab = 'mem';
     const el = document.createElement('div'); el.className = 'fullpage tm-page';
     document.body.appendChild(el);
     const unBack = pushBack(() => el.remove());
@@ -3322,7 +3324,8 @@ const Team = (() => {
     const draw = async () => {
       if (!el.isConnected || S.cid !== openedCompany || S.user?.uid !== openedUser) return;
       const renderId = ++drawSequence;
-      el.classList.toggle('crystal-memberships', tab === 'mem');
+      if (membership && !canInvite()) { unBack(); el.remove(); return; }
+      el.classList.toggle('crystal-memberships', membership);
       const M = S.members, byUid = Object.fromEntries(M.map(m => [m.uid, m]));
       // v1.0.3xx : « Mon abonnement » existait seulement pour l'espace personnel (Basic/Pro) — demande du propriétaire
       // (21/11/2026) : une Organisation (kind « org » : Basic/Business/Enterprise, l'assistant stepOrg/stepSvcs) doit
@@ -3332,8 +3335,12 @@ const Team = (() => {
       // autonome » (kind « entreprise », point 17) — son modèle est différent (un service débloqué à la fois,
       // svcKeys/allSvc), pas un pack global unique à faire monter de gamme.
       const isRealOrg = (S.company || {}).kind === 'org';
-      const tabs = collab ? [['me', 'Mon compte']] : perso ? [['prof', 'Mon profil'], ['abo', 'Mon abonnement'], ['set', 'Paramètres'], ['me', 'Mon compte']]
-        : [['org', 'Organigramme'], ['mem', 'Memberships'], ...(canInvite() ? [['inv', 'Codes d\'accès']] : []), ...(isAdmin() && isRealOrg ? [['abo', 'Mon abonnement']] : []), ...(isAdmin() ? [['set', 'Réglages']] : []), ['me', 'Mon compte']];
+      const organizationTabs = collab ? [['me', 'Mon compte']] : perso ? [['prof', 'Mon profil'], ['abo', 'Mon abonnement'], ['set', 'Paramètres'], ['me', 'Mon compte']]
+        : [['org', 'Organigramme'], ['mem', 'Membres'], ...(canInvite() ? [['inv', 'Codes d\'accès']] : []), ...(isAdmin() && isRealOrg ? [['abo', 'Mon abonnement']] : []), ...(isAdmin() ? [['set', 'Réglages']] : []), ['me', 'Mon compte']];
+      const tabs = membership
+        ? [['mem', 'Membres'], ['inv', 'Invitations'], ['permissions', 'Permissions'],
+          ...(isAdmin() ? [[isRealOrg ? 'abo' : 'set', 'Abonnement']] : [])]
+        : organizationTabs;
       el.innerHTML = `<div class="topbar dark"><button class="iconbtn" data-a="x">${icon('back')}</button><h1 style="flex:1;font-size:17px">${perso ? 'Mon espace personnel' : esc(S.company.name)}</h1>
           ${canInvite() ? `<button class="btn small" data-a="invite" style="flex:none">${icon('plus')} Inviter</button>` : ''}</div>
         <div class="tm-tabs">${tabs.map(([k, l]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
@@ -3368,7 +3375,12 @@ const Team = (() => {
         $$('[data-om]', body).forEach(b => b.onclick = () => { orgMode = b.dataset.om; draw(); });
         const q = $('[data-orgq]', body); if (q) q.oninput = () => { const s = q.value.trim().toLowerCase(); $$('.tm-node', body).forEach(n => { n.hidden = !!s && !($('[data-search]', n).dataset.search || '').includes(s); }); };
       }
-      if (tab === 'mem') {
+      if (tab === 'mem' && !membership) body.innerHTML = `<div class="list">${M.slice().sort((a, b) =>
+        (a.name || '').localeCompare(b.name || '')).map(m => `<div class="tm-row">${card(m)}
+        <div class="tm-sub">${esc(m.allProjects ? 'Tous les projets' : (m.projects || []).map(pname).join(', ') || 'Aucun projet')}${m.managerUid && byUid[m.managerUid] ? ' · sous ' + esc(byUid[m.managerUid].name) : ''}</div></div>`).join('')}</div>`;
+      if (tab === 'permissions' && membership) body.innerHTML = `<div class="list">${M.map(m =>
+        `<div class="tm-row">${card(m, true)}</div>`).join('')}</div>`;
+      if (tab === 'mem' && membership) {
         const pack = myPlan(), now = Date.now();
         const expired = member => tsMs(member.until) > 0 && tsMs(member.until) <= now;
         const suspended = M.filter(expired).length;

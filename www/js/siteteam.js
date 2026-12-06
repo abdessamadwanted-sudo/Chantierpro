@@ -545,7 +545,7 @@ const ST = (() => {
     const nodeTitle=(title,ic,sub)=>`<span class="st-node-icon">${icon(ic)}</span><span class="st-node-copy"><b>${esc(title)}</b><small>${esc(sub)}</small></span><i class="st-chev">${icon('chevdown')}</i>`;
     const svcAcc = (S, ks, sub) => {
       const qualityPanel = S.k === 'qual' && Quality360Route.available(p);
-      const [serviceTone,ic]=stVisual(S.k,S.c), tone=S.k==='qual'?'#39b9f4':serviceTone, g=S.k==='qual'?'sq':'sv-'+S.k, openedNow=!focusEnabled&&(sub?subOp.includes(S.k):opened.includes(g));
+      const [serviceTone,ic]=stVisual(S.k,S.c), tone=S.k==='qual'?'#38d8d3':serviceTone, g=S.k==='qual'?'sq':'sv-'+S.k, openedNow=!focusEnabled&&(sub?subOp.includes(S.k):opened.includes(g));
       const label=qsAllowed().filter(v=>qsTools(S,ks).some(k=>(qsMap(S)[k]||'ter')===v)).length+' volets accessibles';
       return `<details class="st-tcat st-svc-node ${sub?'st-sub':'st-acc'}${(qualityPanel || Team.qualityV3() && S.k === 'qual') ? ' qv-service' : ''}" ${sub?'data-sg="'+S.k+'"':'data-g="'+g+'"'} style="--c:${tone};${stVisualStyle(tone)}" ${openedNow?'open':''}><summary class="st-tcat-h">${nodeTitle(S.nom,ic,label)}</summary><div class="st-volets"><div class="st-tree-connector" aria-hidden="true"></div>${qualityPanel && liveRoot ? '<div data-quality360-inline></div>' : svcSplit(S,ks)}</div></details>`;
     };

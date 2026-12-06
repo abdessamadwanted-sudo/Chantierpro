@@ -142,3 +142,7 @@
 .crystal-memberships :is(.topbar,.tm-tabs,.tm-mem,.tm-box){background:linear-gradient(145deg,var(--crystal-metal),var(--crystal-titanium));color:var(--crystal-text)}
 .crystal-memberships :is(.tm-sub,.tm-mem small,.tm-orgstats small){color:#c7d6dc}
 .crystal-memberships .tm-tabs button.on{color:var(--crystal-reflection)}
+
+.q-premium-shell.q-service-brand .q-service-mark{color:var(--crystal-cyan)}
+.drawer.q-premium-drawer{border-radius:0 32px 32px 0;overflow:hidden}
+@media(prefers-reduced-motion:reduce){.drawer.q-premium-drawer{transition:none!important}}
