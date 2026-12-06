@@ -141,6 +141,7 @@ async function renderHome() {
   // sa propre couleur sur ses volets dans « Outils du projet » (SVC_SHELLS). Son outil Matériaux (Ferraillage)
   // reste accessible, maintenant comme un volet normal (voir SVC_SHELLS « travaux », siteteam.js).
   App.fromBrief = null;
+  $('#app').classList.remove('q-premium-shell');
   const keepScroll = App.project ? 0 : (($('.h2-body') || {}).scrollTop || 0);
   $('#app').classList.remove('with-bnav');
   App.homeFocus = null;   // plus de page intermédiaire : la liste des chantiers, un toucher = on entre
@@ -487,7 +488,7 @@ async function renderSection() {
   const secKey = App.project.id + '|' + App.section; App.lastSecKey = secKey;
   const s = SECTIONS[App.section];
   const svcContext = Team.ready() && ['business','enterprise'].includes(ST.plan().k) ? `<span data-service-context>${esc([ST.plan().l, ST.projectServiceLabel()].filter(Boolean).join(' · '))}</span> › ` : '';
-  $('#app').classList.remove('with-bnav');
+  $('#app').classList.remove('with-bnav', 'q-premium-shell');
   $('#app').innerHTML = `
     <div class="topbar dark">
       <button class="iconbtn" data-a="drawer">${icon('menu')}</button>
@@ -695,23 +696,7 @@ async function openDrawer(opts = {}) {
     legacy.append(summary);
     while (scroll.firstChild) legacy.append(scroll.firstChild);
     const nav = document.createElement('nav'); nav.className = 'q-drawer-menu'; nav.setAttribute('aria-label', 'Service Qualité');
-    const entries = [
-      ['home','Accueil Qualité','home',true],
-      ['direction','Organigramme & affectations','team',Quality360Adapters.isDirector()],
-      ['team','Espaces professionnels','team',Team.canSection('org')],
-      ['spatial','Périmètres terrain','layers',Team.canSection('localisation')],
-      ['admin','Espaces administratifs','folder',Team.canSection('org')],
-
-      ['technical',Quality360Adapters.isDirector() ? 'Suivi général' : 'Suivi technique','layers',Team.canSection('reception') || Team.canSection('beton')],
-      ['administrative','Suivi administratif','table',Quality360Adapters.v6Enabled() && Team.canSection('docq') && Team.canSection('reception')],
-      ['laboratory','Laboratoire','form',Quality360Adapters.v6Enabled() && Team.canSection('labo')],
-      ['library','Bibliothèque générale','folder',Team.canSection('docq')],
-      ['recolement','Récolement et archives','folder',Team.canSection('docq')],
-      ['planning','Planning','calendar',Team.canSection('planning')],
-      ['tasks','Mes tâches','tasks',Team.canSection('tasks')]
-    ];
-    for (const [key,label,picture,allowed] of entries) {
-      if (!allowed) continue;
+    for (const [key, label, picture] of Quality360Route.menu()) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'item'; b.dataset.qualityPage = key;
       b.innerHTML = icon(picture) + '<span>' + esc(label) + '</span>';
       nav.append(b);
@@ -732,7 +717,7 @@ async function openDrawer(opts = {}) {
   if (opts.drag) { setP(0); opts.drag.ctl = { move: (dx) => setP(dx), end: (dx, v) => { if (dx > W() * 0.3 || v > 0.3) setP(W(), true); else close(); } }; }
   else { setP(0); requestAnimationFrame(() => setP(W(), true)); }
   bg.onclick = close;
-  $('[data-quality-page]', d).forEach(b => b.onclick = () => {
+  $$('[data-quality-page]', d).forEach(b => b.onclick = () => {
     const page = b.dataset.qualityPage;
     close();
     Quality360Route.navigate(page);

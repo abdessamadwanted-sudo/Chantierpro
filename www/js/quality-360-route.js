@@ -103,9 +103,36 @@ const Quality360Route = (() => {
   // Le bandeau du projet est commun; chaque raccourci reste filtré par les droits métier.
   const projectBarAvailable = project => available(project);
   const commonBar = project => available(project) && Quality360Adapters.v6Enabled();
+  function menu() {
+    if (!active || !current(active) || active.access !== accessKey()) return [];
+    const director = Quality360Adapters.isDirector();
+    const pilot = Quality360Adapters.v6Enabled();
+    const organization = permitted('org');
+    const office = permitted('monespace') && Team.qualityV3();
+    const docs = permitted('docq');
+    const reception = permitted('reception');
+    return [
+      ['home', 'Accueil Qualité', 'home', true],
+      ['team', 'Espaces professionnels', 'team', organization && office],
+      ['admin', 'Espaces administratifs', 'folder', docs || organization && office],
+      ['spatial', 'Périmètres terrain', 'layers', permitted('localisation')],
+      ['direction', 'Organigramme & affectations', 'team', director && organization],
+      ['technical', director ? 'Suivi général' : 'Suivi technique', 'layers', reception || permitted('beton')],
+      ['administrative', 'Suivi administratif', 'table', pilot && docs && reception],
+      ['laboratory', 'Laboratoire', 'form', pilot && permitted('labo')],
+      ['library', 'Bibliothèque générale', 'folder', docs],
+      ['recolement', 'Récolement et archives', 'folder', docs],
+      ['planning', 'Planning', 'calendar', permitted('planning')],
+      ['tasks', 'Mes tâches', 'tasks', permitted('tasks')],
+      ['histo', 'Historique', 'history', permitted('histo')],
+    ].filter(entry => entry[3]).map(([key, label, picture]) => [key, label, picture]);
+  }
+
   function navigate(page) {
     if (!active || !current(active) || active.access !== accessKey() || !available()) return false;
+    if (!menu().some(([key]) => key === page)) return false;
+    if (page === 'histo') { App.section = page; App.search = ''; renderSection(); return true; }
     return active.navigate?.(page) === true;
   }
-  return { register, available, render, syncInline, unmount, revalidate, projectBarAvailable, commonBar, navigate };
+  return { register, available, render, syncInline, unmount, revalidate, projectBarAvailable, commonBar, menu, navigate };
 })();

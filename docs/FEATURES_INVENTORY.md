@@ -1,5 +1,11 @@
 # FEATURES_INVENTORY — inventaire fonctionnel réel de SiteTeam
 
+## Quality 360° · Candidate Graphite
+
+- Accueil projet Qualité Enterprise sans cartes redondantes, avec le bandeau historique personnalisable et un menu métier dépendant des droits. Les parcours historiques restent disponibles.
+- Le registre des contrôles partagés lit toutes les pages autorisées de la source Terrain dans Firestore. Il applique le filtre avant la pagination à l’écran et relit la source avant les deux exports Excel. La projection ne lit pas les collections nominatives.
+- La bibliothèque commune V6 réutilise les références GED. Le déplacement crée la référence cible et archive la référence d’origine dans la même transaction, en conservant le binaire et l’historique d’origine. Le bordereau Excel porte sur les références actives du dossier.
+
 ## Quality 360° · Contrat métier
 
 Le pack dispose d’adaptateurs en lecture seule pour les délégations, les indicateurs bornés de Supervision, les équipes, les espaces et registres nominatifs, la documentation par ouvrage, la localisation et le planning. Les opérations métier passent par les outils existants. Voir [les signatures et périmètres](QUALITY_360_ADAPTERS.md) et [la matrice finale de recette](QUALITY_360_FINAL_INTEGRATION.md).

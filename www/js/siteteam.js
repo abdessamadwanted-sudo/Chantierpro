@@ -545,7 +545,7 @@ const ST = (() => {
     const nodeTitle=(title,ic,sub)=>`<span class="st-node-icon">${icon(ic)}</span><span class="st-node-copy"><b>${esc(title)}</b><small>${esc(sub)}</small></span><i class="st-chev">${icon('chevdown')}</i>`;
     const svcAcc = (S, ks, sub) => {
       const qualityPanel = S.k === 'qual' && Quality360Route.available(p);
-      const [serviceTone,ic]=stVisual(S.k,S.c), tone=qualityPanel?'#0874ff':serviceTone, g=S.k==='qual'?'sq':'sv-'+S.k, openedNow=!focusEnabled&&(sub?subOp.includes(S.k):opened.includes(g));
+      const [serviceTone,ic]=stVisual(S.k,S.c), tone=S.k==='qual'?'#39b9f4':serviceTone, g=S.k==='qual'?'sq':'sv-'+S.k, openedNow=!focusEnabled&&(sub?subOp.includes(S.k):opened.includes(g));
       const label=qsAllowed().filter(v=>qsTools(S,ks).some(k=>(qsMap(S)[k]||'ter')===v)).length+' volets accessibles';
       return `<details class="st-tcat st-svc-node ${sub?'st-sub':'st-acc'}${(qualityPanel || Team.qualityV3() && S.k === 'qual') ? ' qv-service' : ''}" ${sub?'data-sg="'+S.k+'"':'data-g="'+g+'"'} style="--c:${tone};${stVisualStyle(tone)}" ${openedNow?'open':''}><summary class="st-tcat-h">${nodeTitle(S.nom,ic,label)}</summary><div class="st-volets"><div class="st-tree-connector" aria-hidden="true"></div>${qualityPanel && liveRoot ? '<div data-quality360-inline></div>' : svcSplit(S,ks)}</div></details>`;
     };
@@ -649,7 +649,14 @@ const ST = (() => {
       const title = root.closest('#app')?.querySelector('.tb-title b');
       if (title) {
         title.classList.toggle('q-brand-title', premium);
-        if (premium) { title.replaceChildren(document.createTextNode('SITE')); const mark = document.createElement('em'); mark.textContent = 'TEAM'; title.append(mark); const badge = document.createElement('span'); badge.className = 'q-service-mark'; badge.setAttribute('aria-label','Service Qualité'); badge.innerHTML = icon('shield'); title.append(badge); }
+        if (premium) {
+          title.innerHTML = 'SITE<em>TEAM</em><span class="q-service-mark" aria-label="Service Qualité">' + icon('shield') + '</span>';
+          const crumb = title.parentElement.querySelector('.tb-crumb');
+          if (crumb) {
+            const organization = crumb.querySelector('a');
+            crumb.replaceChildren(...(organization ? [organization, ' › '] : []), p.name + ' › Service Qualité');
+          }
+        }
         else title.textContent = SECTIONS.ptools.title;
       }
     }

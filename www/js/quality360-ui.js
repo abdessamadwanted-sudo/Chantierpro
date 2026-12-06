@@ -50,7 +50,6 @@
   function mount({ root, signal, adapters: a, registerNavigation }) {
     let generation = 0, page = 'home', officeReturn = 'home', moduleReturn = 'home', directionPage = 0;
     let caps, frame, officeMember = null, folderId = null;
-    const administrativePages = [null];
     let structureAxis = 'location', structurePath = [], structurePages = [null];
     let workPages = [null], evidenceSelection = null;
     let libraryPath = [];
@@ -78,17 +77,8 @@
     };
     registerNavigation?.(target => {
       if (!live() || !caps) return false;
-      const allowed = {
-        home: true, team: caps.teams === 'available', direction: caps.director, spatial: links('spatial').includes('localisation'),
-        admin: caps.teams === 'available', terrain: caps.teams === 'available',
-        office: caps.workspaces === 'available', technical: links('historical').length > 0,
-        administrative: caps.v6 && links('documents').includes('docq') && links('historical').includes('reception'),
-        laboratory: caps.v6 && links('services').includes('labo'), library: links('documents').includes('docq'),
-        recolement: links('documents').includes('docq'), planning: links('planning').includes('planning'),
-        tasks: links('planning').includes('tasks')
-      };
-      if (!allowed[target]) return false;
       officeMember = null; officeReturn = 'home'; moduleReturn = 'home';
+      if (target === 'direction') directionPage = 0;
       if (target === 'spatial') { structureAxis = 'location'; structurePath = []; structurePages = [null]; }
       go(target); return true;
     });
@@ -326,9 +316,20 @@
         const result = await a.readWorkspaces();
         if (live() && view === generation) teamList(people, result.data || []);
       });
-      if (!caps.v6 || caps.manageAssignments) link(frame, 'Gérer les postes et affectations', 'teams', 'org');
-      else if (links('teams').includes('org')) link(frame, 'Ouvrir l’organigramme', 'teams', 'org');
-      button(frame, 'Mon bureau', () => { officeReturn = page; officeMember = null; go('office'); }, 'q-back');
+      if (caps.manageAssignments && links('teams').includes('org')) link(frame, 'Gérer les postes et affectations', 'teams', 'org');
+      if (caps.privateAccess && caps.workspaces === 'available') {
+        row(frame, 'Mon bureau', a.actorName(), 'case', openOwnOffice);
+        const view = generation;
+        a.readDelegation().then(result => {
+          if (result.data === true && live() && view === generation)
+            row(frame, 'Supervision déléguée', '', 'shield', () => go('delegation'));
+        }).catch(() => {});
+      }
+      if (page === 'team' || page === 'direction') {
+        for (const [id, name] of [['admin', 'Administratif'], ['terrain', 'Terrain']]) {
+          button(frame, name, () => go(id), 'q-back');
+        }
+      }
     }
     function profile(name, description) {
       const card = add(frame, 'div', 'q-profile');
@@ -660,89 +661,112 @@
     }
     function administrative() {
       const host = frame;
-      const cursor = administrativePages.at(-1);
-      read(host, 'readAdministrative', ({ rows, next }) => {
+      read(host, 'readAdministrativeRegister', rows => {
         const toolbar = add(host, 'div', 'q-filter');
-        const columns = ['Ouvrage', 'Périmètre', 'Niveau', 'Date', 'Contrôle', 'Statut', 'Classe béton'];
-        const cellsOf = item => [item.name, item.scope, item.level, item.date, item.kind, item.status, item.className];
+        const dimensions = [
+          ['name', 'Ouvrage'], ['scope', 'Périmètre'], ['level', 'Niveau'], ['date', 'Date'],
+          ['kind', 'Contrôle'], ['status', 'Statut'], ['className', 'Classe béton'],
+          ['lot', 'Lot'], ['reference', 'Référence'], ['author', 'Auteur'],
+        ];
+        const columns = dimensions.slice(0, 7).concat(dimensions.slice(7).filter(([key]) => rows.some(item => item[key])));
+        const cellsOf = item => columns.map(([key]) => item[key]);
+        const normalize = value => value.normalize('NFD').replace(/\p{M}/gu, '').trim().toLocaleLowerCase('fr');
         const search = add(toolbar, 'input');
         search.type = 'search';
-        search.placeholder = 'Rechercher un ouvrage ou un périmètre';
-        search.setAttribute('aria-label', 'Filtrer les contrôles affichés');
+        search.placeholder = 'Rechercher un ouvrage ou une référence';
+        search.setAttribute('aria-label', 'Rechercher dans les contrôles partagés');
+
         const advanced = add(toolbar, 'details');
         add(advanced, 'summary', '', 'Filtres avancés');
         const filterGrid = add(advanced, 'div', 'q-filter-grid');
-        const filters = [['scope','Périmètre'],['level','Niveau'],['kind','Nature du contrôle'],['status','Statut']];
-        const choices = filters.map(([key,label]) => {
+        const choices = columns.filter(([key]) => !['name', 'date', 'className'].includes(key)).map(([key, label]) => {
           const field = add(filterGrid, 'label', '', label);
           const select = add(field, 'select');
-          select.setAttribute('aria-label', label);
           add(select, 'option', '', 'Tous').value = '';
-          for (const value of [...new Set(rows.map(item => item[key]).filter(Boolean))].sort())
+          for (const value of [...new Set(rows.map(item => item[key]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr')))
             add(select, 'option', '', value).value = value;
-          return [key, select];
+          return [key, label, select];
         });
-        const dates = ['Du','Au'].map(label => {
-          const field = add(filterGrid, 'label', '', label), input = add(field, 'input');
-          input.type = 'date'; input.setAttribute('aria-label',label); return input;
+        const dates = ['Du', 'Au'].map(label => {
+          const field = add(filterGrid, 'label', '', label);
+          const input = add(field, 'input');
+          input.type = 'date';
+          return input;
         });
-        const matches = item => choices.every(([key,select]) => !select.value || item[key] === select.value) &&
-          (!dates[0].value || item.date >= dates[0].value) && (!dates[1].value || item.date <= dates[1].value);
-        const resultCount = add(toolbar, 'small', '', rows.length + ' contrôles sur cette page');
-        const reset = button(advanced, 'Réinitialiser', () => {
-          search.value = ''; choices.forEach(([,s]) => s.value = ''); dates.forEach(i => i.value = '');
-          search.oninput?.();
-        }, 'q-back');
+        const order = add(add(filterGrid, 'label', '', 'Ordre par date'), 'select');
+        add(order, 'option', '', 'Les plus récents').value = 'desc';
+        add(order, 'option', '', 'Les plus anciens').value = 'asc';
+        const count = add(toolbar, 'small');
+        count.setAttribute('aria-live', 'polite');
+        const chips = add(toolbar, 'div', 'q-actions');
+        const pagination = add(host, 'div', 'q-actions');
 
-        if (!rows.length) status(host, 'Aucun contrôle partagé sur cette page.');
-        else {
-          const scroll = add(host, 'div', 'q-table-wrap q-administration-table');
-          scroll.tabIndex = 0;
-          scroll.setAttribute('role', 'region');
-          scroll.setAttribute('aria-label', 'Contrôles Terrain partagés');
-          const table = add(scroll, 'table');
-          const headers = add(add(table, 'thead'), 'tr');
-          for (const name of columns) add(headers, 'th', '', name).scope = 'col';
-          const body = add(table, 'tbody');
-          const searchValue = cells => cells.join(' ').toLocaleLowerCase('fr');
-          const term = () => search.value.trim().toLocaleLowerCase('fr');
-          const entries = rows.map(item => {
+        const scroll = add(host, 'div', 'q-table-wrap q-administration-table');
+        scroll.tabIndex = 0;
+        scroll.setAttribute('role', 'region');
+        scroll.setAttribute('aria-label', 'Contrôles Terrain partagés');
+        const table = add(scroll, 'table');
+        const headers = add(add(table, 'thead'), 'tr');
+        for (const [, title] of columns) add(headers, 'th', '', title).scope = 'col';
+        const body = add(table, 'tbody');
+        let pageIndex = 0, selected = rows;
+        const pageSize = 40;
+        const refresh = () => {
+          const term = normalize(search.value);
+          const [from, to] = dates.map(input => input.value);
+          selected = rows.filter(item => choices.every(([key,, input]) => !input.value || item[key] === input.value) &&
+            (!from || item.date >= from) && (!to || item.date && item.date <= to) &&
+            normalize(cellsOf(item).join(' ')).includes(term));
+          if (order.value === 'asc') selected.reverse();
+          count.textContent = selected.length + ' / ' + rows.length + ' contrôles partagés';
+          body.replaceChildren();
+          for (const item of selected.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize)) {
             const tr = add(body, 'tr');
-            const cells = cellsOf(item);
-            for (const value of cells) add(tr, 'td', '', value || '—');
-            return [tr, searchValue(cells), item];
-          });
-          search.oninput = () => {
-            for (const [tr, value, item] of entries) tr.hidden = !value.includes(term()) || !matches(item);
-            resultCount.textContent = entries.filter(([tr]) => !tr.hidden).length + ' contrôles sur cette page';
-          };
-          for (const [,select] of choices) select.onchange = search.oninput;
-          for (const input of dates) input.onchange = search.oninput;
-          button(advanced, 'Afficher les résultats', () => { advanced.open = false; }, 'q-back');
-          const exportControl = button(toolbar, 'Exporter la page (Excel)', async () => {
-            exportControl.disabled = true;
+            for (const value of cellsOf(item)) add(tr, 'td', '', value || '—');
+          }
+          previous.disabled = pageIndex === 0;
+          next.disabled = (pageIndex + 1) * pageSize >= selected.length;
+          chips.replaceChildren();
+          for (const [label, input] of [...choices.map(([, label, input]) => [label, input]), ['Du', dates[0]], ['Au', dates[1]]]) {
+            if (input.value) button(chips, label + ' : ' + input.value + ' ×', () => { input.value = ''; apply(); }, 'q-back');
+          }
+        };
+        const apply = () => { pageIndex = 0; refresh(); };
+        const previous = button(pagination, 'Page précédente', () => { pageIndex--; refresh(); }, 'q-back');
+        const next = button(pagination, 'Page suivante', () => { pageIndex++; refresh(); }, 'q-back');
+        for (const input of [...choices.map(([, , input]) => input), ...dates, order]) input.onchange = apply;
+        search.oninput = apply;
+        button(advanced, 'Réinitialiser', () => {
+          for (const input of [search, ...choices.map(([, , input]) => input), ...dates]) input.value = '';
+          order.value = 'desc';
+          apply();
+        }, 'q-back');
+        button(advanced, 'Appliquer', () => { apply(); advanced.open = false; }, 'q-back');
+
+        for (const [label, all] of [['Exporter les résultats (Excel)', false], ['Exporter le registre (Excel)', true]]) {
+          const control = button(toolbar, label, async () => {
+            const chosen = all ? rows : selected;
+            if (!chosen.length) { status(host, 'Aucun contrôle à exporter avec ce filtre.'); return; }
+            control.disabled = true;
             try {
-              const filter = term(), fresh = await a.readAdministrative(cursor);
+              const fresh = await a.readAdministrativeRegister();
               if (!host.isConnected || !live()) return;
-              if (fresh.status !== 'ready' || JSON.stringify(fresh.data.rows) !== JSON.stringify(rows)) {
+              if (fresh.status !== 'ready' || JSON.stringify(fresh.data) !== JSON.stringify(rows)) {
                 status(host, 'Les contrôles ou les droits ont changé. Rouvrez la page avant d’exporter.');
                 return;
               }
-              const selected = fresh.data.rows.filter(matches).map(cellsOf).filter(cells => searchValue(cells).includes(filter));
-              if (!selected.length) { status(host, 'Aucun contrôle à exporter avec ce filtre.'); return; }
-              const blob = await xlsxBlob([{ name: 'Contrôles du terrain', rows: [columns, ...selected], head: 1 }]);
-              if (host.isConnected && live()) await shareBlob(blob, 'Suivi_administratif.xlsx');
+              const blob = await xlsxBlob([{ name: 'Contrôles du terrain', rows: [columns.map(([, title]) => title), ...chosen.map(cellsOf)], head: 1 }]);
+              if (host.isConnected && live() && a.capabilities().status === 'ready') await shareBlob(blob, 'Suivi_administratif.xlsx');
             } catch { if (host.isConnected && live()) status(host, 'unavailable'); }
-            finally { if (exportControl.isConnected) exportControl.disabled = false; }
+            finally { if (control.isConnected) control.disabled = false; }
           }, 'q-back');
         }
-        if (administrativePages.length > 1) button(toolbar, 'Page précédente', () => { administrativePages.pop(); render(); }, 'q-back');
-        if (next) button(toolbar, 'Page suivante', () => { administrativePages.push(next); render(); }, 'q-back');
-      }, cursor);
+        refresh();
+      });
       const nav = add(host, 'div', 'q-list');
       if (links('documents').includes('docq')) {
         row(nav, 'Fiches de réception', '', 'folder', () => a.openDocCategory('pv'));
-        row(nav, 'PV Laboratoire', '', 'lab', () => go('laboratory'));
+        if (links('services').includes('labo')) row(nav, 'PV Laboratoire', '', 'lab', () => go('laboratory'));
       }
       if (links('spatial').includes('localisation') && links('documents').includes('docq')) {
         row(nav, 'Matrice des pièces par ouvrage', 'Choisir un périmètre, puis Affectation et ouvrages', 'table', () => {
@@ -1218,6 +1242,10 @@
             };
             button(item, doc.archived ? 'Restaurer le lien' : 'Mettre le lien à la corbeille',
               () => change(doc.archived ? 'restore' : 'archive', doc.archived ? 'Restaurer le classement' : 'Archiver le classement (fichier conservé)'), 'q-back');
+            if (!doc.archived && doc.available) {
+              button(item, 'Copier le lien GED', () => save('refileLibraryDocument', parent, doc, false), 'q-back');
+              button(item, 'Déplacer le lien GED', () => save('refileLibraryDocument', parent, doc, true), 'q-back');
+            }
             if (!doc.archived && doc.currentRevision && doc.currentRevision !== doc.revision)
               button(item, 'Adopter la nouvelle révision GED', () => change('revision',
                 'Remplacer la référence ' + doc.revision + ' par ' + doc.currentRevision), 'q-back');
@@ -1245,6 +1273,18 @@
         filter.oninput = updateResults;
         updateResults();
         if (data.limited) status(host, 'Vue limitée aux 50 premiers dossiers et 50 premières pièces.');
+        if (data.folder && !data.limited && data.documents.some(doc => !doc.archived)) {
+          button(host, 'Exporter le bordereau du dossier (Excel)', async () => {
+            try {
+              const fresh = await a.readLibrary(parent);
+              if (!host.isConnected || !live()) return;
+              if (fresh.status !== 'ready' || fresh.data.limited) { status(host, 'unavailable'); return; }
+              const rows = fresh.data.documents.filter(doc => !doc.archived).map(doc => [doc.title, doc.revision, doc.by]);
+              const blob = await xlsxBlob([{ name: 'Bordereau GED', head: 1, rows: [['Document', 'Révision GED', 'Classé par'], ...rows] }]);
+              if (host.isConnected && live() && a.capabilities().status === 'ready') await shareBlob(blob, 'Bordereau_GED.xlsx');
+            } catch { if (host.isConnected && live()) status(host, 'unavailable'); }
+          }, 'q-back');
+        }
         if (!data.manage) return;
         const edit = async folder => {
           const answer = await formSheet(folder ? 'Renommer le dossier partagé' : 'Nouveau dossier partagé',
@@ -1317,6 +1357,16 @@
           break;
         case 'laboratory': laboratory(); break;
         case 'admin':
+          if (links('documents').includes('docq')) {
+            row(frame, 'GED & PV', '', 'folder', () => go('library'));
+            row(frame, 'Récolement et archives', '', 'archive', () => go('recolement'));
+          }
+          if (links('services').includes('labo')) {
+            if (caps.v6) row(frame, 'Laboratoire', '', 'lab', () => go('laboratory'));
+            else link(frame, 'Laboratoire', 'services', 'labo');
+          }
+          if (caps.privateAccess && caps.teams === 'available') team();
+          break;
         case 'terrain': team(); break;
         case 'office': office(); break;
         case 'customize': customize(); break;
