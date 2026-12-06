@@ -73,11 +73,22 @@ const Quality360Adapters = (() => {
 
     // Métadonnées partagées du projet courant. Aucun paramètre d'organisation ni de projet.
     async function projectMetadata() {
-      const snapshot = await firebase.firestore().collection('companies').doc(Team.cid())
-        .collection('projects').doc(project.id).collection('m').doc('projet').collection('r')
-        .doc('projects__' + project.id).get({ source: 'server' });
-      const outer = snapshot.data();
-      if (!outer || outer.store !== 'projects' || outer.deleted || outer.id !== project.id ||
+      // Repli local (projet déjà ouvert par l'utilisateur) UNIQUEMENT si le document serveur n'existe pas encore ou n'est pas lisible
+      // hors refus de droits : sans lui, Planning, Périmètres et Dossiers ouvrages affichaient « Fonction indisponible » sur un projet non synchronisé.
+      // Un projet supprimé ou un refus d'accès ne retombe jamais sur la copie locale ; les droits sont revérifiés par read() avant et après.
+      const local = () => App.project?.id === project.id && !App.project.deleted ? App.project : null;
+      let outer;
+      try {
+        const snapshot = await firebase.firestore().collection('companies').doc(Team.cid())
+          .collection('projects').doc(project.id).collection('m').doc('projet').collection('r')
+          .doc('projects__' + project.id).get({ source: 'server' });
+        outer = snapshot.data();
+      } catch (error) {
+        if (error?.code === 'permission-denied') throw error;
+        return local();
+      }
+      if (!outer) return local();
+      if (outer.store !== 'projects' || outer.deleted || outer.id !== project.id ||
           outer.projectId !== project.id) return null;
       const data = JSON.parse(outer.data);
       return data?.id === project.id && !data.deleted ? data : null;

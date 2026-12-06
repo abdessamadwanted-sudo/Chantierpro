@@ -130,7 +130,18 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
   const nivs = [...new Set(all.flatMap(d => d.rows.map(r => (r.niv || '').trim()).filter(Boolean)))].sort((a, b) => { const ia = NIVEAUX.findIndex(n => n.toLowerCase() === a.toLowerCase()), ib = NIVEAUX.findIndex(n => n.toLowerCase() === b.toLowerCase()); return ((ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib)) || a.localeCompare(b); });
   view.recZone = view.recZone || {}; const zoneF = view.recZone[kind] || '';
   const zonesL = [...new Set(all.flatMap(d => d.rows.map(r => String(r.zone || '').trim()).filter(Boolean)))].sort((a, b) => (parseFloat(a) - parseFloat(b)) || a.localeCompare(b));
-  const match = (r) => (!nivF || (r.niv || '').trim() === nivF) && (!zoneF || String(r.zone || '').trim() === zoneF);
+  view.recSt = view.recSt || {}; view.recResp = view.recResp || {}; view.recMonth = view.recMonth || {};
+  const stF = view.recSt[kind] || '', respF = view.recResp[kind] || '', monF = view.recMonth[kind] || '';
+  const resps = [...new Set(all.flatMap(d => d.rows.map(r => String(r.resp || '').trim()).filter(Boolean)))].sort((a, b) => a.localeCompare(b, 'fr'));
+  const months = [...new Set(all.map(regMonth).filter(Boolean))];
+  // « Mes ouvrages » : périmètre du technicien (ouvrages dont il est responsable ou zones de son affectation) ; la direction voit tout par défaut
+  const me = typeof Team !== 'undefined' && Team.me ? Team.me() : null, myName = String(me?.name || '').trim().toLowerCase();
+  const myZones = String(me?.zone || '').split(/[,;\s]+/).map(z => z.replace(/^zone/i, '').trim()).filter(Boolean);
+  view.recMine = view.recMine || {}; const mineF = !scope && !!view.recMine[kind] && !!(myName || myZones.length);
+  const nFilt = [nivF, zoneF, ...(scope ? [] : [stF, respF, monF, mineF])].filter(Boolean).length;   // le pilote Qualité à périmètres garde ses deux filtres   // le pilote Qualité à périmètres garde ses deux filtres
+  const match = (r, d) => (!nivF || (r.niv || '').trim() === nivF) && (!zoneF || String(r.zone || '').trim() === zoneF) && (!stF || r.status === stF) &&
+    (!respF || String(r.resp || '').trim() === respF) && (!monF || !d || regMonth(d) === monF) &&
+    (!mineF || (myName && String(r.resp || '').trim().toLowerCase() === myName) || myZones.includes(String(r.zone || '').trim()));
   view.recPv = view.recPv || {}; const pvF = !isBeton(kind) && view.recPv[kind];
   const nMiss = isBeton(kind) ? 0 : all.reduce((a, d) => a + d.rows.filter(pvMissing).length, 0);
   const tba = scope ? null : $('#tbActions');
@@ -144,7 +155,12 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
     <div class="fbar">
       <button class="fsel ${nivF ? 'on' : ''}" data-f="niv"><small>Niveau</small><b>${esc(nivF || 'Tous')}</b>${icon('chevdown')}</button>
       <button class="fsel ${zoneF ? 'on' : ''}" data-f="zone"><small>Zone</small><b>${esc(zoneF ? 'Zone ' + zoneF : 'Toutes')}</b>${icon('chevdown')}</button>
-      ${nivF || zoneF ? `<button class="fclear" data-f="clear" title="Effacer">${icon('close')}</button>` : ''}
+      ${scope ? '' : `
+      ${myName || myZones.length ? `<button class="fsel ${mineF ? 'on' : ''}" data-f="mine"><small>Périmètre</small><b>${mineF ? 'Mes ouvrages' : 'Tous'}</b>${icon('chevdown')}</button>` : ''}
+      <button class="fsel ${stF ? 'on' : ''}" data-f="st"><small>Statut</small><b>${esc(stF ? stLabel(kind, stF) : 'Tous')}</b>${icon('chevdown')}</button>
+      <button class="fsel ${respF ? 'on' : ''}" data-f="resp"><small>Responsable</small><b>${esc(respF || 'Tous')}</b>${icon('chevdown')}</button>
+      <button class="fsel ${monF ? 'on' : ''}" data-f="mon"><small>Date</small><b>${esc(monF ? monF.split('-').reverse().join('/') : 'Toutes')}</b>${icon('chevdown')}</button>`}
+      ${nFilt ? `<button class="fclear" data-f="clear" title="Effacer">${icon('close')}</button>` : ''}
     </div>
     ${!isBeton(kind) && (nMiss || pvF) ? `<div class="chips niv"><button class="chip pvchip ${pvF ? 'on' : ''}" data-a="pvf">🔔 PV non reçus <b>${nMiss}</b></button></div>` : ''}
     <div id="recBody"></div>`;
@@ -164,7 +180,16 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
   const pvb = $('[data-a=pvf]', root); if (pvb) pvb.onclick = () => { view.recPv[kind] = !pvF; redraw(); };
   $$('[data-f]', root).forEach(b => b.onclick = async () => {
     const f = b.dataset.f;
-    if (f === 'clear') { view.recNiv[kind] = ''; view.recZone[kind] = ''; return redraw(); }
+    if (f === 'mine') { view.recMine[kind] = !view.recMine[kind]; return redraw(); }
+    if (f === 'clear') { view.recMine[kind] = false; view.recNiv[kind] = ''; view.recZone[kind] = ''; view.recSt[kind] = ''; view.recResp[kind] = ''; view.recMonth[kind] = ''; return redraw(); }
+    if (f === 'st' || f === 'resp' || f === 'mon') {
+      const cfg = { st: [view.recSt, stF, 'Filtrer par statut', 'Tous les statuts', statusesFor(kind).map(k => [k, stLabel(kind, k)])],
+        resp: [view.recResp, respF, 'Filtrer par responsable', 'Tous les responsables', resps.map(x => [x, x])],
+        mon: [view.recMonth, monF, 'Filtrer par mois', 'Toutes les dates', months.map(x => [x, x.split('-').reverse().join('/')])] }[f];
+      const v2 = await menu(cfg[2], [{ label: cfg[3], icon: cfg[1] ? 'layers' : 'check', value: '__all' }, ...cfg[4].map(([val, lab]) => ({ label: lab, icon: cfg[1] === val ? 'check' : 'layers', value: val }))], { quality: glass });
+      if (v2 == null) return;
+      cfg[0][kind] = v2 === '__all' ? '' : v2; return redraw();
+    }
     const list = f === 'niv' ? nivs : zonesL, cur = f === 'niv' ? nivF : zoneF;
     const v = await menu(f === 'niv' ? 'Filtrer par niveau' : 'Filtrer par zone', [
       { label: f === 'niv' ? 'Tous les niveaux' : 'Toutes les zones', icon: cur ? 'layers' : 'check', value: '__all' },
@@ -177,7 +202,7 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
 
   if (pvF) {
     const hits = [];
-    for (const d of all) d.rows.forEach(r => { if (pvMissing(r) && match(r) && (!q || fuzzyHas(`${r.element} ${r.zone} ${r.niv} ${r.avec}`, q))) hits.push({ d, r }); });
+    for (const d of all) d.rows.forEach(r => { if (pvMissing(r) && match(r, d) && (!q || fuzzyHas(`${r.element} ${r.zone} ${r.niv} ${r.avec}`, q))) hits.push({ d, r }); });
     // regroupés par jour de réception, repliables
     const days = []; for (const h of hits) { let g = days.find(x => x.d.id === h.d.id); if (!g) days.push(g = { d: h.d, l: [] }); g.l.push(h); }
     view.pvOpen = view.pvOpen || {};
@@ -206,16 +231,17 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
       if (!scope && e.target.closest('[data-ok]')) { r.pvRecu = true; await DB.put('receptions', d); toast('PV marqué reçu'); return redraw(); }
       await openDay(d, { focus: r.id }); if (!scope) redraw();
     });
-  } else if (q || nivF || zoneF) {
+  } else if (q || nFilt) {
     // Résultats de recherche : où et quand l'ouvrage a été réceptionné
     const hits = [];
-    for (const d of all) d.rows.forEach(r => { if (r.element && match(r) && (!q || fuzzyHas(`${r.element} ${r.zone} ${r.niv} ${r.obs}`, q))) hits.push({ d, r }); });
-    body.innerHTML = hits.length ? `<div class="section-label">${hits.length} résultat(s)</div><div class="list">${hits.map(({ d, r }, i) => `
+    for (const d of all) d.rows.forEach(r => { if (r.element && match(r, d) && (!q || fuzzyHas(`${r.element} ${r.zone} ${r.niv} ${r.obs} ${r.resp || ''} ${r.topo || ''} ${r.labo || ''} ${r.listing || ''}`, q))) hits.push({ d, r }); });
+    body.innerHTML = hits.length ? `<div class="section-label">${hits.length} résultat(s)${scope ? '' : ` <button class="btn ghost small" data-a="regx" style="margin-left:8px">${icon('share')} Exporter (Excel)</button>`}</div><div class="list">${hits.map(({ d, r }, i) => `
       <div class="row" data-h="${i}"><span class="rs" style="background:${(REC_STATUS[r.status] || REC_STATUS.pending).color};min-width:74px;text-align:center">${stLabel(kind, r.status)}</span>
         <div class="grow"><div class="title wrap">${esc(r.element)}</div>
-        <div class="sub">📅 ${fmtDate(d.date)}${r.zone ? ' · Zone ' + esc(r.zone) : ''}${r.niv ? ' · ' + esc(r.niv) : ''}${r.classe ? ' · ' + esc(r.classe) : ''}${r.avec ? ' · avec ' + esc(r.avec) : ''}${!isBeton(kind) && r.status !== 'pending' ? (r.pvRecu ? ' · <span style="color:#22c55e">PV reçu</span>' : ' · <span style="color:#ef4444">PV manquant</span>') : ''}${r.obs ? `<br><span style="color:${r.status === 'reserve' ? '#f59e0b' : 'var(--muted)'}">${esc(r.obs)}</span>` : ''}</div></div>
+        <div class="sub">📅 ${fmtDate(d.date)}${r.zone ? ' · Zone ' + esc(r.zone) : ''}${r.niv ? ' · ' + esc(r.niv) : ''}${r.classe ? ' · ' + esc(r.classe) : ''}${r.resp ? ' · 👷 ' + esc(r.resp) : ''}${r.avec ? ' · avec ' + esc(r.avec) : ''}${!isBeton(kind) && r.status !== 'pending' ? (r.pvRecu ? ' · <span style="color:#22c55e">PV reçu</span>' : ' · <span style="color:#ef4444">PV manquant</span>') : ''}${r.obs ? `<br><span style="color:${r.status === 'reserve' ? '#f59e0b' : 'var(--muted)'}">${esc(r.obs)}</span>` : ''}</div></div>
 ${!scope && !isBeton(kind) ? `<button class="btn ghost small cp-bet" data-cp="${i}" title="Copier vers le bétonnage">→ Béton</button>` : ''}</div>`).join('')}</div>`
       : `<div class="empty">Aucun ouvrage trouvé${q ? ` pour « ${esc(q)} »` : ''}${nivF ? ` au niveau ${esc(nivF)}` : ''}${zoneF ? ` en zone ${esc(zoneF)}` : ''}.</div>`;
+    const rx = $('[data-a=regx]', body); if (rx) rx.onclick = () => registreCsv(p, hits, kind);
     $$('[data-h]', body).forEach(el => el.onclick = async (e) => {
       const { d, r } = hits[+el.dataset.h];
       if (!scope && e.target.closest('[data-cp]')) { e.stopPropagation(); return copyToBeton(d.projectId, [r]); }
@@ -331,13 +357,16 @@ async function carryPending(projectId) {
   return moved;
 }
 // Même grille et mêmes colonnes pour le tableau projet et le tableau individuel.
+// Registre général collaboratif : quatre colonnes métier ajoutées au tableau historique (mêmes lignes, aucun registre parallèle).
+const REG_COLS = [['topo', 'Fiche Topo'], ['labo', 'Fiche Labo'], ['listing', 'Listing'], ['resp', 'Responsable ouvrage']];
+const regMonth = (d) => String(d?.date || '').slice(0, 7);
 function receptionGrid(p, day, { moveSel = -1, selId = null, scoped = false, editable = false } = {}) {
   const K = kindOf(day);
   const [PH1, PH2] = photoLabels(K);
-  const NC = isBeton(K) ? 11 : 13;
+  const NC = (isBeton(K) ? 11 : 13) + REG_COLS.length;
   return `<table class="rec">
     <thead>
-      <tr><th>Zone</th><th>NIV</th><th class="el">${recColHead(K)}</th><th class="pinh" title="Placer sur le plan">📍</th>${isBeton(K) ? '<th>Classe béton</th>' : '<th class="pvh">PV</th><th class="ix">Ind. coff.</th><th class="ix">Ind. fer.</th>'}<th>Statut</th>${isBeton(K) ? '' : '<th>Réceptionné avec</th>'}<th class="ob">Observation</th><th>${PH1}</th><th>${PH2}</th><th>Croquis</th>${isBeton(K) ? '<th>Décoffrage</th>' : ''}</tr>
+      <tr><th>Zone</th><th>NIV</th><th class="el">${recColHead(K)}</th><th class="pinh" title="Placer sur le plan">📍</th>${isBeton(K) ? '<th>Classe béton</th>' : '<th class="pvh">PV</th><th class="ix">Ind. coff.</th><th class="ix">Ind. fer.</th>'}<th>Statut</th>${isBeton(K) ? '' : '<th>Réceptionné avec</th>'}<th class="ob">Observation</th><th>${PH1}</th><th>${PH2}</th><th>Croquis</th>${isBeton(K) ? '<th>Décoffrage</th>' : ''}${REG_COLS.map(([, t]) => `<th class="rgc">${t}</th>`).join('')}</tr>
     </thead>
     <tbody>
       ${day.rows.map((r, i) => `<tr data-i="${i}" class="st-${esc(r.status)} ${moveSel === i ? 'moving' : ''} ${selId && r.id === selId ? 'sel' : ''} ${!isBeton(K) && r.element && r.status !== 'pending' && !r.pvLivre ? 'pv-nl' : ''}">
@@ -347,7 +376,7 @@ ${isBeton(K) ? '' : `<td class="c">${esc(r.avec || '')}</td>`}
         <td class="ob">${esc(r.obs)}</td>
         <td class="c ph">${(r.photoIds || []).length ? `📷 ${r.photoIds.length}` : ''}${(r.anomIds || []).length ? ` <span class="an">⚠ ${r.anomIds.length}</span>` : ''}</td>
         <td class="c ph">${(r.retourIds || []).length ? `📷 ${r.retourIds.length}` : ''}</td>
-        <td class="c ph sk">${!scoped && r.croquisId ? `<img data-sk="${r.croquisId}" alt="✏️">` : ''}</td>${isBeton(K) ? `<td class="c">${decofCell(p, day, r)}</td>` : ''}</tr>`).join('')}
+        <td class="c ph sk">${!scoped && r.croquisId ? `<img data-sk="${r.croquisId}" alt="✏️">` : ''}</td>${isBeton(K) ? `<td class="c">${decofCell(p, day, r)}</td>` : ''}${REG_COLS.map(([k]) => `<td class="c rgc">${esc(r[k] || '')}</td>`).join('')}</tr>`).join('')}
       ${scoped ? (editable ? `<tr class="addrow"><td colspan="${NC}"><div class="addrow-in"><button type="button" data-a="add">${icon('plus')} Ajouter une ligne</button></div></td></tr>` : '') :
        `<tr class="addrow"><td colspan="${NC}"><div class="addrow-in"><button data-a="add">${icon('plus')} Ajouter une ligne</button><button data-a="paste">${icon('edit')} Coller un texte</button><span class="hint-lp">Appui long sur une ligne pour la déplacer</span></div></td></tr>`}
     </tbody>
@@ -373,8 +402,8 @@ function openReceptionDay(day, opts = {}) {
         const R = pz.w.getBoundingClientRect(), mx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - R.left, my = (e.touches[0].clientY + e.touches[1].clientY) / 2 - R.top;
         RZ = nz; el.style.setProperty('--rz', RZ.toFixed(3)); pz.w.scrollLeft = (pz.w.scrollLeft + mx) * k - mx; pz.w.scrollTop = (pz.w.scrollTop + my) * k - my; }, { passive: false });
       el.addEventListener('touchend', (e) => { if (pz && e.touches.length < 2) { pz = null; try { localStorage.setItem('rec.zoom', RZ.toFixed(3)); } catch (er) {} } }); }
-    let NAMES = [];
-    DB.byProject('receptions', day.projectId).then(l => { NAMES = [...new Set(l.flatMap(d => d.rows.map(r => (r.avec || '').trim()).filter(Boolean)))]; });
+    let NAMES = [], RESPS = [];
+    DB.byProject('receptions', day.projectId).then(l => { RESPS = [...new Set(l.flatMap(d => d.rows.map(r => (r.resp || '').trim()).filter(Boolean)))]; NAMES = [...new Set(l.flatMap(d => d.rows.map(r => (r.avec || '').trim()).filter(Boolean)))]; });
     // Fusionne les photos des PV du jour en un seul PDF (une page A4 par photo)
     // PDF du jour : les photos (déjà en JPEG) sont copiées telles quelles dans le PDF → rapide, sans réencodage
     async function mergePv() {
@@ -613,6 +642,8 @@ function openReceptionDay(day, opts = {}) {
           <div class="fld">Statut<div class="seg seg3">${statusesFor(K).map(k => [k, REC_STATUS[k]]).map(([k, v]) => `<button type="button" data-st="${k}" class="${r.status === k ? 'on' : ''}" style="${r.status === k ? `background:${v.color}` : ''}">${stLabel(K, k)}</button>`).join('')}</div></div>
           ${isBeton(K) ? '' : `<div class="fld">PV <small class="pv-help">touchez pour changer</small><div class="seg pvsw"><button type="button" data-pvt="r" class="${pvRec(r) ? 'ok' : 'no'}">${pvRec(r) ? `✓ Reçu${r.pvRecuAt ? ' le ' + recDateLabel(r.pvRecuAt) : ''}` : '✗ Non reçu'}</button><button type="button" data-pvt="l" class="${r.pvLivre ? 'ok' : 'nl'}">${r.pvLivre ? `✓ Livré${r.pvLivreAt ? ' le ' + recDateLabel(r.pvLivreAt) : ''}` : '✗ Non livré'}</button></div></div>
           <label>Réceptionné avec<input name="avec" list="dl-avec" value="${esc(r.avec || '')}" placeholder="Nom (ex : M. Alaoui — BET)"></label><datalist id="dl-avec">${NAMES.map(n => `<option value="${esc(n)}">`).join('')}</datalist>`}
+          <div class="fld">Registre général<div class="kv"><label>Fiche Topo<input name="topo" value="${esc(r.topo || '')}" placeholder="N° / lien"></label><label>Fiche Labo<input name="labo" value="${esc(r.labo || '')}" placeholder="N° / lien"></label></div>
+            <div class="kv"><label>Listing<input name="listing" value="${esc(r.listing || '')}" placeholder="Réf."></label><label>Responsable ouvrage<input name="resp" list="dl-resp" value="${esc(r.resp || '')}" placeholder="Nom"></label></div><datalist id="dl-resp">${RESPS.map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>
           <label>Observation ${r.status === 'reserve' ? '/ ' + resLabel(K).toLowerCase() : ''}<textarea name="obs" style="min-height:64px" placeholder="${r.status === 'reserve' ? (isBeton(K) ? 'Ex : ségrégation en pied de voile, nid de cailloux…' : 'Ex : cales manquantes côté axe D2') : 'Optionnel'}">${esc(r.obs)}</textarea></label>
           <div class="ph3">
             ${fold('photoIds', `📷 Photos ${isBeton(K) ? 'du bétonnage' : 'de la partie d\u2019ouvrage'}`, photos)}
@@ -802,6 +833,13 @@ async function receptionPdf(p, day, { tableOnly = false } = {}) {
   finally { ld.close(); }
 }
 
+// Export du registre général filtré (mêmes colonnes que le tableau historique + les quatre colonnes métier).
+async function registreCsv(p, hits, kind) {
+  const B = isBeton(kind), q = (v) => { const t = String(v ?? ''); return `"${(/^[\s]*[=+@-]/.test(t) ? "'" + t : t).replace(/"/g, '""')}"`; };
+  const lines = [[p.pdfTitle || p.name], ['Date', 'Zone', 'NIV', recColHead(kind), ...(B ? ['Classe béton'] : []), 'Statut', ...(B ? [] : ['PV', 'Réceptionné avec']), 'Observation', ...REG_COLS.map(([, t]) => t)],
+    ...hits.map(({ d, r }) => [recDateLabel(d.date), r.zone, r.niv, r.element, ...(B ? [r.classe || ''] : []), stLabel(kind, r.status), ...(B ? [] : [pvRec(r) ? (r.pvLivre ? 'Livré BET' : 'Reçu') : r.status !== 'pending' ? 'Non reçu' : '', r.avec || '']), r.obs, ...REG_COLS.map(([k]) => r[k] || '')])];
+  await shareBlob(new Blob(['\ufeff' + lines.map(l => l.map(q).join(';')).join('\r\n')], { type: 'text/csv' }), `${safeName(recTitle(kind))}_registre.csv`);
+}
 async function receptionCsv(p, day, { tableOnly = false } = {}) {
   const q = (value) => {
     const text = String(value ?? '');
@@ -810,8 +848,8 @@ async function receptionCsv(p, day, { tableOnly = false } = {}) {
   };
   const K = kindOf(day);
   const B = isBeton(K);
-  const lines = [[p.pdfTitle || p.name], [recTitle(K), '', '', '', `Date ${recDateLabel(day.date)}`], ['Zone', 'NIV', recColHead(K), ...(B ? ['Classe béton'] : []), 'Statut', ...(B ? [] : ['PV', 'Réceptionné avec']), 'Observation'],
-    ...reportRows(K, day.rows).map(r => [r.zone, r.niv, r.element, ...(B ? [r.classe || ''] : []), stLabel(K, r.status) + (r.status === 'reserve' && r.liftedAt ? ` (${liftLabel(K).toLowerCase()} ${recDateLabel(r.liftedAt)})` : ''), ...(B ? [] : [pvRec(r) ? (r.pvLivre ? 'Livré BET' : 'Reçu') : r.status !== 'pending' ? 'Non reçu' : '', r.avec || '']), r.obs])];
+  const lines = [[p.pdfTitle || p.name], [recTitle(K), '', '', '', `Date ${recDateLabel(day.date)}`], ['Zone', 'NIV', recColHead(K), ...(B ? ['Classe béton'] : []), 'Statut', ...(B ? [] : ['PV', 'Réceptionné avec']), 'Observation', ...REG_COLS.map(([, t]) => t)],
+    ...reportRows(K, day.rows).map(r => [r.zone, r.niv, r.element, ...(B ? [r.classe || ''] : []), stLabel(K, r.status) + (r.status === 'reserve' && r.liftedAt ? ` (${liftLabel(K).toLowerCase()} ${recDateLabel(r.liftedAt)})` : ''), ...(B ? [] : [pvRec(r) ? (r.pvLivre ? 'Livré BET' : 'Reçu') : r.status !== 'pending' ? 'Non reçu' : '', r.avec || '']), r.obs, ...REG_COLS.map(([k]) => r[k] || '')])];
   const csv = '﻿' + lines.map(l => l.map(q).join(';')).join('\r\n');
   const fname = `${safeName(recTitle(K))}_${day.date}.csv`;
   const P = window.Capacitor?.Plugins || {};
@@ -1106,7 +1144,7 @@ async function recPinFlow(day, r, K, { save, refresh, plan: forcedPlan } = {}) {
   toast('📍 Touchez le plan à l\u2019endroit de « ' + (r.element || 'l\u2019ouvrage') + ' »');
   return openPlanViewer(pl, { ...planCtx(() => refresh && refresh()), place: { label: r.element, onPlace: async (x, y, plan) => {
     if (L) await DB.del('links', L.id);
-    const nl = await DB.put('links', { projectId: day.projectId, planId: plan.id, kind: 'recpin', shape: 'point', x, y, name: recPinName(r), recDay: day.id, recRow: r.id, recStatus: r.status, recLifted: !!r.liftedAt, recKind: K, niv: r.niv || '', items: [] });
+    const nl = await DB.put('links', { projectId: day.projectId, planId: plan.id, kind: 'recpin', shape: 'point', x, y, name: recPinName(r), recDay: day.id, recRow: r.id, recStatus: r.status, recLifted: !!r.liftedAt, recKind: K, niv: r.niv || '', items: [], ...(r.pinExtra || {}) });
     r.pinId = nl.id; if (save) await save(); toast('📍 Placé sur le plan ✓');
   } } });
 }

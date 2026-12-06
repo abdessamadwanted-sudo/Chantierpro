@@ -285,7 +285,7 @@
     try {
       const d = DocumentStudio.remplir(m, valeurs, ctxOf(p));
       const jour = /^\d{4}-\d{2}-\d{2}$/.test(r.__jour || '') ? r.__jour : jourInit;
-      const row = existing ? { ...d, id: existing.id, creeLe: existing.creeLe, jour, modifieLe: Date.now() } :
+      const row = existing ? { ...existing, ...d, id: existing.id, creeLe: existing.creeLe, jour, modifieLe: Date.now() } :
         { ...d, id: 'd_' + DB.uid(), creeLe: Date.now(), jour };
       if (opt.persist) await opt.persist(row);
       else await sput('dsdossiers', row);
@@ -363,6 +363,41 @@
       s.onClose = () => { if (!done) resolve(null); };
     });
   }
+  // Repère sur plan d'une ligne de suivi : on réutilise le flux de la Réception (plan du niveau, pose, déplacement, retrait).
+  async function pinLigne(p, m, d, jour) {
+    const texte = m.champs.filter(c => c.type === 'texte');
+    const nivC = m.champs.find(c => /niv|étage|etage|gradin/i.test(c.libelle));
+    const r = { id: d.id, pinId: d.pinId || null, element: String(d.valeurs[(texte.find(c => c !== nivC) || texte[0] || {}).id] || m.nom).slice(0, 80), niv: nivC ? String(d.valeurs[nivC.id] || '') : '', zone: '', status: 'pending',
+      pinExtra: { svModele: m.id, svJour: jour, svLigne: d.id } };
+    if (typeof recPinFlow !== 'function') return toast('Plans indisponibles');
+    await recPinFlow({ id: 'sv-' + m.id + '-' + jour, projectId: p.id }, r, 'Suivi', { save: async () => { d.pinId = r.pinId; await sput('dsdossiers', d); }, refresh: () => {} });
+    if (r.pinId !== (d.pinId || null)) { d.pinId = r.pinId; await sput('dsdossiers', d); }
+  }
+  // Photos et croquis d'une ligne : mêmes composants que la fiche Réception (addPhotos, openSketch, galerie), stockés sur la ligne du suivi.
+  async function piecesLigne(p, m, d, jour) {
+    const nom = Object.values(d.valeurs).find(v => typeof v === 'string' && v) || m.nom;
+    for (;;) {
+      const nPh = (d.photoIds || []).length;
+      const v = await menu(nom, [{ label: 'Ajouter des photos', icon: 'camera', value: 'add' }, ...(nPh ? [{ label: `Voir les photos (${nPh})`, icon: 'image', value: 'see' }] : []),
+        { label: d.croquisId ? 'Modifier le croquis' : 'Dessiner un croquis', icon: 'pen', value: 'sk' }, ...(d.croquisId ? [{ label: 'Voir le croquis', icon: 'image', value: 'skview' }, { label: 'Supprimer le croquis', icon: 'trash', danger: true, value: 'skdel' }] : [])]);
+      if (!v) return;
+      if (v === 'add') { const recs = await addPhotos(p.id, { source: `${m.nom} ${fmtDate(jour)} · ${nom}` }); if (recs.length) { d.photoIds = [...(d.photoIds || []), ...recs.map(x => x.id)]; await sput('dsdossiers', d); toast(recs.length + ' photo(s) ajoutée(s)'); } }
+      else if (v === 'see') {
+        const fs = []; for (const id of d.photoIds) { const f = await DB.get('files', id); if (f && f.blob) fs.push({ src: BlobURL.get(f.id, f.blob), caption: `${m.nom} · ${nom}`, fileId: f.id }); }
+        if (fs.length) showGallery(fs, 0); else toast('Photos pas encore téléchargées');
+      }
+      else if (v === 'sk') {
+        const res = await openSketch({ title: `Croquis · ${nom}`, data: d.croquis || null, projectId: p.id });
+        if (res) { if (d.croquisId) { await DB.del('files', d.croquisId); BlobURL.drop(d.croquisId); }
+          const rec = await DB.put('files', { projectId: p.id, blob: res.blob, mime: 'image/jpeg', role: 'croquis', name: `croquis ${nom}.jpg`, w: SKW, h: SKH });
+          d.croquisId = rec.id; d.croquis = res.data; await sput('dsdossiers', d); toast('Croquis enregistré'); }
+      }
+      else if (v === 'skview') { const f = await DB.get('files', d.croquisId); if (f && f.blob) showImage(BlobURL.get(f.id, f.blob), `Croquis · ${nom}`); }
+      else if (v === 'skdel' && await confirmBox('Supprimer le croquis ?')) { await DB.del('files', d.croquisId); d.croquisId = null; d.croquis = null; await sput('dsdossiers', d); }
+      if (v === 'add' || v === 'sk' || v === 'skdel') return;   // retour au tableau pour rafraîchir les compteurs
+    }
+  }
+  async function ouvrirJour(p, modeleId, jour) { const m = (await mine(p)).find(x => x.id === modeleId); if (m) await jourPage(p, m, jour); }
   async function jourPage(p, m0, jour0) {
     return new Promise(async (resolve) => {
       let jour = jour0, m = m0;
@@ -382,14 +417,12 @@
           <div class="rec-sum">${stats}</div>
           <div class="rec-info"><b>${fmtDate(jour)}</b><span class="rp">${esc(p.pdfTitle || p.name)}</span><span class="rt">${esc(m.nom)}</span>${jour !== todayISO() ? `<button class="kswitch ktoday" data-a="today">📅 Aujourd'hui</button>` : ''}</div>
           <div class="rec-wrap">
-            <table class="rec"><thead><tr><th>#</th>${m.champs.map(c => `<th>${esc(c.libelle)}</th>`).join('')}${pdf ? '<th>PDF</th>' : ''}</tr></thead>
-            <tbody>${L.map((d, i) => `<tr data-l="${esc(d.id)}"><td class="c">${i + 1}</td>${m.champs.map(c => c.type === 'case' ? `<td class="c">${d.valeurs[c.id] ? '<span class="sv-ok">✓</span>' : '<span class="sv-no">—</span>'}</td>` : `<td class="${c.type === 'nombre' ? 'c' : ''}">${esc(show(c, d.valeurs[c.id]))}</td>`).join('')}${pdf ? `<td class="c"><button class="sv-pdf" data-pdf="${esc(d.id)}">PDF</button></td>` : ''}</tr>`).join('')}
-              <tr class="addrow"><td colspan="${m.champs.length + 1 + (pdf ? 1 : 0)}"><div class="addrow-in"><button data-a="add">${icon('plus')} Ajouter une ligne</button><button data-a="paste">${icon('edit')} Coller un texte</button></div></td></tr>
+            <table class="rec"><thead><tr><th>#</th><th class="pinh" title="Placer sur le plan">📍</th><th class="ph">Pièces</th>${m.champs.map(c => `<th>${esc(c.libelle)}</th>`).join('')}${pdf ? '<th>PDF</th>' : ''}</tr></thead>
+            <tbody>${L.map((d, i) => `<tr data-l="${esc(d.id)}"><td class="c">${i + 1}</td><td class="c pinc"><button class="rc-pin ${d.pinId ? 'on' : ''}" data-spin="${esc(d.id)}" title="${d.pinId ? 'Voir sur le plan' : 'Placer sur le plan'}">📍</button></td><td class="c ph"><button class="rc-pin" data-spieces="${esc(d.id)}" title="Photos et croquis">${(d.photoIds || []).length ? '📷 ' + d.photoIds.length : '📷'}${d.croquisId ? ' ✏️' : ''}</button></td>${m.champs.map(c => c.type === 'case' ? `<td class="c">${d.valeurs[c.id] ? '<span class="sv-ok">✓</span>' : '<span class="sv-no">—</span>'}</td>` : `<td class="${c.type === 'nombre' ? 'c' : ''}">${esc(show(c, d.valeurs[c.id]))}</td>`).join('')}${pdf ? `<td class="c"><button class="sv-pdf" data-pdf="${esc(d.id)}">PDF</button></td>` : ''}</tr>`).join('')}
+              <tr class="addrow"><td colspan="${m.champs.length + 3 + (pdf ? 1 : 0)}"><div class="addrow-in"><button data-a="add">${icon('plus')} Ajouter une ligne</button><button data-a="paste">${icon('edit')} Coller un texte</button></div></td></tr>
             </tbody></table>
             ${typeof openRecBox === 'function' ? `<div class="rec-dplans"><button data-a="dayplans">📚 Plans des ouvrages du jour <b>${L.length}</b>${icon('chevright')}</button></div>` : ''}
             <div class="pv-day"><div class="pv-h">${icon('report')} PV du jour <span>${pvOf(m, jour).length || ''}</span></div><div class="thumbs" id="svPv"></div></div>
-            <div class="pv-day sv-sigs"><div class="pv-h">${icon('pen')} Signatures</div><div class="sv-sigrow">${SIGS.map(([k, l]) => { const g = sigsOf(m, jour)[k], modif = g && L.some(d => (d.updatedAt || d.modifieLe || 0) > g.at + 1000);
-              return `<button class="sv-sig ${g ? 'on' : ''}" data-sig="${k}"><small>${esc(l)}</small>${g ? `<img src="${g.img}" alt=""><b>${esc(g.nom)}</b><small>${esc(g.fn || '')}${g.fn ? ' · ' : ''}${new Date(g.at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</small>${modif ? '<em>⚠ lignes modifiées après signature</em>' : ''}` : '<span>＋ Signer</span>'}</button>`; }).join('')}</div></div>
           </div>`;
         ($('[data-a=back]', el) || {}).onclick = close;
         el.querySelectorAll('[data-dn]').forEach(b => b.onclick = () => { const j = sib(+b.dataset.dn); if (j) { jour = j; draw(); } });
@@ -414,6 +447,9 @@
           if (o === 'del' && await confirmBox(`Supprimer les ${L.length} ligne(s) du ${fmtDate(jour)} ?`)) { for (const d of L) await sdel('dsdossiers', d.id); toast('Lignes supprimées'); draw(); }
         };
         el.querySelectorAll('[data-pdf]').forEach(b => b.onclick = (e) => { e.stopPropagation(); const d = L.find(x => x.id === b.dataset.pdf); if (d) lignePdf(p, m, d); });
+        // Repère sur plan : même mécanisme que le tableau Réception (recPinFlow), appliqué à n'importe quel suivi
+        el.querySelectorAll('[data-spin]').forEach(b => b.onclick = async (e) => { e.stopPropagation(); const d = L.find(x => x.id === b.dataset.spin); if (d) { await pinLigne(p, m, d, jour); draw(); } });
+        el.querySelectorAll('[data-spieces]').forEach(b => b.onclick = async (e) => { e.stopPropagation(); const d = L.find(x => x.id === b.dataset.spieces); if (d) { await piecesLigne(p, m, d, jour); draw(); } });
         el.querySelectorAll('tr[data-l]').forEach(tr => tr.onclick = async () => { const d = L.find(x => x.id === tr.dataset.l); if (d) { await ligneForm(p, m, d); draw(); } });
         pvBox();
       };
@@ -491,6 +527,7 @@
     return true;
   }
   window.openSuivis = openSuivis;
+  window.SuivisPin = { ouvrirJour };
   window.SuivisTabs = { tabsHtml, bind: bindTabs, render: renderTab };
   window.SuivisPerso = { sigsOf, setSig, rattraper, sput, sdel, monService, actifs, archiver, mine, lignesOf, ctxOf, visuelEditer, PRESETS, colsOfPreset, colForm, ligneForm };
 })();

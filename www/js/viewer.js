@@ -1400,6 +1400,7 @@ async function openPlanViewer(plan, ctx) {
     const hit = aimed ? null : hitMarker(x, y);
     if (hit && hit.kind === 'recpin' && st.tool !== 'select') {
       if (hit.obj.ncRef) { if (typeof openAnomalies === 'function') openAnomalies(App.project, {}); return; }
+      if (hit.obj.svModele) { if (window.SuivisPin) await SuivisPin.ouvrirJour(App.project, hit.obj.svModele, hit.obj.svJour); await reloadData(); return; }   // repère d'un suivi personnalisé
       const d = await DB.get('receptions', hit.obj.recDay);
       if (!d) return toast('Ce tableau a été supprimé');
       await openReceptionDay(d, { focus: hit.obj.recRow }); await reloadData(); return;

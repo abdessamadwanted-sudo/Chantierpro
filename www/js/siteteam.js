@@ -351,7 +351,7 @@ const ST = (() => {
   // ST.INTERVENANTS (écran de choix du service, Pro Service autonome) sans dupliquer ces données.
   const COMMUN = { tabproj: 'com', localisation: 'com', visio: 'com', monespace: 'com', team: 'com', org: 'com', histo: 'com' };
   const SVC_SHELLS = [
-    { k: 'qual', flag: 'svcqual', nom: 'Service Qualité', c: '#c084fc', side: 'qual.side', tools: [], map: { docq: 'adm', clauses: 'adm', visa: 'adm', rfi: 'adm', reception: 'ter', forms: 'ter', constat: 'ter', labo: 'ter', beton: 'ter', ...COMMUN },
+    { k: 'qual', flag: 'svcqual', nom: 'Service Qualité', c: '#38d8d3', side: 'qual.side', tools: [], map: { docq: 'adm', clauses: 'adm', visa: 'adm', rfi: 'adm', reception: 'ter', forms: 'ter', constat: 'ter', labo: 'ter', beton: 'ter', ...COMMUN },
       ui: { adm: 'Documents, archives, clauses', ter: 'Réceptions, contrôles, PV, labo', com: 'Équipe, organigramme, mon espace' } },
     // v1.0.3xx : « Matériaux (Ferraillage) » ajouté au volet Terrain — c'était jusqu'ici l'unique outil mis en avant
     // sur l'ancien accueil dédié de Travaux (renderSvcTravaux, retiré) ; il reste donc accessible exactement comme
@@ -712,7 +712,7 @@ const ST = (() => {
     }
     const quality = root.querySelector('[data-quality360-inline]');
     if (liveRoot) {
-      const premium = !!quality && !!quality.closest('details')?.open;
+      const premium = (!!quality && !!quality.closest('details')?.open) || Quality360Route.shellActive();
       const shell = root.closest('#app');
       const changed = shell?.classList.contains('q-premium-shell') !== premium;
       shell?.classList.toggle('q-premium-shell', premium);

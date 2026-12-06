@@ -2,6 +2,17 @@
 const Quality360Route = (() => {
   const destinations = Quality360Adapters.destinations;
   let component = null, active = null, inlineEnabled = false;
+  // Application Shell Qualité : le contexte du service survit au changement de page (Historique, Paramètres, Plans, Planning…).
+  // Il est lié au compte, à l'espace et au projet ; il tombe dès que l'un change, au retour à l'accueil des projets ou si l'accès est retiré.
+  // Aucune donnée n'est conservée ici : uniquement « ce projet est ouvert dans le Service Qualité ».
+  let shell = null, pendingPage = null;
+  const shellScope = () => App.project ? { uid: Team.uid(), cid: Team.cid(), pid: App.project.id } : null;
+  function shellActive() {
+    const now = shellScope();
+    return !!shell && !!now && shell.uid === now.uid && shell.cid === now.cid && shell.pid === now.pid && available() &&
+      (Team.qualityV3() || !!active && current(active));   // hors profil V3 le service reste intégré à Outils du projet : pas de contexte hors page
+  }
+  function leave() { shell = null; pendingPage = null; }
 
   function available(project = App.project) {
     return Boolean(component && project && App.project?.id === project.id && Team.ready() && !ST.preview() && !Team.sharedOf(project.id) &&
@@ -66,6 +77,7 @@ const Quality360Route = (() => {
     host.appendChild(root);
     const session = { root, host, inline, section: App.section, controller: new AbortController(), uid: Team.uid(), cid: Team.cid(), pid: App.project.id, access: accessKey() };
     active = session;
+    shell = shellScope();
     const isCurrent = () => current(session) && session.access === accessKey();
     const openSection = section => {
       if (!isCurrent() || !permitted(section) || ST.preview()) return false;
@@ -87,6 +99,8 @@ const Quality360Route = (() => {
       if (cleanup != null && typeof cleanup !== 'function') throw new TypeError('Le montage doit retourner une fonction de nettoyage');
       if (active === session) session.cleanup = cleanup;
       else cleanup?.();
+      // Navigation demandée depuis une page hors service (menu persistant) : on ouvre la page cible une fois le service monté.
+      if (pendingPage && active === session) { const target = pendingPage; pendingPage = null; session.navigate?.(target); }
     } catch (error) {
       if (active === session) unmount();
       throw error;
@@ -104,7 +118,7 @@ const Quality360Route = (() => {
   const projectBarAvailable = project => available(project);
   const commonBar = project => available(project) && Quality360Adapters.v6Enabled();
   function menu() {
-    if (!active || !current(active) || active.access !== accessKey()) return [];
+    if (!shellActive()) return [];
     const director = Quality360Adapters.isDirector();
     const pilot = Quality360Adapters.v6Enabled();
     const organization = permitted('org');
@@ -131,11 +145,35 @@ const Quality360Route = (() => {
   }
 
   function navigate(page) {
-    if (!active || !current(active) || active.access !== accessKey() || !available()) return false;
+    if (!shellActive()) return false;
     if (!menu().some(([key]) => key === page)) return false;
     if (page === 'memberships') { Team.openCompany('membership'); return true; }
     if (page === 'histo' || page === 'settings') { App.section = page; App.search = ''; renderSection(); return true; }
-    return active.navigate?.(page) === true;
+    if (active && current(active) && active.access === accessKey() && active.navigate?.(page) === true) return true;
+    // Aucun service monté (page historique affichée) : on revient dans le service, puis on ouvre la page demandée.
+    pendingPage = page; App.section = inlineEnabled ? 'ptools' : 'quality360'; App.search = '';   // le service est monté dans « Outils du projet » (mode intégré) ou dans sa page dédiée
+    Promise.resolve(renderSection()).finally(() => { pendingPage = null; });
+    return true;
   }
-  return { register, available, render, syncInline, unmount, revalidate, projectBarAvailable, commonBar, menu, navigate };
+  // Habille l'en-tête commun du service (logo SITE TEAM + icône du service, fil d'Ariane) sur n'importe quelle page du service.
+  function decorate(appEl) {
+    if (!appEl || !shellActive()) return false;
+    appEl.classList.add('q-premium-shell', 'q-service-brand');
+    const title = appEl.querySelector('.tb-title b');
+    if (title && !title.classList.contains('q-brand-title')) {
+      title.classList.add('q-brand-title');
+      title.innerHTML = 'SITE<em>TEAM</em>';
+      const mark = document.createElement('span');
+      mark.className = 'q-service-mark'; mark.setAttribute('aria-label', 'Service Qualité'); mark.innerHTML = icon('shield');
+      title.append(mark);
+    }
+    const crumb = appEl.querySelector('.tb-crumb');
+    if (crumb) {
+      const organization = crumb.querySelector('a');
+      const page = App.section === 'quality360' || App.section === 'ptools' ? '' : (SECTIONS[App.section]?.title || SECTIONS[App.section]?.label || '');
+      crumb.replaceChildren(...(organization ? [organization, ' › '] : []), App.project.name + ' › Service Qualité' + (page ? ' › ' + page : ''));
+    }
+    return true;
+  }
+  return { register, available, render, syncInline, unmount, revalidate, projectBarAvailable, commonBar, menu, navigate, shellActive, leave, decorate };
 })();

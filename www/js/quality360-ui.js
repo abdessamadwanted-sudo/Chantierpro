@@ -9,7 +9,12 @@
 <symbol id="q360-v3-user" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M3 22v-2a9 9 0 0 1 18 0v2"/></symbol>
 <symbol id="q360-v3-hardhat" viewBox="0 0 24 24"><path d="M3 16v-2a9 9 0 0 1 5-8V4h8v2a9 9 0 0 1 5 8v2M8 6v7m8-7v7M2 16h20v4H2z"/></symbol>
 <symbol id="q360-v3-case" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 12h18M10 12v3h4v-3"/></symbol>
-<symbol id="q360-v3-folder" viewBox="0 0 24 24"><path d="M3 19V5h7l3 3h8v3M3 19l3-9h16l-3 9z"/></symbol>
+<linearGradient id="q-fold-back" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2fb9b8"/><stop offset="1" stop-color="#0f6a70"/></linearGradient>
+<linearGradient id="q-fold-front" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8ffcf1"/><stop offset=".45" stop-color="#38d8d3"/><stop offset="1" stop-color="#14868c"/></linearGradient>
+<symbol id="q360-v3-folder" viewBox="0 0 24 24"><path d="M2.4 6.3c0-1 .8-1.8 1.8-1.8h4.5c.5 0 .9.2 1.2.6l1.1 1.3h8.8c1 0 1.8.8 1.8 1.8V18c0 1-.8 1.8-1.8 1.8H4.2c-1 0-1.8-.8-1.8-1.8z" fill="url(#q-fold-back)" stroke="#0e5b61" stroke-width=".7"/><path d="M2.6 10.4c0-.9.8-1.7 1.7-1.6h15.4c1 0 1.8.8 1.7 1.7l-.7 7.7c-.1 1-.9 1.7-1.9 1.7H4.9c-1 0-1.8-.7-1.9-1.7z" fill="url(#q-fold-front)" stroke="#c8fff9" stroke-opacity=".6" stroke-width=".6"/><path d="M4 10.3h16" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width=".7"/></symbol>
+<symbol id="q360-v3-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>
+<symbol id="q360-v3-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></symbol>
+<symbol id="q360-v3-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7M8.5 12H21"/></symbol>
 <symbol id="q360-v3-table" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 10h18M10 3v18"/></symbol>
 <symbol id="q360-v3-archive" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="5" rx="1"/><path d="M5 8v13h14V8M9 12h6"/></symbol>
 <symbol id="q360-v3-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6M17 2v6M3 10h18M8 14h1m5 0h1m-7 4h1m5 0h1"/></symbol>
@@ -86,17 +91,18 @@
     const links = key => caps?.links?.[key] || [];
     const link = (parent, label, group, route) => button(parent, label, () => open(route), 'q-row', !links(group).includes(route));
 
+    let unavailableHint = '';   // message explicite pour une page dont la source personnelle est absente (au lieu de « Fonction indisponible »)
     async function read(parent, operation, accept, ...args) {
-      const view = generation;
+      const view = generation, hint = unavailableHint; unavailableHint = '';
       const waiting = status(parent, 'loading');
       try {
         const result = await a[operation](...args);
         if (view !== generation || !live()) return;
         waiting.remove();
         if (result.status === 'ready') accept(result.data);
-        else status(parent, result.status);
+        else status(parent, result.status === 'unavailable' && hint ? hint : result.status);
       } catch {
-        if (view === generation && live()) { waiting.remove(); status(parent, 'unavailable'); }
+        if (view === generation && live()) { waiting.remove(); status(parent, hint || 'unavailable'); }
       }
     }
     function tile(parent, id, target = id) {
@@ -113,6 +119,7 @@
     function row(parent, title, detail, icon = 'user', click) {
       const element = click ? button(parent, null, click, 'q-row') : add(parent, 'div', 'q-row');
       symbol(element, icon);
+      if (icon === 'folder') element.dataset.hue = String([...String(title)].reduce((n, c) => n + c.charCodeAt(0), 0) % 8);   // dossiers : teinte stable par nom (palette V2)
       const text = add(element, 'span');
       add(text, 'strong', '', title);
       if (detail) add(text, 'small', '', detail);
@@ -424,7 +431,7 @@
           button(host, 'Rattacher un document', async () => {
             if (await a.addFolderDocument(selected.id) && live() && container.isConnected) render();
           }, 'q-back');
-          read(host, 'readOfficeDocuments', data => {
+      read(host, 'readOfficeDocuments', data => {
             for (const entry of data.entries.filter(item => selected.entries.includes(item.id))) {
               row(host, entry.title, '', 'folder', async () => {
                 if (!await a.openOfficeDocument(entry.id) && host.isConnected) status(host, 'Document indisponible ou à synchroniser.');
@@ -532,6 +539,7 @@
       const host = frame, nodeId = officeMember?.id || null;
       if (selectOnly && !nodeId && a.canOpenDecompte())
         button(host, 'Ouvrir les décomptes du projet', () => a.openDecompte(), 'q-back');
+      if (!nodeId) unavailableHint = 'Aucun espace personnel avec documents pour votre profil. Ouvrez « Espaces administratifs » pour consulter ceux d’un collaborateur.';
       read(host, 'readOfficeDocuments', data => {
         if (!selectOnly) {
           const tree = add(host, 'div', 'q-folder-tree'), branches = new Map();
@@ -1245,6 +1253,20 @@
         filter.placeholder = 'Rechercher dans ce dossier';
         filter.setAttribute('aria-label', filter.placeholder);
         const results = add(host, 'div', 'q-list');
+        const view = add(host, 'div', 'q-view');
+        view.setAttribute('role', 'group'); view.setAttribute('aria-label', 'Affichage de la bibliothèque');
+        let mode = 'list'; try { mode = localStorage.getItem('q360.libView') === 'grid' ? 'grid' : 'list'; } catch { /* préférence facultative */ }
+        const setMode = next => {
+          mode = next; results.classList.toggle('q-grid', mode === 'grid');
+          for (const control of view.children) control.setAttribute('aria-pressed', String(control.dataset.mode === mode));
+          try { localStorage.setItem('q360.libView', mode); } catch { /* préférence facultative */ }
+        };
+        for (const [key, label] of [['list', 'Vue liste'], ['grid', 'Vue grille']]) {
+          const control = button(view, null, () => setMode(key), 'q-view-b');
+          control.dataset.mode = key; control.setAttribute('aria-label', label); symbol(control, key);
+        }
+        filter.after(view);
+        setMode(mode);
         const showDocs = (container, docs) => {
           for (const doc of docs) {
             const item = add(container, 'div', 'q-list');
@@ -1445,6 +1467,7 @@
           link(frame, 'Planning complet', 'planning', 'planning');
           break;
         case 'tasks':
+          unavailableHint = 'Aucun espace personnel de tâches pour votre profil. Ouvrez « Espaces professionnels » pour suivre celles d’un collaborateur.';
           read(frame, 'readMyTasks', data => data.entries.forEach(item => row(frame, item.title,
             [item.due, item.state === 'overdue' ? 'En retard' : item.state === 'closed' ? 'Terminée' : 'Ouverte'].filter(Boolean).join(' · '), 'tasks')));
           link(frame, 'Gérer mes tâches', 'workspaces', 'monespace');
@@ -1501,8 +1524,11 @@
       if (page === 'direction' && !caps.director) { go('home'); return; }
       const back = page === 'sharedLibrary' ? 'library' : page === 'mandate' ? 'spatial' : page === 'office' ? officeReturn : ['customize', 'folder'].includes(page) ? 'office' :
         moduleOf(page) && moduleReturn === 'office' ? 'office' : 'home';
-      button(frame, '‹ Retour', () => go(back), 'q-back');
-      add(frame, 'h2', '', page === 'office' ? (officeMember ? 'Espace de ' + officeMember.name : 'Mon bureau') :
+      const head = add(frame, 'header', 'q-head');
+      const backButton = button(head, null, () => go(back), 'q-back q-back-round');
+      backButton.setAttribute('aria-label', '‹ Retour');
+      symbol(backButton, 'back');
+      add(head, 'h2', '', page === 'office' ? (officeMember ? 'Espace de ' + officeMember.name : 'Mon bureau') :
         page === 'folder' ? 'Classement personnel' : titles[page] || moduleOf(page)?.[1]);
       details();
     }
