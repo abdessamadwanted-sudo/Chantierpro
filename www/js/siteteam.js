@@ -475,8 +475,8 @@ const ST = (() => {
     if (!Array.isArray(opened)) opened = G.length ? [G[0][0]] : [];
     // v1.0.109 : raccourcis du haut = ordre et masquage choisis (appui long) ; Plans en premier par défaut
     const configured = configuredServices(Team.company() || {});
-    const v6Bar = liveRoot && Quality360Route.commonBar(p) &&
-      (svcFocus?.service === 'qual' || (configured.length === 1 && configured[0] === 'qualite'));
+    const v6Bar = liveRoot && Quality360Route.projectBarAvailable(p) &&
+      (['qual','sq'].includes(svcFocus?.service) || (configured.length === 1 && configured[0] === 'qualite'));
     const v6Shortcuts = {
       qhome: ['qhome', 'home', 'Principale', '#2058a6'],
       reception: ['reception', 'layers', 'Suivi technique', '#b72b48'],
@@ -485,7 +485,7 @@ const ST = (() => {
       avancement: ['avancement', 'grid', 'Avancement', '#235eaa'],
       planning: ['planning', 'gantt', 'Planning', '#168447'],
     };
-    const qaSpec = { ...(v6Bar ? v6Shortcuts : {}), plansqa: ['plansqa', (SECTIONS.plans || {}).icon || 'layers', 'Plans', v6Bar ? '#197EB0' : '#4f46e5'], avjour: ['avjour', 'trend', 'Avancement du jour', '#0d9488'], newpv: ['newpv', 'form', 'Nouveau PV', '#2563eb'], pbatch: ['pbatch', 'camera', 'Photos en masse', '#7c3aed'] };
+    const qaSpec = { ...(v6Bar ? v6Shortcuts : {}), plansqa: ['plansqa', (SECTIONS.plans || {}).icon || 'layers', 'Plans', v6Bar ? '#197EB0' : '#4f46e5'], avjour: ['avjour', 'trend', 'Avancement du jour', '#0d9488'], newpv: ['newpv', 'form', 'Nouveau PV', '#2563eb'], pbatch: ['pbatch', 'camera', 'Photos en masse', v6Bar ? '#158fbb' : '#7c3aed'] };
     const qaAvail = { plansqa: ok('plans'), avjour: typeof openAvJour === 'function' && ok('avancement'), newpv: typeof pvCreate === 'function' && Team.canSection('forms') !== false, pbatch: typeof openPhotoBatch === 'function' };
     if (v6Bar) Object.assign(qaAvail, Object.fromEntries(Object.keys(v6Shortcuts).map(k => [k, k === 'qhome' || ok(k)])));
     const qaKey = name => v6Bar ? 'qa.v6.' + JSON.stringify([Team.uid(), Team.cid(), p.id, name]) : 'qa.' + name;
@@ -502,7 +502,7 @@ const ST = (() => {
     const XT = { anom: ['alert', 'Tableau des anomalies'], due: ['calendar', 'Tableau des échéances'], bons: ['form', 'Bons & modèles à remplir'], dwg: ['layers', 'DWG → PDF · plans'], pdf: ['pdf', 'Outils PDF'], photo: ['camera', 'Studio photo'], board: ['brush', 'Tableau de dessin'] };
     const runX = (k) => { if (k === 'dwg' && typeof planToolsMenu === 'function') planToolsMenu(null); if (k === 'pdf') openPdfTools(); if (k === 'photo') photoStudioTool(); if (k === 'suivis' && typeof openSuivis === 'function') openSuivis(p); if (k === 'board') openBoardTool(); if (k === 'bons' && typeof openBons === 'function') openBons(p); if (k === 'due' && typeof openDueTable === 'function') openDueTable(p); if (k === 'anom' && typeof openAnomalies === 'function') openAnomalies(p); };
     const QA_PAL = ['#2563eb', '#0d9488', '#7c3aed', '#db2777', '#ea580c', '#16a34a', '#0891b2', '#b45309', '#4f46e5', '#be123c'];
-    const qaCol = (k) => QA_PAL[[...String(k)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % QA_PAL.length];
+    const qaCol = (k) => (v6Bar ? ['#2499d4','#168d7f','#187e80','#ac3858','#b7791f','#218850','#158fbb','#b45309','#197eb0','#be123c'] : QA_PAL)[[...String(k)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % QA_PAL.length];
     const qaSpecOf = (k) => qaSpec[k] || (k.startsWith('x:') && XT[k.slice(2)] && qaAdd.includes(k) ? [k, XT[k.slice(2)][0], XT[k.slice(2)][1], '#B7791F'] : null) || (qaAdd.includes(k) && SECTIONS[k] ? [k, SECTIONS[k].icon || 'grid', toolName(k), qaCol(k)] : null);
     const qaAvailOf = (k) => (k in qaAvail) ? qaAvail[k] : k.startsWith('x:') ? qaAdd.includes(k) : (qaAdd.includes(k) && ok(k));
     const qaDefaults = v6Bar ? ['qhome', 'plansqa', ...Object.keys(qaSpec).filter(k => k !== 'plansqa' && k !== 'qhome')] : Object.keys(qaSpec);
@@ -643,6 +643,16 @@ const ST = (() => {
       }
     }
     const quality = root.querySelector('[data-quality360-inline]');
+    if (liveRoot) {
+      const premium = !!quality && !!quality.closest('details')?.open;
+      root.closest('#app')?.classList.toggle('q-premium-shell', premium);
+      const title = root.closest('#app')?.querySelector('.tb-title b');
+      if (title) {
+        title.classList.toggle('q-brand-title', premium);
+        if (premium) { title.replaceChildren(document.createTextNode('SITE')); const mark = document.createElement('em'); mark.textContent = 'TEAM'; title.append(mark); }
+        else title.textContent = SECTIONS.ptools.title;
+      }
+    }
     if (quality) {
       const syncQuality = () => Quality360Route.syncInline(quality);
       quality.closest('details').addEventListener('toggle', syncQuality);
