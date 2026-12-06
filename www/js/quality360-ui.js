@@ -431,7 +431,6 @@
           button(host, 'Rattacher un document', async () => {
             if (await a.addFolderDocument(selected.id) && live() && container.isConnected) render();
           }, 'q-back');
-          if (!nodeId) unavailableHint = 'Aucun espace personnel avec documents pour votre profil. Ouvrez « Espaces administratifs » pour consulter ceux d’un collaborateur.';
       read(host, 'readOfficeDocuments', data => {
             for (const entry of data.entries.filter(item => selected.entries.includes(item.id))) {
               row(host, entry.title, '', 'folder', async () => {
@@ -540,6 +539,7 @@
       const host = frame, nodeId = officeMember?.id || null;
       if (selectOnly && !nodeId && a.canOpenDecompte())
         button(host, 'Ouvrir les décomptes du projet', () => a.openDecompte(), 'q-back');
+      if (!nodeId) unavailableHint = 'Aucun espace personnel avec documents pour votre profil. Ouvrez « Espaces administratifs » pour consulter ceux d’un collaborateur.';
       read(host, 'readOfficeDocuments', data => {
         if (!selectOnly) {
           const tree = add(host, 'div', 'q-folder-tree'), branches = new Map();
