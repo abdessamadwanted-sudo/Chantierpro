@@ -547,7 +547,7 @@ const ST = (() => {
       const qualityPanel = S.k === 'qual' && Quality360Route.available(p);
       const [serviceTone,ic]=stVisual(S.k,S.c), tone=qualityPanel?'#0874ff':serviceTone, g=S.k==='qual'?'sq':'sv-'+S.k, openedNow=!focusEnabled&&(sub?subOp.includes(S.k):opened.includes(g));
       const label=qsAllowed().filter(v=>qsTools(S,ks).some(k=>(qsMap(S)[k]||'ter')===v)).length+' volets accessibles';
-      return `<details class="st-tcat st-svc-node ${sub?'st-sub':'st-acc'}${(qualityPanel || Team.qualityV3() && S.k === 'qual') ? ' qv-service' : ''}" ${sub?'data-sg="'+S.k+'"':'data-g="'+g+'"'} style="--c:${tone};${stVisualStyle(tone)}" ${openedNow?'open':''}><summary class="st-tcat-h">${nodeTitle(S.nom,ic,label)}</summary><div class="st-volets"><div class="st-tree-connector" aria-hidden="true"></div>${qualityPanel ? (liveRoot ? '<div data-quality360-inline></div>' : '') + toolBtn('quality360', 'qual', tone) : ''}${svcSplit(S,ks)}</div></details>`;
+      return `<details class="st-tcat st-svc-node ${sub?'st-sub':'st-acc'}${(qualityPanel || Team.qualityV3() && S.k === 'qual') ? ' qv-service' : ''}" ${sub?'data-sg="'+S.k+'"':'data-g="'+g+'"'} style="--c:${tone};${stVisualStyle(tone)}" ${openedNow?'open':''}><summary class="st-tcat-h">${nodeTitle(S.nom,ic,label)}</summary><div class="st-volets"><div class="st-tree-connector" aria-hidden="true"></div>${qualityPanel && liveRoot ? '<div data-quality360-inline></div>' : svcSplit(S,ks)}</div></details>`;
     };
     // Organisation → services → volets → outils existants ; les filtres d'accès restent ceux de qsTools/ok.
     const orgAcc = (g, titre, c, inner, n) => { const [tone,ic]=stOrgVisual(g==='iv-ent'?'entreprise':g.slice(3));
@@ -649,7 +649,7 @@ const ST = (() => {
       const title = root.closest('#app')?.querySelector('.tb-title b');
       if (title) {
         title.classList.toggle('q-brand-title', premium);
-        if (premium) { title.replaceChildren(document.createTextNode('SITE')); const mark = document.createElement('em'); mark.textContent = 'TEAM'; title.append(mark); }
+        if (premium) { title.replaceChildren(document.createTextNode('SITE')); const mark = document.createElement('em'); mark.textContent = 'TEAM'; title.append(mark); const badge = document.createElement('span'); badge.className = 'q-service-mark'; badge.setAttribute('aria-label','Service Qualité'); badge.innerHTML = icon('shield'); title.append(badge); }
         else title.textContent = SECTIONS.ptools.title;
       }
     }
@@ -715,11 +715,11 @@ const ST = (() => {
     const pl = root.querySelector('[data-a=plansqa]'); if (pl) pl.onclick = () => { App.section = 'plans'; App.search = ''; renderSection(); };
     // v1.0.112 : ＋ → choisir n'importe quelle section pour le raccourci du haut
     root.querySelectorAll('.st-qa-b').forEach(b => { const k = b.dataset.a;
-      if (v6Bar && k === 'qhome') { b.onclick = () => { renderProjectTools(root); root.scrollTop = 0; }; return; }
+      if (v6Bar && k === 'qhome') { b.onclick = () => { if (!Quality360Route.navigate('home')) renderProjectTools(root); root.scrollTop = 0; }; return; }
       if (k && (qaAdd.includes(k) || v6Bar && Object.prototype.hasOwnProperty.call(v6Shortcuts, k))) b.onclick = () => {
         if (k.startsWith('x:')) return runX(k.slice(2));
         if (!ok(k)) return;
-        if (v6Bar && k === 'reception') App.recTab = null;
+        if (v6Bar && k === 'reception') { App.recTab = null; if (Quality360Route.navigate('technical')) return; }
         App.section = k; App.search = ''; renderSection();
       };
     });
