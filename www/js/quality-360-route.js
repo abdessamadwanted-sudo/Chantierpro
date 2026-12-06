@@ -151,7 +151,7 @@ const Quality360Route = (() => {
     if (page === 'histo' || page === 'settings') { App.section = page; App.search = ''; renderSection(); return true; }
     if (active && current(active) && active.access === accessKey() && active.navigate?.(page) === true) return true;
     // Aucun service monté (page historique affichée) : on revient dans le service, puis on ouvre la page demandée.
-    pendingPage = page; App.section = 'quality360'; App.search = '';
+    pendingPage = page; App.section = inlineEnabled ? 'ptools' : 'quality360'; App.search = '';   // le service est monté dans « Outils du projet » (mode intégré) ou dans sa page dédiée
     Promise.resolve(renderSection()).finally(() => { pendingPage = null; });
     return true;
   }
