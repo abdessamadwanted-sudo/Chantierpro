@@ -1100,8 +1100,9 @@ try {
       continue;
     }
     await directorV6.locator('[data-quality360-inline]').waitFor();
+    await directorV6.waitForFunction(() => !/Chargement/.test(document.querySelector('[data-quality360-inline]')?.innerText || ''), null, { timeout: 15000 }).catch(() => {});
     const lost = await directorV6.locator('[data-quality360-inline]').innerText();
-    assert.ok(!/Fonction indisponible/.test(lost), 'Destination indisponible : ' + target);
+    assert.ok(!/Fonction indisponible/.test(lost), 'Destination indisponible : ' + target + ' — ' + lost.replace(/\s+/g, ' ').slice(0, 400));
   }
   await directorV6.context().close();
 
