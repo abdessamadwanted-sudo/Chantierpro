@@ -47,7 +47,7 @@ if (command === 'prepare') {
     resolve(source, 'ci/fixtures/development-firebase.json'), root, '--development'], { stdio: 'inherit' });
   const native = createHash('sha256');
   // Les changements de dépendances natives, d'identité ou de politique réseau exigent un nouvel APK.
-  for (const path of ['package-lock.json', 'capacitor.config.json', ...filesIn(root, 'native')]) {
+  for (const path of ['package.json', 'package-lock.json', 'capacitor.config.json', ...filesIn(root, 'native')]) {
     native.update(path + '\0').update(sha(readFileSync(resolve(root, path))));
   }
   const androidPolicy = readFileSync(resolve(source, 'ci/development/android.mjs'));

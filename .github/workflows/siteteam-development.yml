@@ -32,6 +32,8 @@ jobs:
           for folder in dev-apk dev-update; do
             git archive HEAD | tar -x -C "$RUNNER_TEMP/$folder"
           done
+          (cd "$RUNNER_TEMP/dev-apk" && npm install --package-lock-only --no-audit --no-fund)
+          cp "$RUNNER_TEMP/dev-apk/package-lock.json" "$RUNNER_TEMP/dev-update/package-lock.json"
           node ci/development/channel.mjs prepare "$RUNNER_TEMP/dev-apk" "$RUNNER_TEMP/dev-ci.pub" 0.0.1
           node ci/development/channel.mjs prepare "$RUNNER_TEMP/dev-update" "$RUNNER_TEMP/dev-ci.pub" 0.0.2
           cd "$RUNNER_TEMP/dev-apk"

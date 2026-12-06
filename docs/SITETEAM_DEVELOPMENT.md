@@ -22,6 +22,7 @@ openssl pkey -in "$KEY_DIR/ota.pem" -pubout -out "$KEY_DIR/ota.pub.pem"
 
 DEV_COPY=$(mktemp -d)
 git archive HEAD | tar -x -C "$DEV_COPY"
+(cd "$DEV_COPY" && npm install --package-lock-only)
 node ci/development/channel.mjs prepare "$DEV_COPY" "$KEY_DIR/ota.pub.pem" 0.0.1
 (cd "$DEV_COPY" && npm ci && npm run copy-libs && CI=true npx cap add android)
 node ci/development/android.mjs "$DEV_COPY"
@@ -65,6 +66,7 @@ Depuis le dépôt, préparer une nouvelle copie du commit à tester et incrémen
 ```sh
 NEXT_COPY=$(mktemp -d)
 git archive HEAD | tar -x -C "$NEXT_COPY"
+cp "$DEV_COPY/package-lock.json" "$NEXT_COPY/package-lock.json"
 node ci/development/channel.mjs prepare "$NEXT_COPY" "$KEY_DIR/ota.pub.pem" 0.0.2
 (cd "$NEXT_COPY" && npm ci && npm run copy-libs)
 node ci/development/channel.mjs bundle "$NEXT_COPY" "$KEY_DIR/ota.pem" "$KEY_DIR/feed"

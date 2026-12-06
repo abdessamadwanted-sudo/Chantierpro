@@ -10,7 +10,7 @@ import fflate from '../www/vendor/fflate.min.js';
 
 const cmd = new URL('development/channel.mjs', import.meta.url);
 const read = (root, path) => readFileSync(join(root, path), 'utf8');
-const stageFiles = ['capacitor.config.json', 'package-lock.json', 'www/index.html', 'www/admin.html',
+const stageFiles = ['capacitor.config.json', 'package.json', 'package-lock.json', 'www/index.html', 'www/admin.html',
   ...['team', 'licence', 'admin', 'reception', 'gdrive', 'sync', 'modules', 'app'].map(name => 'www/js/' + name + '.js')];
 
 test('paquet Development signé, profil isolé, contrôles d’activation et retour arrière', async t => {
