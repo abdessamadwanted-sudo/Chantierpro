@@ -2,7 +2,7 @@
 const DevelopmentOTA = (() => {
   const base = 'http://127.0.0.1:8766/feed/';
   const developmentId = 'com.siteteam.app.development';
-  const version = /^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$/;
+  const version = /^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})(?![\s\S])/;
   const maxZip = 48 * 1024 * 1024, maxUnpacked = 96 * 1024 * 1024;
   let busy = false;
 
@@ -35,7 +35,8 @@ const DevelopmentOTA = (() => {
     if (!valid) throw new Error('Signature de développement invalide');
     const meta = JSON.parse(envelope.manifest);
     if (meta.schema !== 1 || meta.channel !== 'development' || meta.appId !== developmentId || meta.native !== native ||
-        !version.test(meta.version) || !version.test(current) || !/^[a-f0-9]{64}$/.test(meta.sha256) ||
+        typeof meta.version !== 'string' || !version.test(meta.version) || !version.test(current) ||
+        typeof meta.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(meta.sha256) ||
         !Number.isSafeInteger(meta.bytes) || meta.bytes < 1 || meta.bytes > maxZip ||
         !Number.isSafeInteger(meta.files) || meta.files < 1 || meta.files > 1000 ||
         !Number.isSafeInteger(meta.contentBytes) || meta.contentBytes < 1 || meta.contentBytes > maxUnpacked)
@@ -69,13 +70,14 @@ const DevelopmentOTA = (() => {
     // Une vérification manuelle évite les redémarrages pendant un travail ou lorsque le câble est débranché.
     if (!manual || busy) return;
     const P = window.Capacitor?.Plugins, FS = P?.Filesystem, WV = P?.WebView;
-    if (!FS || !WV?.setServerBasePath || !crypto.subtle || location.hostname !== 'siteteam-development.localhost' ||
-        (await P.App?.getInfo())?.id !== developmentId) {
+    if (!FS || !WV?.setServerBasePath || !P?.App?.getInfo || !crypto.subtle || location.hostname !== 'siteteam-development.localhost') {
       toast('La mise à jour requiert SiteTeam Development sur Android.'); return;
     }
     busy = true;
-    const progress = loading('Vérification du canal Development…');
+    let progress;
     try {
+      if ((await P.App.getInfo())?.id !== developmentId) throw new Error('Identité Android Development requise');
+      progress = loading('Vérification du canal Development…');
       const envelope = JSON.parse(new TextDecoder().decode(await download('latest.json', 8192)));
       const meta = await verify(envelope, APP_VERSION, NATIVE_ID, DEVELOPMENT_OTA_KEY, crypto.subtle);
       if (!meta) { toast('SiteTeam Development est à jour.'); return; }
@@ -91,7 +93,7 @@ const DevelopmentOTA = (() => {
       localStorage.setItem('ota.try', JSON.stringify({ v: meta.version, at: Date.now() }));
       await WV.setServerBasePath({ path: decodeURIComponent(uri.slice('file://'.length)) });
     } catch (error) { toast(error.message || 'Mise à jour de développement indisponible'); }
-    finally { progress.close(); busy = false; }
+    finally { progress?.close(); busy = false; }
   }
   return { check };
 })();

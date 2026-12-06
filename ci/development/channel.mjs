@@ -7,7 +7,7 @@ import fflate from '../../www/vendor/fflate.min.js';
 
 const source = fileURLToPath(new URL('../../', import.meta.url));
 const identity = 'com.siteteam.app.development';
-const versionPattern = /^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$/;
+const versionPattern = /^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})(?![\s\S])/;
 const supportedPath = /^[A-Za-z0-9_.@-]+(?:\/[A-Za-z0-9_.@-]+)*$/;
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 

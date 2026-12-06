@@ -30,7 +30,7 @@ node ci/development/android.mjs "$DEV_COPY"
 adb install -r "$DEV_COPY/android/app/build/outputs/apk/debug/app-debug.apk"
 ```
 
-Sur le même ordinateur, ouvrir trois terminaux. Enregistrer la valeur de `DEV_COPY` dans chaque terminal ou remplacer la variable par son chemin.
+Sur le même ordinateur, ouvrir trois terminaux. Définir `DEV_COPY` et `KEY_DIR` dans les terminaux qui les utilisent, ou remplacer ces variables par leurs chemins.
 
 1. Générer les règles dans cette copie et démarrer les émulateurs.
 
@@ -55,7 +55,7 @@ Sur le même ordinateur, ouvrir trois terminaux. Enregistrer la valeur de `DEV_C
    for port in 8080 9099 9199 8766; do adb reverse tcp:$port tcp:$port; done
    ```
 
-Ouvrir **SiteTeam Development** et se connecter avec `site-dev@example.invalid` ou `terrain-dev@example.invalid`. Le mot de passe fictif est `recette-locale-fictive-2026`. Pour tester au navigateur, ouvrir `http://127.0.0.1:8766/`. Le navigateur et l’APK partagent les émulateurs, avec deux bases IndexedDB locales distinctes. Pour conserver les émulateurs entre deux sessions, choisir un dossier hors dépôt et ajouter `--import` après le premier export, ainsi que `--export-on-exit` au démarrage.
+Ouvrir **SiteTeam Development** et se connecter avec `site-dev@example.invalid` ou `terrain-dev@example.invalid`. Le mot de passe fictif est `recette-locale-fictive-2026`. Si le projet fictif n’apparaît pas tout de suite, lancer **Synchroniser** pour éviter d’attendre le premier cycle automatique. Pour tester au navigateur, ouvrir `http://127.0.0.1:8766/`. Le navigateur et l’APK partagent les émulateurs, avec deux bases IndexedDB locales distinctes. Pour conserver les émulateurs entre deux sessions, choisir un dossier hors dépôt et ajouter `--import` après le premier export, ainsi que `--export-on-exit` au démarrage.
 
 Le workflow **SiteTeam Development isolé** peut fournir un APK et un feed de contrôle signés avec une clé éphémère. Ils permettent de rejouer une mise à jour de contrôle sur téléphone. Les futures mises à jour personnelles nécessitent l’APK initial construit avec votre propre clé publique.
 

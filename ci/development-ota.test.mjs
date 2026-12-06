@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { generateKeyPairSync } from 'node:crypto';
+import { generateKeyPairSync, sign } from 'node:crypto';
 import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -87,6 +87,13 @@ test('paquet Development signé, profil isolé, contrôles d’activation et ret
   assert.equal(unsigned.visited.length, 1);
   assert.match(unsigned.activity[0], /Signature.*invalide/);
   assert.equal(unsigned.writes.size, 0);
+  const wrongChannel = JSON.stringify({ ...meta, channel: 'production' });
+  const signature = sign('sha256', Buffer.from(wrongChannel), {
+    key: pair.privateKey, dsaEncoding: 'ieee-p1363',
+  }).toString('base64');
+  const crossChannel = await check({ envelope: { manifest: wrongChannel, signature } });
+  assert.equal(crossChannel.visited.length, 1);
+  assert.match(crossChannel.activity[0], /incompatible/);
   const corrupt = Buffer.from(zip); corrupt[20] ^= 1;
   const changed = await check({ archive: corrupt });
   assert.equal(changed.writes.size, 0);
