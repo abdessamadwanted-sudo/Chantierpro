@@ -151,7 +151,7 @@ html .drawer.q-premium-drawer{width:87%!important;max-width:360px!important;anim
 @media(prefers-reduced-motion:reduce){html .drawer.q-premium-drawer{transition:none!important;animation:none!important}}
 
 .q-crystal-fixed-tools{flex:none;min-width:0;background:var(--crystal-titanium)}
-.q-crystal-fixed-tools .st-ptools-p{padding:0;border-radius:0}
+.q-crystal-fixed-tools .st-ptools-p{padding:0!important;border-radius:0}   /* sans la marge basse de 96 px de l'écran Outils (bande vide sous la barre) */
 .q-crystal-fixed-tools .st-qa{border-radius:0}
 .tm-page.crystal-memberships{
   --bg:var(--crystal-deep);--bg2:var(--crystal-titanium);--card:var(--crystal-metal);
@@ -186,7 +186,7 @@ html .drawer.q-premium-drawer{width:87%!important;max-width:360px!important;anim
 .q-service-mark{display:inline-grid;place-items:center;width:32px;height:32px;margin-inline-start:6px;border-radius:11px;background:var(--cc-card-on);border:1px solid #a5fff55c;box-shadow:inset 0 1px #fff7,0 5px 10px -5px #38d8d399;color:#eafffd}
 .q-service-mark svg{width:19px;height:19px;stroke:#f2fffd;filter:none}
 /* barre générale (7 outils) : cartes verre, même matière que le menu */
-#app.q-premium-shell .st-ptools-p .st-qa .st-qa-b,#app.q-premium-shell .q-crystal-fixed-tools .st-qa .st-qa-b{background:var(--cc-card)!important;border:var(--cc-edge)!important;box-shadow:var(--cc-lift)}
+#app.q-premium-shell .st-ptools-p .st-qa .st-qa-b,#app.q-premium-shell .q-crystal-fixed-tools .st-qa .st-qa-b{background:linear-gradient(150deg,color-mix(in srgb,var(--c,#1f7a8c) 92%,#fff 8%),color-mix(in srgb,var(--c,#1f7a8c) 70%,#000 30%))!important;border:0!important;color:#fff!important;box-shadow:0 8px 18px -10px var(--c,#1f7a8c)!important}
 #app.q-premium-shell .q-crystal-fixed-tools .st-qa{padding:8px 10px 10px!important;gap:8px!important}
 /* menu latéral : verre graphite, en-tête, profil, rangées avec sous-titre et chevron */
 .drawer.q-premium-drawer{display:flex;flex-direction:column;background:radial-gradient(90% 38% at 0 0,#38d8d326,transparent 60%),linear-gradient(165deg,#2e3d42,#222c30 55%,#171e22)!important;border:0;border-right:1px solid #a5fff530;box-shadow:26px 0 50px -14px #000b}
@@ -246,3 +246,8 @@ html .drawer.q-premium-drawer{width:87%!important;max-width:360px!important;anim
 .q360 [data-hue="5"]>.ico{filter:hue-rotate(-19deg)}
 .q360 [data-hue="6"]>.ico{filter:hue-rotate(26deg)}
 .q360 [data-hue="7"]>.ico{filter:saturate(.25) brightness(1.1)}
+
+/* Barre d'outils du service : tuiles vives (même code couleur que « Outils du projet »), icône sur verre blanc */
+#app.q-premium-shell .st-qa .st-qa-b i{background:rgba(255,255,255,.2)!important;color:#fff!important}
+#app.q-premium-shell .st-qa .st-qa-b span{color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.25)}
+#app.q-premium-shell .st-qa .st-qa-b i svg,#app.q-premium-shell .st-qa .st-qa-b i svg *{stroke:#fff!important;color:#fff!important}
