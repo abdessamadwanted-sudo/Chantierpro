@@ -79,7 +79,7 @@
     registerNavigation?.(target => {
       if (!live() || !caps) return false;
       const allowed = {
-        home: true, direction: caps.director, spatial: links('spatial').includes('localisation'),
+        home: true, team: caps.teams === 'available', direction: caps.director, spatial: links('spatial').includes('localisation'),
         admin: caps.teams === 'available', terrain: caps.teams === 'available',
         office: caps.workspaces === 'available', technical: links('historical').length > 0,
         administrative: caps.v6 && links('documents').includes('docq') && links('historical').includes('reception'),
@@ -507,6 +507,10 @@
         return;
       }
       projectScopeGuide(frame);
+      if (caps.v6 && caps.director && links('documents').includes('docq') && links('historical').includes('reception')) {
+        add(frame, 'h3', '', 'Suivi général · Contrôles partagés');
+        administrative();
+      }
       const tabs = add(frame, 'div', 'q-tabs');
       for (const [title, key, section] of [
         ['Réception ferraillage', 'ferraillage', 'reception'], ['Programme de bétonnage', 'beton', 'beton'],
@@ -658,13 +662,38 @@
       const host = frame;
       const cursor = administrativePages.at(-1);
       read(host, 'readAdministrative', ({ rows, next }) => {
-        const toolbar = add(host, 'div', 'q-actions');
+        const toolbar = add(host, 'div', 'q-filter');
         const columns = ['Ouvrage', 'Périmètre', 'Niveau', 'Date', 'Contrôle', 'Statut', 'Classe béton'];
         const cellsOf = item => [item.name, item.scope, item.level, item.date, item.kind, item.status, item.className];
         const search = add(toolbar, 'input');
         search.type = 'search';
         search.placeholder = 'Rechercher un ouvrage ou un périmètre';
         search.setAttribute('aria-label', 'Filtrer les contrôles affichés');
+        const advanced = add(toolbar, 'details');
+        add(advanced, 'summary', '', 'Filtres avancés');
+        const filterGrid = add(advanced, 'div', 'q-filter-grid');
+        const filters = [['scope','Périmètre'],['level','Niveau'],['kind','Nature du contrôle'],['status','Statut']];
+        const choices = filters.map(([key,label]) => {
+          const field = add(filterGrid, 'label', '', label);
+          const select = add(field, 'select');
+          select.setAttribute('aria-label', label);
+          add(select, 'option', '', 'Tous').value = '';
+          for (const value of [...new Set(rows.map(item => item[key]).filter(Boolean))].sort())
+            add(select, 'option', '', value).value = value;
+          return [key, select];
+        });
+        const dates = ['Du','Au'].map(label => {
+          const field = add(filterGrid, 'label', '', label), input = add(field, 'input');
+          input.type = 'date'; input.setAttribute('aria-label',label); return input;
+        });
+        const matches = item => choices.every(([key,select]) => !select.value || item[key] === select.value) &&
+          (!dates[0].value || item.date >= dates[0].value) && (!dates[1].value || item.date <= dates[1].value);
+        const resultCount = add(toolbar, 'small', '', rows.length + ' contrôles sur cette page');
+        const reset = button(advanced, 'Réinitialiser', () => {
+          search.value = ''; choices.forEach(([,s]) => s.value = ''); dates.forEach(i => i.value = '');
+          search.oninput?.();
+        }, 'q-back');
+
         if (!rows.length) status(host, 'Aucun contrôle partagé sur cette page.');
         else {
           const scroll = add(host, 'div', 'q-table-wrap q-administration-table');
@@ -681,11 +710,15 @@
             const tr = add(body, 'tr');
             const cells = cellsOf(item);
             for (const value of cells) add(tr, 'td', '', value || '—');
-            return [tr, searchValue(cells)];
+            return [tr, searchValue(cells), item];
           });
           search.oninput = () => {
-            for (const [tr, value] of entries) tr.hidden = !value.includes(term());
+            for (const [tr, value, item] of entries) tr.hidden = !value.includes(term()) || !matches(item);
+            resultCount.textContent = entries.filter(([tr]) => !tr.hidden).length + ' contrôles sur cette page';
           };
+          for (const [,select] of choices) select.onchange = search.oninput;
+          for (const input of dates) input.onchange = search.oninput;
+          button(advanced, 'Afficher les résultats', () => { advanced.open = false; }, 'q-back');
           const exportControl = button(toolbar, 'Exporter la page (Excel)', async () => {
             exportControl.disabled = true;
             try {
@@ -695,7 +728,7 @@
                 status(host, 'Les contrôles ou les droits ont changé. Rouvrez la page avant d’exporter.');
                 return;
               }
-              const selected = fresh.data.rows.map(cellsOf).filter(cells => searchValue(cells).includes(filter));
+              const selected = fresh.data.rows.filter(matches).map(cellsOf).filter(cells => searchValue(cells).includes(filter));
               if (!selected.length) { status(host, 'Aucun contrôle à exporter avec ce filtre.'); return; }
               const blob = await xlsxBlob([{ name: 'Contrôles du terrain', rows: [columns, ...selected], head: 1 }]);
               if (host.isConnected && live()) await shareBlob(blob, 'Suivi_administratif.xlsx');
@@ -1349,13 +1382,8 @@
       caps = access.data;
       root.classList.toggle('qv6', caps.v6);
       root.classList.add('q-premium');
-      {
-        const brand = add(frame, 'div', 'q-brand');
-        add(brand, 'span', '', 'SITE'); add(brand, 'em', '', 'TEAM');
-        brand.setAttribute('aria-label', 'SiteTeam');
-      }
-      if (page === 'home') { if (caps.v6) v6Home(); else home(); return; }
-      if (caps.v6 && page === 'direction' && !caps.director) { go('home'); return; }
+      if (page === 'home') { frame.replaceChildren(); return; }
+      if (page === 'direction' && !caps.director) { go('home'); return; }
       const back = page === 'sharedLibrary' ? 'library' : page === 'mandate' ? 'spatial' : page === 'office' ? officeReturn : ['customize', 'folder'].includes(page) ? 'office' :
         moduleOf(page) && moduleReturn === 'office' ? 'office' : 'home';
       button(frame, '‹ Retour', () => go(back), 'q-back');
