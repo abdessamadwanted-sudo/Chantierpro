@@ -1228,7 +1228,7 @@ try {
   await administratorV6.screenshot({ path: screenshots + '/q360-v6-attestation-documentaire.png' });
   await administratorPanel.getByRole('button', { name: '‹ Retour', exact: true }).click();
   await administratorPanel.getByRole('button', { name: '‹ Retour', exact: true }).click();
-  await administratorPanel.getByRole('button', { name: 'Récolement', exact: true }).click();
+  await administratorPanel.getByRole('button', { name: /^Récolement Préparer les pièces/ }).click();
   await administratorPanel.getByRole('button', { name: 'Ouvrir les décomptes du projet', exact: true }).click();
   await administratorV6.locator('.gs-tabs [data-tab=dec].on').waitFor();
   assert.equal(await administratorV6.evaluate(() => App.section), 'gestion');
