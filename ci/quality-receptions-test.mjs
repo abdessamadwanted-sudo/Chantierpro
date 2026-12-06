@@ -1025,7 +1025,16 @@ try {
   const memberPanel = memberV6.locator('[data-quality360-inline] > .qv6');
   await memberPanel.getByRole('heading', { name: 'Espace Équipe', exact: true }).waitFor();
   assert.equal(await memberPanel.getByRole('button', { name: /Espace Directeur/ }).count(), 0);
-  assert.equal(await memberV6.locator('.st-qa').count(), 0);
+  assert.equal(await memberV6.locator('.st-qa').count(), 1, 'Bandeau commun au collaborateur');
+  await memberV6.locator('.st-qa').getByRole('button', { name: 'Principale', exact: true }).waitFor();
+  const permittedBar = await memberV6.locator('.st-qa').evaluate(bar => [...bar.querySelectorAll('button[data-a]')]
+    .map(b => b.dataset.a).filter(k => ['reception','maquette','models3d','avancement','planning','plansqa'].includes(k))
+    .every(k => Team.canSection(k === 'plansqa' ? 'plans' : k)));
+  assert.equal(permittedBar, true, 'Les raccourcis communs ne donnent aucun droit supplémentaire');
+  await memberPanel.getByRole('button', { name: /^Espace Équipe/ }).click();
+  await memberPanel.locator('.q-member-card').filter({ hasText: 'Technicien 01' }).waitFor();
+  assert.equal(await memberPanel.locator('.q-member-card').filter({ hasText: 'Technicien 02' }).count(), 0, 'Pas de bureau hors affectation');
+  await memberPanel.getByRole('button', { name: '‹ Retour', exact: true }).click();
   await memberPanel.getByRole('button', { name: /Mon bureau.*Technicien 01/ }).click();
   await memberPanel.getByRole('button', { name: 'Suivi technique individuel', exact: true }).waitFor();
   await memberV6.screenshot({ path: screenshots + '/q360-v6-bureau-terrain.png' });
