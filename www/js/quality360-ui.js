@@ -1467,6 +1467,7 @@
           link(frame, 'Planning complet', 'planning', 'planning');
           break;
         case 'tasks':
+          unavailableHint = 'Aucun espace personnel de tâches pour votre profil. Ouvrez « Espaces professionnels » pour suivre celles d’un collaborateur.';
           read(frame, 'readMyTasks', data => data.entries.forEach(item => row(frame, item.title,
             [item.due, item.state === 'overdue' ? 'En retard' : item.state === 'closed' ? 'Terminée' : 'Ouverte'].filter(Boolean).join(' · '), 'tasks')));
           link(frame, 'Gérer mes tâches', 'workspaces', 'monespace');
