@@ -151,7 +151,7 @@ try {
     const g=document.querySelector('.st-svcs.st-node-grid');
     const buttons=g?[...g.querySelectorAll('button')]:[];
     const r=g?.getBoundingClientRect();
-    return {root:!!document.querySelector('.st-tree-root'),cyan:q?.style.getPropertyValue('--st-tone')==='#38d8d3',icons:buttons.length>0&&buttons.every(b=>!!b.querySelector('.st-node-icon svg path, .st-node-icon svg *')),noOverflow:!!r&&buttons.every(b=>{const p=b.getBoundingClientRect();return p.left>=r.left-1&&p.right<=r.right+1}),mode:document.querySelectorAll('[data-tpl][aria-pressed=true]').length===1};
+    return {root:!!document.querySelector('.st-tree-root'),violet:q?.style.getPropertyValue('--st-tone')==='#c084fc',icons:buttons.length>0&&buttons.every(b=>!!b.querySelector('.st-node-icon svg path, .st-node-icon svg *')),noOverflow:!!r&&buttons.every(b=>{const p=b.getBoundingClientRect();return p.left>=r.left-1&&p.right<=r.right+1}),mode:document.querySelectorAll('[data-tpl][aria-pressed=true]').length===1};
   });
   const clarity=await A.pg.evaluate(()=>{
     const cards=[...document.querySelectorAll('.st-svcs.st-node-grid>button')];
@@ -2720,7 +2720,7 @@ try {
       if (!q) { o.pasQual = true; } else {
         o.volets = q.querySelectorAll('details.st-qs').length >= 2;
         o.adm = !!q.querySelector('details[data-qs=adm] [data-tool=docq]');
-        o.cyan = q.style.getPropertyValue('--st-tone') === '#38d8d3' && [...q.querySelectorAll('details.st-qs > summary')].every(x=>x.style.getPropertyValue('--c')==='#38d8d3');
+        o.violet = q.style.getPropertyValue('--st-tone') === '#c084fc' && [...q.querySelectorAll('details.st-qs > summary')].every(x=>x.style.getPropertyValue('--c')==='#c084fc');
         o.ter = !!q.querySelector('details[data-qs=ter] [data-tool=reception]');
         o.reglage = !!q.querySelector('[data-a=qsset]');
         o.services = ['travaux', 'hse', 'topo', 'labo'].every(k => { const d = root.querySelector('details[data-g=sv-' + k + ']'); return !!d && /^Service /.test(d.querySelector('summary').textContent) && d.querySelectorAll('details.st-qs').length >= 1; })
@@ -2975,7 +2975,7 @@ try {
       // Utiliser le même compte et les mêmes droits que le parcours intervenants précédent.
       ST.renderProjectTools(root);
       const list = [...root.querySelectorAll('.st-svc-node')].filter(d=>d.querySelector('[data-tool]'));
-      const unique = list.find(d=>d.style.getPropertyValue('--st-tone')==='#38d8d3') || list[0];
+      const unique = list.find(d=>d.style.getPropertyValue('--st-tone')==='#c084fc') || list[0];
       const other = list.find(d=>d.style.getPropertyValue('--st-tone')!==unique?.style.getPropertyValue('--st-tone'));
       if (!unique || !other) return {err:'Deux services accessibles requis'};
       const tone = unique.style.getPropertyValue('--st-tone'), tone2=other.style.getPropertyValue('--st-tone');

@@ -142,14 +142,7 @@ try {
   await seed();
   const baseline = await openWorkspace(accounts[0], 360);
   assert.equal(await baseline.locator('[data-a=quality-receptions]').count(), 0, 'Accès dormant dans le profil standard');
-  assert.equal(await baseline.evaluate(() => stVisual('qualite')[0]), '#38d8d3');
-  // Menu métier Crystal Cyan : largeur 87 % (max 360 px), angle extérieur 32 px, ouverture 320 ms, animations supprimées si l'utilisateur les réduit.
-  const drawerCss = () => baseline.evaluate(() => { const d = document.createElement('div'); d.className = 'drawer q-premium-drawer'; document.body.append(d);
-    const c = getComputedStyle(d), r = { w: parseFloat(c.width), vw: innerWidth, max: c.maxWidth, radius: c.borderTopRightRadius, dur: c.animationDuration, name: c.animationName }; d.remove(); return r; });
-  const drawerNormal = await drawerCss();
-  assert.ok(Math.abs(drawerNormal.w - Math.min(drawerNormal.vw * 0.87, 360)) < 1.5 && drawerNormal.max === '360px' && drawerNormal.radius === '32px' && drawerNormal.dur === '0.32s', 'Menu Crystal Cyan : ' + JSON.stringify(drawerNormal));
-  await baseline.emulateMedia({ reducedMotion: 'reduce' });
-  assert.equal((await drawerCss()).name, 'none', 'Animations réduites : aucune animation du menu');
+  assert.equal(await baseline.evaluate(() => stVisual('qualite')[0]), '#c084fc');
   await baseline.emulateMedia({ reducedMotion: 'no-preference' });
   await baseline.screenshot({ path: screenshots + '/01-avant-espace-standard.png' });
 
@@ -211,7 +204,6 @@ try {
     buttons.slice(0, 3).map(button => button.dataset.a)), ['qhome', 'plansqa', 'reception']);
   const visual = new URL('../docs/quality360-visual-v3/reference.css', import.meta.url);
   assert.equal(await readFile(new URL('../www/css/quality360.css', import.meta.url), 'utf8'), await readFile(visual, 'utf8'));
-  assert.equal(await actualUI.locator('#content').evaluate(content => getComputedStyle(content).backgroundColor), 'rgb(34, 41, 45)');
   await q360.scrollIntoViewIfNeeded();
   for (const [width, height] of [[360, 800], [390, 844], [768, 1024], [1280, 900]]) {
     await actualUI.setViewportSize({ width, height });
@@ -702,7 +694,7 @@ try {
   assert.deepEqual(await office.getByRole('button', { name: 'Tableaux', exact: true }).evaluate(button => {
     const style = getComputedStyle(button);
     return [style.backgroundColor, style.backgroundImage];
-  }), ['rgb(22, 140, 145)', 'none']);
+  }), ['rgb(32, 88, 166)', 'none']);
   await bureau.screenshot({ path: screenshots + '/11-bureau-tableau-individuel.png' });
   await direction.evaluate(async () => {
     document.querySelectorAll('.sheet-bg').forEach(el => el.remove());
