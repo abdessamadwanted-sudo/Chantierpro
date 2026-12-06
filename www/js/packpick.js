@@ -64,7 +64,7 @@ const PackPick = (() => {
     // stepAutonomeSvc) — demande du propriétaire : la prévisualisation Super Admin doit montrer la même présentation,
     // pas une simple liste de boutons.
     const SVC_DESC = {
-      aut_0: ['#c084fc', '🛡️', '3 volets', 'Documents, réceptions, contrôles, laboratoire'],
+      aut_0: ['#38d8d3', '🛡️', '3 volets', 'Documents, réceptions, contrôles, laboratoire'],
       aut_1: ['#fb7185', '⛑️', '3 volets', 'Réunions, inspections, constats sécurité'],
       aut_2: ['#4ade80', '🏗️', '3 volets', 'Planning, suivi des lots, Matériaux (ferraillage)'],
       aut_5: ['#818cf8', '📐', '3 volets', 'RFI, visas, calculs, maquettes 3D'],

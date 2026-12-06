@@ -142,7 +142,15 @@ try {
   await seed();
   const baseline = await openWorkspace(accounts[0], 360);
   assert.equal(await baseline.locator('[data-a=quality-receptions]').count(), 0, 'Accès dormant dans le profil standard');
-  assert.equal(await baseline.evaluate(() => stVisual('qualite')[0]), '#c084fc');
+  assert.equal(await baseline.evaluate(() => stVisual('qualite')[0]), '#38d8d3');
+  // Menu métier Crystal Cyan : largeur 87 % (max 360 px), angle extérieur 32 px, ouverture 320 ms, animations supprimées si l'utilisateur les réduit.
+  const drawerCss = () => baseline.evaluate(() => { const d = document.createElement('div'); d.className = 'drawer q-premium-drawer'; document.body.append(d);
+    const c = getComputedStyle(d), r = { w: parseFloat(c.width), vw: innerWidth, max: c.maxWidth, radius: c.borderTopRightRadius, dur: c.animationDuration, name: c.animationName }; d.remove(); return r; });
+  const drawerNormal = await drawerCss();
+  assert.ok(Math.abs(drawerNormal.w - Math.min(drawerNormal.vw * 0.87, 360)) < 1.5 && drawerNormal.max === '360px' && drawerNormal.radius === '32px' && drawerNormal.dur === '0.32s', 'Menu Crystal Cyan : ' + JSON.stringify(drawerNormal));
+  await baseline.emulateMedia({ reducedMotion: 'reduce' });
+  assert.equal((await drawerCss()).name, 'none', 'Animations réduites : aucune animation du menu');
+  await baseline.emulateMedia({ reducedMotion: 'no-preference' });
   await baseline.screenshot({ path: screenshots + '/01-avant-espace-standard.png' });
 
   await baseline.evaluate(async () => {
