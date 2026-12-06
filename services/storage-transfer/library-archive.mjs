@@ -79,17 +79,27 @@ export async function libraryArchive(db, bucket, uid, target, operation) {
   if (!meta.generation || !(Number(meta.size) > 0)) return { status: 409 };
   const sourceScope = sourceCoordinates(source, target).scope ?? (access.host.svcKey || '');
   if (meta.metadata?.module !== 'files' || meta.metadata?.service !== sourceScope) return { status: 403 };
+  const previousArchive = async () => {
+    try {
+      const [existing] = await archive.getMetadata();
+      return { status: existing.metadata?.source === source &&
+        existing.metadata?.sourceGeneration === String(meta.generation) ? 200 : 409 };
+    } catch (error) {
+      if (Number(error.code) !== 404) throw error;
+      return null;
+    }
+  };
+  const previous = await previousArchive();
+  if (previous) return previous;
   try {
     await bucket.file(source, { generation: meta.generation }).copy(archive, {
       preconditionOpts: { ifGenerationMatch: 0 },
       contentType: 'application/octet-stream',
-      metadata: { source, sourceGeneration: String(meta.generation) },
+      metadata: { source, sourceGeneration: String(meta.generation), archivedBy: uid },
     });
   } catch (error) {
     if (Number(error.code) !== 412) throw error;
-    const [existing] = await archive.getMetadata();
-    return { status: existing.metadata?.source === source &&
-      existing.metadata?.sourceGeneration === String(meta.generation) ? 200 : 409 };
+    return await previousArchive() || { status: 409 };
   }
   return { status: 201 };
 }
