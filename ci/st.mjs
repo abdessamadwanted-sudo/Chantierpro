@@ -2568,7 +2568,7 @@ try {
       // entête comme Réception : date + nom du projet + nom du suivi, résumé, boutons Ajouter / Coller
       const inf = (document.querySelector('.sv-dayr .rec-info') || {}).textContent || '';
       o.entetePro = inf.includes((window.App && App.projects && (App.projects.find(x => x.id === App.recTab.pid) || {}).name) || '') && !!document.querySelector('.sv-dayr .rec-sum') && !!document.querySelector('.sv-dayr [data-a=paste]') && !!document.querySelector('.sv-dayr [data-a=add]');
-      o.sigUi = document.querySelectorAll('.sv-dayr [data-sig]').length === 3;
+      o.sigUi = document.querySelectorAll('.sv-dayr [data-sig]').length === 0 && !/Signatures/.test(document.querySelector('.sv-dayr').textContent) && !!document.querySelector('.sv-dayr th.pinh') && !!document.querySelector('.sv-dayr [data-spin]');   // signatures retirées de l'interface ; repère 📍 comme en Réception
       // Coller un texte : une ligne par ligne
       await click('.sv-dayr [data-a=paste]', document);
       top().querySelector('textarea[name=t]').value = 'R+9;12'; await click('[data-a=ok]');

@@ -1136,7 +1136,7 @@ async function recPinFlow(day, r, K, { save, refresh, plan: forcedPlan } = {}) {
   toast('📍 Touchez le plan à l\u2019endroit de « ' + (r.element || 'l\u2019ouvrage') + ' »');
   return openPlanViewer(pl, { ...planCtx(() => refresh && refresh()), place: { label: r.element, onPlace: async (x, y, plan) => {
     if (L) await DB.del('links', L.id);
-    const nl = await DB.put('links', { projectId: day.projectId, planId: plan.id, kind: 'recpin', shape: 'point', x, y, name: recPinName(r), recDay: day.id, recRow: r.id, recStatus: r.status, recLifted: !!r.liftedAt, recKind: K, niv: r.niv || '', items: [] });
+    const nl = await DB.put('links', { projectId: day.projectId, planId: plan.id, kind: 'recpin', shape: 'point', x, y, name: recPinName(r), recDay: day.id, recRow: r.id, recStatus: r.status, recLifted: !!r.liftedAt, recKind: K, niv: r.niv || '', items: [], ...(r.pinExtra || {}) });
     r.pinId = nl.id; if (save) await save(); toast('📍 Placé sur le plan ✓');
   } } });
 }
