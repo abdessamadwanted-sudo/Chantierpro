@@ -694,7 +694,7 @@ try {
   assert.deepEqual(await office.getByRole('button', { name: 'Tableaux', exact: true }).evaluate(button => {
     const style = getComputedStyle(button);
     return [style.backgroundColor, style.backgroundImage];
-  }), ['rgb(32, 88, 166)', 'none']);
+  }), ['rgb(19, 124, 155)', 'none']);
   await bureau.screenshot({ path: screenshots + '/11-bureau-tableau-individuel.png' });
   await direction.evaluate(async () => {
     document.querySelectorAll('.sheet-bg').forEach(el => el.remove());
