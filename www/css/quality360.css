@@ -237,3 +237,12 @@ html .drawer.q-premium-drawer{width:87%!important;max-width:360px!important;anim
 @media(prefers-reduced-motion:reduce){.q-premium-drawer *{transition:none!important}}
 
 #app.q-premium-shell .q-brand-title .q-service-mark{display:inline-flex;vertical-align:middle;margin-left:6px}
+
+/* Dossiers semi-3D : teinte stable par nom (palette Crystal Cyan V2 : or, bleu, menthe, vert, cyan, jade, azur, ardoise) */
+.q360 [data-hue="0"]>.ico{filter:hue-rotate(-140deg) saturate(1.1)}
+.q360 [data-hue="1"]>.ico{filter:hue-rotate(23deg)}
+.q360 [data-hue="3"]>.ico{filter:hue-rotate(-29deg)}
+.q360 [data-hue="4"]>.ico{filter:hue-rotate(9deg)}
+.q360 [data-hue="5"]>.ico{filter:hue-rotate(-19deg)}
+.q360 [data-hue="6"]>.ico{filter:hue-rotate(26deg)}
+.q360 [data-hue="7"]>.ico{filter:saturate(.25) brightness(1.1)}

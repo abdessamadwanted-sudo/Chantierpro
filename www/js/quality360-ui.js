@@ -118,6 +118,7 @@
     function row(parent, title, detail, icon = 'user', click) {
       const element = click ? button(parent, null, click, 'q-row') : add(parent, 'div', 'q-row');
       symbol(element, icon);
+      if (icon === 'folder') element.dataset.hue = String([...String(title)].reduce((n, c) => n + c.charCodeAt(0), 0) % 8);   // dossiers : teinte stable par nom (palette V2)
       const text = add(element, 'span');
       add(text, 'strong', '', title);
       if (detail) add(text, 'small', '', detail);
