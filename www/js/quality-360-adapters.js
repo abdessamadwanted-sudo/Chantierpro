@@ -91,6 +91,15 @@ const Quality360Adapters = (() => {
         [{ id: part.id, name: str(part.nom), folders: strings(part.rub) }] : []);
     }
 
+    function controlRows(source, { zone, collaborator } = {}) {
+      const kind = str(source.type).trim() || kindOf(source);
+      return source.rows.filter(row => str(row?.element).trim()).map(row => ({
+        name: str(row.element), scope: zone || str(row.zone), level: str(row.niv), date: isoDay(source.date),
+        lot: str(row.lot), reference: str(row.reference), author: str(row.authorName), collaborator: collaborator || '',
+        origin: zone ? 'Nominatif' : 'Partagé', kind, status: stLabel(kindOf(source), row.status) || '', className: str(row.classe),
+      }));
+    }
+
     async function administrativeRows(after) {
       let query = firebase.firestore().collection('companies').doc(Team.cid())
         .collection('projects').doc(project.id).collection('m').doc('reception').collection('r')
@@ -105,12 +114,7 @@ const Quality360Adapters = (() => {
         let source;
         try { source = JSON.parse(outer.data); } catch { return []; }
         if (source?.id !== outer.id || source.projectId !== project.id || source.deleted || !Array.isArray(source.rows)) return [];
-        const kind = kindOf(source);
-        return source.rows.filter(row => str(row?.element).trim()).map(row => ({
-          name: str(row.element), scope: str(row.zone), level: str(row.niv), date: isoDay(source.date),
-          lot: str(row.lot), reference: str(row.reference), author: str(row.authorName),
-          kind, status: stLabel(kind, row.status), className: str(row.classe),
-        }));
+        return controlRows(source);
       }).sort((left, right) => right.date.localeCompare(left.date));
       return { rows, next: snapshot.size > records.length ? records.at(-1).id : null };
     }
@@ -835,8 +839,9 @@ const Quality360Adapters = (() => {
         const response = await read('reception', () => administrativeRows(after));
         return can('docq') && v6Enabled() ? response : result('denied');
       },
-      async readAdministrativeRegister() {
-        const allowed = () => v6Enabled() && can('reception') && can('docq');
+      async readAdministrativeRegister(includeIndividual = false) {
+        const allowed = () => v6Enabled() && can('reception') &&
+          (includeIndividual ? isDirector() : can('docq'));
         if (!allowed()) return result('denied');
         const response = await read('reception', async () => {
           const rows = [];
@@ -847,6 +852,11 @@ const Quality360Adapters = (() => {
             rows.push(...batch.rows);
             after = batch.next;
           } while (after);
+          if (includeIndividual) {
+            const individual = await QualityReceptions.integrationAuthorizedControls(project, () => usable() && allowed(), controlRows);
+            if (!individual) return null;
+            rows.push(...individual);
+          }
           return rows.sort((left, right) => right.date.localeCompare(left.date));
         });
         return allowed() ? response : result('denied');

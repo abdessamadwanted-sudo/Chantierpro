@@ -954,6 +954,18 @@ try {
     }
     await batch.commit();
   });
+  await env.withSecurityRulesDisabled(async ctx => {
+    const ref = ctx.firestore().doc(`companies/${companyId}/projects/${projectId}`);
+    const target = accounts[0], director = accounts[2];
+    const scopes = ref.collection('qualityReceptionScopes');
+    const existing = (await scopes.doc(target.uid).get()).data();
+    const grant = { ...existing, zones: [target.zone], nodeId: target.node, reviewerUid: director.uid, revision: 1 };
+    await scopes.doc(target.uid).set(grant);
+    const id = 'graphite-private-control';
+    await ref.collection('qualityReceptionMembers').doc(target.uid).collection('zones').doc(target.zone)
+      .collection('receptions').doc(id).set({ id, projectId, type: 'Ferraillage', date: '2026-12-31',
+        rows: [{ id: 'private-line', element: 'Ouvrage de supervision Graphite', status: 'ok' }] });
+  });
   const directorV6 = await authorizeV6(accounts[2]);
   const directorPanel = directorV6.locator('[data-quality360-inline] > .qv6');
   await directorPanel.locator('.q-frame:empty').waitFor();
@@ -987,6 +999,19 @@ try {
   await directorBar.getByRole('button', { name: 'Principale', exact: true }).waitFor();
   assert.equal(await directorV6.evaluate(() => localStorage.getItem('qa.hid')), null);
   await navigateQuality(directorV6, 'technical');
+  const registry = directorPanel.getByRole('region', { name: 'Registre des contrôles autorisés', exact: true });
+  const individualControl = registry.getByText('Ouvrage de supervision Graphite', { exact: true });
+  await individualControl.waitFor();
+  assert.match(await individualControl.locator('..').innerText(), /zone-01[\s\S]*Nominatif[\s\S]*Technicien 01/);
+  await directorPanel.getByRole('searchbox', { name: 'Rechercher dans les contrôles' }).fill('Voile Z02');
+  assert.equal(await registry.getByText('Voile Z02', { exact: true }).count(), 0);
+  await directorPanel.getByRole('searchbox', { name: 'Rechercher dans les contrôles' }).clear();
+  await env.withSecurityRulesDisabled(ctx => ctx.firestore()
+    .doc(`companies/${companyId}/projects/${projectId}/qualityReceptionScopes/${accounts[0].uid}`)
+    .update({ reviewerUid: '' }));
+  await directorPanel.getByRole('button', { name: 'Exporter les résultats (Excel)', exact: true }).click();
+  await directorPanel.getByText(/Les contrôles ou les droits ont changé/).waitFor();
+
   await directorPanel.getByRole('button', { name: 'Suivi décoffrage', exact: true }).click();
   const decoffrage = directorV6.locator('.fullpage').filter({ has: directorV6.getByRole('heading', { name: 'Suivi décoffrage' }) });
   await decoffrage.waitFor();

@@ -2,7 +2,7 @@
 
 ## Graphite · critères de livraison ouverts
 
-L’écran d’accueil, le menu latéral et le registre partagé sont testables sur émulateur. Le registre ne consolide pas les suivis nominatifs par délégation et les anciennes journées ne contiennent pas systématiquement un auteur, un lot ou une référence d’ouvrage. Le référentiel GED ne gère pas encore le déplacement de sous-arbres, la conservation des anciens binaires, ni la recherche exhaustive dans les dossiers de plus de 50 références. La recette sur téléphone et les vérifications des services réels du [gate #354](https://github.com/abdessamadwanted-sudo/Chantierpro/issues/354) restent ouvertes. Conserver la PR en brouillon tant que le contrat de livraison ne peut pas être validé entièrement.
+L’écran d’accueil, le menu latéral et le registre partagé sont testables sur émulateur. Le registre applique les délégations existantes aux journées nominatives. Les anciennes journées ne contiennent pas systématiquement un auteur, un lot ou une référence d’ouvrage. Le référentiel GED ne gère pas encore le déplacement de sous-arbres, la conservation des anciens binaires, ni la recherche exhaustive dans les dossiers de plus de 50 références. La recette sur téléphone et les vérifications des services réels du [gate #354](https://github.com/abdessamadwanted-sudo/Chantierpro/issues/354) restent ouvertes. Conserver la PR en brouillon tant que le contrat de livraison ne peut pas être validé entièrement.
 
 ## Quality 360° · Validation restante
 

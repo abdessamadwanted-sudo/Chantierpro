@@ -1464,6 +1464,47 @@ const QualityReceptions = (() => {
     return { entries, hasMore: snap.size > 20 };
   }
 
+  // Registre transversal : mêmes journées que les bureaux, lues sous l'identité courante.
+  async function integrationAuthorizedControls(project, current, projectRows) {
+    const ctx = context(project);
+    if (!ctx) return null;
+    const grants = await scope(ctx);
+    if (!grants || !current()) return [];
+    const scoped = assigned(grants, ctx.uid).filter(([, grant]) => grant.zones?.length);
+    const output = [];
+    const size = 40;
+    for (const [uid, grant] of scoped) {
+      const collaborator = Team.members().find(member => member.uid === uid)?.name || '';
+      for (const zone of new Set(grant.zones)) {
+        let last = null, complete = false, rows = [];
+        while (!complete) {
+          if (!current()) return null;
+          try {
+            let query = receptionRef(ctx, uid, zone).orderBy(firebase.firestore.FieldPath.documentId()).limit(size);
+            if (last) query = query.startAfter(last);
+            const documents = await query.get({ source: 'server' });
+            for (const doc of documents.docs) {
+              const day = doc.data();
+              if (day.projectId === project.id && day.id === doc.id && !day.deleted && Array.isArray(day.rows))
+                rows.push(...projectRows(day, { zone, collaborator }));
+            }
+            last = documents.docs.at(-1)?.id;
+            complete = documents.size < size;
+          } catch (error) {
+            if (error.code !== 'permission-denied') throw error;
+            rows = [];
+            break;
+          }
+        }
+        output.push(...rows);
+      }
+    }
+    const latest = await scope(ctx);
+    if (!current() || scoped.some(([uid, grant]) =>
+      !sameIntegrationGrant(grant, uid === ctx.uid ? latest : latest?.supervised?.[uid]))) return null;
+    return output;
+  }
+
   async function integrationDirection(project, page, current) {
     const ctx = context(project, 'monespace');
     if (!ctx) return null;
@@ -1507,6 +1548,6 @@ const QualityReceptions = (() => {
       uid !== ctx.uid && !!grant.nodeId && (!!grant.zones?.length || grant.office === true));
   }
 
-  return { entry, sharedEntry, openShared, canOpen, glass, canManage, manage, open, officeEntry, bindOffice, assignOfficeTask, supervisionEntry, bindSupervision, integrationWorkspaces, integrationDirection, integrationHasDelegation, integrationOffice, integrationTables, integrationOpenOffice, integrationPickDocument, integrationDocument };
+  return { entry, sharedEntry, openShared, canOpen, glass, canManage, manage, open, officeEntry, bindOffice, assignOfficeTask, supervisionEntry, bindSupervision, integrationWorkspaces, integrationAuthorizedControls, integrationDirection, integrationHasDelegation, integrationOffice, integrationTables, integrationOpenOffice, integrationPickDocument, integrationDocument };
 
 })();

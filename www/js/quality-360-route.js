@@ -124,7 +124,7 @@ const Quality360Route = (() => {
       ['recolement', 'Récolement et archives', 'folder', docs],
       ['planning', 'Planning', 'calendar', permitted('planning')],
       ['tasks', 'Mes tâches', 'tasks', permitted('tasks')],
-      ['histo', 'Historique', 'history', permitted('histo')],
+      ['histo', 'Historique', 'history', sectionOn('histo') && Team.canSection('histo')],
     ].filter(entry => entry[3]).map(([key, label, picture]) => [key, label, picture]);
   }
 

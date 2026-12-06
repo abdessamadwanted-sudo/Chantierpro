@@ -3,7 +3,7 @@
 ## Quality 360° · Candidate Graphite
 
 - Accueil projet Qualité Enterprise sans cartes redondantes, avec le bandeau historique personnalisable et un menu métier dépendant des droits. Les parcours historiques restent disponibles.
-- Le registre des contrôles partagés lit toutes les pages autorisées de la source Terrain dans Firestore. Il applique le filtre avant la pagination à l’écran et relit la source avant les deux exports Excel. La projection ne lit pas les collections nominatives.
+- Le registre des contrôles partagés lit toutes les pages autorisées de la source Terrain dans Firestore. Il applique le filtre avant la pagination à l’écran et relit la source avant les deux exports Excel. La projection administrative ne lit pas les collections nominatives. Le suivi général de la Direction inclut uniquement les journées nominatives qui lui sont déjà accessibles par les règles de l’espace professionnel.
 - La bibliothèque commune V6 réutilise les références GED. Le déplacement crée la référence cible et archive la référence d’origine dans la même transaction, en conservant le binaire et l’historique d’origine. Le bordereau Excel porte sur les références actives du dossier.
 
 ## Quality 360° · Contrat métier

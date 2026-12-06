@@ -508,10 +508,6 @@
         return;
       }
       projectScopeGuide(frame);
-      if (caps.v6 && caps.director && links('documents').includes('docq') && links('historical').includes('reception')) {
-        add(frame, 'h3', '', 'Suivi général · Contrôles partagés');
-        administrative();
-      }
       const tabs = add(frame, 'div', 'q-tabs');
       for (const [title, key, section] of [
         ['Réception ferraillage', 'ferraillage', 'reception'], ['Programme de bétonnage', 'beton', 'beton'],
@@ -522,7 +518,11 @@
           else open(section);
         }, 'q-back', caps.historical?.[key] !== 'available');
       }
-      row(frame, 'Tableaux personnalisés', '', 'table', () => go('tables'));
+      if (links('workspaces').includes('monespace')) row(frame, 'Tableaux personnalisés', '', 'table', () => go('tables'));
+      if (caps.v6 && caps.director && links('historical').includes('reception')) {
+        add(frame, 'h3', '', 'Registre des contrôles autorisés');
+        administrative(true);
+      }
     }
     function documents(selectOnly, compact = false) {
       if (!selectOnly && !compact) {
@@ -659,7 +659,7 @@
       }, directionPage);
       team();
     }
-    function administrative() {
+    function administrative(includeIndividual = false) {
       const host = frame;
       read(host, 'readAdministrativeRegister', rows => {
         const toolbar = add(host, 'div', 'q-filter');
@@ -667,6 +667,7 @@
           ['name', 'Ouvrage'], ['scope', 'Périmètre'], ['level', 'Niveau'], ['date', 'Date'],
           ['kind', 'Contrôle'], ['status', 'Statut'], ['className', 'Classe béton'],
           ['lot', 'Lot'], ['reference', 'Référence'], ['author', 'Auteur'],
+          ...(includeIndividual ? [['origin', 'Source'], ['collaborator', 'Titulaire']] : []),
         ];
         const columns = dimensions.slice(0, 7).concat(dimensions.slice(7).filter(([key]) => rows.some(item => item[key])));
         const cellsOf = item => columns.map(([key]) => item[key]);
@@ -674,7 +675,7 @@
         const search = add(toolbar, 'input');
         search.type = 'search';
         search.placeholder = 'Rechercher un ouvrage ou une référence';
-        search.setAttribute('aria-label', 'Rechercher dans les contrôles partagés');
+        search.setAttribute('aria-label', 'Rechercher dans les contrôles');
 
         const advanced = add(toolbar, 'details');
         add(advanced, 'summary', '', 'Filtres avancés');
@@ -704,7 +705,7 @@
         const scroll = add(host, 'div', 'q-table-wrap q-administration-table');
         scroll.tabIndex = 0;
         scroll.setAttribute('role', 'region');
-        scroll.setAttribute('aria-label', 'Contrôles Terrain partagés');
+        scroll.setAttribute('aria-label', includeIndividual ? 'Registre des contrôles autorisés' : 'Contrôles Terrain partagés');
         const table = add(scroll, 'table');
         const headers = add(add(table, 'thead'), 'tr');
         for (const [, title] of columns) add(headers, 'th', '', title).scope = 'col';
@@ -718,7 +719,7 @@
             (!from || item.date >= from) && (!to || item.date && item.date <= to) &&
             normalize(cellsOf(item).join(' ')).includes(term));
           if (order.value === 'asc') selected.reverse();
-          count.textContent = selected.length + ' / ' + rows.length + ' contrôles partagés';
+          count.textContent = selected.length + ' / ' + rows.length + (includeIndividual ? ' contrôles autorisés' : ' contrôles partagés');
           body.replaceChildren();
           for (const item of selected.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize)) {
             const tr = add(body, 'tr');
@@ -749,20 +750,22 @@
             if (!chosen.length) { status(host, 'Aucun contrôle à exporter avec ce filtre.'); return; }
             control.disabled = true;
             try {
-              const fresh = await a.readAdministrativeRegister();
+              const blob = await xlsxBlob([{ name: 'Contrôles du terrain', rows: [columns.map(([, title]) => title), ...chosen.map(cellsOf)], head: 1 }]);
+              if (!host.isConnected || !live()) return;
+              const fresh = await a.readAdministrativeRegister(includeIndividual);
               if (!host.isConnected || !live()) return;
               if (fresh.status !== 'ready' || JSON.stringify(fresh.data) !== JSON.stringify(rows)) {
                 status(host, 'Les contrôles ou les droits ont changé. Rouvrez la page avant d’exporter.');
                 return;
               }
-              const blob = await xlsxBlob([{ name: 'Contrôles du terrain', rows: [columns.map(([, title]) => title), ...chosen.map(cellsOf)], head: 1 }]);
-              if (host.isConnected && live() && a.capabilities().status === 'ready') await shareBlob(blob, 'Suivi_administratif.xlsx');
+              if (a.capabilities().status === 'ready') await shareBlob(blob, 'Suivi_administratif.xlsx');
             } catch { if (host.isConnected && live()) status(host, 'unavailable'); }
             finally { if (control.isConnected) control.disabled = false; }
           }, 'q-back');
         }
         refresh();
-      });
+      }, includeIndividual);
+      if (includeIndividual) return;
       const nav = add(host, 'div', 'q-list');
       if (links('documents').includes('docq')) {
         row(nav, 'Fiches de réception', '', 'folder', () => a.openDocCategory('pv'));
