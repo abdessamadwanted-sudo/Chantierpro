@@ -134,7 +134,7 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
   const stF = view.recSt[kind] || '', respF = view.recResp[kind] || '', monF = view.recMonth[kind] || '';
   const resps = [...new Set(all.flatMap(d => d.rows.map(r => String(r.resp || '').trim()).filter(Boolean)))].sort((a, b) => a.localeCompare(b, 'fr'));
   const months = [...new Set(all.map(regMonth).filter(Boolean))];
-  const nFilt = [nivF, zoneF, stF, respF, monF].filter(Boolean).length;
+  const nFilt = [nivF, zoneF, ...(scope ? [] : [stF, respF, monF])].filter(Boolean).length;   // le pilote Qualité à périmètres garde ses deux filtres
   const match = (r, d) => (!nivF || (r.niv || '').trim() === nivF) && (!zoneF || String(r.zone || '').trim() === zoneF) && (!stF || r.status === stF) &&
     (!respF || String(r.resp || '').trim() === respF) && (!monF || !d || regMonth(d) === monF);
   view.recPv = view.recPv || {}; const pvF = !isBeton(kind) && view.recPv[kind];
@@ -150,9 +150,10 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
     <div class="fbar">
       <button class="fsel ${nivF ? 'on' : ''}" data-f="niv"><small>Niveau</small><b>${esc(nivF || 'Tous')}</b>${icon('chevdown')}</button>
       <button class="fsel ${zoneF ? 'on' : ''}" data-f="zone"><small>Zone</small><b>${esc(zoneF ? 'Zone ' + zoneF : 'Toutes')}</b>${icon('chevdown')}</button>
+      ${scope ? '' : `
       <button class="fsel ${stF ? 'on' : ''}" data-f="st"><small>Statut</small><b>${esc(stF ? stLabel(kind, stF) : 'Tous')}</b>${icon('chevdown')}</button>
       <button class="fsel ${respF ? 'on' : ''}" data-f="resp"><small>Responsable</small><b>${esc(respF || 'Tous')}</b>${icon('chevdown')}</button>
-      <button class="fsel ${monF ? 'on' : ''}" data-f="mon"><small>Date</small><b>${esc(monF ? monF.split('-').reverse().join('/') : 'Toutes')}</b>${icon('chevdown')}</button>
+      <button class="fsel ${monF ? 'on' : ''}" data-f="mon"><small>Date</small><b>${esc(monF ? monF.split('-').reverse().join('/') : 'Toutes')}</b>${icon('chevdown')}</button>`}
       ${nFilt ? `<button class="fclear" data-f="clear" title="Effacer">${icon('close')}</button>` : ''}
     </div>
     ${!isBeton(kind) && (nMiss || pvF) ? `<div class="chips niv"><button class="chip pvchip ${pvF ? 'on' : ''}" data-a="pvf">🔔 PV non reçus <b>${nMiss}</b></button></div>` : ''}
