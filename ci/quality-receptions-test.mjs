@@ -79,9 +79,12 @@ const seed = async () => env.withSecurityRulesDisabled(async ctx => {
     });
     batch.set(ref.collection('qualityReceptionScopes').doc(actor.uid), actor.zone || actor.admin
       // nodeId lie le dossier de droits au nœud project.team du titulaire, comme le fait manage()
-      // en production (Affectation Qualité) ; sans lui, le V6 ne peut pas se reconnaître lui-même
-      // dans sa propre liste « Espace Équipe ».
-      ? { zones: actor.zone ? [actor.zone] : [], nodeId: actor.zone ? actor.node : null }
+      // en production (Affectation Qualité). Technicien 02 et Contrôle documentaire l'obtiennent
+      // plus loin dans ce scénario via une véritable Affectation Qualité (menu « Compte à affecter »
+      // encore à choisir) : ne pas le préremplir ici pour eux, sinon ce menu ne s'ouvre plus. Technicien 01
+      // n'a pas un tel scénario plus loin ; sans nodeId préétabli, le V6 ne peut pas se reconnaître
+      // lui-même dans sa propre liste « Espace Équipe ».
+      ? { zones: actor.zone ? [actor.zone] : [], nodeId: actor === accounts[0] ? actor.node : null }
       : { zones: [], supervised: Object.fromEntries(accounts.filter(row => row.zone)
         .map(row => [row.uid, { nodeId: row.node, zones: [row.zone], review: true }])) });
     if (actor.zone) {
