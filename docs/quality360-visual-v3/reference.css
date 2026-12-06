@@ -181,7 +181,7 @@ html .drawer.q-premium-drawer{width:87%!important;max-width:360px!important;anim
 #app.q-premium-shell .topbar.dark{min-height:0;padding:calc(6px + var(--safe-top)) 10px 6px;gap:4px;align-items:center;border-bottom:1px solid #a5fff524;box-shadow:0 10px 22px -16px #000}
 #app.q-premium-shell .topbar .iconbtn{width:44px;height:44px;border-radius:14px}
 #app.q-premium-shell .topbar .tb-title{min-width:0;flex:1}
-#app.q-premium-shell .q-brand-title{display:flex;align-items:center;gap:6px;font-size:20px;line-height:1.1;letter-spacing:.4px}
+#app.q-premium-shell .q-brand-title{display:block;white-space:nowrap;font-size:20px;line-height:1.1;letter-spacing:.4px}
 #app.q-premium-shell .tb-crumb{display:block;font-size:12px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--cc-secondary)}
 .q-service-mark{display:inline-grid;place-items:center;width:32px;height:32px;margin-inline-start:6px;border-radius:11px;background:var(--cc-card-on);border:1px solid #a5fff55c;box-shadow:inset 0 1px #fff7,0 5px 10px -5px #38d8d399;color:#eafffd}
 .q-service-mark svg{width:19px;height:19px;stroke:#f2fffd;filter:none}
@@ -235,3 +235,5 @@ html .drawer.q-premium-drawer{width:87%!important;max-width:360px!important;anim
 #app .q360.qv3.q-premium tbody td{padding:10px 12px;border-bottom:1px solid #a5fff51a;color:var(--crystal-text);vertical-align:middle}
 #app .q360.qv3.q-premium tbody tr:nth-child(even) td{background:#ffffff08}
 @media(prefers-reduced-motion:reduce){.q-premium-drawer *{transition:none!important}}
+
+#app.q-premium-shell .q-brand-title .q-service-mark{display:inline-flex;vertical-align:middle;margin-left:6px}
