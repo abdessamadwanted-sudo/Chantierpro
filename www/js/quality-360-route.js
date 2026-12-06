@@ -125,13 +125,16 @@ const Quality360Route = (() => {
       ['planning', 'Planning', 'calendar', permitted('planning')],
       ['tasks', 'Mes tâches', 'tasks', permitted('tasks')],
       ['histo', 'Historique', 'history', sectionOn('histo') && Team.canSection('histo')],
+      ['memberships', 'Memberships', 'team', !Team.isPerso() && organization],
+      ['settings', 'Paramètres', 'settings', sectionOn('settings') && Team.canSection('settings')],
     ].filter(entry => entry[3]).map(([key, label, picture]) => [key, label, picture]);
   }
 
   function navigate(page) {
     if (!active || !current(active) || active.access !== accessKey() || !available()) return false;
     if (!menu().some(([key]) => key === page)) return false;
-    if (page === 'histo') { App.section = page; App.search = ''; renderSection(); return true; }
+    if (page === 'memberships') { Team.openCompany('mem'); return true; }
+    if (page === 'histo' || page === 'settings') { App.section = page; App.search = ''; renderSection(); return true; }
     return active.navigate?.(page) === true;
   }
   return { register, available, render, syncInline, unmount, revalidate, projectBarAvailable, commonBar, menu, navigate };

@@ -3,10 +3,11 @@ import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { coordinates, mayTransfer } from './access.mjs';
 import { recolementTarget } from './recolement.mjs';
+import { libraryArchiveTarget } from './library-archive.mjs';
 
 export const maxBytes = 50 * 1024 * 1024 - 1;
 
-export function createHandler({ verify, readAccess, bucket, origins, recordQualityAttachment, attestRecolement, timestamp }) {
+export function createHandler({ verify, readAccess, bucket, origins, recordQualityAttachment, attestRecolement, libraryArchive, timestamp }) {
   return async function handle(req, res) {
     const origin = req.headers.origin;
     const send = (status, body) => {
@@ -20,7 +21,7 @@ export function createHandler({ verify, readAccess, bucket, origins, recordQuali
         res.setHeader('vary', 'Origin');
       }
       if (req.method === 'OPTIONS' && origin) {
-        res.setHeader('access-control-allow-methods', 'GET, POST, DELETE');
+        res.setHeader('access-control-allow-methods', 'GET, HEAD, POST, DELETE');
         res.setHeader('access-control-allow-headers', 'Authorization, Content-Type, X-SiteTeam-Filename, X-SiteTeam-Evidence');
         return send(204);
       }
@@ -34,6 +35,18 @@ export function createHandler({ verify, readAccess, bucket, origins, recordQuali
         if (!dossier || req.headers['transfer-encoding'] || Number(req.headers['content-length'] || 0) !== 0) return send(400);
         const { status, ...body } = await attestRecolement(identity.uid, dossier);
         return send(status, body);
+      }
+
+      if (libraryArchive && req.url?.startsWith('/v1/quality-library-archive/')) {
+        const archive = libraryArchiveTarget(req.url);
+        if (!archive || !['GET', 'HEAD', 'POST'].includes(req.method) ||
+            req.headers['transfer-encoding'] || Number(req.headers['content-length'] || 0) !== 0) return send(400);
+        const { status, file } = await libraryArchive(identity.uid, archive, req.method === 'POST' ? 'write' : 'read');
+        if (!file || req.method === 'HEAD') return send(status, req.method === 'POST' && status < 300 ? { archived: true } : undefined);
+        res.writeHead(status, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff', 'content-disposition': 'attachment' });
+        await pipeline(file.createReadStream(), res, { signal: AbortSignal.timeout(175_000) });
+        return;
       }
 
       const path = /^\/v1\/objects\/(.+)$/.exec(req.url)?.[1];
@@ -123,7 +136,7 @@ export function createHandler({ verify, readAccess, bucket, origins, recordQuali
     } catch (error) {
       if (res.headersSent || res.destroyed) return res.destroy();
       const status = error?.status ?? Number(error?.code);
-      return send([400, 404, 412, 413].includes(status) ? status : 503);
+      return send([400, 404, 409, 412, 413].includes(status) ? status : 503);
     }
   };
 }

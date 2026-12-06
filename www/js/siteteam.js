@@ -648,15 +648,24 @@ const ST = (() => {
       const shell = root.closest('#app');
       const changed = shell?.classList.contains('q-premium-shell') !== premium;
       shell?.classList.toggle('q-premium-shell', premium);
+      const serviceIcon = root.querySelector('.st-service-focus .st-svc-node > summary .st-node-icon svg');
+      const branded = premium || !!serviceIcon;
+      shell?.classList.toggle('q-service-brand', branded);
       const title = shell?.querySelector('.tb-title b');
       if (title) {
-        title.classList.toggle('q-brand-title', premium);
-        if (premium) {
-          title.innerHTML = 'SITE<em>TEAM</em><span class="q-service-mark" aria-label="Service Qualité">' + icon('shield') + '</span>';
+        title.classList.toggle('q-brand-title', branded);
+        if (branded) {
+          title.innerHTML = 'SITE<em>TEAM</em>';
+          const mark = document.createElement('span');
+          mark.className = 'q-service-mark';
+          mark.setAttribute('aria-label', premium ? 'Service Qualité' : svcFocus.label);
+          if (premium) mark.innerHTML = icon('shield');
+          else mark.append(serviceIcon.cloneNode(true));
+          title.append(mark);
           const crumb = title.parentElement.querySelector('.tb-crumb');
           if (crumb) {
             const organization = crumb.querySelector('a');
-            crumb.replaceChildren(...(organization ? [organization, ' › '] : []), p.name + ' › Service Qualité');
+            crumb.replaceChildren(...(organization ? [organization, ' › '] : []), p.name + ' › ' + (premium ? 'Service Qualité' : svcFocus.label));
           }
         }
         else title.textContent = SECTIONS.ptools.title;

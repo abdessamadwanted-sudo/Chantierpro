@@ -587,7 +587,10 @@ const Quality360Adapters = (() => {
         ]);
         if (!libraryAvailable() || folderRef && !folder.exists) return null;
         const dto = doc => ({ id: doc.id, name: str(doc.data().name), parent: str(doc.data().parent),
-          revision: doc.data().revision, author: nameOf(doc.data().author), by: nameOf(doc.data().by) });
+          revision: doc.data().revision, author: nameOf(doc.data().author), by: nameOf(doc.data().by),
+          moves: [...(doc.data().moves || []), doc.data().move].filter(Boolean).map(event => ({
+            by: nameOf(event.by), at: event.at?.toMillis?.() || null, fromRoot: event.previousParent === '', toRoot: !event.path?.length,
+          })) });
         const documents = await Promise.all((refs?.docs || []).slice(0, 50).map(async doc => {
           const ref = doc.data();
           if (!fileKey(doc.id) || ref.file !== doc.id) return null;
@@ -605,7 +608,7 @@ const Quality360Adapters = (() => {
         if (!libraryAvailable()) return null;
         return { folder: folder ? dto(folder) : null, children: children.docs.slice(0, 50).map(dto),
           documents: documents.filter(Boolean), limited: children.size > 50 || (refs?.size || 0) > 50,
-          manage: libraryManager() };
+          manage: libraryManager(), archiveAvailable: Team.qualityFilesAvailable() };
       });
     }
     async function saveLibraryFolder({ id, parent = '', name, revision = 0 }) {
@@ -651,6 +654,8 @@ const Quality360Adapters = (() => {
           !['archive', 'restore', 'revision'].includes(action)) return false;
       const actor = Team.uid(), ref = library().doc(folderId).collection('references').doc(doc.id);
       try {
+        if (action === 'revision' && Team.qualityFilesAvailable() &&
+            !await Team.qualityLibraryArchive('HEAD', project.id, folderId, doc.id, doc.revision)) return false;
         return await firebase.firestore().runTransaction(async tx => {
           const [snapshot, file] = await Promise.all([tx.get(ref), tx.get(projectFiles().doc('files__' + doc.id))]);
           if (!libraryManager() || actor !== Team.uid() || !snapshot.exists) return false;
@@ -669,26 +674,54 @@ const Quality360Adapters = (() => {
         });
       } catch { return false; }
     }
+    async function pickLibraryDestination(title, excluded, foldersCanMoveToRoot = false) {
+      const actor = Team.uid();
+      let path = [];
+      while (libraryManager() && Team.uid() === actor) {
+        const parent = path[0] || '';
+        const folders = await library().where('parent', '==', parent).limit(51).get(server);
+        if (!libraryManager() || Team.uid() !== actor) return null;
+        const options = folders.docs.slice(0, 50).filter(item => item.id !== excluded &&
+          (!foldersCanMoveToRoot || path.length < 5)).map(item => ({ value: item.id, label: str(item.data().name), icon: 'folder' }));
+        if (parent && parent !== excluded || !parent && foldersCanMoveToRoot)
+          options.unshift({ value: 'choose', label: parent ? 'Utiliser ce dossier' : 'Déplacer à la racine', icon: 'check' });
+        if (parent) options.unshift({ value: 'up', label: 'Dossier parent', icon: 'back' });
+        if (!options.length) return null;
+        const selected = await menu(title, options, { quality: true });
+        if (selected === 'choose') return path;
+        if (selected === 'up') path = path.slice(1);
+        else if (options.some(option => option.value === selected)) path = [selected, ...path];
+        else return null;
+      }
+      return null;
+    }
+    async function moveLibraryFolder(folder) {
+      if (!libraryManager() || !validFolder(folder?.id)) return false;
+      try {
+        const actor = Team.uid(), collection = library();
+        const path = await pickLibraryDestination('Déplacer le dossier et ses sous-dossiers', folder.id, true);
+        if (!path || !libraryManager() || Team.uid() !== actor) return false;
+        const parent = path[0] || '';
+        if (parent === folder.parent) return false;
+        const ref = collection.doc(folder.id);
+        return await firebase.firestore().runTransaction(async tx => {
+          const [currentFolder, ...ancestors] = await Promise.all([tx.get(ref), ...path.map(id => tx.get(collection.doc(id)))]);
+          const current = currentFolder.data();
+          if (!libraryManager() || Team.uid() !== actor || current?.revision !== folder.revision ||
+              ancestors.some((item, index) => item.id === ref.id || item.data()?.parent !== (path[index + 1] || ''))) return false;
+          const move = { path, previousParent: current.parent, by: actor, at: timestamp() };
+          tx.update(ref, { parent, by: actor, at: timestamp(), revision: current.revision + 1, move,
+            moves: current.move ? [...current.moves, current.move] : [] });
+          return true;
+        });
+      } catch { return false; }
+    }
     async function refileLibraryDocument(folderId, doc, move) {
       if (!libraryManager() || !validFolder(folderId) || !fileKey(doc?.id) || doc.archived) return false;
       try {
         const actor = Team.uid();
-        const pick = async (parent, path) => {
-          const folders = await library().where('parent', '==', parent).limit(51).get(server);
-          if (!libraryManager() || Team.uid() !== actor) return null;
-          const options = folders.docs.slice(0, 50).map(item => ({ value: item.id, label: str(item.data().name), icon: 'folder' }));
-          if (parent && parent !== folderId) options.unshift({ value: 'choose', label: 'Utiliser ce dossier', icon: 'check' });
-          if (path.length > 1) options.unshift({ value: 'up', label: 'Dossier parent', icon: 'back' });
-          if (folders.size > 50) options.unshift({ value: 'limit', label: 'Liste limitée aux 50 premiers dossiers' });
-          if (!options.length) return null;
-          const selected = await menu(move ? 'Déplacer le lien GED' : 'Copier le lien GED', options, { quality: true });
-          if (selected === 'choose') return parent;
-          if (selected === 'up') return pick(path.at(-2), path.slice(0, -1));
-          if (folders.docs.some(item => item.id === selected)) return pick(selected, [...path, selected]);
-          return null;
-        };
-        const destination = await pick('', ['']);
-        if (!destination || !libraryManager() || Team.uid() !== actor) return false;
+        const destination = (await pickLibraryDestination(move ? 'Déplacer le lien GED' : 'Copier le lien GED', ''))?.[0];
+        if (!destination || destination === folderId || !libraryManager() || Team.uid() !== actor) return false;
         const targetFolder = library().doc(destination);
         const from = library().doc(folderId).collection('references').doc(doc.id);
         const to = targetFolder.collection('references').doc(doc.id);
@@ -710,6 +743,19 @@ const Quality360Adapters = (() => {
         });
       } catch { return false; }
     }
+    async function preserveLibraryRevision(folderId, doc) {
+      if (!libraryManager() || !validFolder(folderId) || !fileKey(doc?.id) || doc.archived || !doc.available) return false;
+      const saved = await Team.qualityLibraryArchive('POST', project.id, folderId, doc.id, doc.revision);
+      return libraryManager() && saved?.archived === true;
+    }
+    async function downloadLibraryRevision(folderId, doc, revision) {
+      if (!libraryAvailable() || !validFolder(folderId) || !fileKey(doc?.id)) return false;
+      const blob = await Team.qualityLibraryArchive('GET', project.id, folderId, doc.id, revision);
+      if (!blob || !libraryAvailable()) return false;
+      await shareBlob(blob, 'Révision_' + revision + '_' + doc.title.replace(/[\\/]/g, '-'));
+      return true;
+    }
+
     async function openLibraryDocument(folderId, file) {
       if (!libraryAvailable() || !validFolder(folderId) || !fileKey(file)) return false;
       try {
@@ -817,7 +863,7 @@ const Quality360Adapters = (() => {
       },
       readMandate, transferMandate, readDelegates, saveDelegate, readWorks, saveWork,
       readEvidence, readEvidenceMatrix, attachEvidence, attachEvidenceMany, reviewEvidence, openEvidence,
-      readLibrary, saveLibraryFolder, linkLibraryDocument, changeLibraryLink, refileLibraryDocument, openLibraryDocument,
+      readLibrary, saveLibraryFolder, moveLibraryFolder, linkLibraryDocument, changeLibraryLink, refileLibraryDocument, openLibraryDocument, preserveLibraryRevision, downloadLibraryRevision,
       readRecolementDraft, saveRecolementDraft, exportRecolementPieces, attestRecolementDraft,
       reviewServiceAvailable: () => usable() && Team.qualityReviewAvailable(),
       readLaboratory() {

@@ -1,10 +1,11 @@
 # FEATURES_INVENTORY — inventaire fonctionnel réel de SiteTeam
 
-## Quality 360° · Candidate Graphite
+## Quality 360° · Candidate Crystal Cyan Enterprise
 
-- Accueil projet Qualité Enterprise sans cartes redondantes, avec le bandeau historique personnalisable et un menu métier dépendant des droits. Les parcours historiques restent disponibles.
-- Le registre des contrôles partagés lit toutes les pages autorisées de la source Terrain dans Firestore. Il applique le filtre avant la pagination à l’écran et relit la source avant les deux exports Excel. La projection administrative ne lit pas les collections nominatives. Le suivi général de la Direction inclut uniquement les journées nominatives qui lui sont déjà accessibles par les règles de l’espace professionnel.
-- La bibliothèque commune V6 réutilise les références GED. Le déplacement crée la référence cible et archive la référence d’origine dans la même transaction, en conservant le binaire et l’historique d’origine. Le bordereau Excel porte sur les références actives du dossier.
+- Les jetons Crystal Cyan habillent l’accueil Qualité, les bureaux, le menu et l’écran Memberships. L’icône du service sélectionné accompagne le logo dans Outils du projet.
+- Memberships réutilise les membres, limites de packs, invitations et actions existants. Le journal reçoit les changements de durée et les suspensions. Le filtre distingue membres actifs et accès terminés et conserve la consultation des affectations.
+- Le registre applique en mémoire les filtres sur l’intégralité des données lues avec les droits du projet. Les puces de nature pilotent le même filtre que la liste avancée. Les exports contrôlent à nouveau les droits.
+- La GED déplace un dossier par son identifiant sans réécrire les sous-dossiers, les liens ou les pièces. Les règles vérifient le chemin de destination et l’historique. L’archive binaire de recette conserve la génération exacte d’une pièce déjà synchronisée vers Storage et permet de la télécharger après remplacement.
 
 ## Quality 360° · Contrat métier
 

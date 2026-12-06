@@ -981,6 +981,23 @@ await t('Qualité V6 : bibliothèque commune isolée, arborescence et référenc
         latest.by !== 'quality-admin') throw new Error('Historique ou auteur du classement perdu');
     await assertFails(link(qAdmin).delete());
     await assertFails(folder(qAdmin, 'f_cps').delete());
+    await assertSucceeds(folder(qAdmin, 'f_achats').set({ ...data, name: 'Achats' }));
+    const move = (who, parent, path, previousParent, revision, moves = []) => ({
+      parent, by: who, at: SRV(), revision, move: { path, previousParent, by: who, at: SRV() }, moves,
+    });
+    await assertFails(folder(q1, 'f_cps').update(move(q1id, 'f_achats', ['f_achats'], 'f_marches', 2)));
+    await assertFails(folder(qAdmin, 'f_marches').update(move('quality-admin', 'f_cps', ['f_cps', 'f_marches'], '', 3)));
+    await assertFails(folder(qAdmin, 'f_cps').update(move('quality-admin', 'f_missing', ['f_missing'], 'f_marches', 2)));
+    const conflicting = qAdmin.batch();
+    conflicting.update(folder(qAdmin, 'f_achats'), move('quality-admin', 'f_marches', ['f_marches'], '', 2));
+    conflicting.update(folder(qAdmin, 'f_marches'), move('quality-admin', 'f_achats', ['f_achats'], '', 3));
+    await assertFails(conflicting.commit());
+    await assertSucceeds(folder(qAdmin, 'f_cps').update(move('quality-admin', 'f_achats', ['f_achats'], 'f_marches', 2)));
+    const moved = (await folder(qAdmin, 'f_cps').get({ source: 'server' })).data();
+    if (moved.parent !== 'f_achats' || moved.author !== 'quality-admin' || !(await link(q1).get({ source: 'server' })).exists)
+      throw new Error('Le déplacement doit conserver le dossier, son auteur et ses références');
+    await assertSucceeds(folder(qAdmin, 'f_cps').update(move('quality-admin', '', [], 'f_achats', 3, [moved.move])));
+
     await setQualityV3(false);
     try { await assertFails(link(q1).get({ source: 'server' })); }
     finally { await setQualityV3(true); }

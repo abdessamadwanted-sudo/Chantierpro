@@ -1,8 +1,10 @@
 # KNOWN_ISSUES — SiteTeam
 
-## Graphite · critères de livraison ouverts
+## Crystal Cyan · recette et fonctionnalités restantes
 
-L’écran d’accueil, le menu latéral et le registre partagé sont testables sur émulateur. Le registre applique les délégations existantes aux journées nominatives. Les anciennes journées ne contiennent pas systématiquement un auteur, un lot ou une référence d’ouvrage. Le référentiel GED ne gère pas encore le déplacement de sous-arbres, la conservation des anciens binaires, ni la recherche exhaustive dans les dossiers de plus de 50 références. La recette sur téléphone et les vérifications des services réels du [gate #354](https://github.com/abdessamadwanted-sudo/Chantierpro/issues/354) restent ouvertes. Conserver la PR en brouillon tant que le contrat de livraison ne peut pas être validé entièrement.
+- Le déplacement GED conserve le sous-arbre et permet une destination dont le chemin compte jusqu’à cinq ancêtres, y compris pour un dossier historique plus profond. La recherche par dossier reste bornée à la tranche chargée.
+- L’archive des anciennes révisions requiert le service de transfert existant avec le projet de recette validé et une source Storage versionnée. Une ancienne révision écrasée ou une pièce disponible uniquement sur Drive ne peut pas être recréée. La vérification des archives en recette réelle reste à faire.
+- Le gate [#354](https://github.com/abdessamadwanted-sudo/Chantierpro/issues/354) requiert les règles réellement déployées et les tests de mise à jour et de rollback sur deux Android. L’OTA publique demeure séparée de la recette.
 
 ## Quality 360° · Validation restante
 

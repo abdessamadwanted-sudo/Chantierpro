@@ -200,7 +200,7 @@ try {
     buttons.slice(0, 3).map(button => button.dataset.a)), ['qhome', 'plansqa', 'reception']);
   const visual = new URL('../docs/quality360-visual-v3/reference.css', import.meta.url);
   assert.equal(await readFile(new URL('../www/css/quality360.css', import.meta.url), 'utf8'), await readFile(visual, 'utf8'));
-  assert.equal(await actualUI.locator('#content').evaluate(content => getComputedStyle(content).backgroundColor), 'rgb(33, 37, 38)');
+  assert.equal(await actualUI.locator('#content').evaluate(content => getComputedStyle(content).backgroundColor), 'rgb(34, 41, 45)');
   await q360.scrollIntoViewIfNeeded();
   for (const [width, height] of [[360, 800], [390, 844], [768, 1024], [1280, 900]]) {
     await actualUI.setViewportSize({ width, height });
@@ -691,7 +691,7 @@ try {
   assert.deepEqual(await office.getByRole('button', { name: 'Tableaux', exact: true }).evaluate(button => {
     const style = getComputedStyle(button);
     return [style.backgroundColor, style.backgroundImage];
-  }), ['rgb(19, 124, 155)', 'none']);
+  }), ['rgb(22, 140, 145)', 'none']);
   await bureau.screenshot({ path: screenshots + '/11-bureau-tableau-individuel.png' });
   await direction.evaluate(async () => {
     document.querySelectorAll('.sheet-bg').forEach(el => el.remove());
@@ -1097,6 +1097,16 @@ try {
     .collection('members').doc(accounts[3].uid).update({ 'perms.files': 4, 'perms.finance': 1, 'perms.materiel': 1 }));
   const administratorV6 = await authorizeV6(accounts[3]);
   const administratorPanel = administratorV6.locator('[data-quality360-inline] > .qv6');
+  await navigateQuality(administratorV6, 'memberships');
+  const memberships = administratorV6.locator('.crystal-memberships');
+  await memberships.getByRole('heading', { name: 'Memberships', exact: true }).waitFor();
+  await memberships.getByText('Sièges occupés', { exact: true }).waitFor();
+  await memberships.getByRole('button', { name: 'Journal des accès', exact: true }).waitFor();
+  await memberships.getByRole('button', { name: 'Actifs', exact: true }).click();
+  assert.ok(await memberships.locator('[data-membership-row=active]:visible').count());
+  assert.equal(await memberships.locator('[data-membership-row=suspended]:visible').count(), 0);
+  await administratorV6.screenshot({ path: screenshots + '/crystal-memberships.png' });
+  await memberships.locator('[data-a=x]').click();
   for (const name of ['Maquette 3D', 'Modèles 3D', 'Avancement', 'Planning'])
     await administratorV6.locator('.st-qa').getByRole('button', { name, exact: true }).waitFor();
   await navigateQuality(administratorV6, 'library');
@@ -1149,11 +1159,13 @@ try {
   await choose(administratorV6, 'Destination de classement');
   await choose(administratorV6, 'Utiliser ce dossier');
   await administratorPanel.getByText('Corbeille des liens (1)', { exact: true }).waitFor();
+  await administratorPanel.getByRole('button', { name: 'Déplacer le dossier et ses sous-dossiers', exact: true }).click();
+  await choose(administratorV6, 'Déplacer à la racine');
+  await administratorPanel.getByText('Historique des déplacements du dossier', { exact: true }).waitFor();
+  await administratorPanel.getByRole('button', { name: 'Dossier parent', exact: true }).click();
+  await administratorPanel.getByRole('button', { name: /^Pièces contractuelles/ }).click();
   await administratorPanel.getByRole('button', { name: /^Destination de classement/ }).click();
   await administratorPanel.getByRole('button', { name: /^PV fictif du jour.pdf/ }).waitFor();
-  await administratorPanel.getByRole('button', { name: 'Dossier parent', exact: true }).click();
-  await administratorPanel.getByRole('button', { name: 'Dossier parent', exact: true }).click();
-  await administratorPanel.getByRole('button', { name: /^Pièces contractuelles/ }).waitFor();
   await administratorPanel.getByRole('button', { name: '‹ Retour', exact: true }).click();
   await administratorPanel.getByRole('button', { name: '‹ Retour', exact: true }).click();
   await navigateQuality(administratorV6, 'spatial');

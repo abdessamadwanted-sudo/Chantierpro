@@ -584,22 +584,50 @@ service cloud.firestore {
           }
           function libraryFolder() {
             let d = request.resource.data;
-            return folderId.matches('f_[A-Za-z0-9_-]{1,60}')
-              && d.keys().hasOnly(['parent', 'name', 'author', 'createdAt', 'by', 'at', 'revision'])
+            return libraryFolderId(folderId)
+              && d.keys().hasOnly(['parent', 'name', 'author', 'createdAt', 'by', 'at', 'revision', 'move', 'moves'])
               && qualityText(d.name, 100) && d.name.size() > 0
               && d.by == request.auth.uid && d.at == request.time && d.revision is int;
           }
+          function libraryFolderId(id) {
+            return id is string && id.matches('f_[A-Za-z0-9_-]{1,60}');
+          }
+          function libraryParentAt(path, index) {
+            let id = path[index];
+            return libraryFolderId(id) && id != folderId
+              && getAfter(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityLibrary/$(id)).data.parent
+                == (index + 1 == path.size() ? '' : path[index + 1]);
+          }
+          // Le chemin est validé dans l'état futur de la transaction. La limite garde les accès
+          // documentaires sous le plafond des règles, même avec les contrôles d'adhésion.
+          function libraryMove() {
+            let old = resource.data;
+            let next = request.resource.data;
+            let event = next.move;
+            let path = event.path;
+            return next.diff(old).affectedKeys().hasOnly(['parent', 'by', 'at', 'revision', 'move', 'moves'])
+              && next.parent != old.parent
+              && event.keys().hasOnly(['path', 'previousParent', 'by', 'at'])
+              && event.previousParent == old.parent && event.by == request.auth.uid && event.at == request.time
+              && next.moves == (old.keys().hasAny(['move']) ? old.moves.concat([old.move]) : [])
+              && path is list && path.size() <= 5
+              && (path.size() == 0 ? next.parent == '' : next.parent == path[0] && libraryParentAt(path, 0))
+              && (path.size() < 2 || libraryParentAt(path, 1))
+              && (path.size() < 3 || libraryParentAt(path, 2))
+              && (path.size() < 4 || libraryParentAt(path, 3))
+              && (path.size() < 5 || libraryParentAt(path, 4));
+          }
           allow get, list: if signed() && libraryAccess(1, false);
           allow create: if signed() && libraryAccess(2, true) && libraryFolder()
+            && !request.resource.data.keys().hasAny(['move', 'moves'])
             && request.resource.data.author == request.auth.uid && request.resource.data.createdAt == request.time
             && request.resource.data.revision == 1
-            && (request.resource.data.parent == '' || (request.resource.data.parent is string
-              && request.resource.data.parent.matches('f_[A-Za-z0-9_-]{1,60}') && request.resource.data.parent != folderId
+            && (request.resource.data.parent == '' || (libraryFolderId(request.resource.data.parent)
+              && request.resource.data.parent != folderId
               && exists(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityLibrary/$(request.resource.data.parent))));
-          // Parent et auteur immuables : pas de cycle, de suppression en cascade ni de perte historique.
           allow update: if signed() && libraryAccess(2, true) && libraryFolder()
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'by', 'at', 'revision'])
-            && request.resource.data.revision == resource.data.revision + 1;
+            && request.resource.data.revision == resource.data.revision + 1
+            && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'by', 'at', 'revision']) || libraryMove());
           match /references/{fileId} {
             function libraryReference() {
               let d = request.resource.data;

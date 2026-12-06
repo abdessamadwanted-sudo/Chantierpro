@@ -678,7 +678,9 @@
         search.setAttribute('aria-label', 'Rechercher dans les contrôles');
 
         const advanced = add(toolbar, 'details');
-        add(advanced, 'summary', '', 'Filtres avancés');
+        const filterToggle = add(advanced, 'summary', '', 'Filtres avancés');
+        filterToggle.insertAdjacentHTML('afterbegin', '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6m-5 0v6"/></svg>');
+        const natures = add(toolbar, 'div', 'q-nature-chips');
         const filterGrid = add(advanced, 'div', 'q-filter-grid');
         const choices = columns.filter(([key]) => !['name', 'date', 'className'].includes(key)).map(([key, label]) => {
           const field = add(filterGrid, 'label', '', label);
@@ -715,7 +717,9 @@
         const body = add(table, 'tbody');
         let pageIndex = 0, selected = rows;
         const pageSize = 40;
+        const nature = choices.find(([key]) => key === 'kind')?.[2];
         const refresh = () => {
+          for (const chip of natures.children) chip.setAttribute('aria-pressed', String(chip.value === nature?.value));
           const term = normalize(search.value);
           const [from, to] = dates.map(input => input.value);
           selected = rows.filter(item => choices.every(([key,, input]) => !input.value || item[key] === input.value) &&
@@ -736,6 +740,12 @@
           }
         };
         const apply = () => { pageIndex = 0; refresh(); };
+        if (nature?.options.length > 1) {
+          for (const option of nature.options) {
+            const chip = button(natures, option.textContent, () => { nature.value = option.value; apply(); }, 'q-back');
+            chip.value = option.value;
+          }
+        }
         const previous = button(pagination, 'Page précédente', () => { pageIndex--; refresh(); }, 'q-back');
         const next = button(pagination, 'Page suivante', () => { pageIndex++; refresh(); }, 'q-back');
         for (const input of [...choices.map(([, , input]) => input), ...dates, order]) input.onchange = apply;
@@ -1217,7 +1227,18 @@
         add(host, 'h3', '', data.folder?.name || 'Racine partagée');
         if (data.folder) {
           status(host, 'Révision du dossier : ' + data.folder.revision + ' · ' + data.folder.by);
-          button(host, 'Dossier parent', () => { libraryPath.pop(); render(); }, 'q-back');
+          button(host, 'Dossier parent', () => {
+            libraryPath.pop();
+            if ((libraryPath.at(-1) || '') !== data.folder.parent) libraryPath = data.folder.parent ? [data.folder.parent] : [];
+            render();
+          }, 'q-back');
+          if (data.folder.moves.length) {
+            const log = add(host, 'details', 'q-disclosure');
+            add(log, 'summary', '', 'Historique des déplacements du dossier');
+            for (const event of [...data.folder.moves].reverse()) row(log,
+              event.toRoot ? 'Déplacé vers la racine' : event.fromRoot ? 'Déplacé depuis la racine' : 'Dossier déplacé',
+              [event.by, event.at ? new Date(event.at).toLocaleString('fr') : ''].filter(Boolean).join(' · '), 'folder');
+          }
         }
         const filter = add(host, 'input');
         filter.type = 'search';
@@ -1241,6 +1262,25 @@
                 event.previousFileRevision + ' → ' + event.fileRevision,
                 [event.archived ? 'Archivé' : event.previousArchived ? 'Restauré' : 'Révisé',
                   event.reason, event.by, event.at ? new Date(event.at).toLocaleString('fr') : ''].filter(Boolean).join(' · '), 'archive');
+            }
+            if (data.archiveAvailable) {
+              const revisions = new Set([doc.revision, ...doc.events.map(event => event.previousFileRevision)]);
+              for (const revision of revisions) button(item, 'Télécharger l’archive ' + revision, async () => {
+                try {
+                  if (!await a.downloadLibraryRevision(parent, doc, revision) && host.isConnected && live())
+                    status(item, 'Archive indisponible.');
+                } catch {
+                  if (host.isConnected && live()) status(item, 'Archive indisponible ou accès révoqué.');
+                }
+              }, 'q-back');
+              if (data.manage && doc.available && !doc.archived) button(item, 'Préserver cette révision', async () => {
+                try {
+                  const saved = await a.preserveLibraryRevision(parent, doc);
+                  if (host.isConnected && live()) status(item, saved ? 'Révision préservée.' : 'Archivage indisponible.');
+                } catch {
+                  if (host.isConnected && live()) status(item, 'Archivage indisponible pour cette pièce.');
+                }
+              }, 'q-back');
             }
             if (!data.manage) continue;
             const change = async (action, title) => {
@@ -1301,8 +1341,25 @@
           });
         };
         button(host, 'Créer un dossier partagé', () => edit(null), 'q-back');
+        if (!parent && !data.limited) button(host, 'Créer une catégorie documentaire', async () => {
+          const categories = [
+            'Marchés et contrats', 'CPS et CCTP', 'Normes', 'Études et notes de calcul', 'Plans',
+            'Maquettes BIM et IFC', 'PAQ et procédures', 'Matériaux et agréments', 'Réceptions et contrôles',
+            'Laboratoire', 'Topographie', 'PV et comptes rendus', 'Non-conformités et réserves',
+            'Planning et avancement', 'Métrés et décomptes', 'Correspondances', 'HSE', 'Photos et vidéos',
+            'Modèles', 'Dossiers ouvrages', 'Récolement et DOE', 'Archives',
+          ];
+          const existing = new Set(data.children.map(folder => normalized(folder.name)));
+          const options = categories.filter(name => !existing.has(normalized(name)))
+            .map(name => ({ value: name, label: name, icon: 'folder' }));
+          if (!options.length) return;
+          const name = await menu('Catégories documentaires', options, { quality: true });
+          if (name && host.isConnected && live()) await save('saveLibraryFolder', { parent: '', name });
+        }, 'q-back');
+
         if (data.folder) {
           button(host, 'Renommer le dossier partagé', () => edit(data.folder), 'q-back');
+          button(host, 'Déplacer le dossier et ses sous-dossiers', () => save('moveLibraryFolder', data.folder), 'q-back');
           button(host, 'Classer un fichier GED existant', () => save('linkLibraryDocument', parent), 'q-back');
         }
       }, parent);

@@ -963,22 +963,50 @@ service cloud.firestore {
           }
           function libraryFolder() {
             let d = request.resource.data;
-            return folderId.matches('f_[A-Za-z0-9_-]{1,60}')
-              && d.keys().hasOnly(['parent', 'name', 'author', 'createdAt', 'by', 'at', 'revision'])
+            return libraryFolderId(folderId)
+              && d.keys().hasOnly(['parent', 'name', 'author', 'createdAt', 'by', 'at', 'revision', 'move', 'moves'])
               && qualityText(d.name, 100) && d.name.size() > 0
               && d.by == request.auth.uid && d.at == request.time && d.revision is int;
           }
+          function libraryFolderId(id) {
+            return id is string && id.matches('f_[A-Za-z0-9_-]{1,60}');
+          }
+          function libraryParentAt(path, index) {
+            let id = path[index];
+            return libraryFolderId(id) && id != folderId
+              && getAfter(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityLibrary/$(id)).data.parent
+                == (index + 1 == path.size() ? '' : path[index + 1]);
+          }
+          // Le chemin est validé dans l'état futur de la transaction. La limite garde les accès
+          // documentaires sous le plafond des règles, même avec les contrôles d'adhésion.
+          function libraryMove() {
+            let old = resource.data;
+            let next = request.resource.data;
+            let event = next.move;
+            let path = event.path;
+            return next.diff(old).affectedKeys().hasOnly(['parent', 'by', 'at', 'revision', 'move', 'moves'])
+              && next.parent != old.parent
+              && event.keys().hasOnly(['path', 'previousParent', 'by', 'at'])
+              && event.previousParent == old.parent && event.by == request.auth.uid && event.at == request.time
+              && next.moves == (old.keys().hasAny(['move']) ? old.moves.concat([old.move]) : [])
+              && path is list && path.size() <= 5
+              && (path.size() == 0 ? next.parent == '' : next.parent == path[0] && libraryParentAt(path, 0))
+              && (path.size() < 2 || libraryParentAt(path, 1))
+              && (path.size() < 3 || libraryParentAt(path, 2))
+              && (path.size() < 4 || libraryParentAt(path, 3))
+              && (path.size() < 5 || libraryParentAt(path, 4));
+          }
           allow get, list: if signed() && libraryAccess(1, false);
           allow create: if signed() && libraryAccess(2, true) && libraryFolder()
+            && !request.resource.data.keys().hasAny(['move', 'moves'])
             && request.resource.data.author == request.auth.uid && request.resource.data.createdAt == request.time
             && request.resource.data.revision == 1
-            && (request.resource.data.parent == '' || (request.resource.data.parent is string
-              && request.resource.data.parent.matches('f_[A-Za-z0-9_-]{1,60}') && request.resource.data.parent != folderId
+            && (request.resource.data.parent == '' || (libraryFolderId(request.resource.data.parent)
+              && request.resource.data.parent != folderId
               && exists(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityLibrary/$(request.resource.data.parent))));
-          // Parent et auteur immuables : pas de cycle, de suppression en cascade ni de perte historique.
           allow update: if signed() && libraryAccess(2, true) && libraryFolder()
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'by', 'at', 'revision'])
-            && request.resource.data.revision == resource.data.revision + 1;
+            && request.resource.data.revision == resource.data.revision + 1
+            && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'by', 'at', 'revision']) || libraryMove());
           match /references/{fileId} {
             function libraryReference() {
               let d = request.resource.data;
@@ -1746,6 +1774,7 @@ const Team = (() => {
       let contents;
       if (method === 'GET') contents = await response.blob();
       if (method === 'POST') contents = await response.json();
+      if (method === 'HEAD') contents = true;
       if (!current()) throw new Error('Session de transfert modifiée');
       return contents;
     } finally {
@@ -1765,6 +1794,13 @@ const Team = (() => {
     const response = await cloudTransfer('POST', [S.cid, pid, scope, work, revision].join('/'),
       undefined, {}, '/v1/quality-recolement/');
     return response?.revision === revision + 1;
+  }
+  async function qualityLibraryArchive(method, pid, folderId, fileId, revision) {
+    if (!qualityFilesAvailable() || !canProject(pid) || sharedOf(pid) || !canSection('docq') ||
+        !['GET', 'HEAD', 'POST'].includes(method) || !/^[A-Za-z0-9_-]{1,128}$/.test(pid) ||
+        !/^f_[A-Za-z0-9_-]{1,60}$/.test(folderId) || !/^[A-Za-z0-9_-]{1,128}$/.test(fileId) ||
+        !Number.isSafeInteger(revision) || revision < 1) return null;
+    return cloudTransfer(method, [S.cid, pid, folderId, fileId, revision].join('/'), undefined, {}, '/v1/quality-library-archive/');
   }
   function qualityFileBase(projectId, owner, zone, dayId) {
     const hex = Array.from(new TextEncoder().encode(zone), byte => byte.toString(16).padStart(2, '0')).join('');
@@ -3279,10 +3315,14 @@ const Team = (() => {
     const pname = (id) => (projects.find(p => p.id === id) || {}).name || '?';
     // espace personnel : ni organigramme, ni membres, ni codes — profil professionnel, abonnement, paramètres, compte
     const perso = isPerso(), collab = isCollab();
-    let orgMode = 'tree';
+    let orgMode = 'tree', memberStatus = 'all', drawSequence = 0;
+    const openedCompany = S.cid, openedUser = S.user.uid;
     if (perso && ['org', 'mem', 'inv'].includes(tab)) tab = 'prof';
     if (collab) tab = 'me';
     const draw = async () => {
+      if (!el.isConnected || S.cid !== openedCompany || S.user?.uid !== openedUser) return;
+      const renderId = ++drawSequence;
+      el.classList.toggle('crystal-memberships', tab === 'mem');
       const M = S.members, byUid = Object.fromEntries(M.map(m => [m.uid, m]));
       // v1.0.3xx : « Mon abonnement » existait seulement pour l'espace personnel (Basic/Pro) — demande du propriétaire
       // (21/11/2026) : une Organisation (kind « org » : Basic/Business/Enterprise, l'assistant stepOrg/stepSvcs) doit
@@ -3293,7 +3333,7 @@ const Team = (() => {
       // svcKeys/allSvc), pas un pack global unique à faire monter de gamme.
       const isRealOrg = (S.company || {}).kind === 'org';
       const tabs = collab ? [['me', 'Mon compte']] : perso ? [['prof', 'Mon profil'], ['abo', 'Mon abonnement'], ['set', 'Paramètres'], ['me', 'Mon compte']]
-        : [['org', 'Organigramme'], ['mem', 'Membres'], ...(canInvite() ? [['inv', 'Codes d\'accès']] : []), ...(isAdmin() && isRealOrg ? [['abo', 'Mon abonnement']] : []), ...(isAdmin() ? [['set', 'Réglages']] : []), ['me', 'Mon compte']];
+        : [['org', 'Organigramme'], ['mem', 'Memberships'], ...(canInvite() ? [['inv', 'Codes d\'accès']] : []), ...(isAdmin() && isRealOrg ? [['abo', 'Mon abonnement']] : []), ...(isAdmin() ? [['set', 'Réglages']] : []), ['me', 'Mon compte']];
       el.innerHTML = `<div class="topbar dark"><button class="iconbtn" data-a="x">${icon('back')}</button><h1 style="flex:1;font-size:17px">${perso ? 'Mon espace personnel' : esc(S.company.name)}</h1>
           ${canInvite() ? `<button class="btn small" data-a="invite" style="flex:none">${icon('plus')} Inviter</button>` : ''}</div>
         <div class="tm-tabs">${tabs.map(([k, l]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
@@ -3328,7 +3368,48 @@ const Team = (() => {
         $$('[data-om]', body).forEach(b => b.onclick = () => { orgMode = b.dataset.om; draw(); });
         const q = $('[data-orgq]', body); if (q) q.oninput = () => { const s = q.value.trim().toLowerCase(); $$('.tm-node', body).forEach(n => { n.hidden = !!s && !($('[data-search]', n).dataset.search || '').includes(s); }); };
       }
-      if (tab === 'mem') body.innerHTML = `<div class="list">${M.slice().sort((a, b) => (a.name || '').localeCompare(b.name || '')).map(m => `<div class="tm-row">${card(m)}<div class="tm-sub">${m.allProjects ? 'Tous les projets' : (m.projects || []).map(pname).join(', ') || 'Aucun projet'}${m.managerUid && byUid[m.managerUid] ? ' · sous ' + esc(byUid[m.managerUid].name) : ''}</div></div>`).join('')}</div>`;
+      if (tab === 'mem') {
+        const pack = myPlan(), now = Date.now();
+        const expired = member => tsMs(member.until) > 0 && tsMs(member.until) <= now;
+        const suspended = M.filter(expired).length;
+        let reserved = null;
+        if (isAdmin() && pack.users) {
+          try {
+            const invitations = await fs.collection('invites').where('cid', '==', openedCompany).get({ source: 'server' });
+            reserved = invitations.docs.filter(doc => !doc.data().used).length;
+          } catch { /* Le nombre de codes réservés reste inconnu. */ }
+        }
+        if (!body.isConnected || renderId !== drawSequence || S.cid !== openedCompany || S.user?.uid !== openedUser) return;
+        const statusLabels = [['all', 'Tous'], ['active', 'Actifs'], ['suspended', 'Accès terminés']];
+        const available = pack.users && reserved !== null ? Math.max(0, pack.users - M.length - reserved) : null;
+        body.innerHTML = `<div class="tm-box"><h2>Memberships</h2><b>Pack ${esc(pack.l)}</b>
+          <div class="tm-orgstats"><div><b>${M.length - suspended}</b><small>Actifs</small></div>
+          <div><b>${suspended}</b><small>Accès terminés</small></div>
+          <div><b>${M.length}${pack.users ? ' / ' + pack.users : ''}</b><small>Sièges occupés</small></div></div>
+          <p>${pack.users ? (available === null ? 'Sièges disponibles à vérifier dans les invitations.' : available + ' disponible(s) après prise en compte des codes réservés') : 'Sièges illimités'}</p>
+          ${isAdmin() ? '<button class="btn ghost" data-a="membership-audit">Journal des accès</button>' : ''}</div>
+          <div class="seg" aria-label="État des accès">${statusLabels.map(([key, label]) =>
+            `<button data-membership-status="${key}" aria-pressed="${memberStatus === key}" class="${memberStatus === key ? 'on' : ''}">${label}</button>`).join('')}</div>
+          <div class="list">${M.slice().sort((a, b) => (a.name || '').localeCompare(b.name || '')).map(m => {
+            const status = expired(m) ? 'suspended' : 'active';
+            const scope = m.allProjects ? 'Tous les projets' : (m.projects || []).map(pname).join(', ') || 'Aucun projet';
+            return `<div class="tm-row" data-membership-row="${status}"${memberStatus !== 'all' && memberStatus !== status ? ' hidden' : ''}>
+              ${card(m, true)}<div class="tm-sub">${esc(scope)}${m.managerUid && byUid[m.managerUid] ? ' · sous ' + esc(byUid[m.managerUid].name) : ''}
+              ${status === 'suspended' ? ' · Accès terminé' : ''}</div></div>`;
+          }).join('')}</div>`;
+        ($('[data-a=membership-audit]', body) || {}).onclick = openAuditLog;
+        $$('[data-membership-status]', body).forEach(control => control.onclick = () => {
+          memberStatus = control.dataset.membershipStatus;
+          $$('[data-membership-status]', body).forEach(item => {
+            const selected = item === control;
+            item.classList.toggle('on', selected);
+            item.setAttribute('aria-pressed', String(selected));
+          });
+          $$('[data-membership-row]', body).forEach(item => {
+            item.hidden = memberStatus !== 'all' && item.dataset.membershipRow !== memberStatus;
+          });
+        });
+      }
       if (tab === 'inv') {
         let L = [], Rq = []; try { const q = await (isAdmin() ? fs.collection('invites').where('cid', '==', S.cid) : fs.collection('invites').where('cid', '==', S.cid).where('createdBy', '==', S.user.uid)).get(); L = q.docs.map(d => ({ code: d.id, ...d.data() })).filter(x => !x.used && (x.status || 'valide') === 'valide');
           if (isAdmin()) { const rq = await fs.collection('companies').doc(S.cid).collection('requests').where('status', '==', 'attente').get(); Rq = rq.docs.map(d => ({ uid: d.id, ...d.data() })); } } catch (e) { body.innerHTML = `<div class="empty">${esc(errMsg(e))}</div>`; return; }
@@ -3634,6 +3715,7 @@ const Team = (() => {
     if (!v) return false;
     const nu = v === 'inf' ? null : v === 'stop' ? Date.now() : Math.max(Date.now(), cur || 0) + (+v) * D;
     try { await withTimeout(fs.collection('companies').doc(S.cid).collection('members').doc(m.uid).update({ until: nu ? firebase.firestore.Timestamp.fromMillis(nu) : firebase.firestore.FieldValue.delete() }));
+      logAudit(v === 'stop' ? 'member_suspended' : 'member_duration', { targetUid: m.uid, targetName: m.name || m.email || '', detail: nu ? new Date(nu).toISOString() : 'Sans limite' });
       toast(nu ? (v === 'stop' ? 'Accès arrêté ✓' : 'Accès jusqu\'au ' + new Date(nu).toLocaleDateString('fr-FR') + ' ✓') : 'Accès sans limite ✓'); return true; } catch (e) { alertBox(errMsg(e)); return false; }
   }
   async function removeMember(m) {
@@ -3649,7 +3731,7 @@ const Team = (() => {
     try { const q = await withTimeout(fs.collection('companies').doc(S.cid).collection('audit').orderBy('at', 'desc').limit(200).get(), 15000); L = q.docs.map(d => d.data()); }
     catch (e) { ld.close(); return alertBox(errMsg(e)); }
     ld.close();
-    const LBL = { admin_grant: 'Statut Administrateur donné', admin_revoke: 'Statut Administrateur retiré', perms_change: 'Permissions modifiées', member_removed: 'Membre retiré' };
+    const LBL = { admin_grant: 'Statut Administrateur donné', admin_revoke: 'Statut Administrateur retiré', perms_change: 'Permissions modifiées', member_removed: 'Membre retiré', member_suspended: 'Accès suspendu', member_duration: 'Durée d’accès modifiée' };
     sheet(`<div class="list">${L.length ? L.map(e => `<div class="st-pa"><span>${esc(LBL[e.action] || e.action)}${e.targetName ? ' — ' + esc(e.targetName) : ''}${e.detail ? '<br><small class="muted">' + esc(e.detail) + '</small>' : ''}</span><small>${esc(e.byName || '?')}${e.at && e.at.toDate ? ' · ' + e.at.toDate().toLocaleString('fr-FR') : ''}</small></div>`).join('') : '<div class="empty">Aucun événement enregistré.</div>'}</div>`, { title: 'Journal d\'audit' });
   }
 
@@ -3850,7 +3932,7 @@ const Team = (() => {
     createEntreprise, requestEntService, unlockEntService, entUnlockSuper, entSvcKeys, entHasSvc, entHasAll, ENT_ALL, attach: att, isOwner, deleteEspace, workspaces: () => S.workspaces || [], shared: () => S.shared || [], cid: () => S.cid,
     profil: () => S.profil || {}, planState: () => planStateOf(S.company), collabFlow, isCollab, canValidateForm, svcOpen,
     openProjectShares, claimShare, openPartners, renderHistory, sharedOf, joinWithCode,
-    cloudOn, canCloud, qualityFilesAvailable, qualityFileTransfer, qualityReviewAvailable, attestQualityRecolement,
+    cloudOn, canCloud, qualityFilesAvailable, qualityFileTransfer, qualityLibraryArchive, qualityReviewAvailable, attestQualityRecolement,
     cloudUpload, cloudDownload, cloudRemove, cloudCfg, storageRules: STORAGE_RULES,
     appCfg, qualityV3, flag, FLAG_DEFS, FLAG_DEFAULT, flagCfg, allFlags, pack: packNow, applyFlags, isOff, featInfo, featGate, checkAnnonces, requestPack, logError, reportIssue, applyPackCode, isFree, askPoste,
     ready: () => S.ready, me: () => S.me, uid: () => S.user && S.user.uid, company: () => S.company, members: () => S.members, rules: FIRESTORE_RULES,

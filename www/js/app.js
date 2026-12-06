@@ -141,7 +141,7 @@ async function renderHome() {
   // sa propre couleur sur ses volets dans « Outils du projet » (SVC_SHELLS). Son outil Matériaux (Ferraillage)
   // reste accessible, maintenant comme un volet normal (voir SVC_SHELLS « travaux », siteteam.js).
   App.fromBrief = null;
-  $('#app').classList.remove('q-premium-shell');
+  $('#app').classList.remove('q-premium-shell', 'q-service-brand');
   const keepScroll = App.project ? 0 : (($('.h2-body') || {}).scrollTop || 0);
   $('#app').classList.remove('with-bnav');
   App.homeFocus = null;   // plus de page intermédiaire : la liste des chantiers, un toucher = on entre
@@ -488,7 +488,7 @@ async function renderSection() {
   const secKey = App.project.id + '|' + App.section; App.lastSecKey = secKey;
   const s = SECTIONS[App.section];
   const svcContext = Team.ready() && ['business','enterprise'].includes(ST.plan().k) ? `<span data-service-context>${esc([ST.plan().l, ST.projectServiceLabel()].filter(Boolean).join(' · '))}</span> › ` : '';
-  $('#app').classList.remove('with-bnav', 'q-premium-shell');
+  $('#app').classList.remove('with-bnav', 'q-premium-shell', 'q-service-brand');
   $('#app').innerHTML = `
     <div class="topbar dark">
       <button class="iconbtn" data-a="drawer">${icon('menu')}</button>
