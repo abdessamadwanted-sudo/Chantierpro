@@ -712,8 +712,11 @@ async function openDrawer(opts = {}) {
     ${(App.project.quickLinks || [{ id: 'reception', name: 'Tableau de réception (Drive)', url: '' }]).map(q => `<button class="item" data-q="${q.id}">${icon('grid')}<span>${esc(q.name)}</span>${q.url ? `<span class="count qe" data-qe="${q.id}">${icon('edit', 'style="width:18px;height:18px;opacity:.55"')}</span>` : '<span class="count" style="font-size:12px;opacity:.6">à lier</span>'}</button>`).join('')}
     <button class="item" data-q="__add" style="color:var(--muted)">${icon('plus')}<span>Ajouter un lien</span></button></div></div>
     </div><div class="dr-foot"><button class="item ${App.section === 'settings' ? 'active' : ''}" data-s="settings">${icon('settings')}<span>Paramètres</span></button><button class="dr-org" data-a="drorg" title="Organiser le menu">${icon('edit', 'style="width:18px;height:18px"')}</button></div>`;
-  // Menu métier contextuel : les anciens outils restent dans un groupe replié.
-  if (document.querySelector('#app.q-premium-shell') && Quality360Route.available(App.project)) {
+  // Menu métier contextuel : dès qu'on est dans le service Qualité (menu actif), ≡ ouvre en priorité
+  // la nouvelle barre Qualité ; les anciens outils restent disponibles, repliés dans un groupe secondaire
+  // (« chemin autorisé » sans surcharger le menu — rien n'est supprimé).
+  const qMenu = Quality360Route.menu();
+  if (qMenu.length) {
     d.classList.add('q-premium-drawer');
     const scroll = d.querySelector('.dr-scroll');
     const legacy = document.createElement('details'); legacy.className = 'q-project-legacy';
@@ -721,7 +724,7 @@ async function openDrawer(opts = {}) {
     legacy.append(summary);
     while (scroll.firstChild) legacy.append(scroll.firstChild);
     const nav = document.createElement('nav'); nav.className = 'q-drawer-menu'; nav.setAttribute('aria-label', 'Service Qualité');
-    for (const [key, label, picture] of Quality360Route.menu()) {
+    for (const [key, label, picture] of qMenu) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'item'; b.dataset.qualityPage = key;
       b.innerHTML = icon(picture) + '<span>' + esc(label) + '</span>';
       nav.append(b);
