@@ -148,6 +148,11 @@ const Quality360Route = (() => {
     if (!menu().some(([key]) => key === page)) return false;
     if (page === 'memberships') { Team.openCompany('membership'); return true; }
     if (page === 'histo' || page === 'settings') { App.section = page; App.search = ''; renderSection(); return true; }
+    // Suivi technique : directement les tableaux historiques (sauf registre de supervision du directeur, pilote V6)
+    if (page === 'technical' && !(Quality360Adapters.v6Enabled() && Quality360Adapters.isDirector())) {
+      const section = permitted('reception') ? 'reception' : 'beton';
+      App.recTab = null; App.section = section; App.search = ''; renderSection(); return true;
+    }
     if (active && current(active) && active.access === accessKey() && active.navigate?.(page) === true) return true;
     // Aucun service monté (page historique affichée) : on revient dans le service, puis on ouvre la page demandée.
     pendingPage = page; App.section = inlineEnabled ? 'ptools' : 'quality360'; App.search = '';   // le service est monté dans « Outils du projet » (mode intégré) ou dans sa page dédiée

@@ -171,7 +171,7 @@ try {
   assert.equal(await standardQuality.locator('.q-drawer-menu [data-quality-page=team], .q-drawer-menu [data-quality-page=administrative]').count(), 0);
   await standardQuality.locator('.q-drawer-menu [data-quality-page=technical]').click();
   await standardQuality.screenshot({ path: screenshots + '/q360-v4-enterprise-sans-pilote.png' });
-  await standardPanel.getByRole('button', { name: 'Réception ferraillage', exact: true }).click();
+  // Suivi technique ouvre directement les tableaux historiques (plus de page intermédiaire)
   await standardQuality.waitForFunction(() => App.section === 'reception');
   assert.equal(await standardQuality.locator('[data-a=quality-receptions]').count(), 0);
   const historicalBar = standardQuality.locator('.q-crystal-fixed-tools .st-qa');
@@ -292,12 +292,7 @@ try {
   await q360.screenshot({ path: screenshots + '/q360-v3-organigramme-terrain.png' });
   await q360.getByRole('button', { name: '‹ Retour', exact: true }).click();
   await navigateQuality(actualUI, 'technical');
-  await q360.getByRole('button', { name: 'Réception ferraillage', exact: true }).waitFor();
-  await actualUI.context().setOffline(true);
-  await q360.locator('.q-status').filter({ hasText: 'Hors connexion' }).waitFor();
-  assert.equal(await q360.locator('.q-row').count(), 0);
-  await actualUI.context().setOffline(false);
-  await q360.getByRole('button', { name: 'Réception ferraillage', exact: true }).waitFor();
+  await actualUI.waitForFunction(() => App.section === 'reception' || App.section === 'beton');   // tableaux directement
   await actualUI.context().close();
   const probe = await openWorkspace(accounts[0], 390, true, true);
   await probe.evaluate(async () => {
