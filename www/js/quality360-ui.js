@@ -724,13 +724,16 @@
       profile(scope.name, scope.kind);
       const show = (text, action) => button(host, text, action, 'q-back');
       const save = async (operation, ...args) => {
-        if (!host.isConnected || !live()) return;
+        if (!host.isConnected || !live()) return false;
         try {
-          if (await a[operation](...args)) { if (host.isConnected && live()) render(); }
-          else if (host.isConnected && live()) status(host, 'Modification refusée ou version modifiée entre-temps.');
+          const saved = await a[operation](...args);
+          if (!host.isConnected || !live()) return false;
+          if (saved) { render(); return true; }
+          status(host, 'Modification refusée ou version modifiée entre-temps.');
         } catch {
           if (host.isConnected && live()) status(host, 'unavailable');
         }
+        return false;
       };
       const fields = work => [
         { name: 'ref', label: 'Référence', value: work?.ref || '' },
@@ -834,7 +837,8 @@
               ], { quality: true });
               if (!answer || !host.isConnected || !live()) return;
               if (answer.first === answer.second) { status(host, 'Choisissez deux ouvrages distincts.'); return; }
-              await save('attachEvidenceMany', scope.id, [answer.first, answer.second], answer.kind);
+              if (await save('attachEvidenceMany', scope.id, [answer.first, answer.second], answer.kind))
+                status(frame, 'PV associé aux deux ouvrages.');
             });
             status(host, 'Un seul PDF source ; deux liens par opération, visas indépendants.');
           }

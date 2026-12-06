@@ -1093,6 +1093,7 @@ try {
   await administratorV6.locator('.sheet-bg [name=kind]').last().selectOption('lab-28');
   await choose(administratorV6, 'Enregistrer');
   await choose(administratorV6, 'PV fictif du jour.pdf');
+  await administratorPanel.getByText('PV associé aux deux ouvrages.', { exact: true }).waitFor();
   await administratorPanel.getByText('Matrice des pièces et des visas', { exact: true }).click();
   const matrixRows = administratorPanel.locator('table tbody tr');
   await matrixRows.filter({ hasText: 'P01 · Pile de recette' }).getByRole('button', { name: '1 reçu(s)', exact: true }).waitFor();
