@@ -91,17 +91,18 @@
     const links = key => caps?.links?.[key] || [];
     const link = (parent, label, group, route) => button(parent, label, () => open(route), 'q-row', !links(group).includes(route));
 
+    let unavailableHint = '';   // message explicite pour une page dont la source personnelle est absente (au lieu de « Fonction indisponible »)
     async function read(parent, operation, accept, ...args) {
-      const view = generation;
+      const view = generation, hint = unavailableHint; unavailableHint = '';
       const waiting = status(parent, 'loading');
       try {
         const result = await a[operation](...args);
         if (view !== generation || !live()) return;
         waiting.remove();
         if (result.status === 'ready') accept(result.data);
-        else status(parent, result.status);
+        else status(parent, result.status === 'unavailable' && hint ? hint : result.status);
       } catch {
-        if (view === generation && live()) { waiting.remove(); status(parent, 'unavailable'); }
+        if (view === generation && live()) { waiting.remove(); status(parent, hint || 'unavailable'); }
       }
     }
     function tile(parent, id, target = id) {
@@ -430,7 +431,8 @@
           button(host, 'Rattacher un document', async () => {
             if (await a.addFolderDocument(selected.id) && live() && container.isConnected) render();
           }, 'q-back');
-          read(host, 'readOfficeDocuments', data => {
+          if (!nodeId) unavailableHint = 'Aucun espace personnel avec documents pour votre profil. Ouvrez « Espaces administratifs » pour consulter ceux d’un collaborateur.';
+      read(host, 'readOfficeDocuments', data => {
             for (const entry of data.entries.filter(item => selected.entries.includes(item.id))) {
               row(host, entry.title, '', 'folder', async () => {
                 if (!await a.openOfficeDocument(entry.id) && host.isConnected) status(host, 'Document indisponible ou à synchroniser.');
