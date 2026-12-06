@@ -499,6 +499,12 @@ async function renderSection() {
   ($('[data-a=drawer]')||{}).onclick = openDrawer;
   const hb = $('[data-a=home]'); if (hb) hb.onclick = renderHome;
   const cr = $('[data-a=crumb]'); if (cr) cr.onclick = (e) => { e.stopPropagation(); renderHome(); };
+  if (Quality360Adapters.destinations.includes(App.section)) {
+    const shortcuts = document.createElement('nav');
+    shortcuts.className = 'q-premium-shell q-crystal-fixed-tools';
+    shortcuts.setAttribute('aria-label', 'Outils du projet');
+    if (ST.renderProjectTools(shortcuts, { shortcutsOnly: true })) $('#content')?.before(shortcuts);
+  }
   await s.render($('#content'));
   if (App.section === 'ptools' && !$('#tbActions')?.hasChildNodes()) renderProjectHeader();
   await renderPointAlerts($('#content'));

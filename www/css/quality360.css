@@ -146,3 +146,7 @@
 .q-premium-shell.q-service-brand .q-service-mark{color:var(--crystal-cyan)}
 .drawer.q-premium-drawer{border-radius:0 32px 32px 0;overflow:hidden}
 @media(prefers-reduced-motion:reduce){.drawer.q-premium-drawer{transition:none!important}}
+
+.q-crystal-fixed-tools{flex:none;min-width:0;background:var(--crystal-titanium)}
+.q-crystal-fixed-tools .st-ptools-p{padding:0;border-radius:0}
+.q-crystal-fixed-tools .st-qa{border-radius:0}

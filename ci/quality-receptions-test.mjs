@@ -173,6 +173,9 @@ try {
   await standardPanel.getByRole('button', { name: 'Réception ferraillage', exact: true }).click();
   await standardQuality.waitForFunction(() => App.section === 'reception');
   assert.equal(await standardQuality.locator('[data-a=quality-receptions]').count(), 0);
+  const historicalBar = standardQuality.locator('.q-crystal-fixed-tools .st-qa');
+  await historicalBar.getByRole('button', { name: 'Principale', exact: true }).click();
+  await standardPanel.locator('.q-frame:empty').waitFor();
   await standardQuality.context().close();
 
   await setQualityV3(true);
