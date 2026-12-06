@@ -134,9 +134,14 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
   const stF = view.recSt[kind] || '', respF = view.recResp[kind] || '', monF = view.recMonth[kind] || '';
   const resps = [...new Set(all.flatMap(d => d.rows.map(r => String(r.resp || '').trim()).filter(Boolean)))].sort((a, b) => a.localeCompare(b, 'fr'));
   const months = [...new Set(all.map(regMonth).filter(Boolean))];
-  const nFilt = [nivF, zoneF, ...(scope ? [] : [stF, respF, monF])].filter(Boolean).length;   // le pilote Qualité à périmètres garde ses deux filtres
+  // « Mes ouvrages » : périmètre du technicien (ouvrages dont il est responsable ou zones de son affectation) ; la direction voit tout par défaut
+  const me = typeof Team !== 'undefined' && Team.me ? Team.me() : null, myName = String(me?.name || '').trim().toLowerCase();
+  const myZones = String(me?.zone || '').split(/[,;\s]+/).map(z => z.replace(/^zone/i, '').trim()).filter(Boolean);
+  view.recMine = view.recMine || {}; const mineF = !scope && !!view.recMine[kind] && !!(myName || myZones.length);
+  const nFilt = [nivF, zoneF, ...(scope ? [] : [stF, respF, monF, mineF])].filter(Boolean).length;   // le pilote Qualité à périmètres garde ses deux filtres   // le pilote Qualité à périmètres garde ses deux filtres
   const match = (r, d) => (!nivF || (r.niv || '').trim() === nivF) && (!zoneF || String(r.zone || '').trim() === zoneF) && (!stF || r.status === stF) &&
-    (!respF || String(r.resp || '').trim() === respF) && (!monF || !d || regMonth(d) === monF);
+    (!respF || String(r.resp || '').trim() === respF) && (!monF || !d || regMonth(d) === monF) &&
+    (!mineF || (myName && String(r.resp || '').trim().toLowerCase() === myName) || myZones.includes(String(r.zone || '').trim()));
   view.recPv = view.recPv || {}; const pvF = !isBeton(kind) && view.recPv[kind];
   const nMiss = isBeton(kind) ? 0 : all.reduce((a, d) => a + d.rows.filter(pvMissing).length, 0);
   const tba = scope ? null : $('#tbActions');
@@ -151,6 +156,7 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
       <button class="fsel ${nivF ? 'on' : ''}" data-f="niv"><small>Niveau</small><b>${esc(nivF || 'Tous')}</b>${icon('chevdown')}</button>
       <button class="fsel ${zoneF ? 'on' : ''}" data-f="zone"><small>Zone</small><b>${esc(zoneF ? 'Zone ' + zoneF : 'Toutes')}</b>${icon('chevdown')}</button>
       ${scope ? '' : `
+      ${myName || myZones.length ? `<button class="fsel ${mineF ? 'on' : ''}" data-f="mine"><small>Périmètre</small><b>${mineF ? 'Mes ouvrages' : 'Tous'}</b>${icon('chevdown')}</button>` : ''}
       <button class="fsel ${stF ? 'on' : ''}" data-f="st"><small>Statut</small><b>${esc(stF ? stLabel(kind, stF) : 'Tous')}</b>${icon('chevdown')}</button>
       <button class="fsel ${respF ? 'on' : ''}" data-f="resp"><small>Responsable</small><b>${esc(respF || 'Tous')}</b>${icon('chevdown')}</button>
       <button class="fsel ${monF ? 'on' : ''}" data-f="mon"><small>Date</small><b>${esc(monF ? monF.split('-').reverse().join('/') : 'Toutes')}</b>${icon('chevdown')}</button>`}
@@ -174,7 +180,8 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
   const pvb = $('[data-a=pvf]', root); if (pvb) pvb.onclick = () => { view.recPv[kind] = !pvF; redraw(); };
   $$('[data-f]', root).forEach(b => b.onclick = async () => {
     const f = b.dataset.f;
-    if (f === 'clear') { view.recNiv[kind] = ''; view.recZone[kind] = ''; view.recSt[kind] = ''; view.recResp[kind] = ''; view.recMonth[kind] = ''; return redraw(); }
+    if (f === 'mine') { view.recMine[kind] = !view.recMine[kind]; return redraw(); }
+    if (f === 'clear') { view.recMine[kind] = false; view.recNiv[kind] = ''; view.recZone[kind] = ''; view.recSt[kind] = ''; view.recResp[kind] = ''; view.recMonth[kind] = ''; return redraw(); }
     if (f === 'st' || f === 'resp' || f === 'mon') {
       const cfg = { st: [view.recSt, stF, 'Filtrer par statut', 'Tous les statuts', statusesFor(kind).map(k => [k, stLabel(kind, k)])],
         resp: [view.recResp, respF, 'Filtrer par responsable', 'Tous les responsables', resps.map(x => [x, x])],
