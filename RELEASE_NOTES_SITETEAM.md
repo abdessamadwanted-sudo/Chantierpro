@@ -1,3 +1,11 @@
+## SiteTeam : v1.0.355
+
+- Quality 360° « Crystal Cyan Enterprise » (PR #391) : nouvelle charte graphique (Titanium/Crystal Cyan/Deep Cyan, logo SITE blanc + TEAM bleu électrique), accueil service épuré, menu latéral métier reconstruit, Espaces professionnels par collaborateur autorisé.
+- Memberships : écran central de gestion des membres/invitations/permissions/abonnement, accessible selon droits.
+- Suivi technique : filtre global (recherche, puces de nature, panneau repliable, export Excel revalidé selon droits).
+- GED : déplacement de dossier par identifiant (sans dupliquer sous-dossiers/liens/pièces) et archive d'anciennes révisions binaires déjà synchronisées vers Storage.
+- Non vérifié : correspondance visuelle exacte sur appareil réel, règles Firestore/Storage/Cloud Run réellement déployées en recette, test OTA/rollback sur deux Android. Gate #354 reste ouvert.
+
 ## SiteTeam : v1.0.354
 
 - Quality 360° V6 « Premium Glass » : première intégration réelle du design validé (fond pétrole/teal/cyan, surfaces dégradées, logo SITE/TEAM en cyan, sans violet). Routes et adaptateurs d'accès existants conservés ; la barre historique commune n'est pas remplacée.
