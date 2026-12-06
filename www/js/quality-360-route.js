@@ -99,8 +99,8 @@ const Quality360Route = (() => {
   }
 
   window.addEventListener('pagehide', unmount);
-  const projectBarAvailable = project => available(project) &&
-    (!Quality360Adapters.v6Enabled() || Quality360Adapters.isDirector());
-  const directorBar = project => available(project) && Quality360Adapters.v6Enabled() && Quality360Adapters.isDirector();
-  return { register, available, render, syncInline, unmount, revalidate, projectBarAvailable, directorBar };
+  // Le bandeau du projet est commun; chaque raccourci reste filtré par les droits métier.
+  const projectBarAvailable = project => available(project);
+  const commonBar = project => available(project) && Quality360Adapters.v6Enabled();
+  return { register, available, render, syncInline, unmount, revalidate, projectBarAvailable, commonBar };
 })();
