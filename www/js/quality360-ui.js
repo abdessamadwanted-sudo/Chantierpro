@@ -160,18 +160,18 @@
     function home() {
       add(frame, 'h2', 'q-title', 'Service Qualité 360°');
       const director = button(frame, null, () => { directionPage = 0; go('direction'); }, 'q-director');
-      symbol(director, 'user');
+      symbol(director, 'shield');
       director.append(document.createTextNode('Directeur Qualité'));
       frame.insertAdjacentHTML('beforeend', '<svg class="q-connect" aria-hidden="true" viewBox="0 0 300 34" preserveAspectRatio="none"><path d="M150 0V16H75V34M150 16H225V34"/></svg>');
       const poles = add(frame, 'div', 'q-poles');
       const captions = {};
       for (const [id, label, picture] of [['admin', 'Administratif', 'case'], ['terrain', 'Terrain', 'hardhat']]) {
-        const pole = button(poles, null, () => go(id), 'q-pole');
+        const pole = button(poles, null, () => go(id), 'q-pole ' + (id === 'admin' ? 'q-pole-admin' : 'q-pole-terrain'));
         pole.setAttribute('aria-label', label);
         symbol(pole, picture);
         add(pole, 'strong', '', label);
         captions[id] = add(pole, 'small');
-        add(pole, 'span', '', 'Espaces individuels');
+        add(pole, 'span', '', id === 'admin' ? 'Espaces métier' : 'Périmètres et travaux');
       }
       if (caps.teams === 'available') {
         const view = generation;
@@ -186,6 +186,7 @@
       add(frame, 'hr', 'q-divider');
       if (!caps.privateAccess) status(frame, 'Les outils du projet restent accessibles. Les bureaux individuels et les données nominatives nécessitent l’activation par l’organisation.');
 
+      if (links('spatial').includes('localisation')) row(frame, 'Périmètres du projet', 'Organisation spatiale · zones et ouvrages', 'plans', () => go('spatial'));
       const grid = add(frame, 'div', 'q-modules');
       for (const [id] of modules) tile(grid, id);
       categories();
@@ -254,6 +255,7 @@
           }
         }).catch(() => {});
       }
+      if (links('spatial').includes('localisation')) row(frame, 'Périmètres permanents', 'Affectations et ouvrages · données conservées', 'plans', () => { structureAxis = 'location'; structurePath = []; structurePages = [null]; go('spatial'); });
       v6Menu();
     }
     function teamList(people, workspaces) {
@@ -1330,7 +1332,8 @@
       if (access.status !== 'ready') { status(frame, access.status); return; }
       caps = access.data;
       root.classList.toggle('qv6', caps.v6);
-      if (caps.v6) {
+      root.classList.add('q-premium');
+      {
         const brand = add(frame, 'div', 'q-brand');
         add(brand, 'span', '', 'SITE'); add(brand, 'em', '', 'TEAM');
         brand.setAttribute('aria-label', 'SiteTeam');
