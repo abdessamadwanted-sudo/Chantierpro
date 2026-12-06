@@ -82,6 +82,7 @@ const Quality360Route = (() => {
         sections: Object.freeze(destinations.filter(permitted)),
         openSection,
         adapters: Quality360Adapters.create({ project: App.project, current: isCurrent, permitted, openSection }),
+        registerNavigation: handler => { session.navigate = handler; },
       });
       if (cleanup != null && typeof cleanup !== 'function') throw new TypeError('Le montage doit retourner une fonction de nettoyage');
       if (active === session) session.cleanup = cleanup;
@@ -102,5 +103,9 @@ const Quality360Route = (() => {
   // Le bandeau du projet est commun; chaque raccourci reste filtré par les droits métier.
   const projectBarAvailable = project => available(project);
   const commonBar = project => available(project) && Quality360Adapters.v6Enabled();
-  return { register, available, render, syncInline, unmount, revalidate, projectBarAvailable, commonBar };
+  function navigate(page) {
+    if (!active || !current(active) || active.access !== accessKey() || !available()) return false;
+    return active.navigate?.(page) === true;
+  }
+  return { register, available, render, syncInline, unmount, revalidate, projectBarAvailable, commonBar, navigate };
 })();
