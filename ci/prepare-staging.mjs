@@ -3,8 +3,9 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const source = realpathSync(resolve(dirname(fileURLToPath(import.meta.url)), '..'));
-const [profile, target] = process.argv.slice(2);
-if (!profile || !target) throw new Error('Usage : node ci/prepare-staging.mjs profil.json copie-de-build');
+const [profile, target, mode] = process.argv.slice(2);
+const development = mode === '--development';
+if (!profile || !target || (mode !== undefined && !development)) throw new Error('Usage : node ci/prepare-staging.mjs profil.json copie-de-build [--development]');
 const root = realpathSync(target);
 if (root === source) throw new Error('Utilisez une copie de build séparée.');
 const get = path => readFileSync(resolve(root, path), 'utf8');
@@ -15,7 +16,7 @@ if (config.appId !== 'com.siteteam.app') throw new Error('La copie de build doit
 const production = get('www/js/team.js').match(/const FB_CONFIG = \{([\s\S]*?)\n\};/);
 const valueOf = key => production?.[1].match(new RegExp(key + ": '([^']+)'"))?.[1];
 const { projectId, apiKey, authDomain, storageBucket, messagingSenderId, appId } = firebase || {};
-if (!production || !/^siteteam-staging-[a-z0-9-]{3,14}$/.test(projectId) ||
+if (!production || !(development ? projectId === 'demo-siteteam-dev' && transferEndpoint === undefined : /^siteteam-staging-[a-z0-9-]{3,14}$/.test(projectId)) ||
     authDomain !== projectId + '.firebaseapp.com' ||
     ![projectId + '.firebasestorage.app', projectId + '.appspot.com'].includes(storageBucket) ||
     !/^AIza[0-9A-Za-z_-]{20,}$/.test(apiKey) || apiKey === valueOf('apiKey') ||
@@ -64,18 +65,36 @@ for (const method of ['authorize', 'clearToken']) {
   const signature = '    public void ' + method + '(PluginCall call) {';
   replace(nativeDrive, '    @PluginMethod\n' + signature, signature);
 }
-for (const call of [
-  'async function checkUpdate(manual = false) {', 'async function pinnedUpdate(ver, cur, manual) {',
-  'async function otaInstall(rel, ld) {', 'async function otaBoot() {', 'async function installUpdate() {',
-]) stop('www/js/modules.js', call, 'false');
+for (const call of ['async function pinnedUpdate(ver, cur, manual) {',
+  'async function otaInstall(rel, ld) {', 'async function installUpdate() {']) stop('www/js/modules.js', call, 'false');
+if (development) {
+  stop('www/js/modules.js', 'async function checkUpdate(manual = false) {', 'DevelopmentOTA.check(manual)');
+  replace('www/js/modules.js', "localStorage.removeItem('ota.try'); localStorage.removeItem('ota.bad');",
+    "if (T && T.v !== APP_VERSION) localStorage.setItem('ota.bad', T.v); localStorage.removeItem('ota.try');");
+  replace('www/js/modules.js', "localStorage.setItem('ota.off', '1'); localStorage.removeItem('ota.try');",
+    "localStorage.setItem('ota.bad', T.v); localStorage.removeItem('ota.try');");
+  for (const path of ['www/js/team.js', 'www/js/admin.js'])
+    replace(path, 'const emu = /[?&]emu=1/.test(location.search);', 'const emu = true;');
+  replace('www/js/licence.js', 'return (_licFb = { app, fs, auth: app.auth(),',
+    "app.auth().useEmulator('http://127.0.0.1:9099'); fs.useEmulator('127.0.0.1', 8080);\n  return (_licFb = { app, fs, auth: app.auth(),");
+  replace('www/index.html', '  <script type="text/plain" data-src="js/modules.js"></script>',
+    '  <script type="text/plain" data-src="js/modules.js"></script>\n  <script type="text/plain" data-src="js/development-ota.js"></script>');
+  for (const page of ['www/index.html', 'www/admin.html']) {
+    replace(page, '<head>', '<head>\n  <meta http-equiv="Content-Security-Policy" content="connect-src \'self\' http://127.0.0.1:8080 http://127.0.0.1:9099 http://127.0.0.1:9199 http://127.0.0.1:8766 blob: data:">');
+  }
+  replace('www/index.html', '<title>SiteTeam</title>', '<title>SiteTeam Development</title>');
+} else {
+  for (const call of ['async function checkUpdate(manual = false) {', 'async function otaBoot() {']) stop('www/js/modules.js', call, 'false');
+  replace('www/index.html', "  // Sécurité des mises à jour rapides (OTA)", "  // Recette : le canal OTA public est désactivé.\n  // Sécurité des mises à jour rapides (OTA)");
+  replace('www/index.html', '    var C = window.Capacitor, W = C && C.Plugins && C.Plugins.WebView;', '    return;\n    var C = window.Capacitor, W = C && C.Plugins && C.Plugins.WebView;');
+}
 stop('www/js/modules.js', 'async function fetchLatestVersion() {', "''");
 stop('www/js/licence.js', 'async function licPickVersion(L) {', 'undefined');
-replace('www/index.html', "  // Sécurité des mises à jour rapides (OTA)", "  // Recette : le canal OTA public est désactivé.\n  // Sécurité des mises à jour rapides (OTA)");
-replace('www/index.html', '    var C = window.Capacitor, W = C && C.Plugins && C.Plugins.WebView;', '    return;\n    var C = window.Capacitor, W = C && C.Plugins && C.Plugins.WebView;');
 
-config.appId = 'com.siteteam.app.staging';
-config.appName = 'SiteTeam Recette';
-config.server = { hostname: 'siteteam-staging.localhost' };
+config.appId = development ? 'com.siteteam.app.development' : 'com.siteteam.app.staging';
+config.appName = development ? 'SiteTeam Development' : 'SiteTeam Recette';
+config.server = { hostname: development ? 'siteteam-development.localhost' : 'siteteam-staging.localhost' };
+if (development) config.android.allowMixedContent = true;
 files.set('capacitor.config.json', JSON.stringify(config, null, 2) + '\n');
 for (const [path, content] of files) writeFileSync(resolve(root, path), content);
 console.log('Profil SiteTeam Recette préparé dans la copie de build. Aucun déploiement.');

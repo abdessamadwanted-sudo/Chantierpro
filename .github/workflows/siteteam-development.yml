@@ -1,0 +1,62 @@
+name: SiteTeam Development isolé
+
+on:
+  pull_request:
+    branches: [siteteam]
+    paths:
+      - .github/workflows/siteteam-development.yml
+      - 'ci/development/**'
+      - ci/development-ota.test.mjs
+      - ci/fixtures/development-firebase.json
+      - ci/prepare-staging.mjs
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Construire les copies Development
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/dev-apk" "$RUNNER_TEMP/dev-update" "$RUNNER_TEMP/dev-result"
+          openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$RUNNER_TEMP/dev-ci.key"
+          openssl pkey -in "$RUNNER_TEMP/dev-ci.key" -pubout -out "$RUNNER_TEMP/dev-ci.pub"
+          for folder in dev-apk dev-update; do
+            git archive HEAD | tar -x -C "$RUNNER_TEMP/$folder"
+          done
+          node ci/development/channel.mjs prepare "$RUNNER_TEMP/dev-apk" "$RUNNER_TEMP/dev-ci.pub" 0.0.1
+          node ci/development/channel.mjs prepare "$RUNNER_TEMP/dev-update" "$RUNNER_TEMP/dev-ci.pub" 0.0.2
+          cd "$RUNNER_TEMP/dev-apk"
+          npm ci --no-audit --no-fund
+          npm run copy-libs
+          cp -R www/lib "$RUNNER_TEMP/dev-update/www/"
+          cp -R www/vendor/ifc "$RUNNER_TEMP/dev-update/www/vendor/"
+          CI=true npx cap add android
+          node "$GITHUB_WORKSPACE/ci/development/android.mjs" "$PWD"
+          npx cap sync android
+          (cd android && ./gradlew assembleDebug --no-daemon)
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/dev-result/SiteTeam-Development.apk"
+          node "$GITHUB_WORKSPACE/ci/development/channel.mjs" bundle "$RUNNER_TEMP/dev-update" "$RUNNER_TEMP/dev-ci.key" "$RUNNER_TEMP/dev-result/feed"
+          rm "$RUNNER_TEMP/dev-ci.key"
+      - name: Vérifier le paquet Android et préparer les preuves
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/dev-result"
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          test "$("$tools/aapt2" dump packagename SiteTeam-Development.apk)" = com.siteteam.app.development
+          "$tools/apksigner" verify --print-certs SiteTeam-Development.apk > certificat.txt
+          git -C "$GITHUB_WORKSPACE" rev-parse HEAD > SOURCE_COMMIT
+          sha256sum SiteTeam-Development.apk feed/* > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SiteTeam-Development-test-unique
+          path: ${{ runner.temp }}/dev-result/
+          retention-days: 14

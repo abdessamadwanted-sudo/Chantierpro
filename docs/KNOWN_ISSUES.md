@@ -153,3 +153,7 @@ L'attestation de recette couvre les rubriques déclarées dans un dossier soumis
 ### Quality 360° — périmètre de l'OTA compatible
 
 Le ZIP de préparation peut être conservé par son destinataire. Ses empreintes servent à vérifier le contenu exporté. Le visa final, le rapprochement contractuel des pièces avec les décomptes et l'archive binaire immuable restent réservés à un service validé. Le filtre documentaire porte sur la tranche chargée. La mise à jour n'active aucun service Cloud Run et ne publie aucune règle Firebase. La bibliothèque commune et les autres fonctions Firestore propres à V6 conservent leur activation explicite par pilote Enterprise. Les contrôles réels du gate bêta #354 restent ouverts.
+
+### SiteTeam Development
+
+Le canal local requiert l’APK Development initial, un poste qui sert le feed et une connexion USB avec `adb reverse`. La compatibilité entre versions web dépend de l’empreinte native et de la clé publique. Le test sur téléphone physique et le gate de production #354 restent ouverts.

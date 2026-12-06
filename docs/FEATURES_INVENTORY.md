@@ -367,3 +367,7 @@ Sur un dossier soumis, le service de transfert de recette vérifie dans une tran
 ### Quality 360° — exports préparatoires et décomptes
 
 Le récolement du bureau individuel permet d'exporter les pièces sélectionnées dans un ZIP avec sommaire, classement, révision et empreinte SHA-256 de chaque original. Il utilise les références et les autorisations existantes du bureau, relues après l'assemblage, ainsi que les binaires IndexedDB synchronisés. Les ZIP de préparation par ouvrage comportent les mêmes empreintes. La bibliothèque commune V6 propose un filtre sur le dossier chargé. Le raccourci des décomptes ouvre le moteur historique lorsque l'utilisateur dispose des accès Finance et Gestion.
+
+### Canal Development gratuit
+
+Profil généré dans une copie de build, avec données fictives sur Firebase Emulator, stockage IndexedDB isolé et APK Android indépendant. Le serveur local USB sert des paquets signés et vérifiés avant l’activation. La première installation et les commandes sont décrites dans [SiteTeam Development local](SITETEAM_DEVELOPMENT.md).
