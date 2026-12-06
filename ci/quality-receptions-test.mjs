@@ -1014,6 +1014,7 @@ try {
     .update({ reviewerUid: '' }));
   await directorPanel.getByRole('button', { name: 'Exporter les résultats (Excel)', exact: true }).click();
   await directorPanel.getByText(/Les contrôles ou les droits ont changé/).waitFor();
+  await registry.waitFor({ state: 'detached' });
 
   await directorPanel.getByRole('button', { name: 'Suivi décoffrage', exact: true }).click();
   const decoffrage = directorV6.locator('.fullpage').filter({ has: directorV6.getByRole('heading', { name: 'Suivi décoffrage' }) });

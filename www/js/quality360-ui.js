@@ -683,6 +683,7 @@
         const choices = columns.filter(([key]) => !['name', 'date', 'className'].includes(key)).map(([key, label]) => {
           const field = add(filterGrid, 'label', '', label);
           const select = add(field, 'select');
+          select.setAttribute('aria-label', label);
           add(select, 'option', '', 'Tous').value = '';
           for (const value of [...new Set(rows.map(item => item[key]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr')))
             add(select, 'option', '', value).value = value;
@@ -692,9 +693,11 @@
           const field = add(filterGrid, 'label', '', label);
           const input = add(field, 'input');
           input.type = 'date';
+          input.setAttribute('aria-label', label);
           return input;
         });
         const order = add(add(filterGrid, 'label', '', 'Ordre par date'), 'select');
+        order.setAttribute('aria-label', 'Ordre par date');
         add(order, 'option', '', 'Les plus récents').value = 'desc';
         add(order, 'option', '', 'Les plus anciens').value = 'asc';
         const count = add(toolbar, 'small');
@@ -755,6 +758,7 @@
               const fresh = await a.readAdministrativeRegister(includeIndividual);
               if (!host.isConnected || !live()) return;
               if (fresh.status !== 'ready' || JSON.stringify(fresh.data) !== JSON.stringify(rows)) {
+                toolbar.remove(); pagination.remove(); scroll.remove();
                 status(host, 'Les contrôles ou les droits ont changé. Rouvrez la page avant d’exporter.');
                 return;
               }
