@@ -1079,6 +1079,20 @@ try {
   await directorV6.screenshot({ path: screenshots + '/q360-v6-bibliotheque.png' });
   await directorPanel.getByRole('button', { name: /^Classement des documents/ }).click();
   await directorV6.waitForFunction(() => App.section === 'docq' && App.docView === 'type');
+  // Application Shell unique : après une page historique (Classement), le menu Crystal Cyan reste le seul menu et toutes ses destinations répondent.
+  await directorV6.locator('.topbar [data-a=drawer]').click();
+  await directorV6.locator('.drawer.q-premium-drawer .q-drawer-menu').waitFor();
+  const shellPages = await directorV6.locator('.q-drawer-menu [data-quality-page]').evaluateAll(n => n.map(b => b.dataset.qualityPage));
+  assert.ok(shellPages.length >= 8, 'Menu persistant : destinations ' + shellPages.join(','));
+  assert.equal(await directorV6.locator('.drawer:not(.q-premium-drawer)').count(), 0, 'Aucun ancien menu Chantier');
+  await directorV6.locator('.q-drawer-x').click();
+  await directorV6.locator('.drawer.q-premium-drawer').waitFor({ state: 'detached' });
+  for (const target of shellPages) {
+    await navigateQuality(directorV6, target);
+    await directorV6.locator('[data-quality360-inline]').waitFor();
+    const lost = await directorV6.locator('[data-quality360-inline]').innerText();
+    assert.ok(!/Fonction indisponible/.test(lost) || target === 'mandate', 'Destination indisponible : ' + target);
+  }
   await directorV6.context().close();
 
   const memberV6 = await authorizeV6(accounts[0]);

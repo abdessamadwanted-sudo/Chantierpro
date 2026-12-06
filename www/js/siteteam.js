@@ -712,7 +712,7 @@ const ST = (() => {
     }
     const quality = root.querySelector('[data-quality360-inline]');
     if (liveRoot) {
-      const premium = !!quality && !!quality.closest('details')?.open;
+      const premium = (!!quality && !!quality.closest('details')?.open) || Quality360Route.shellActive();
       const shell = root.closest('#app');
       const changed = shell?.classList.contains('q-premium-shell') !== premium;
       shell?.classList.toggle('q-premium-shell', premium);

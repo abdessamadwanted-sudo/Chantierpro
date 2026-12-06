@@ -133,6 +133,7 @@ async function homeBlocksEdit() {
 }
 async function renderHome() {
   Quality360Route.unmount();
+  Quality360Route.leave();   // retour à l'accueil des projets : on quitte le contexte du Service Qualité
   // v1.0.2xx : Qualité (aut_0) revient sur l'accueil standard (demande du propriétaire, capture à l'appui) — un
   // accueil « normal » comme n'importe quel espace Pro (barre du bas, bascule d'espace en haut), pas un écran
   // à part ; seul « Outils du projet » (ST.renderProjectTools) reste spécifique au service Qualité.
@@ -499,7 +500,10 @@ async function renderSection() {
   ($('[data-a=drawer]')||{}).onclick = openDrawer;
   const hb = $('[data-a=home]'); if (hb) hb.onclick = renderHome;
   const cr = $('[data-a=crumb]'); if (cr) cr.onclick = (e) => { e.stopPropagation(); renderHome(); };
-  if (Quality360Adapters.destinations.includes(App.section)) {
+  // Application Shell : même en-tête et même barre générale sur toutes les pages du Service Qualité
+  const inQualityShell = App.section !== 'ptools' && Quality360Route.decorate($('#app'));
+  if (inQualityShell && $('#tbActions')) renderProjectHeader();
+  if (inQualityShell || Quality360Adapters.destinations.includes(App.section)) {
     const shortcuts = document.createElement('nav');
     shortcuts.className = 'q-premium-shell q-crystal-fixed-tools';
     shortcuts.setAttribute('aria-label', 'Outils du projet');
@@ -726,12 +730,19 @@ async function openDrawer(opts = {}) {
     const nav = document.createElement('nav'); nav.className = 'q-drawer-menu'; nav.setAttribute('aria-label', 'Service Qualité');
     for (const [key, label, picture] of qMenu) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'item'; b.dataset.qualityPage = key;
-      b.innerHTML = icon(picture) + '<span>' + esc(label) + '</span>';
+      const sub = { technical: 'Registre général', library: 'GED · Documents & archives', memberships: 'Membres · Accès · Abonnements', direction: 'Équipes et périmètres', administrative: 'Contrôles administratifs' }[key];
+      b.innerHTML = icon(picture) + '<span class="q-item-t"><b>' + esc(label) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' + icon('chevright');
+      if (App.section === key) { b.classList.add('active'); b.setAttribute('aria-current', 'page'); }
       nav.append(b);
     }
     scroll.append(nav, legacy);
+    const foot = document.createElement('div'); foot.className = 'q-drawer-foot';
+    foot.innerHTML = '<button type="button" class="q-logout" data-qlogout>' + icon('logout') + '<span>Déconnexion</span></button><span class="q-ver">v' + esc(typeof APP_VERSION === 'string' && !APP_VERSION.startsWith('__') ? APP_VERSION : '') + '</span>';
+    d.append(foot);
+    const closeBtn = document.createElement('button'); closeBtn.type = 'button'; closeBtn.className = 'iconbtn q-drawer-x'; closeBtn.dataset.qclose = ''; closeBtn.setAttribute('aria-label', 'Fermer le menu'); closeBtn.innerHTML = icon('close');
+    d.querySelector('.drawer-head').append(closeBtn);
     const title = d.querySelector('.drawer-head h3');
-    title.classList.add('q-brand-title'); title.innerHTML = 'SITE<em>TEAM</em><small style="display:block;font-size:12px;letter-spacing:0">' + esc(App.project.name) + '</small>';
+    title.classList.add('q-brand-title'); title.innerHTML = 'SITE<em>TEAM</em><span class="q-service-mark" aria-hidden="true">' + icon('shield') + '</span><small>' + esc(App.project.name) + '</small>';
   }
   document.body.append(bg, d);
   // style TikTok : le menu suit le doigt et pousse la page
@@ -762,6 +773,8 @@ async function openDrawer(opts = {}) {
   const te = e => { d.style.overflowY = ''; if (dir !== 'h') return; const dx = e.changedTouches[0].clientX - dsx, v = -dx / Math.max(1, Date.now() - dst); if (-dx > W() * 0.25 || v > 0.3) close(); else setP(W(), true); };
   [d, bg].forEach(x => { x.addEventListener('touchstart', ts, { passive: true }); x.addEventListener('touchmove', tm, { passive: false }); x.addEventListener('touchend', te, { passive: true }); x.addEventListener('touchcancel', te, { passive: true }); });
   ($('[data-home]', d)||{}).onclick = () => { close(); renderHome(); };
+  ($('[data-qclose]', d)||{}).onclick = close;
+  ($('[data-qlogout]', d)||{}).onclick = () => { close(); Team.logout(); };
   const dcb = $('[data-company]', d); if (dcb) dcb.onclick = () => { close(); Team.openCompany(); };
   drawerGroupsBind(d, close);
   const rt = $('[data-rtog]', d); if (rt) rt.onclick = (e) => { e.stopPropagation(); resOpen = !resOpen; try { localStorage.setItem('dr.res', resOpen ? '1' : '0'); } catch (x) {} $('.dr-sub', d).style.display = resOpen ? '' : 'none'; rt.querySelector('i').style.transform = `rotate(${resOpen ? 180 : 0}deg)`; };
