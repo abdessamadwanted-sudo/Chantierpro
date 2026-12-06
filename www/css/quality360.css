@@ -13,3 +13,55 @@
 .qv3 .q-frame button.q-director{background:#2058a6!important;color:#fff!important;min-height:112px;box-shadow:0 4px 12px #0003}.qv3 .q-frame button.q-pole,.qv3 .q-frame button.q-tile{background:#17354d!important;color:#f2f7fc!important}.qv3 .q-frame button.q-tile:disabled{opacity:.68;cursor:not-allowed}.qv3 .q-frame button.q-pole:active,.qv3 .q-frame button.q-tile:not(:disabled):active{background:#20506a!important}.qv3 .q-frame button.q-row,.qv3 .q-frame button.q-back{background:#13283b;color:#f2f7fc}.qv3 .q-frame .q-profile{color:#f2f7fc}.qv3 .q-list{display:grid;gap:9px;min-width:0}.qv3 .q-row>span{min-width:0;overflow-wrap:anywhere}.qv3 .q-row small{display:block}.qv3 .q-row-actions{display:flex;flex-wrap:wrap;gap:6px}.qv3 .q-disclosure{background:#102c42;border:1px solid #344d65;border-radius:14px;padding:8px;min-width:0}.qv3 .q-disclosure summary{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;color:#f2f7fc;font-weight:700;overflow-wrap:anywhere}.qv3 .q-disclosure summary .ico{width:22px;height:22px}.qv3 .q-disclosure[open]>.q-row,.qv3 .q-disclosure[open]>.q-disclosure{margin-top:6px}.qv3 .q-status{color:#afc0d0;padding:8px 0}.qv3 .q-doc-check input{width:20px;accent-color:#22d3ee}
 /* Bureaux réels historiques de Qualité, sans modifier leurs tableaux ni leur comportement. */
 .qv-office{--qv-surface:#081525;--qv-raised:#17354d;--qv-border:#344d65;--qv-text:#f2f7fc;--qv-muted:#afc0d0;--qv-accent:#67d4e8;--qv-focus:#22d3ee;--qv-glass:#17354d;background:#081525;color:#f2f7fc;border-radius:18px}.qv-office .qv-office-hero,.qv-supervision.qv-office .qv-office-hero{background:#17354d;color:#f2f7fc;border-color:#344d65}.qv-office .qv-office-folder{background:#102c42;border-color:#344d65}.qv-office .qv-office-nav .btn[aria-pressed=true]{background:#2058a6;color:#fff}.qv-office .qv-office-nav [data-office-tab]>i{background:#17354d;color:#67d4e8;box-shadow:none}
+
+
+/* Premium Glass — identité propriétaire du 06/12/2026.
+   Limité aux espaces Qualité; aucun changement de moteur ou de permissions. */
+.q360.qv3,.qv-office {
+  --fond:#071e2a;--cadre:#0b3040;--surface:#17495b;--surface-menu:#103747;
+  --intervenants:#113d4d;--directeur:#137c9b;--cyan:#67e4f0;--accent:#32d9ed;
+  --texte:#f0f9fc;--secondaire:#aecbd5;--trait:#447d8e;
+  --glass:linear-gradient(140deg,rgba(59,143,163,.28),rgba(11,45,60,.86) 68%);
+  --glass-raised:linear-gradient(145deg,#246a805c,#103747);
+  --glass-shadow:inset 0 1px 0 #d5faff29,0 5px 14px #00131c40;
+  background:radial-gradient(ellipse at 100% 0%,#12657a99,transparent 42%),
+    radial-gradient(ellipse at 0% 75%,#0b586d77,transparent 48%),
+    linear-gradient(145deg,#071e2a,#092f40 52%,#061c27);
+}
+.q360.qv3 .q-frame{background:transparent;border:1px solid #67c9da70;border-radius:22px;box-shadow:var(--glass-shadow);gap:14px}
+.q360.qv3 .q-title{letter-spacing:-.035em;font-size:23px}
+.q360.qv3 .q-brand{display:flex;gap:0;align-items:center;font-size:19px;font-weight:850;letter-spacing:.09em;color:#f2f7fc}
+.q360.qv3 .q-brand em{font-style:normal;color:#32d9ed}
+.q360.qv3 .q-frame button.q-director{background:radial-gradient(ellipse at 90% 0%,#41c8d855,transparent 65%),linear-gradient(145deg,#247d9d,#104057)!important;border:1px solid #65d5e5a0;box-shadow:var(--glass-shadow);border-radius:18px}
+.q360.qv3 .q-frame button.q-pole,.q360.qv3 .q-frame button.q-tile{background:var(--glass)!important;border:1px solid #79d4e34a;box-shadow:var(--glass-shadow)}
+.q360.qv3 .q-frame .q-pole-admin{background:linear-gradient(145deg,#286d93,#133b50)!important}
+.q360.qv3 .q-frame .q-pole-terrain{background:linear-gradient(145deg,#187c7e,#103b43)!important}
+.q360.qv3 .q-pole>.ico,.q360.qv3 .q-tile>.ico{width:45px;height:45px;padding:9px;border-radius:12px;background:linear-gradient(145deg,#3e9db866,#105269);border:1px solid #9de5ef44;box-shadow:inset 0 1px #e4ffff33}
+.q360.qv3 .q-pole-terrain>.ico{background:linear-gradient(145deg,#26a4a6,#11635f)}
+.q360.qv3 .q-frame button.q-row,.q360.qv3 .q-frame button.q-back,.q360.qv3 .q-row,.q360.qv3 .q-form,.q360.qv3 .q-editor,.q360.qv3 .q-disclosure,.q360.qv3 .q-folder-tree details,.q360.qv3 .q-categories details{background:var(--glass);border-color:#75c7da45;box-shadow:var(--glass-shadow)}
+.q360.qv3 .q-frame .q-profile{background:radial-gradient(ellipse at 90% 0%,#25d4dd30,transparent 60%),linear-gradient(145deg,#22647c,#0b3548);border:1px solid #60c6d999;box-shadow:var(--glass-shadow);align-items:center}
+.q360.qv3 .q-profile>.ico{width:54px;height:54px;padding:12px;border-radius:16px;background:linear-gradient(145deg,#308aa4,#10475e);border:1px solid #86d5e488;stroke:#c4f8ff}
+.q360.qv3 .q-profile small{color:#b2edf5}
+.q360.qv3 .q-member-card{background:var(--glass);border:1px solid #79d4e34a;border-radius:17px;padding:13px;display:grid;gap:10px;min-width:0;box-shadow:var(--glass-shadow)}
+.q360.qv3 .q-member-card[data-pole="chantier"]{border-left:3px solid #28b9ad}
+.q360.qv3 .q-member-card[data-pole="admin"]{border-left:3px solid #4aa9e5}
+.q360.qv3 .q-member-heading{display:flex;align-items:center;gap:11px;min-width:0}
+.q360.qv3 .q-member-heading>.ico{width:48px;height:48px;padding:10px;border:1px solid #8fdce85c;border-radius:14px;background:linear-gradient(145deg,#3489b3,#12465d);stroke:#b4f5ff}
+.q360.qv3 .q-member-card[data-pole="chantier"] .q-member-heading>.ico{background:linear-gradient(145deg,#209d9e,#12605d)}
+.q360.qv3 .q-member-heading>div{min-width:0;display:grid;gap:4px;overflow-wrap:anywhere}
+.q360.qv3 .q-member-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.q360.qv3 .q-member-actions button{width:100%;justify-self:stretch;text-align:center}
+.q360.qv3 .q-member-actions .q-open-office{background:linear-gradient(135deg,#137c9b,#105269);border-color:#56ccdc88}
+.q360.qv3 .q-member-details{padding:8px 0;display:grid;gap:6px;color:var(--secondaire);overflow-wrap:anywhere}
+.q360.qv3 .q-member-details[hidden]{display:none!important}
+.q360.qv3 input,.q360.qv3 select{background:#092937;border-color:#579aac88;color:#effbff}
+.q360.qv3 .q-table-wrap{background:#f2f7fc;color:#142335}
+.q360.qv3 .q-table-wrap input{background:#fff;color:#142335}
+.q360.qv3 .q-frame .q-tile:disabled{opacity:.68}
+.q360.qv3 .q-frame button:focus-visible{outline:3px solid #67e4f0;outline-offset:2px}
+.qv-office{--qv-surface:#071e2a;--qv-raised:#17495b;--qv-border:#447d8e;--qv-text:#f0f9fc;--qv-muted:#aecbd5;--qv-accent:#67e4f0;--qv-focus:#32d9ed;--qv-glass:#17495b}
+.qv-office .qv-office-hero,.qv-supervision.qv-office .qv-office-hero{background:linear-gradient(145deg,#246a80,#0b3548);border-color:#60c6d999;box-shadow:var(--glass-shadow)}
+.qv-office .qv-office-folder{background:var(--glass);border-color:#75c7da45}
+.qv-office .qv-office-nav .btn[aria-pressed=true]{background:#137c9b;color:#fff}
+@media(min-width:760px){.q360.qv3 .q-members-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:360px){.q360.qv3 .q-member-card{padding:10px}.q360.qv3 .q-member-actions{grid-template-columns:1fr}}
