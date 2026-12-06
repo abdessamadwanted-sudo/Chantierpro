@@ -1051,6 +1051,27 @@ try {
   log('outils Travaux', await B.pg.evaluate(() => [...document.querySelectorAll('.h2-pane.on [data-tool]')].map(b => b.dataset.tool)));
   log('outils Qualité', await I.pg.evaluate(() => [...document.querySelectorAll('.h2-pane.on [data-tool]')].map(b => b.dataset.tool)));
   // PV de réception : la Qualité garde la réception ; les Travaux arrivent sur le programme de bétonnage
+  // Registre général collaboratif : quatre colonnes métier sur le tableau historique, filtres statut / responsable / date, mêmes lignes (aucun registre parallèle)
+  log('errors registre général', await I.pg.evaluate(async () => {
+    const bad = [], p = (await DB.all('projects')).find(x => !x.deleted && Team.canProject(x.id)); if (!p) return ['pas de projet'];
+    await openProject(p); document.querySelectorAll('.sheet-bg').forEach(x => x.remove());
+    const day = { id: DB.uid(), projectId: p.id, date: '2026-12-01', type: 'Ferraillage', rows: [
+      { id: DB.uid(), zone: '1', niv: 'R+1', element: 'Poteau RG1', status: 'ok', obs: '', avec: '', resp: 'Karim', topo: 'T-12', labo: 'L-03', listing: 'LST-9', photoIds: [], retourIds: [] },
+      { id: DB.uid(), zone: '2', niv: 'R+2', element: 'Poteau RG2', status: 'pending', obs: '', avec: '', resp: 'Sara', photoIds: [], retourIds: [] }] };
+    await DB.put('receptions', day);
+    try {
+      App.section = 'reception'; App.recSearch = {}; App.recNiv = {}; App.recZone = {}; App.recSt = {}; App.recResp = { Ferraillage: 'Karim' }; App.recMonth = {};
+      await renderSection(); await new Promise(r => setTimeout(r, 600));
+      const t = document.querySelector('#recBody')?.textContent || '';
+      if (!/Poteau RG1/.test(t) || /Poteau RG2/.test(t)) bad.push('filtre responsable');
+      if (!document.querySelector('[data-f=st]') || !document.querySelector('[data-f=mon]')) bad.push('filtres statut/date absents');
+      App.recResp = {}; App.recSearch = {}; await renderSection();
+      const grid = typeof receptionGrid === 'function' ? receptionGrid(p, day) : '';
+      for (const c of ['Fiche Topo', 'Fiche Labo', 'Listing', 'Responsable ouvrage']) if (!grid.includes('<th class="rg">' + c + '</th>')) bad.push('colonne ' + c);
+      if (!/T-12/.test(grid) || !/LST-9/.test(grid)) bad.push('valeurs colonnes');
+    } finally { await DB.del('receptions', day.id); App.recResp = {}; }
+    return bad;
+  }));
   log('réception côté Qualité', await I.pg.evaluate(async () => { const p = (await DB.all('projects')).find(x => !x.deleted && Team.canProject(x.id)); if (!p) return 'pas de projet'; await openProject(p); document.querySelectorAll('.sheet-bg').forEach(x => x.remove()); App.section = 'reception'; await renderSection(); await new Promise(r => setTimeout(r, 500)); return [App.section, !!document.querySelector('.kseg [data-k=reception]:not([hidden])')]; }));
   // ---- v1.0.x : la validation nominative de recette reste absente du profil standard.
   const standardQuality = await I.pg.evaluate(() => App.section === 'reception' && QualityReceptions.entry(App.project) === '' && !document.querySelector('.qv-reception'));
