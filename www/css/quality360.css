@@ -145,10 +145,10 @@
 
 .q-premium-shell.q-service-brand .q-service-mark{color:var(--crystal-cyan)}
 .drawer.q-premium-drawer{border-radius:0 32px 32px 0;overflow:hidden}
-.drawer.q-premium-drawer{width:87%;max-width:360px;animation:slidein .32s cubic-bezier(.22,.8,.24,1)}
+html .drawer.q-premium-drawer{width:87%!important;max-width:360px!important;animation:slidein .32s cubic-bezier(.22,.8,.24,1)!important}
 .drawer.q-premium-drawer .q-drawer-menu .item{border-radius:12px}
 .drawer.q-premium-drawer .q-drawer-menu .item svg{color:var(--crystal-cyan)}
-@media(prefers-reduced-motion:reduce){.drawer.q-premium-drawer{transition:none!important;animation:none!important}}
+@media(prefers-reduced-motion:reduce){html .drawer.q-premium-drawer{transition:none!important;animation:none!important}}
 
 .q-crystal-fixed-tools{flex:none;min-width:0;background:var(--crystal-titanium)}
 .q-crystal-fixed-tools .st-ptools-p{padding:0;border-radius:0}
