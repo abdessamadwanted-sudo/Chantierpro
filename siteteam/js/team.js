@@ -53,7 +53,7 @@ const storageL = (g) => (g >= 1000 ? g / 1000 + ' To' : g + ' Go') + ' (indicati
 const ST_PACK_THEME = { basic:'#4ade80', pro:'#60a5fa', business:'#22d3ee', enterprise:'#fbbf24' };
 const ST_SERVICE_THEME = {
  direction:['#60a5fa','st_orgchart','Pilotage et décisions'], travaux:['#4ade80','st_helmet','Exécution et avancement'],
- qualite:['#c084fc','st_quality','Réceptions, contrôles, PV'], qual:['#c084fc','st_quality','Réceptions, contrôles, PV'],
+ qualite:['#38d8d3','st_quality','Réceptions, contrôles, PV'], qual:['#38d8d3','st_quality','Réceptions, contrôles, PV'],
  hse:['#fb7185','st_hse','Prévention et sécurité'], materiel:['#fbbf24','st_excavator','Parc et disponibilité'],
  topo:['#2dd4bf','st_station','Implantations et levés'], labo:['#38bdf8','st_flask','Essais et traçabilité'],
  admin:['#fbbf24','st_coins','Administration et finance'], fin:['#fbbf24','st_coins','Budget et contrats'],
@@ -127,6 +127,7 @@ const ST_CHROMA = {
   '#22d3ee':['#09e1ff','#031e2a','#00313e','#004454','#087e95'],
   '#38bdf8':['#24bfff','#041c30','#002b48','#003b61','#117eb8'],
   '#60a5fa':['#409dff','#071b36','#092a50','#103b69','#2266b1'],
+  '#38d8d3':['#1fe6df','#041f21','#00333a','#004a50','#0b8a8d'],   // Crystal Cyan : service Qualité
   '#2dd4bf':['#00e3c2','#031f20','#00332d','#00483e','#098a77'],
   '#4ade80':['#31f278','#052414','#07381e','#0a4a26','#159b47'],
   '#a3e635':['#b7f52c','#1b2403','#293900','#384b00','#769e12'],
