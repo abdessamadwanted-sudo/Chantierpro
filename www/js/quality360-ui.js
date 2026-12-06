@@ -212,6 +212,7 @@
       if (links('documents').length || links('reference').includes('clauses')) {
         row(nav, 'Bibliothèque générale', 'Documents du projet', 'book', () => go('library'));
       }
+      if (links('documents').includes('docq')) row(nav, 'Récolement', 'Préparer les pièces et le bordereau', 'archive', () => go('recolement'));
       if (links('services').includes('labo') || links('documents').includes('docq')) {
         row(nav, 'PV Laboratoire', 'Rapports et essais existants', 'lab', () => go('laboratory'));
       }
@@ -481,6 +482,8 @@
         link(frame, 'Ouvrir la GED du projet', 'documents', 'docq');
       }
       const host = frame, nodeId = officeMember?.id || null;
+      if (selectOnly && !nodeId && a.canOpenDecompte())
+        button(host, 'Ouvrir les décomptes du projet', () => a.openDecompte(), 'q-back');
       read(host, 'readOfficeDocuments', data => {
         if (!selectOnly) {
           const tree = add(host, 'div', 'q-folder-tree'), branches = new Map();
@@ -554,6 +557,19 @@
                 if (valid()) await shareBlob(blob, 'Bordereau_Qualite.xlsx');
               } catch { if (valid()) status(summary, 'unavailable'); }
             }, 'q-back');
+            if (!nodeId) {
+              const archive = button(summary, 'Exporter les pièces en ZIP', async () => {
+                archive.disabled = true;
+                try {
+                  const blob = await a.exportOfficeRecolement([...ids], group);
+                  if (!valid() || !archive.isConnected) return;
+                  if (!blob) { status(summary, 'ZIP indisponible. Vérifiez les droits et synchronisez les pièces à exporter (40 Mo max.).'); return; }
+                  await shareBlob(blob, 'Preparation_recolement_non_validee.zip');
+                } catch { if (valid() && archive.isConnected) status(summary, 'unavailable'); }
+                finally { archive.disabled = false; }
+              }, 'q-back');
+              status(summary, 'ZIP de préparation avec empreintes SHA-256 des pièces.');
+            }
           };
         }
         if (data.hasMore) status(host, 'Liste limitée aux références affichées.');
@@ -1096,10 +1112,11 @@
           status(host, 'Révision du dossier : ' + data.folder.revision + ' · ' + data.folder.by);
           button(host, 'Dossier parent', () => { libraryPath.pop(); render(); }, 'q-back');
         }
-        for (const child of data.children) row(host, child.name, 'Dossier partagé', 'folder', () => {
-          libraryPath.push(child.id); render();
-        });
-        if (!data.children.length && !data.documents.length) status(host, 'Ce dossier est vide.');
+        const filter = add(host, 'input');
+        filter.type = 'search';
+        filter.placeholder = 'Rechercher dans ce dossier';
+        filter.setAttribute('aria-label', filter.placeholder);
+        const results = add(host, 'div', 'q-list');
         const showDocs = (container, docs) => {
           for (const doc of docs) {
             const item = add(container, 'div', 'q-list');
@@ -1130,13 +1147,27 @@
                 'Remplacer la référence ' + doc.revision + ' par ' + doc.currentRevision), 'q-back');
           }
         };
-        showDocs(host, data.documents.filter(doc => !doc.archived));
-        const archived = data.documents.filter(doc => doc.archived);
-        if (archived.length) {
-          const trash = add(host, 'details', 'q-disclosure');
-          add(trash, 'summary', '', 'Corbeille des liens (' + archived.length + ')');
-          showDocs(trash, archived);
-        }
+        const normalized = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('fr');
+        const updateResults = () => {
+          const query = normalized(filter.value.trim());
+          const children = data.children.filter(child => normalized(child.name).includes(query));
+          const documents = data.documents.filter(doc => normalized(doc.title).includes(query));
+          results.replaceChildren();
+          for (const child of children) row(results, child.name, 'Dossier partagé', 'folder', () => {
+            libraryPath.push(child.id); render();
+          });
+          showDocs(results, documents.filter(doc => !doc.archived));
+          const archived = documents.filter(doc => doc.archived);
+          if (archived.length) {
+            const trash = add(results, 'details', 'q-disclosure');
+            add(trash, 'summary', '', 'Corbeille des liens (' + archived.length + ')');
+            showDocs(trash, archived);
+          }
+          if (!children.length && !documents.length)
+            status(results, query ? 'Aucun résultat dans les éléments affichés.' : 'Ce dossier est vide.');
+        };
+        filter.oninput = updateResults;
+        updateResults();
         if (data.limited) status(host, 'Vue limitée aux 50 premiers dossiers et 50 premières pièces.');
         if (!data.manage) return;
         const edit = async folder => {

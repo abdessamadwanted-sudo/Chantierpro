@@ -9,6 +9,7 @@ const Quality360Adapters = (() => {
     planning: ['planning', 'tasks'],
     drawings: ['plans', 'models3d', 'maquette', 'avancement', 'photos'],
     reference: ['plans', 'maquette', 'clauses'],
+    finance: ['finance', 'gestion'],
     historical: ['reception', 'beton'],
     services: ['labo', 'forms', 'calc', 'visa', 'suiviq', 'histo', 'settings'],
   });
@@ -138,6 +139,7 @@ const Quality360Adapters = (() => {
 
     const officeDocuments = (node, metadata) => QualityReceptions.integrationOffice(project, 'files', usable, node, metadata);
     const liveSection = section => () => usable() && can(section);
+    const canOpenDecompte = () => liveSection('finance')() && can('gestion');
 
     const validAxis = axis => ['location', 'technical'].includes(axis);
     const validNode = id => typeof id === 'string' && /^q_[A-Za-z0-9_-]{1,60}$/.test(id);
@@ -379,6 +381,67 @@ const Quality360Adapters = (() => {
       } catch { return false; }
     }
 
+    // Un seul emballage pour les exports préparatoires du bureau et de la fiche ouvrage.
+    async function preparePieces(items, alive) {
+      const files = [], limit = 40 * 1024 * 1024;
+      let total = 0;
+      for (const item of items) {
+        const local = await DB.get('files', item.file);
+        if (!alive() || local?.projectId !== project.id || local.deleted || local.updatedAt !== item.revision ||
+            !(local.blob instanceof Blob) || !local.blob.size) return null;
+        total += local.blob.size;
+        if (total > limit) return null;
+        const title = str(item.title).replace(/[^\p{L}\p{N}._ -]/gu, '_').replace(/^\.+/, '').slice(0, 120) || 'document';
+        const name = String(files.length + 1).padStart(2, '0') + '_' + title;
+        files.push({ item, name, bytes: new Uint8Array(await local.blob.arrayBuffer()) });
+      }
+      return alive() ? files : null;
+    }
+
+    async function zipPreparation(manifest, files, alive) {
+      await loadScript('vendor/fflate.min.js');
+      const entries = Object.create(null), index = [];
+      for (const { item, name, bytes } of files) {
+        if (!alive()) return null;
+        const path = 'pieces/' + name;
+        const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+        const sha256 = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
+        index.push({ id: item.file, revision: item.revision, path, size: bytes.length, sha256 });
+        entries[path] = bytes;
+      }
+      if (!alive()) return null;
+      entries['sommaire.json'] = new TextEncoder().encode(JSON.stringify({ ...manifest, files: index }, null, 2));
+      return new Blob([fflate.zipSync(entries, { level: 0 })], { type: 'application/zip' });
+    }
+
+    async function exportOfficeRecolement(ids, group) {
+      if (!Array.isArray(ids) || !ids.length || ids.length > 20 || new Set(ids).size !== ids.length || ids.some(id => !fileKey(id)))
+        return null;
+      if (!['ouvrage', 'zone', 'niveau', 'lot', 'periode', 'nature'].includes(group)) return null;
+      const actor = Team.uid(), alive = () => actor === Team.uid() && liveSection('docq')();
+      if (!alive()) return null;
+      const inspect = async () => {
+        const [files, office] = await Promise.all([
+          Promise.all(ids.map(id => projectFiles().doc('files__' + id).get(server).then(fileMetadata))),
+          officeDocuments(null, true),
+        ]);
+        if (!alive() || files.some(file => !file) || !ids.every(id => office?.entries.some(entry => entry.id === id))) return null;
+        const byId = new Map(office.entries.map(entry => [entry.id, entry]));
+        return files.map(file => ({ file: file.id, revision: file.updatedAt, title: file.title, group: byId.get(file.id)[group] }));
+      };
+      try {
+        const before = await inspect();
+        if (!before) return null;
+        const files = await preparePieces(before, alive);
+        if (!files) return null;
+        const archive = await zipPreparation({ status: 'Preparation documentaire non validee', project: project.id,
+          criterion: group, items: before }, files, alive);
+        if (!archive) return null;
+        const after = await inspect();
+        return alive() && after && JSON.stringify(before) === JSON.stringify(after) ? archive : null;
+      } catch { return null; }
+    }
+
     // Export de préparation : pièces acceptées, révisions exactes, et aucune décision de conformité créée.
     async function exportRecolementPieces(scope, work, requirements, format) {
       if (!evidenceAvailable(scope, work) || !validRequirements(requirements) || !['zip', 'pdf'].includes(format)) return null;
@@ -407,27 +470,12 @@ const Quality360Adapters = (() => {
         if (!before) return null;
         const manifest = { ...before, status: 'Preparation documentaire non validee' };
         const unique = [...new Map(before.items.map(item => [item.file, item])).values()];
-        const files = [], limit = 40 * 1024 * 1024;
-        let total = 0;
-        for (const item of unique) {
-          const local = await DB.get('files', item.file);
-          if (!alive() || local?.projectId !== project.id || local.deleted || local.updatedAt !== item.revision ||
-              !(local.blob instanceof Blob) || !local.blob.size) return null;
-          total += local.blob.size;
-          if (total > limit) return null;
-          const cleanName = str(item.title).replace(/[^\p{L}\p{N}._ -]/gu, '_').replace(/^\.+/, '').slice(0, 120) || 'document';
-          const bytes = new Uint8Array(await local.blob.arrayBuffer());
-          files.push({ item, bytes, name: String(files.length + 1).padStart(2, '0') + '_' + cleanName });
-        }
-        if (!alive()) return null;
+        const files = await preparePieces(unique, alive);
+        if (!files) return null;
         let blob;
         if (format === 'zip') {
-          await loadScript('vendor/fflate.min.js');
-          const entries = Object.create(null);
-          manifest.files = files.map(({item, name}) => ({ id: item.file, revision: item.revision, path: 'pieces/' + name }));
-          entries['sommaire.json'] = new TextEncoder().encode(JSON.stringify(manifest, null, 2));
-          for (const file of files) entries['pieces/' + file.name] = file.bytes;
-          blob = new Blob([fflate.zipSync(entries, { level: 0 })], { type: 'application/zip' });
+          blob = await zipPreparation(manifest, files, alive);
+          if (!blob) return null;
         } else {
           if (!files.every(file => String.fromCharCode(...file.bytes.slice(0, 5)) === '%PDF-')) return null;
           if (!window.PDFLib) await loadScript('lib/pdf-lib.min.js');
@@ -749,6 +797,13 @@ const Quality360Adapters = (() => {
       },
       readOfficeDocuments(nodeId = null) {
         return read('docq', () => officeDocuments(nodeId, true));
+      },
+      exportOfficeRecolement,
+      canOpenDecompte,
+      openDecompte() {
+        if (!canOpenDecompte()) return false;
+        App.gsTab = 'dec';
+        return openSection('gestion');
       },
       readFolderTree() {
         return read('docq', async () => {

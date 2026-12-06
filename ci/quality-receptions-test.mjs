@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdir, readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import 'firebase/compat/firestore';
 import { verifyQuality360Viewer } from './quality-360-viewer.mjs';
+import fflate from '../www/vendor/fflate.min.js';
 
 const emulator = 'http://127.0.0.1:9099';
 const app = 'http://127.0.0.1:8765/?emu=1';
@@ -778,6 +780,32 @@ try {
   const bordereau = documentsProbe.waitForEvent('download');
   await browserOffice.getByRole('button', { name: 'Exporter le bordereau Excel', exact: true }).click();
   assert.equal((await readFile(await (await bordereau).path())).subarray(0, 2).toString(), 'PK');
+  assert.equal(await browserOffice.getByRole('button', { name: 'Ouvrir les décomptes du projet', exact: true }).count(), 0);
+  const officeArchive = browserOffice.getByRole('button', { name: 'Exporter les pièces en ZIP', exact: true });
+  await documentsProbe.evaluate(async () => {
+    await DB.putRaw('files', { id: 'qv-piece-test', projectId: App.project.id, updatedAt: 41,
+      blob: new Blob(['ancienne révision de recette']) });
+  });
+  await officeArchive.click();
+  await browserOffice.getByText('ZIP indisponible. Vérifiez les droits et synchronisez les pièces à exporter (40 Mo max.).', { exact: true }).waitFor();
+  await documentsProbe.evaluate(async () => {
+    const file = await DB.get('files', 'qv-piece-test');
+    await DB.putRaw('files', { ...file, updatedAt: 42, blob: new Blob(['original de recette']) });
+  });
+  const archiveDownload = documentsProbe.waitForEvent('download');
+  await officeArchive.click();
+  const archiveFile = await archiveDownload;
+  assert.equal(archiveFile.suggestedFilename(), 'Preparation_recolement_non_validee.zip');
+  const archive = fflate.unzipSync(await readFile(await archiveFile.path()));
+  const manifest = JSON.parse(Buffer.from(archive['sommaire.json']).toString());
+  assert.equal(manifest.status, 'Preparation documentaire non validee');
+  assert.equal(manifest.criterion, 'zone');
+  assert.deepEqual(manifest.items.map(item => [item.file, item.group]), [['qv-piece-test', 'zone-01']]);
+  assert.equal(manifest.files.length, 1);
+  const piece = manifest.files[0];
+  assert.equal(piece.revision, 42);
+  assert.equal(Buffer.from(archive[piece.path]).toString(), 'original de recette');
+  assert.equal(piece.sha256, createHash('sha256').update(archive[piece.path]).digest('hex'));
   await documentsProbe.screenshot({ path: screenshots + '/q360-classement-bordereau.png' });
   await documentsProbe.context().close();
 
@@ -993,7 +1021,7 @@ try {
   await memberV6.context().close();
 
   await env.withSecurityRulesDisabled(ctx => ctx.firestore().collection('companies').doc(companyId)
-    .collection('members').doc(accounts[3].uid).update({ 'perms.files': 4 }));
+    .collection('members').doc(accounts[3].uid).update({ 'perms.files': 4, 'perms.finance': 1, 'perms.materiel': 1 }));
   const administratorV6 = await authorizeV6(accounts[3]);
   const administratorPanel = administratorV6.locator('[data-quality360-inline] > .qv6');
   for (const name of ['Maquette 3D', 'Modèles 3D', 'Avancement', 'Planning'])
@@ -1015,6 +1043,13 @@ try {
   await administratorPanel.getByRole('button', { name: 'Classer un fichier GED existant', exact: true }).click();
   await choose(administratorV6, 'PV fictif du jour.pdf');
   await administratorPanel.getByRole('button', { name: /^PV fictif du jour.pdf/ }).waitFor();
+  const libraryFilter = administratorPanel.getByRole('searchbox', { name: 'Rechercher dans ce dossier', exact: true });
+  await libraryFilter.fill('introuvable');
+  await administratorPanel.getByText('Aucun résultat dans les éléments affichés.', { exact: true }).waitFor();
+  assert.equal(await administratorPanel.getByRole('button', { name: /^PV fictif du jour.pdf/ }).count(), 0);
+  await libraryFilter.fill('FÍCTIF');
+  await administratorPanel.getByRole('button', { name: /^PV fictif du jour.pdf/ }).waitFor();
+  await libraryFilter.clear();
   await administratorV6.screenshot({ path: screenshots + '/q360-v6-bibliotheque-commune.png' });
   await administratorPanel.getByRole('button', { name: 'Mettre le lien à la corbeille', exact: true }).click();
   await administratorV6.locator('.sheet-bg [name=reason]').last().fill('Reclassement de recette');
@@ -1191,6 +1226,12 @@ try {
   await precheck.getByText('Révisions attestées', { exact: true }).click();
   await precheck.getByText('1 pièce(s) · Révisions GED : 42', { exact: true }).waitFor();
   await administratorV6.screenshot({ path: screenshots + '/q360-v6-attestation-documentaire.png' });
+  await administratorPanel.getByRole('button', { name: '‹ Retour', exact: true }).click();
+  await administratorPanel.getByRole('button', { name: '‹ Retour', exact: true }).click();
+  await administratorPanel.getByRole('button', { name: 'Récolement', exact: true }).click();
+  await administratorPanel.getByRole('button', { name: 'Ouvrir les décomptes du projet', exact: true }).click();
+  await administratorV6.locator('.gs-tabs [data-tab=dec].on').waitFor();
+  assert.equal(await administratorV6.evaluate(() => App.section), 'gestion');
   await administratorV6.context().close();
   console.log('Qualité V6 : navigation par rôle, bureau terrain, structure, passation, fiche ouvrage et pièces vérifiés.');
 } finally {

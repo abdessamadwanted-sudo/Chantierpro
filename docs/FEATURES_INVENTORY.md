@@ -363,3 +363,7 @@ Export par ouvrage et rubriques sélectionnées, uniquement lorsque chaque justi
 ### V6 — attestation documentaire de récolement en recette (candidat)
 
 Sur un dossier soumis, le service de transfert de recette vérifie dans une transaction Firestore le compte, le projet, le mandat, la délégation de revue, la séparation avec l'auteur et le demandeur, les rubriques exigées, les visas et les révisions GED. Le service refuse la revue au-delà de 30 liens. En cas de succès, il enregistre l'état `atteste-documentaire` et un manifeste append-only des pièces, réviseurs et révisions. La fiche ouvrage affiche le réviseur, la date et les révisions GED par rubrique via une vue filtrée du manifeste. Toute écriture directe est refusée. Aucun fichier n'est copié. Les pièces attestées restent des références à une révision précise. Le bouton de revue n'est disponible qu'avec le profil de recette configuré.
+
+### Quality 360° — exports préparatoires et décomptes
+
+Le récolement du bureau individuel permet d'exporter les pièces sélectionnées dans un ZIP avec sommaire, classement, révision et empreinte SHA-256 de chaque original. Il utilise les références et les autorisations existantes du bureau, relues après l'assemblage, ainsi que les binaires IndexedDB synchronisés. Les ZIP de préparation par ouvrage comportent les mêmes empreintes. La bibliothèque commune V6 propose un filtre sur le dossier chargé. Le raccourci des décomptes ouvre le moteur historique lorsque l'utilisateur dispose des accès Finance et Gestion.
