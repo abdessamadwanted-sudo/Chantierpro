@@ -78,7 +78,13 @@ const seed = async () => env.withSecurityRulesDisabled(async ctx => {
       perms: { projet: actor.admin ? 3 : 1, equipe: actor.admin ? 3 : 1, files: actor === accounts[1] ? 2 : 1, plans: 1, reserves: actor.admin ? 2 : 1, reception: actor.office ? 0 : actor.zone ? 2 : 3 },
     });
     batch.set(ref.collection('qualityReceptionScopes').doc(actor.uid), actor.zone || actor.admin
-      ? { zones: actor.zone ? [actor.zone] : [] }
+      // nodeId lie le dossier de droits au nœud project.team du titulaire, comme le fait manage()
+      // en production (Affectation Qualité). Technicien 02 et Contrôle documentaire l'obtiennent
+      // plus loin dans ce scénario via une véritable Affectation Qualité (menu « Compte à affecter »
+      // encore à choisir) : ne pas le préremplir ici pour eux, sinon ce menu ne s'ouvre plus. Technicien 01
+      // n'a pas un tel scénario plus loin ; sans nodeId préétabli, le V6 ne peut pas se reconnaître
+      // lui-même dans sa propre liste « Espace Équipe ».
+      ? { zones: actor.zone ? [actor.zone] : [], nodeId: actor === accounts[0] ? actor.node : null }
       : { zones: [], supervised: Object.fromEntries(accounts.filter(row => row.zone)
         .map(row => [row.uid, { nodeId: row.node, zones: [row.zone], review: true }])) });
     if (actor.zone) {
@@ -694,7 +700,7 @@ try {
   assert.deepEqual(await office.getByRole('button', { name: 'Tableaux', exact: true }).evaluate(button => {
     const style = getComputedStyle(button);
     return [style.backgroundColor, style.backgroundImage];
-  }), ['rgb(32, 88, 166)', 'none']);
+  }), ['rgb(19, 124, 155)', 'none']);
   await bureau.screenshot({ path: screenshots + '/11-bureau-tableau-individuel.png' });
   await direction.evaluate(async () => {
     document.querySelectorAll('.sheet-bg').forEach(el => el.remove());
@@ -953,6 +959,20 @@ try {
   for (const name of ['Principale', 'Plans', 'Suivi technique'])
     await directorV6.locator('.st-qa').getByRole('button', { name, exact: true }).waitFor();
   await directorV6.screenshot({ path: screenshots + '/q360-v6-direction.png' });
+  assert.equal(await directorPanel.locator('.q-brand').textContent(), 'SITETEAM');
+  assert.match(await directorPanel.locator('.q-director').evaluate(el => getComputedStyle(el).backgroundImage), /gradient/);
+  await directorPanel.getByRole('button', { name: 'Terrain', exact: true }).click();
+  const terrainCard = directorPanel.locator('.q-member-card').filter({ hasText: 'Technicien 01' }).first();
+  await terrainCard.getByRole('button', { name: 'Profil', exact: true }).click();
+  assert.equal(await terrainCard.getByRole('button', { name: 'Profil', exact: true }).getAttribute('aria-expanded'), 'true');
+  await terrainCard.locator('.q-member-details').waitFor({ state: 'visible' });
+  await directorV6.screenshot({ path: screenshots + '/q360-premium-terrain.png' });
+  await directorPanel.getByRole('button', { name: '‹ Retour', exact: true }).click();
+  await directorPanel.getByRole('button', { name: 'Administratif', exact: true }).click();
+  await directorPanel.getByRole('heading', { name: 'Pôle administratif', exact: true }).waitFor();
+  await directorV6.screenshot({ path: screenshots + '/q360-premium-administratif.png' });
+  await directorPanel.getByRole('button', { name: '‹ Retour', exact: true }).click();
+
   const directorBar = directorV6.locator('.st-qa');
   await directorBar.getByRole('button', { name: 'Principale', exact: true }).click({ button: 'right' });
   await choose(directorV6, 'Retirer ce raccourci');
@@ -1011,7 +1031,16 @@ try {
   const memberPanel = memberV6.locator('[data-quality360-inline] > .qv6');
   await memberPanel.getByRole('heading', { name: 'Espace Équipe', exact: true }).waitFor();
   assert.equal(await memberPanel.getByRole('button', { name: /Espace Directeur/ }).count(), 0);
-  assert.equal(await memberV6.locator('.st-qa').count(), 0);
+  assert.equal(await memberV6.locator('.st-qa').count(), 1, 'Bandeau commun au collaborateur');
+  await memberV6.locator('.st-qa').getByRole('button', { name: 'Principale', exact: true }).waitFor();
+  const permittedBar = await memberV6.locator('.st-qa').evaluate(bar => [...bar.querySelectorAll('button[data-a]')]
+    .map(b => b.dataset.a).filter(k => ['reception','maquette','models3d','avancement','planning','plansqa'].includes(k))
+    .every(k => Team.canSection(k === 'plansqa' ? 'plans' : k)));
+  assert.equal(permittedBar, true, 'Les raccourcis communs ne donnent aucun droit supplémentaire');
+  await memberPanel.getByRole('button', { name: /^Espace Équipe/ }).click();
+  await memberPanel.locator('.q-member-card').filter({ hasText: 'Technicien 01' }).waitFor();
+  assert.equal(await memberPanel.locator('.q-member-card').filter({ hasText: 'Technicien 02' }).count(), 0, 'Pas de bureau hors affectation');
+  await memberPanel.getByRole('button', { name: '‹ Retour', exact: true }).click();
   await memberPanel.getByRole('button', { name: /Mon bureau.*Technicien 01/ }).click();
   await memberPanel.getByRole('button', { name: 'Suivi technique individuel', exact: true }).waitFor();
   await memberV6.screenshot({ path: screenshots + '/q360-v6-bureau-terrain.png' });

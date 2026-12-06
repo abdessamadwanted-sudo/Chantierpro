@@ -475,7 +475,7 @@ const ST = (() => {
     if (!Array.isArray(opened)) opened = G.length ? [G[0][0]] : [];
     // v1.0.109 : raccourcis du haut = ordre et masquage choisis (appui long) ; Plans en premier par défaut
     const configured = configuredServices(Team.company() || {});
-    const v6Bar = liveRoot && Quality360Route.directorBar(p) &&
+    const v6Bar = liveRoot && Quality360Route.commonBar(p) &&
       (svcFocus?.service === 'qual' || (configured.length === 1 && configured[0] === 'qualite'));
     const v6Shortcuts = {
       qhome: ['qhome', 'home', 'Principale', '#2058a6'],
@@ -485,7 +485,7 @@ const ST = (() => {
       avancement: ['avancement', 'grid', 'Avancement', '#235eaa'],
       planning: ['planning', 'gantt', 'Planning', '#168447'],
     };
-    const qaSpec = { ...(v6Bar ? v6Shortcuts : {}), plansqa: ['plansqa', (SECTIONS.plans || {}).icon || 'layers', 'Plans', '#4f46e5'], avjour: ['avjour', 'trend', 'Avancement du jour', '#0d9488'], newpv: ['newpv', 'form', 'Nouveau PV', '#2563eb'], pbatch: ['pbatch', 'camera', 'Photos en masse', '#7c3aed'] };
+    const qaSpec = { ...(v6Bar ? v6Shortcuts : {}), plansqa: ['plansqa', (SECTIONS.plans || {}).icon || 'layers', 'Plans', v6Bar ? '#197EB0' : '#4f46e5'], avjour: ['avjour', 'trend', 'Avancement du jour', '#0d9488'], newpv: ['newpv', 'form', 'Nouveau PV', '#2563eb'], pbatch: ['pbatch', 'camera', 'Photos en masse', '#7c3aed'] };
     const qaAvail = { plansqa: ok('plans'), avjour: typeof openAvJour === 'function' && ok('avancement'), newpv: typeof pvCreate === 'function' && Team.canSection('forms') !== false, pbatch: typeof openPhotoBatch === 'function' };
     if (v6Bar) Object.assign(qaAvail, Object.fromEntries(Object.keys(v6Shortcuts).map(k => [k, k === 'qhome' || ok(k)])));
     const qaKey = name => v6Bar ? 'qa.v6.' + JSON.stringify([Team.uid(), Team.cid(), p.id, name]) : 'qa.' + name;
