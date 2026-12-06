@@ -1,3 +1,10 @@
+## SiteTeam v1.0.353
+
+- Récolement Quality 360° : export ZIP des pièces autorisées et synchronisées, avec sommaire, révisions et empreintes SHA-256.
+- Décomptes : accès au module historique depuis le récolement pour les profils disposant des droits Finance et Gestion.
+- Les espaces Enterprise activés pour V6 conservent leurs parcours d’équipe, d’affectation et de suivi administratif. La bibliothèque commune permet de filtrer le dossier chargé.
+- Les exports sont des dossiers de préparation. La validation finale, l’archive binaire définitive et les services serveur en attente de recette restent désactivés.
+
 ## SiteTeam : v1.0.352
 
 - Qualité 360° V4 s’affiche dans le Service Qualité des projets Enterprise pour les membres autorisés, indépendamment du nom de l’organisation.
