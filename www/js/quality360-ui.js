@@ -250,15 +250,16 @@
           if (result.status !== 'ready' || !live() || view !== generation) return;
           for (const [id, card] of cards) {
             const people = result.data.filter(person => person.pole === id && !person.vacant);
-            add(card, 'small', '', people.length + (people.length === 1 ? ' collaborateur' : ' collaborateurs'));
+            if (caps.director) add(card, 'small', '', people.length + (people.length === 1 ? ' collaborateur' : ' collaborateurs'));
           }
         }).catch(() => {});
       }
       v6Menu();
     }
     function teamList(people, workspaces) {
-      const selected = ['direction', 'team', 'delegation'].includes(page) ? people :
-        people.filter(person => person.pole === (page === 'admin' ? 'admin' : 'chantier'));
+      const visible = caps.v6 && !caps.director ? people.filter(person => workspaces.some(space => space.nodeId === person.id)) : people;
+      const selected = ['direction', 'team', 'delegation'].includes(page) ? visible :
+        visible.filter(person => person.pole === (page === 'admin' ? 'admin' : 'chantier'));
       if (!selected.length) { status(frame, 'empty'); return; }
       const list = add(frame, 'div', caps.v6 ? 'q-list q-members-grid' : 'q-list');
       for (const person of selected) {
@@ -291,7 +292,7 @@
           profileControl.setAttribute('aria-expanded', String(!details.hidden));
         }, 'q-back');
         profileControl.setAttribute('aria-expanded', 'false');
-        const officeControl = button(actions, 'Bureau · ' + person.name, openOffice, 'q-back q-open-office');
+        button(actions, 'Bureau · ' + person.name, openOffice, 'q-back q-open-office', !grants || person.vacant);
         const details = add(card, 'div', 'q-member-details');
         details.hidden = true;
         add(details, 'small', '', 'Fonction : ' + (position || 'Non renseignée'));
