@@ -150,3 +150,12 @@
 .q-crystal-fixed-tools{flex:none;min-width:0;background:var(--crystal-titanium)}
 .q-crystal-fixed-tools .st-ptools-p{padding:0;border-radius:0}
 .q-crystal-fixed-tools .st-qa{border-radius:0}
+.tm-page.crystal-memberships{
+  --bg:var(--crystal-deep);--bg2:var(--crystal-titanium);--card:var(--crystal-metal);
+  --text:var(--crystal-text);--muted:#b8c9ce;--line:#a5fff53b;
+  background:var(--crystal-deep)!important;
+}
+.tm-page.crystal-memberships :is(.topbar.dark,.tm-box,.tm-orgstats>div){
+  background:linear-gradient(145deg,var(--crystal-metal),var(--crystal-titanium))!important;
+  color:var(--crystal-text)!important;border-color:var(--line)!important;
+}
