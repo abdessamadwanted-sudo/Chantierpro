@@ -1,3 +1,12 @@
+## SiteTeam : v1.0.357
+
+- Menu Qualité persistant (Application Shell) : le menu Crystal Cyan reste le seul menu du service, y compris après Historique, Classement ou Paramètres ; retour au service sans réafficher l'ancien menu Chantier (profil Qualité V3).
+- Design System Crystal Cyan V2 : menu 87 % (max 360 px), en-tête compact, logo SITETEAM + icône du service, bouton Retour circulaire, icônes premium, dossiers semi-3D colorés par nom, Bibliothèque en vue liste/grille.
+- Registre général du Suivi technique : le tableau de réception historique reçoit 4 colonnes métier (Fiche Topo, Fiche Labo, Listing, Responsable ouvrage), des filtres statut / responsable / mois et un export du registre filtré. Mêmes lignes, mêmes moteurs, aucun registre parallèle.
+- Suivis personnalisés : repère 📍 sur plan par ligne (même flux que la Réception), photos et croquis par ligne ; bloc Signatures retiré de l'interface (signatures existantes conservées en données).
+- Qualité 360° : messages explicites au lieu de « Fonction indisponible » quand le profil n'a pas d'espace personnel (Récolement, Documents, Mes tâches).
+- Non vérifié : rendu exact sur appareil réel. Non fait : périmètres par technicien et supervision Directeur dans le registre (règles Firestore du pilote à liste fermée de champs). Gate #354 reste ouvert.
+
 ## SiteTeam : v1.0.356
 
 - Correctif Qualité : l'icône ≡ ouvre désormais en priorité le nouveau menu Qualité (Crystal Cyan) sur toutes les pages du service (Suivi technique, Bibliothèque générale, etc.), pas seulement en Espaces professionnels. Les anciens outils du projet restent accessibles, repliés sous « Autres outils du projet » — rien n'est supprimé.
