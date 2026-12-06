@@ -1,3 +1,9 @@
+## SiteTeam : v1.0.354
+
+- Quality 360° V6 « Premium Glass » : première intégration réelle du design validé (fond pétrole/teal/cyan, surfaces dégradées, logo SITE/TEAM en cyan, sans violet). Routes et adaptateurs d'accès existants conservés ; la barre historique commune n'est pas remplacée.
+- Espace Équipe : cartes professionnelles distinctes par pôle (Administratif/Terrain), profil dépliable par membre, accès au bureau individuel existant.
+- Non vérifié : correspondance visuelle exacte sur appareil réel. À confirmer par le propriétaire sur son téléphone avant de considérer le design définitif.
+
 ## SiteTeam v1.0.353
 
 - Récolement Quality 360° : export ZIP des pièces autorisées et synchronisées, avec sommaire, révisions et empreintes SHA-256.
