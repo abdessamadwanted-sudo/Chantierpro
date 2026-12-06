@@ -1,3 +1,9 @@
+## SiteTeam : v1.0.359
+
+- Couleurs d'avant Crystal (choix du propriétaire) : service Qualité en violet, styles Quality 360° de la v1.0.353 ; tuiles de la barre en couleurs vives comme « Outils du projet ».
+- Conservé : registre général du Suivi technique, 📍 et pièces des suivis, menu Qualité persistant, messages explicites.
+- Non vérifié : rendu sur appareil réel. Gate #354 reste ouvert.
+
 ## SiteTeam : v1.0.358
 
 - Qualité : tuiles de la barre du service en couleurs vives (même style que « Outils du projet »), icônes blanches.
