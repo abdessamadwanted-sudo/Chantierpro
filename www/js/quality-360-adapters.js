@@ -324,8 +324,22 @@ const Quality360Adapters = (() => {
         if (!snap.exists) return { revision: 0, state: 'brouillon', requirements: [], events: [], lastBySelf: false };
         const d = snap.data();
         if (!validRequirements(d.requirements)) return null;
+        let attestation = null;
+        if (d.state === 'atteste-documentaire') {
+          const ref = mandate(scope).collection('works').doc(work).collection('recolementAttestations').doc('a_' + d.revision);
+          const receipt = (await ref.get(server)).data();
+          if (!evidenceAvailable(scope, work)) return null;
+          if (receipt?.dossierRevision === d.revision && receipt.by === d.event.by &&
+              Array.isArray(receipt.evidence) && receipt.evidence.length <= 30 &&
+              receipt.evidence.every(item => d.requirements.includes(item.kind) && Number.isSafeInteger(item.fileRevision)) &&
+              d.requirements.every(kind => receipt.evidence.some(item => item.kind === kind))) {
+            attestation = { by: nameOf(receipt.by), at: receipt.at?.toMillis?.() || null,
+              categories: d.requirements.map(kind => ({ kind, revisions: receipt.evidence.filter(item => item.kind === kind)
+                .map(item => item.fileRevision) })) };
+          }
+        }
         return { revision: d.revision, state: d.state, requirements: d.requirements,
-          lastBySelf: d.event.by === Team.uid(), authorIsSelf: d.author === Team.uid(),
+          lastBySelf: d.event.by === Team.uid(), authorIsSelf: d.author === Team.uid(), attestation,
           events: [...d.history, d.event].map(event => ({ state: event.state, reason: str(event.reason),
             requirements: event.requirements, by: nameOf(event.by), at: event.at?.toMillis?.() || null })) };
       });

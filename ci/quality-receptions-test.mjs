@@ -1166,6 +1166,29 @@ try {
   await precheck.getByText('Demande de revue · Révision 2', { exact: true }).waitFor();
   assert.equal(await precheck.getByRole('button', { name: 'Attester les pièces sur le serveur', exact: true }).count(), 0);
   assert.equal(await precheck.getByRole('button', { name: 'Retourner pour correction', exact: true }).count(), 0);
+  await env.withSecurityRulesDisabled(async ctx => {
+    const project = ctx.firestore().collection('companies').doc(companyId).collection('projects').doc(projectId);
+    const nodes = await project.collection('qualityStructure').where('name', '==', 'PK 1+250').get();
+    assert.equal(nodes.size, 1);
+    const work = project.collection('qualityMandates').doc(nodes.docs[0].id).collection('works').doc(workId);
+    const draft = work.collection('recolement').doc('current');
+    const previous = (await draft.get()).data();
+    const event = { at: new Date(), by: accounts[2].uid, state: 'atteste-documentaire',
+      reason: 'Contrôle des pièces de recette', requirements: previous.requirements };
+    const batch = ctx.firestore().batch();
+    batch.update(draft, { revision: 3, state: event.state, event, history: [...previous.history, previous.event] });
+    batch.set(work.collection('recolementAttestations').doc('a_3'), {
+      at: event.at, by: event.by, dossierRevision: 3, evidence: [{ kind: 'lab-28', fileRevision: 42 }],
+    });
+    await batch.commit();
+  });
+  await administratorV6.evaluate(() => window.dispatchEvent(new Event('online')));
+  await workCard.locator(':scope > summary').click();
+  await precheck.locator(':scope > summary').click();
+  await precheck.getByText('Pièces contrôlées par le serveur · Révision 3', { exact: true }).waitFor();
+  await precheck.getByText('Révisions attestées', { exact: true }).click();
+  await precheck.getByText('1 pièce(s) · Révisions GED : 42', { exact: true }).waitFor();
+  await administratorV6.screenshot({ path: screenshots + '/q360-v6-attestation-documentaire.png' });
   await administratorV6.context().close();
   console.log('Qualité V6 : navigation par rôle, bureau terrain, structure, passation, fiche ouvrage et pièces vérifiés.');
 } finally {

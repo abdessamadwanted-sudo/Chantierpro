@@ -1040,8 +1040,17 @@
                         }, 'q-back');
                       } else status(draftPanel, 'Service d’attestation documentaire indisponible dans ce profil.');
                     }
-                    if (draft.state === 'atteste-documentaire')
-                      status(draftPanel, 'Attestation documentaire enregistrée. Contrôles Terrain, réserves, décompte et archivage restent à traiter.');
+                    if (draft.state === 'atteste-documentaire') {
+                      status(draftPanel, 'Contrôles Terrain, réserves, décompte et archivage restent à traiter.');
+                      if (draft.attestation) {
+                        const receipt = add(draftPanel, 'details', 'q-disclosure');
+                        add(receipt, 'summary', '', 'Révisions attestées');
+                        const { by, at, categories } = draft.attestation;
+                        status(receipt, [by, at && new Date(at).toLocaleString('fr')].filter(Boolean).join(' · '));
+                        for (const { kind, revisions } of categories) row(receipt, evidenceLabels[kind],
+                          revisions.length + ' pièce(s) · Révisions GED : ' + revisions.join(' · '), 'file');
+                      } else status(draftPanel, 'Manifeste de l’attestation indisponible.');
+                    }
                     if (draft.events.length) {
                       const history = add(draftPanel, 'details', 'q-disclosure');
                       add(history, 'summary', '', 'Historique du dossier de préparation');
