@@ -114,3 +114,12 @@
 
 .q-premium-shell .q-service-mark{display:inline-flex;color:#39b9f4;margin-inline-start:8px;vertical-align:middle}
 .q-premium-shell .q-service-mark svg{width:24px;height:24px}
+
+#app.q-premium-shell .topbar.dark{background:linear-gradient(115deg,#212526,#303638)!important}
+#app.q-premium-shell .st-service-focus,
+#app.q-premium-shell .st-service-focus .st-svc-node,
+#app.q-premium-shell .st-service-focus .st-volets{background:none!important;border:0!important;box-shadow:none!important}
+#app.q-premium-shell .q360.qv3.q-home,
+#app.q-premium-shell .q360.qv3.q-home .q-frame{background:none!important;border:0!important;box-shadow:none!important}
+.q-premium-shell .q-alerts{position:relative}
+.q-premium-shell .q-alerts b{position:absolute;inset:0 0 auto auto;border-radius:999px;padding:2px 4px;background:#673f1c;color:#fff5d9;font-size:11px}

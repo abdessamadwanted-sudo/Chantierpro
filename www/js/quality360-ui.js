@@ -1435,6 +1435,7 @@
       caps = access.data;
       root.classList.toggle('qv6', caps.v6);
       root.classList.add('q-premium');
+      root.classList.toggle('q-home', page === 'home');
       if (page === 'home') { frame.replaceChildren(); return; }
       if (page === 'direction' && !caps.director) { go('home'); return; }
       const back = page === 'sharedLibrary' ? 'library' : page === 'mandate' ? 'spatial' : page === 'office' ? officeReturn : ['customize', 'folder'].includes(page) ? 'office' :

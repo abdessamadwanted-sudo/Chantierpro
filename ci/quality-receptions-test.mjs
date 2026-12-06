@@ -191,6 +191,9 @@ try {
   await q360.locator('.q-frame:empty').waitFor();
   assert.equal(await actualUI.locator('.topbar .tb-title b').innerText(), 'SITETEAM');
   await actualUI.locator('.topbar .q-service-mark[aria-label="Service Qualité"] svg').waitFor();
+  await actualUI.locator('.topbar').getByRole('button', { name: 'Alertes du projet', exact: true }).waitFor();
+  await actualUI.locator('.topbar').getByRole('button', { name: 'Mon compte', exact: true }).waitFor();
+  assert.equal(await q360.evaluate(el => getComputedStyle(el).backgroundImage), 'none');
   assert.equal(await q360.locator('.q-common, .q-brand, .q-director, .q-poles, .q-modules, .q-categories').count(), 0);
   assert.equal(await actualUI.locator('.st-qa').count(), 1);
   assert.deepEqual(await actualUI.locator('.st-qa button[data-a]').evaluateAll(buttons =>

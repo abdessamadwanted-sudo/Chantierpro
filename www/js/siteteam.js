@@ -645,8 +645,10 @@ const ST = (() => {
     const quality = root.querySelector('[data-quality360-inline]');
     if (liveRoot) {
       const premium = !!quality && !!quality.closest('details')?.open;
-      root.closest('#app')?.classList.toggle('q-premium-shell', premium);
-      const title = root.closest('#app')?.querySelector('.tb-title b');
+      const shell = root.closest('#app');
+      const changed = shell?.classList.contains('q-premium-shell') !== premium;
+      shell?.classList.toggle('q-premium-shell', premium);
+      const title = shell?.querySelector('.tb-title b');
       if (title) {
         title.classList.toggle('q-brand-title', premium);
         if (premium) {
@@ -658,6 +660,10 @@ const ST = (() => {
           }
         }
         else title.textContent = SECTIONS.ptools.title;
+      }
+      if (changed && shell?.querySelector('#tbActions')?.hasChildNodes()) {
+        renderProjectHeader();
+        renderPointAlerts(root);
       }
     }
     if (quality) {

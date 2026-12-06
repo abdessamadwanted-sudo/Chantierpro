@@ -500,15 +500,26 @@ async function renderSection() {
   const hb = $('[data-a=home]'); if (hb) hb.onclick = renderHome;
   const cr = $('[data-a=crumb]'); if (cr) cr.onclick = (e) => { e.stopPropagation(); renderHome(); };
   await s.render($('#content'));
-  if (App.section === 'ptools') {   // Outils du projet : Accueil (maison blanche, liste des projets) et Paramètres fixés en haut à droite
-    const tba = $('#tbActions');
-    if (tba) { tba.innerHTML = `<button class="tb-home" data-a="tbhome" title="Accueil : mes projets">${icon('home')}</button><button class="iconbtn" data-a="tbset" title="Paramètres">${icon('settings')}</button>`;
-      ($('[data-a=tbhome]', tba) || {}).onclick = () => renderHome();
-      ($('[data-a=tbset]', tba) || {}).onclick = () => { App.section = 'settings'; renderSection(); }; }
-  }
+  if (App.section === 'ptools' && !$('#tbActions')?.hasChildNodes()) renderProjectHeader();
   await renderPointAlerts($('#content'));
   const sv = App.secScroll[secKey]; if (sv && !App.scrollFolder) requestAnimationFrame(() => { const c1 = $('#content'); if (c1 && App.lastSecKey === secKey) { c1.scrollTop = sv[0]; if (document.scrollingElement) document.scrollingElement.scrollTop = sv[1]; } });
   Team.decorateSection(App.section);
+}
+
+function renderProjectHeader() {
+  const actions = $('#tbActions');
+  if (!actions) return;
+  if ($('#app').classList.contains('q-premium-shell')) {
+    actions.innerHTML = `<button class="iconbtn q-alerts" data-a="alerts" aria-label="Alertes du projet">${icon('alert')}<b hidden></b></button>
+      <button class="iconbtn" data-a="profile" aria-label="Mon compte">${icon('user')}</button>`;
+    ($('[data-a=alerts]', actions) || {}).onclick = () => openDataFolder();
+    ($('[data-a=profile]', actions) || {}).onclick = () => Team.openCompany('me');
+  } else {
+    actions.innerHTML = `<button class="tb-home" data-a="tbhome" title="Accueil : mes projets">${icon('home')}</button>
+      <button class="iconbtn" data-a="tbset" title="Paramètres">${icon('settings')}</button>`;
+    ($('[data-a=tbhome]', actions) || {}).onclick = renderHome;
+    ($('[data-a=tbset]', actions) || {}).onclick = () => { App.section = 'settings'; renderSection(); };
+  }
 }
 
 // alertes des points d'intérêt : restent affichées jusqu'à « Démarré » (rouge/vert) ou « Terminé » (demande de fin)
@@ -521,7 +532,15 @@ async function pointAlertItems(planId) {
 async function renderPointAlerts(c) {
   try {
     if (!c || !App.project || App.section !== 'ptools') return;
-    const items = await pointAlertItems();
+    const pid = App.project.id, items = await pointAlertItems();
+    if (!c.isConnected || App.section !== 'ptools' || App.project?.id !== pid) return;
+    c.querySelector('.pt-bar')?.remove();
+    const indicator = $('#tbActions .q-alerts b');
+    if (indicator) {
+      indicator.textContent = items.length;
+      indicator.hidden = items.length === 0;
+      return;
+    }
     const bar = document.createElement('div'); bar.className = 'pt-bar';
     bar.innerHTML = `<button class="pt-sq" data-x="data" title="Data : alertes, points, photos">🔔 <b>${items.length}</b></button>`;
     c.prepend(bar);
