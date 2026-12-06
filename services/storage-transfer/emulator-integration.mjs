@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { initializeApp, deleteApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
+import { getStorage } from 'firebase-admin/storage';
 
 const projectId = 'siteteam-staging-fixture';
 const storageBucket = projectId + '.firebasestorage.app';
@@ -16,7 +17,7 @@ const env = { ...process.env, GOOGLE_CLOUD_PROJECT: projectId, SITETEAM_BUCKET: 
   FIREBASE_STORAGE_EMULATOR_HOST: '127.0.0.1:9201' };
 Object.assign(process.env, env);
 const app = initializeApp({ projectId, storageBucket });
-const auth = getAuth(app), db = getFirestore(app);
+const auth = getAuth(app), db = getFirestore(app), bucket = getStorage(app).bucket();
 const nonce = Date.now();
 const email = 'fixture-transfer-' + nonce + '@example.invalid', password = 'fixtures-local-only';
 const { uid } = await auth.createUser({ email, password });
@@ -27,6 +28,7 @@ const refs = ['users/' + uid, path, path + '/members/' + uid, project, project +
 const settings = db.doc('config/services');
 const previousSettings = await settings.get();
 let proc, client, reviewer;
+const archiveObjects = [];
 try {
   await Promise.all([
     refs[0].set({ companyId: org }), refs[1].set({ kind: 'service', svcKey: 'aut_0', plan: 'pro' }),
@@ -165,15 +167,43 @@ try {
   assert.equal((await receipt.get()).data().evidence[0].fileRevision, 41);
   await mandate.update({ revision: 2 });
   assert.equal((await review()).status, 403);
+  await refs[2].update({ admin: true });
+  const original = await request('POST', scoped, 'archive GED fictive');
+  assert.equal(original.status, 201, original.data);
+  const originalPath = JSON.parse(original.data).sref;
+  const archivePath = project + '/qualityLibraryArchives/archive-fixture/102';
+  archiveObjects.push(originalPath, archivePath);
+  const folder = db.doc(project + '/qualityLibrary/f_archive');
+  const archiveLink = folder.collection('references').doc('archive-fixture');
+  const archiveSource = db.doc(project + '/m/files/r/files__archive-fixture');
+  refs.push(folder, archiveLink, archiveSource);
+  await Promise.all([
+    folder.set({ name: 'Archive de recette' }),
+    archiveLink.set({ file: 'archive-fixture', fileRevision: 102 }),
+    archiveSource.set({ store: 'files', id: 'archive-fixture', projectId: 'proof', updatedAt: 102,
+      data: JSON.stringify({ id: 'archive-fixture', projectId: 'proof', sref: originalPath }) }),
+  ]);
+  const archive = '/v1/quality-library-archive/' + org + '/proof/f_archive/archive-fixture/102';
+  assert.equal((await requestPath('POST', archive, undefined, reviewToken)).status, 403);
+  assert.deepEqual(await requestPath('POST', archive), { status: 201, data: '{"archived":true}' });
+  assert.equal((await requestPath('POST', archive)).status, 200);
+  assert.equal((await request('DELETE', archivePath)).status, 404);
+  assert.equal((await request('DELETE', originalPath)).status, 204);
+  await archiveLink.update({ fileRevision: 103, event: { previousFileRevision: 102 } });
+  assert.deepEqual(await requestPath('GET', archive), { status: 200, data: 'archive GED fictive' });
+  await refs[6].delete();
+  assert.equal((await requestPath('GET', archive)).status, 403);
+  await refs[6].set({ organizationId: org, perms: { files: 2 } });
   await settings.update({ storage: false });
   assert.equal((await request('POST', scoped, 'stockage désactivé')).status, 403);
   await auth.updateUser(uid, { disabled: true });
   assert.equal((await request('GET', sref)).status, 401);
-  console.log('HTTP/2 et Admin SDK : transferts, pièces privées, révocation et attestation documentaire concurrente vérifiés.');
+  console.log('HTTP/2 et Admin SDK : transferts, pièces privées, révocation, archive GED et attestation documentaire concurrente vérifiées.');
 } finally {
   client?.destroy();
   proc?.kill();
   await Promise.all([...refs.map(ref => ref.delete()), auth.deleteUser(uid), reviewer ? auth.deleteUser(reviewer.uid) : null,
-    previousSettings.exists ? settings.set(previousSettings.data()) : settings.delete()]);
+    previousSettings.exists ? settings.set(previousSettings.data()) : settings.delete(),
+    ...archiveObjects.map(object => bucket.file(object).delete({ ignoreNotFound: true }))]);
   await deleteApp(app);
 }

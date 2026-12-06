@@ -47,10 +47,9 @@
   const evidenceStatuses = { recu: 'Reçu', 'a-verifier': 'À vérifier', accepte: 'Accepté', rejete: 'Rejeté' };
   const ico = id => '<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#q360-v3-' + id + '"/></svg>';
 
-  function mount({ root, signal, adapters: a }) {
+  function mount({ root, signal, adapters: a, registerNavigation }) {
     let generation = 0, page = 'home', officeReturn = 'home', moduleReturn = 'home', directionPage = 0;
     let caps, frame, officeMember = null, folderId = null;
-    const administrativePages = [null];
     let structureAxis = 'location', structurePath = [], structurePages = [null];
     let workPages = [null], evidenceSelection = null;
     let libraryPath = [];
@@ -76,6 +75,13 @@
       page = target;
       render();
     };
+    registerNavigation?.(target => {
+      if (!live() || !caps) return false;
+      officeMember = null; officeReturn = 'home'; moduleReturn = 'home';
+      if (target === 'direction') directionPage = 0;
+      if (target === 'spatial') { structureAxis = 'location'; structurePath = []; structurePages = [null]; }
+      go(target); return true;
+    });
     const open = section => live() && a.open(section);
     const links = key => caps?.links?.[key] || [];
     const link = (parent, label, group, route) => button(parent, label, () => open(route), 'q-row', !links(group).includes(route));
@@ -160,18 +166,18 @@
     function home() {
       add(frame, 'h2', 'q-title', 'Service Qualité 360°');
       const director = button(frame, null, () => { directionPage = 0; go('direction'); }, 'q-director');
-      symbol(director, 'user');
+      symbol(director, 'shield');
       director.append(document.createTextNode('Directeur Qualité'));
       frame.insertAdjacentHTML('beforeend', '<svg class="q-connect" aria-hidden="true" viewBox="0 0 300 34" preserveAspectRatio="none"><path d="M150 0V16H75V34M150 16H225V34"/></svg>');
       const poles = add(frame, 'div', 'q-poles');
       const captions = {};
       for (const [id, label, picture] of [['admin', 'Administratif', 'case'], ['terrain', 'Terrain', 'hardhat']]) {
-        const pole = button(poles, null, () => go(id), 'q-pole');
+        const pole = button(poles, null, () => go(id), 'q-pole ' + (id === 'admin' ? 'q-pole-admin' : 'q-pole-terrain'));
         pole.setAttribute('aria-label', label);
         symbol(pole, picture);
         add(pole, 'strong', '', label);
         captions[id] = add(pole, 'small');
-        add(pole, 'span', '', 'Espaces individuels');
+        add(pole, 'span', '', id === 'admin' ? 'Espaces métier' : 'Périmètres et travaux');
       }
       if (caps.teams === 'available') {
         const view = generation;
@@ -186,6 +192,7 @@
       add(frame, 'hr', 'q-divider');
       if (!caps.privateAccess) status(frame, 'Les outils du projet restent accessibles. Les bureaux individuels et les données nominatives nécessitent l’activation par l’organisation.');
 
+      if (links('spatial').includes('localisation')) row(frame, 'Périmètres du projet', 'Organisation spatiale · zones et ouvrages', 'plans', () => go('spatial'));
       const grid = add(frame, 'div', 'q-modules');
       for (const [id] of modules) tile(grid, id);
       categories();
@@ -254,6 +261,7 @@
           }
         }).catch(() => {});
       }
+      if (links('spatial').includes('localisation')) row(frame, 'Périmètres permanents', 'Affectations et ouvrages · données conservées', 'plans', () => { structureAxis = 'location'; structurePath = []; structurePages = [null]; go('spatial'); });
       v6Menu();
     }
     function teamList(people, workspaces) {
@@ -308,9 +316,20 @@
         const result = await a.readWorkspaces();
         if (live() && view === generation) teamList(people, result.data || []);
       });
-      if (!caps.v6 || caps.manageAssignments) link(frame, 'Gérer les postes et affectations', 'teams', 'org');
-      else if (links('teams').includes('org')) link(frame, 'Ouvrir l’organigramme', 'teams', 'org');
-      button(frame, 'Mon bureau', () => { officeReturn = page; officeMember = null; go('office'); }, 'q-back');
+      if (caps.manageAssignments && links('teams').includes('org')) link(frame, 'Gérer les postes et affectations', 'teams', 'org');
+      if (caps.privateAccess && caps.workspaces === 'available') {
+        row(frame, 'Mon bureau', a.actorName(), 'case', openOwnOffice);
+        const view = generation;
+        a.readDelegation().then(result => {
+          if (result.data === true && live() && view === generation)
+            row(frame, 'Supervision déléguée', '', 'shield', () => go('delegation'));
+        }).catch(() => {});
+      }
+      if (page === 'team' || page === 'direction') {
+        for (const [id, name] of [['admin', 'Administratif'], ['terrain', 'Terrain']]) {
+          button(frame, name, () => go(id), 'q-back');
+        }
+      }
     }
     function profile(name, description) {
       const card = add(frame, 'div', 'q-profile');
@@ -499,7 +518,11 @@
           else open(section);
         }, 'q-back', caps.historical?.[key] !== 'available');
       }
-      row(frame, 'Tableaux personnalisés', '', 'table', () => go('tables'));
+      if (links('workspaces').includes('monespace')) row(frame, 'Tableaux personnalisés', '', 'table', () => go('tables'));
+      if (caps.v6 && caps.director && links('historical').includes('reception')) {
+        add(frame, 'h3', '', 'Registre des contrôles autorisés');
+        administrative(true);
+      }
     }
     function documents(selectOnly, compact = false) {
       if (!selectOnly && !compact) {
@@ -636,62 +659,131 @@
       }, directionPage);
       team();
     }
-    function administrative() {
+    function administrative(includeIndividual = false) {
       const host = frame;
-      const cursor = administrativePages.at(-1);
-      read(host, 'readAdministrative', ({ rows, next }) => {
-        const toolbar = add(host, 'div', 'q-actions');
-        const columns = ['Ouvrage', 'Périmètre', 'Niveau', 'Date', 'Contrôle', 'Statut', 'Classe béton'];
-        const cellsOf = item => [item.name, item.scope, item.level, item.date, item.kind, item.status, item.className];
+      read(host, 'readAdministrativeRegister', rows => {
+        const toolbar = add(host, 'div', 'q-filter');
+        const dimensions = [
+          ['name', 'Ouvrage'], ['scope', 'Périmètre'], ['level', 'Niveau'], ['date', 'Date'],
+          ['kind', 'Contrôle'], ['status', 'Statut'], ['className', 'Classe béton'],
+          ['lot', 'Lot'], ['reference', 'Référence'], ['author', 'Auteur'],
+          ...(includeIndividual ? [['origin', 'Source'], ['collaborator', 'Titulaire']] : []),
+        ];
+        const columns = dimensions.slice(0, 7).concat(dimensions.slice(7).filter(([key]) => rows.some(item => item[key])));
+        const cellsOf = item => columns.map(([key]) => item[key]);
+        const normalize = value => value.normalize('NFD').replace(/\p{M}/gu, '').trim().toLocaleLowerCase('fr');
         const search = add(toolbar, 'input');
         search.type = 'search';
-        search.placeholder = 'Rechercher un ouvrage ou un périmètre';
-        search.setAttribute('aria-label', 'Filtrer les contrôles affichés');
-        if (!rows.length) status(host, 'Aucun contrôle partagé sur cette page.');
-        else {
-          const scroll = add(host, 'div', 'q-table-wrap q-administration-table');
-          scroll.tabIndex = 0;
-          scroll.setAttribute('role', 'region');
-          scroll.setAttribute('aria-label', 'Contrôles Terrain partagés');
-          const table = add(scroll, 'table');
-          const headers = add(add(table, 'thead'), 'tr');
-          for (const name of columns) add(headers, 'th', '', name).scope = 'col';
-          const body = add(table, 'tbody');
-          const searchValue = cells => cells.join(' ').toLocaleLowerCase('fr');
-          const term = () => search.value.trim().toLocaleLowerCase('fr');
-          const entries = rows.map(item => {
+        search.placeholder = 'Rechercher un ouvrage ou une référence';
+        search.setAttribute('aria-label', 'Rechercher dans les contrôles');
+
+        const advanced = add(toolbar, 'details');
+        const filterToggle = add(advanced, 'summary', '', 'Filtres avancés');
+        filterToggle.insertAdjacentHTML('afterbegin', '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6m-5 0v6"/></svg>');
+        const natures = add(toolbar, 'div', 'q-nature-chips');
+        const filterGrid = add(advanced, 'div', 'q-filter-grid');
+        const choices = columns.filter(([key]) => !['name', 'date', 'className'].includes(key)).map(([key, label]) => {
+          const field = add(filterGrid, 'label', '', label);
+          const select = add(field, 'select');
+          select.setAttribute('aria-label', label);
+          add(select, 'option', '', 'Tous').value = '';
+          for (const value of [...new Set(rows.map(item => item[key]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr')))
+            add(select, 'option', '', value).value = value;
+          return [key, label, select];
+        });
+        const dates = ['Du', 'Au'].map(label => {
+          const field = add(filterGrid, 'label', '', label);
+          const input = add(field, 'input');
+          input.type = 'date';
+          input.setAttribute('aria-label', label);
+          return input;
+        });
+        const order = add(add(filterGrid, 'label', '', 'Ordre par date'), 'select');
+        order.setAttribute('aria-label', 'Ordre par date');
+        add(order, 'option', '', 'Les plus récents').value = 'desc';
+        add(order, 'option', '', 'Les plus anciens').value = 'asc';
+        const count = add(toolbar, 'small');
+        count.setAttribute('aria-live', 'polite');
+        const chips = add(toolbar, 'div', 'q-actions');
+        const pagination = add(host, 'div', 'q-actions');
+
+        const scroll = add(host, 'div', 'q-table-wrap q-administration-table');
+        scroll.tabIndex = 0;
+        scroll.setAttribute('role', 'region');
+        scroll.setAttribute('aria-label', includeIndividual ? 'Registre des contrôles autorisés' : 'Contrôles Terrain partagés');
+        const table = add(scroll, 'table');
+        const headers = add(add(table, 'thead'), 'tr');
+        for (const [, title] of columns) add(headers, 'th', '', title).scope = 'col';
+        const body = add(table, 'tbody');
+        let pageIndex = 0, selected = rows;
+        const pageSize = 40;
+        const nature = choices.find(([key]) => key === 'kind')?.[2];
+        const refresh = () => {
+          for (const chip of natures.children) chip.setAttribute('aria-pressed', String(chip.value === nature?.value));
+          const term = normalize(search.value);
+          const [from, to] = dates.map(input => input.value);
+          selected = rows.filter(item => choices.every(([key,, input]) => !input.value || item[key] === input.value) &&
+            (!from || item.date >= from) && (!to || item.date && item.date <= to) &&
+            normalize(cellsOf(item).join(' ')).includes(term));
+          if (order.value === 'asc') selected.reverse();
+          count.textContent = selected.length + ' / ' + rows.length + (includeIndividual ? ' contrôles autorisés' : ' contrôles partagés');
+          body.replaceChildren();
+          for (const item of selected.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize)) {
             const tr = add(body, 'tr');
-            const cells = cellsOf(item);
-            for (const value of cells) add(tr, 'td', '', value || '—');
-            return [tr, searchValue(cells)];
-          });
-          search.oninput = () => {
-            for (const [tr, value] of entries) tr.hidden = !value.includes(term());
-          };
-          const exportControl = button(toolbar, 'Exporter la page (Excel)', async () => {
-            exportControl.disabled = true;
+            for (const value of cellsOf(item)) add(tr, 'td', '', value || '—');
+          }
+          previous.disabled = pageIndex === 0;
+          next.disabled = (pageIndex + 1) * pageSize >= selected.length;
+          chips.replaceChildren();
+          for (const [label, input] of [...choices.map(([, label, input]) => [label, input]), ['Du', dates[0]], ['Au', dates[1]]]) {
+            if (input.value) button(chips, label + ' : ' + input.value + ' ×', () => { input.value = ''; apply(); }, 'q-back');
+          }
+        };
+        const apply = () => { pageIndex = 0; refresh(); };
+        if (nature?.options.length > 1) {
+          for (const option of nature.options) {
+            const chip = button(natures, option.textContent, () => { nature.value = option.value; apply(); }, 'q-back');
+            chip.value = option.value;
+          }
+        }
+        const previous = button(pagination, 'Page précédente', () => { pageIndex--; refresh(); }, 'q-back');
+        const next = button(pagination, 'Page suivante', () => { pageIndex++; refresh(); }, 'q-back');
+        for (const input of [...choices.map(([, , input]) => input), ...dates, order]) input.onchange = apply;
+        search.oninput = apply;
+        button(advanced, 'Réinitialiser', () => {
+          for (const input of [search, ...choices.map(([, , input]) => input), ...dates]) input.value = '';
+          order.value = 'desc';
+          apply();
+        }, 'q-back');
+        button(advanced, 'Appliquer', () => { apply(); advanced.open = false; }, 'q-back');
+
+        for (const [label, all] of [['Exporter les résultats (Excel)', false], ['Exporter le registre (Excel)', true]]) {
+          const control = button(toolbar, label, async () => {
+            const chosen = all ? rows : selected;
+            if (!chosen.length) { status(host, 'Aucun contrôle à exporter avec ce filtre.'); return; }
+            control.disabled = true;
             try {
-              const filter = term(), fresh = await a.readAdministrative(cursor);
+              const blob = await xlsxBlob([{ name: 'Contrôles du terrain', rows: [columns.map(([, title]) => title), ...chosen.map(cellsOf)], head: 1 }]);
               if (!host.isConnected || !live()) return;
-              if (fresh.status !== 'ready' || JSON.stringify(fresh.data.rows) !== JSON.stringify(rows)) {
+              const fresh = await a.readAdministrativeRegister(includeIndividual);
+              if (!host.isConnected || !live()) return;
+              if (fresh.status !== 'ready' || JSON.stringify(fresh.data) !== JSON.stringify(rows)) {
+                toolbar.remove(); pagination.remove(); scroll.remove();
                 status(host, 'Les contrôles ou les droits ont changé. Rouvrez la page avant d’exporter.');
                 return;
               }
-              const selected = fresh.data.rows.map(cellsOf).filter(cells => searchValue(cells).includes(filter));
-              if (!selected.length) { status(host, 'Aucun contrôle à exporter avec ce filtre.'); return; }
-              const blob = await xlsxBlob([{ name: 'Contrôles du terrain', rows: [columns, ...selected], head: 1 }]);
-              if (host.isConnected && live()) await shareBlob(blob, 'Suivi_administratif.xlsx');
+              if (a.capabilities().status === 'ready') await shareBlob(blob, 'Suivi_administratif.xlsx');
             } catch { if (host.isConnected && live()) status(host, 'unavailable'); }
-            finally { if (exportControl.isConnected) exportControl.disabled = false; }
+            finally { if (control.isConnected) control.disabled = false; }
           }, 'q-back');
         }
-        if (administrativePages.length > 1) button(toolbar, 'Page précédente', () => { administrativePages.pop(); render(); }, 'q-back');
-        if (next) button(toolbar, 'Page suivante', () => { administrativePages.push(next); render(); }, 'q-back');
-      }, cursor);
+        refresh();
+      }, includeIndividual);
+      if (includeIndividual) return;
       const nav = add(host, 'div', 'q-list');
       if (links('documents').includes('docq')) {
         row(nav, 'Fiches de réception', '', 'folder', () => a.openDocCategory('pv'));
-        row(nav, 'PV Laboratoire', '', 'lab', () => go('laboratory'));
+        if (links('services').includes('labo')) row(nav, 'PV Laboratoire', '', 'lab', () => go('laboratory'));
       }
       if (links('spatial').includes('localisation') && links('documents').includes('docq')) {
         row(nav, 'Matrice des pièces par ouvrage', 'Choisir un périmètre, puis Affectation et ouvrages', 'table', () => {
@@ -1135,7 +1227,18 @@
         add(host, 'h3', '', data.folder?.name || 'Racine partagée');
         if (data.folder) {
           status(host, 'Révision du dossier : ' + data.folder.revision + ' · ' + data.folder.by);
-          button(host, 'Dossier parent', () => { libraryPath.pop(); render(); }, 'q-back');
+          button(host, 'Dossier parent', () => {
+            libraryPath.pop();
+            if ((libraryPath.at(-1) || '') !== data.folder.parent) libraryPath = data.folder.parent ? [data.folder.parent] : [];
+            render();
+          }, 'q-back');
+          if (data.folder.moves.length) {
+            const log = add(host, 'details', 'q-disclosure');
+            add(log, 'summary', '', 'Historique des déplacements du dossier');
+            for (const event of [...data.folder.moves].reverse()) row(log,
+              event.toRoot ? 'Déplacé vers la racine' : event.fromRoot ? 'Déplacé depuis la racine' : 'Dossier déplacé',
+              [event.by, event.at ? new Date(event.at).toLocaleString('fr') : ''].filter(Boolean).join(' · '), 'folder');
+          }
         }
         const filter = add(host, 'input');
         filter.type = 'search';
@@ -1160,6 +1263,25 @@
                 [event.archived ? 'Archivé' : event.previousArchived ? 'Restauré' : 'Révisé',
                   event.reason, event.by, event.at ? new Date(event.at).toLocaleString('fr') : ''].filter(Boolean).join(' · '), 'archive');
             }
+            if (data.archiveAvailable) {
+              const revisions = new Set([doc.revision, ...doc.events.map(event => event.previousFileRevision)]);
+              for (const revision of revisions) button(item, 'Télécharger l’archive ' + revision, async () => {
+                try {
+                  if (!await a.downloadLibraryRevision(parent, doc, revision) && host.isConnected && live())
+                    status(item, 'Archive indisponible.');
+                } catch {
+                  if (host.isConnected && live()) status(item, 'Archive indisponible ou accès révoqué.');
+                }
+              }, 'q-back');
+              if (data.manage && doc.available && !doc.archived) button(item, 'Préserver cette révision', async () => {
+                try {
+                  const saved = await a.preserveLibraryRevision(parent, doc);
+                  if (host.isConnected && live()) status(item, saved ? 'Révision préservée.' : 'Archivage indisponible.');
+                } catch {
+                  if (host.isConnected && live()) status(item, 'Archivage indisponible pour cette pièce.');
+                }
+              }, 'q-back');
+            }
             if (!data.manage) continue;
             const change = async (action, title) => {
               const answer = await formSheet(title, [{ name: 'reason', label: 'Motif obligatoire', type: 'textarea' }], { quality: true });
@@ -1167,6 +1289,10 @@
             };
             button(item, doc.archived ? 'Restaurer le lien' : 'Mettre le lien à la corbeille',
               () => change(doc.archived ? 'restore' : 'archive', doc.archived ? 'Restaurer le classement' : 'Archiver le classement (fichier conservé)'), 'q-back');
+            if (!doc.archived && doc.available) {
+              button(item, 'Copier le lien GED', () => save('refileLibraryDocument', parent, doc, false), 'q-back');
+              button(item, 'Déplacer le lien GED', () => save('refileLibraryDocument', parent, doc, true), 'q-back');
+            }
             if (!doc.archived && doc.currentRevision && doc.currentRevision !== doc.revision)
               button(item, 'Adopter la nouvelle révision GED', () => change('revision',
                 'Remplacer la référence ' + doc.revision + ' par ' + doc.currentRevision), 'q-back');
@@ -1194,6 +1320,18 @@
         filter.oninput = updateResults;
         updateResults();
         if (data.limited) status(host, 'Vue limitée aux 50 premiers dossiers et 50 premières pièces.');
+        if (data.folder && !data.limited && data.documents.some(doc => !doc.archived)) {
+          button(host, 'Exporter le bordereau du dossier (Excel)', async () => {
+            try {
+              const fresh = await a.readLibrary(parent);
+              if (!host.isConnected || !live()) return;
+              if (fresh.status !== 'ready' || fresh.data.limited) { status(host, 'unavailable'); return; }
+              const rows = fresh.data.documents.filter(doc => !doc.archived).map(doc => [doc.title, doc.revision, doc.by]);
+              const blob = await xlsxBlob([{ name: 'Bordereau GED', head: 1, rows: [['Document', 'Révision GED', 'Classé par'], ...rows] }]);
+              if (host.isConnected && live() && a.capabilities().status === 'ready') await shareBlob(blob, 'Bordereau_GED.xlsx');
+            } catch { if (host.isConnected && live()) status(host, 'unavailable'); }
+          }, 'q-back');
+        }
         if (!data.manage) return;
         const edit = async folder => {
           const answer = await formSheet(folder ? 'Renommer le dossier partagé' : 'Nouveau dossier partagé',
@@ -1203,8 +1341,25 @@
           });
         };
         button(host, 'Créer un dossier partagé', () => edit(null), 'q-back');
+        if (!parent && !data.limited) button(host, 'Créer une catégorie documentaire', async () => {
+          const categories = [
+            'Marchés et contrats', 'CPS et CCTP', 'Normes', 'Études et notes de calcul', 'Plans',
+            'Maquettes BIM et IFC', 'PAQ et procédures', 'Matériaux et agréments', 'Réceptions et contrôles',
+            'Laboratoire', 'Topographie', 'PV et comptes rendus', 'Non-conformités et réserves',
+            'Planning et avancement', 'Métrés et décomptes', 'Correspondances', 'HSE', 'Photos et vidéos',
+            'Modèles', 'Dossiers ouvrages', 'Récolement et DOE', 'Archives',
+          ];
+          const existing = new Set(data.children.map(folder => normalized(folder.name)));
+          const options = categories.filter(name => !existing.has(normalized(name)))
+            .map(name => ({ value: name, label: name, icon: 'folder' }));
+          if (!options.length) return;
+          const name = await menu('Catégories documentaires', options, { quality: true });
+          if (name && host.isConnected && live()) await save('saveLibraryFolder', { parent: '', name });
+        }, 'q-back');
+
         if (data.folder) {
           button(host, 'Renommer le dossier partagé', () => edit(data.folder), 'q-back');
+          button(host, 'Déplacer le dossier et ses sous-dossiers', () => save('moveLibraryFolder', data.folder), 'q-back');
           button(host, 'Classer un fichier GED existant', () => save('linkLibraryDocument', parent), 'q-back');
         }
       }, parent);
@@ -1266,6 +1421,16 @@
           break;
         case 'laboratory': laboratory(); break;
         case 'admin':
+          if (links('documents').includes('docq')) {
+            row(frame, 'GED & PV', '', 'folder', () => go('library'));
+            row(frame, 'Récolement et archives', '', 'archive', () => go('recolement'));
+          }
+          if (links('services').includes('labo')) {
+            if (caps.v6) row(frame, 'Laboratoire', '', 'lab', () => go('laboratory'));
+            else link(frame, 'Laboratoire', 'services', 'labo');
+          }
+          if (caps.privateAccess && caps.teams === 'available') team();
+          break;
         case 'terrain': team(); break;
         case 'office': office(); break;
         case 'customize': customize(); break;
@@ -1330,13 +1495,10 @@
       if (access.status !== 'ready') { status(frame, access.status); return; }
       caps = access.data;
       root.classList.toggle('qv6', caps.v6);
-      if (caps.v6) {
-        const brand = add(frame, 'div', 'q-brand');
-        add(brand, 'span', '', 'SITE'); add(brand, 'em', '', 'TEAM');
-        brand.setAttribute('aria-label', 'SiteTeam');
-      }
-      if (page === 'home') { if (caps.v6) v6Home(); else home(); return; }
-      if (caps.v6 && page === 'direction' && !caps.director) { go('home'); return; }
+      root.classList.add('q-premium');
+      root.classList.toggle('q-home', page === 'home');
+      if (page === 'home') { frame.replaceChildren(); return; }
+      if (page === 'direction' && !caps.director) { go('home'); return; }
       const back = page === 'sharedLibrary' ? 'library' : page === 'mandate' ? 'spatial' : page === 'office' ? officeReturn : ['customize', 'folder'].includes(page) ? 'office' :
         moduleOf(page) && moduleReturn === 'office' ? 'office' : 'home';
       button(frame, '‹ Retour', () => go(back), 'q-back');

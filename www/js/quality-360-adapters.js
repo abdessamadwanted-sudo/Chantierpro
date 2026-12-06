@@ -18,18 +18,22 @@ const Quality360Adapters = (() => {
   const str = value => typeof value === 'string' ? value : '';
   const v6Enabled = () => Team.qualityV3() && !!Team.appCfg().fp?.qualityv6?.enterprise && Team.flag('qualityv6');
   const isDirector = () => Team.isAdmin() || Team.me()?.role === 'dirqualite';
+  function isoDay(value) {
+    const day = str(value);
+    const date = new Date(day + 'T00:00:00Z');
+    return /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(date.valueOf()) &&
+      date.toISOString().slice(0, 10) === day ? day : '';
+  }
   function samplingChecks(sample, today) {
-    const start = str(sample.date);
+    const start = isoDay(sample.date);
     const date = new Date(start + 'T00:00:00Z');
-    const valid = /^\d{4}-\d{2}-\d{2}$/.test(start) && Number.isFinite(date.valueOf()) &&
-      date.toISOString().slice(0, 10) === start;
     const number = value => {
       const text = String(value ?? '').trim().replace(',', '.');
       return /^\d+(?:\.\d+)?$/.test(text) && Number.isFinite(+text) ? +text : null;
     };
     return [[0, 'slump', 'Béton frais', 'cm'], [7, 'r7', 'Résistance à 7 j', 'MPa'],
       [28, 'r28', 'Résistance à 28 j', 'MPa']].map(([days, key, title, unit]) => {
-      const due = valid ? new Date(date.valueOf() + days * 86400000).toISOString().slice(0, 10) : '';
+      const due = start ? new Date(date.valueOf() + days * 86400000).toISOString().slice(0, 10) : '';
       const measurement = number(sample[key]);
       const status = measurement !== null ? 'mesure' : !due ? 'date-manquante' : due < today ? 'retard' : due === today ? 'du' : 'attendu';
       return { title, measurement, unit, due, status };
@@ -87,6 +91,15 @@ const Quality360Adapters = (() => {
         [{ id: part.id, name: str(part.nom), folders: strings(part.rub) }] : []);
     }
 
+    function controlRows(source, { zone, collaborator } = {}) {
+      const kind = str(source.type).trim() || kindOf(source);
+      return source.rows.filter(row => str(row?.element).trim()).map(row => ({
+        name: str(row.element), scope: zone || str(row.zone), level: str(row.niv), date: isoDay(source.date),
+        lot: str(row.lot), reference: str(row.reference), author: str(row.authorName), collaborator: collaborator || '',
+        origin: zone ? 'Nominatif' : 'Partagé', kind, status: stLabel(kindOf(source), row.status) || '', className: str(row.classe),
+      }));
+    }
+
     async function administrativeRows(after) {
       let query = firebase.firestore().collection('companies').doc(Team.cid())
         .collection('projects').doc(project.id).collection('m').doc('reception').collection('r')
@@ -101,11 +114,7 @@ const Quality360Adapters = (() => {
         let source;
         try { source = JSON.parse(outer.data); } catch { return []; }
         if (source?.id !== outer.id || source.projectId !== project.id || source.deleted || !Array.isArray(source.rows)) return [];
-        const kind = kindOf(source);
-        return source.rows.filter(row => str(row?.element).trim()).map(row => ({
-          name: str(row.element), scope: str(row.zone), level: str(row.niv), date: str(source.date),
-          kind, status: stLabel(kind, row.status), className: str(row.classe),
-        }));
+        return controlRows(source);
       }).sort((left, right) => right.date.localeCompare(left.date));
       return { rows, next: snapshot.size > records.length ? records.at(-1).id : null };
     }
@@ -578,7 +587,10 @@ const Quality360Adapters = (() => {
         ]);
         if (!libraryAvailable() || folderRef && !folder.exists) return null;
         const dto = doc => ({ id: doc.id, name: str(doc.data().name), parent: str(doc.data().parent),
-          revision: doc.data().revision, author: nameOf(doc.data().author), by: nameOf(doc.data().by) });
+          revision: doc.data().revision, author: nameOf(doc.data().author), by: nameOf(doc.data().by),
+          moves: [...(doc.data().moves || []), doc.data().move].filter(Boolean).map(event => ({
+            by: nameOf(event.by), at: event.at?.toMillis?.() || null, fromRoot: event.previousParent === '', toRoot: !event.path?.length,
+          })) });
         const documents = await Promise.all((refs?.docs || []).slice(0, 50).map(async doc => {
           const ref = doc.data();
           if (!fileKey(doc.id) || ref.file !== doc.id) return null;
@@ -596,7 +608,7 @@ const Quality360Adapters = (() => {
         if (!libraryAvailable()) return null;
         return { folder: folder ? dto(folder) : null, children: children.docs.slice(0, 50).map(dto),
           documents: documents.filter(Boolean), limited: children.size > 50 || (refs?.size || 0) > 50,
-          manage: libraryManager() };
+          manage: libraryManager(), archiveAvailable: Team.qualityFilesAvailable() };
       });
     }
     async function saveLibraryFolder({ id, parent = '', name, revision = 0 }) {
@@ -642,6 +654,8 @@ const Quality360Adapters = (() => {
           !['archive', 'restore', 'revision'].includes(action)) return false;
       const actor = Team.uid(), ref = library().doc(folderId).collection('references').doc(doc.id);
       try {
+        if (action === 'revision' && Team.qualityFilesAvailable() &&
+            !await Team.qualityLibraryArchive('HEAD', project.id, folderId, doc.id, doc.revision)) return false;
         return await firebase.firestore().runTransaction(async tx => {
           const [snapshot, file] = await Promise.all([tx.get(ref), tx.get(projectFiles().doc('files__' + doc.id))]);
           if (!libraryManager() || actor !== Team.uid() || !snapshot.exists) return false;
@@ -660,6 +674,88 @@ const Quality360Adapters = (() => {
         });
       } catch { return false; }
     }
+    async function pickLibraryDestination(title, excluded, foldersCanMoveToRoot = false) {
+      const actor = Team.uid();
+      let path = [];
+      while (libraryManager() && Team.uid() === actor) {
+        const parent = path[0] || '';
+        const folders = await library().where('parent', '==', parent).limit(51).get(server);
+        if (!libraryManager() || Team.uid() !== actor) return null;
+        const options = folders.docs.slice(0, 50).filter(item => item.id !== excluded &&
+          (!foldersCanMoveToRoot || path.length < 5)).map(item => ({ value: item.id, label: str(item.data().name), icon: 'folder' }));
+        if (parent && parent !== excluded || !parent && foldersCanMoveToRoot)
+          options.unshift({ value: 'choose', label: parent ? 'Utiliser ce dossier' : 'Déplacer à la racine', icon: 'check' });
+        if (parent) options.unshift({ value: 'up', label: 'Dossier parent', icon: 'back' });
+        if (!options.length) return null;
+        const selected = await menu(title, options, { quality: true });
+        if (selected === 'choose') return path;
+        if (selected === 'up') path = path.slice(1);
+        else if (options.some(option => option.value === selected)) path = [selected, ...path];
+        else return null;
+      }
+      return null;
+    }
+    async function moveLibraryFolder(folder) {
+      if (!libraryManager() || !validFolder(folder?.id)) return false;
+      try {
+        const actor = Team.uid(), collection = library();
+        const path = await pickLibraryDestination('Déplacer le dossier et ses sous-dossiers', folder.id, true);
+        if (!path || !libraryManager() || Team.uid() !== actor) return false;
+        const parent = path[0] || '';
+        if (parent === folder.parent) return false;
+        const ref = collection.doc(folder.id);
+        return await firebase.firestore().runTransaction(async tx => {
+          const [currentFolder, ...ancestors] = await Promise.all([tx.get(ref), ...path.map(id => tx.get(collection.doc(id)))]);
+          const current = currentFolder.data();
+          if (!libraryManager() || Team.uid() !== actor || current?.revision !== folder.revision ||
+              ancestors.some((item, index) => item.id === ref.id || item.data()?.parent !== (path[index + 1] || ''))) return false;
+          const move = { path, previousParent: current.parent, by: actor, at: timestamp() };
+          tx.update(ref, { parent, by: actor, at: timestamp(), revision: current.revision + 1, move,
+            moves: current.move ? [...current.moves, current.move] : [] });
+          return true;
+        });
+      } catch { return false; }
+    }
+    async function refileLibraryDocument(folderId, doc, move) {
+      if (!libraryManager() || !validFolder(folderId) || !fileKey(doc?.id) || doc.archived) return false;
+      try {
+        const actor = Team.uid();
+        const destination = (await pickLibraryDestination(move ? 'Déplacer le lien GED' : 'Copier le lien GED', ''))?.[0];
+        if (!destination || destination === folderId || !libraryManager() || Team.uid() !== actor) return false;
+        const targetFolder = library().doc(destination);
+        const from = library().doc(folderId).collection('references').doc(doc.id);
+        const to = targetFolder.collection('references').doc(doc.id);
+        return await firebase.firestore().runTransaction(async tx => {
+          const [oldLink, newLink, folder, file] = await Promise.all([
+            tx.get(from), tx.get(to), tx.get(targetFolder), tx.get(projectFiles().doc('files__' + doc.id)),
+          ]);
+          if (!libraryManager() || Team.uid() !== actor || !oldLink.exists || newLink.exists || !folder.exists) return false;
+          const old = oldLink.data(), revision = old.revision || 1;
+          const fileRevision = fileMetadata(file)?.updatedAt;
+          if (old.archived || revision !== doc.linkRevision || !fileRevision || fileRevision !== old.fileRevision) return false;
+          tx.set(to, { file: doc.id, fileRevision, by: actor, at: timestamp() });
+          if (move) {
+            const event = { by: actor, at: timestamp(), reason: 'Déplacement vers ' + str(folder.data().name).slice(0, 100),
+              fileRevision, archived: true, previousFileRevision: fileRevision, previousArchived: false };
+            tx.update(from, { archived: true, revision: revision + 1, event, history: revision === 1 ? [] : [...old.history, old.event] });
+          }
+          return true;
+        });
+      } catch { return false; }
+    }
+    async function preserveLibraryRevision(folderId, doc) {
+      if (!libraryManager() || !validFolder(folderId) || !fileKey(doc?.id) || doc.archived || !doc.available) return false;
+      const saved = await Team.qualityLibraryArchive('POST', project.id, folderId, doc.id, doc.revision);
+      return libraryManager() && saved?.archived === true;
+    }
+    async function downloadLibraryRevision(folderId, doc, revision) {
+      if (!libraryAvailable() || !validFolder(folderId) || !fileKey(doc?.id)) return false;
+      const blob = await Team.qualityLibraryArchive('GET', project.id, folderId, doc.id, revision);
+      if (!blob || !libraryAvailable()) return false;
+      await shareBlob(blob, 'Révision_' + revision + '_' + doc.title.replace(/[\\/]/g, '-'));
+      return true;
+    }
+
     async function openLibraryDocument(folderId, file) {
       if (!libraryAvailable() || !validFolder(folderId) || !fileKey(file)) return false;
       try {
@@ -767,7 +863,7 @@ const Quality360Adapters = (() => {
       },
       readMandate, transferMandate, readDelegates, saveDelegate, readWorks, saveWork,
       readEvidence, readEvidenceMatrix, attachEvidence, attachEvidenceMany, reviewEvidence, openEvidence,
-      readLibrary, saveLibraryFolder, linkLibraryDocument, changeLibraryLink, openLibraryDocument,
+      readLibrary, saveLibraryFolder, moveLibraryFolder, linkLibraryDocument, changeLibraryLink, refileLibraryDocument, openLibraryDocument, preserveLibraryRevision, downloadLibraryRevision,
       readRecolementDraft, saveRecolementDraft, exportRecolementPieces, attestRecolementDraft,
       reviewServiceAvailable: () => usable() && Team.qualityReviewAvailable(),
       readLaboratory() {
@@ -788,6 +884,28 @@ const Quality360Adapters = (() => {
         if (!v6Enabled() || !can('reception') || !can('docq')) return result('denied');
         const response = await read('reception', () => administrativeRows(after));
         return can('docq') && v6Enabled() ? response : result('denied');
+      },
+      async readAdministrativeRegister(includeIndividual = false) {
+        const allowed = () => v6Enabled() && can('reception') &&
+          (includeIndividual ? isDirector() : can('docq'));
+        if (!allowed()) return result('denied');
+        const response = await read('reception', async () => {
+          const rows = [];
+          let after = null;
+          do {
+            if (!usable() || !allowed()) return null;
+            const batch = await administrativeRows(after);
+            rows.push(...batch.rows);
+            after = batch.next;
+          } while (after);
+          if (includeIndividual) {
+            const individual = await QualityReceptions.integrationAuthorizedControls(project, () => usable() && allowed(), controlRows);
+            if (!individual) return null;
+            rows.push(...individual);
+          }
+          return rows.sort((left, right) => right.date.localeCompare(left.date));
+        });
+        return allowed() ? response : result('denied');
       },
       readMyTables() {
         return read('monespace', () => QualityReceptions.integrationTables(project, usable));

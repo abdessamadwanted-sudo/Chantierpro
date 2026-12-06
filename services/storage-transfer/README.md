@@ -20,3 +20,7 @@ Le service respecte aussi l’interrupteur Super Admin `config/services.storage`
 ## Pièces privées de Suivi technique
 
 Les chemins `qualityReceptionFiles/{titulaire}/{zone-utf8-hex}/{journee}/{objet}` sont réservés aux journées nominatives. Le service contrôle le projet actif, l’affectation et les droits Fichiers et Réception. Une délégation active permet la lecture. Le titulaire d’une journée en brouillon ou à corriger peut envoyer et retirer une pièce. Les pièces du jour utilisent une catégorie PV ou photo et le type déclaré correspondant. Le téléchargement reste un flux binaire. Le registre `qualityUploads` est géré par le service, qui revalide l’autorisation dans la transaction d’enregistrement. Un retrait ferme le registre avant de supprimer l’objet. Une référence de partage du tableau ne donne pas accès aux pièces. Le scénario HTTP/2 sur émulateurs couvre l’ajout, la lecture, la révocation du délégué, le verrou de validation et le retrait.
+
+### Archives GED Crystal Cyan
+
+Sur le service de recette déjà authentifié, POST archive une référence GED dont la révision correspond encore aux métadonnées synchronisées. Le service vérifie les droits de l’organisation, du projet et du périmètre Storage. Il copie la génération immuable avec une précondition de création unique. GET et HEAD revérifient les droits et la présence de la révision dans la référence GED courante ou dans son historique. La route générique des objets ne dessert pas ces archives. Les pièces uniquement locales ou Drive restent en dehors de ce flux.

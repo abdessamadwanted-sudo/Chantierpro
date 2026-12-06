@@ -1,5 +1,11 @@
 # KNOWN_ISSUES — SiteTeam
 
+## Crystal Cyan · recette et fonctionnalités restantes
+
+- Le déplacement GED conserve le sous-arbre et permet une destination dont le chemin compte jusqu’à cinq ancêtres, y compris pour un dossier historique plus profond. La recherche par dossier reste bornée à la tranche chargée.
+- L’archive des anciennes révisions requiert le service de transfert existant avec le projet de recette validé et une source Storage versionnée. Une ancienne révision écrasée ou une pièce disponible uniquement sur Drive ne peut pas être recréée. La vérification des archives en recette réelle reste à faire.
+- Le gate [#354](https://github.com/abdessamadwanted-sudo/Chantierpro/issues/354) requiert les règles réellement déployées et les tests de mise à jour et de rollback sur deux Android. L’OTA publique demeure séparée de la recette.
+
 ## Quality 360° · Validation restante
 
 Le pack graphique est intégré à la candidate. La version de recette doit être vérifiée avec les services Firebase, Storage et Cloud Run configurés pour Staging, puis sur deux appareils. Les indicateurs globaux et les DTO des modèles et de l’avancement restent indisponibles. Voir [la matrice #354](QUALITY_360_RECETTE_354.md).

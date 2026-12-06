@@ -141,6 +141,7 @@ async function renderHome() {
   // sa propre couleur sur ses volets dans « Outils du projet » (SVC_SHELLS). Son outil Matériaux (Ferraillage)
   // reste accessible, maintenant comme un volet normal (voir SVC_SHELLS « travaux », siteteam.js).
   App.fromBrief = null;
+  $('#app').classList.remove('q-premium-shell', 'q-service-brand');
   const keepScroll = App.project ? 0 : (($('.h2-body') || {}).scrollTop || 0);
   $('#app').classList.remove('with-bnav');
   App.homeFocus = null;   // plus de page intermédiaire : la liste des chantiers, un toucher = on entre
@@ -487,7 +488,7 @@ async function renderSection() {
   const secKey = App.project.id + '|' + App.section; App.lastSecKey = secKey;
   const s = SECTIONS[App.section];
   const svcContext = Team.ready() && ['business','enterprise'].includes(ST.plan().k) ? `<span data-service-context>${esc([ST.plan().l, ST.projectServiceLabel()].filter(Boolean).join(' · '))}</span> › ` : '';
-  $('#app').classList.remove('with-bnav');
+  $('#app').classList.remove('with-bnav', 'q-premium-shell', 'q-service-brand');
   $('#app').innerHTML = `
     <div class="topbar dark">
       <button class="iconbtn" data-a="drawer">${icon('menu')}</button>
@@ -498,16 +499,33 @@ async function renderSection() {
   ($('[data-a=drawer]')||{}).onclick = openDrawer;
   const hb = $('[data-a=home]'); if (hb) hb.onclick = renderHome;
   const cr = $('[data-a=crumb]'); if (cr) cr.onclick = (e) => { e.stopPropagation(); renderHome(); };
-  await s.render($('#content'));
-  if (App.section === 'ptools') {   // Outils du projet : Accueil (maison blanche, liste des projets) et Paramètres fixés en haut à droite
-    const tba = $('#tbActions');
-    if (tba) { tba.innerHTML = `<button class="tb-home" data-a="tbhome" title="Accueil : mes projets">${icon('home')}</button><button class="iconbtn" data-a="tbset" title="Paramètres">${icon('settings')}</button>`;
-      ($('[data-a=tbhome]', tba) || {}).onclick = () => renderHome();
-      ($('[data-a=tbset]', tba) || {}).onclick = () => { App.section = 'settings'; renderSection(); }; }
+  if (Quality360Adapters.destinations.includes(App.section)) {
+    const shortcuts = document.createElement('nav');
+    shortcuts.className = 'q-premium-shell q-crystal-fixed-tools';
+    shortcuts.setAttribute('aria-label', 'Outils du projet');
+    if (ST.renderProjectTools(shortcuts, { shortcutsOnly: true })) $('#content')?.before(shortcuts);
   }
+  await s.render($('#content'));
+  if (App.section === 'ptools' && !$('#tbActions')?.hasChildNodes()) renderProjectHeader();
   await renderPointAlerts($('#content'));
   const sv = App.secScroll[secKey]; if (sv && !App.scrollFolder) requestAnimationFrame(() => { const c1 = $('#content'); if (c1 && App.lastSecKey === secKey) { c1.scrollTop = sv[0]; if (document.scrollingElement) document.scrollingElement.scrollTop = sv[1]; } });
   Team.decorateSection(App.section);
+}
+
+function renderProjectHeader() {
+  const actions = $('#tbActions');
+  if (!actions) return;
+  if ($('#app').classList.contains('q-premium-shell')) {
+    actions.innerHTML = `<button class="iconbtn q-alerts" data-a="alerts" aria-label="Alertes du projet">${icon('alert')}<b hidden></b></button>
+      <button class="iconbtn" data-a="profile" aria-label="Mon compte">${icon('user')}</button>`;
+    ($('[data-a=alerts]', actions) || {}).onclick = () => openDataFolder();
+    ($('[data-a=profile]', actions) || {}).onclick = () => Team.openCompany('me');
+  } else {
+    actions.innerHTML = `<button class="tb-home" data-a="tbhome" title="Accueil : mes projets">${icon('home')}</button>
+      <button class="iconbtn" data-a="tbset" title="Paramètres">${icon('settings')}</button>`;
+    ($('[data-a=tbhome]', actions) || {}).onclick = renderHome;
+    ($('[data-a=tbset]', actions) || {}).onclick = () => { App.section = 'settings'; renderSection(); };
+  }
 }
 
 // alertes des points d'intérêt : restent affichées jusqu'à « Démarré » (rouge/vert) ou « Terminé » (demande de fin)
@@ -520,7 +538,15 @@ async function pointAlertItems(planId) {
 async function renderPointAlerts(c) {
   try {
     if (!c || !App.project || App.section !== 'ptools') return;
-    const items = await pointAlertItems();
+    const pid = App.project.id, items = await pointAlertItems();
+    if (!c.isConnected || App.section !== 'ptools' || App.project?.id !== pid) return;
+    c.querySelector('.pt-bar')?.remove();
+    const indicator = $('#tbActions .q-alerts b');
+    if (indicator) {
+      indicator.textContent = items.length;
+      indicator.hidden = items.length === 0;
+      return;
+    }
     const bar = document.createElement('div'); bar.className = 'pt-bar';
     bar.innerHTML = `<button class="pt-sq" data-x="data" title="Data : alertes, points, photos">🔔 <b>${items.length}</b></button>`;
     c.prepend(bar);
@@ -686,6 +712,24 @@ async function openDrawer(opts = {}) {
     ${(App.project.quickLinks || [{ id: 'reception', name: 'Tableau de réception (Drive)', url: '' }]).map(q => `<button class="item" data-q="${q.id}">${icon('grid')}<span>${esc(q.name)}</span>${q.url ? `<span class="count qe" data-qe="${q.id}">${icon('edit', 'style="width:18px;height:18px;opacity:.55"')}</span>` : '<span class="count" style="font-size:12px;opacity:.6">à lier</span>'}</button>`).join('')}
     <button class="item" data-q="__add" style="color:var(--muted)">${icon('plus')}<span>Ajouter un lien</span></button></div></div>
     </div><div class="dr-foot"><button class="item ${App.section === 'settings' ? 'active' : ''}" data-s="settings">${icon('settings')}<span>Paramètres</span></button><button class="dr-org" data-a="drorg" title="Organiser le menu">${icon('edit', 'style="width:18px;height:18px"')}</button></div>`;
+  // Menu métier contextuel : les anciens outils restent dans un groupe replié.
+  if (document.querySelector('#app.q-premium-shell') && Quality360Route.available(App.project)) {
+    d.classList.add('q-premium-drawer');
+    const scroll = d.querySelector('.dr-scroll');
+    const legacy = document.createElement('details'); legacy.className = 'q-project-legacy';
+    const summary = document.createElement('summary'); summary.textContent = 'Autres outils du projet';
+    legacy.append(summary);
+    while (scroll.firstChild) legacy.append(scroll.firstChild);
+    const nav = document.createElement('nav'); nav.className = 'q-drawer-menu'; nav.setAttribute('aria-label', 'Service Qualité');
+    for (const [key, label, picture] of Quality360Route.menu()) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'item'; b.dataset.qualityPage = key;
+      b.innerHTML = icon(picture) + '<span>' + esc(label) + '</span>';
+      nav.append(b);
+    }
+    scroll.append(nav, legacy);
+    const title = d.querySelector('.drawer-head h3');
+    title.classList.add('q-brand-title'); title.innerHTML = 'SITE<em>TEAM</em><small style="display:block;font-size:12px;letter-spacing:0">' + esc(App.project.name) + '</small>';
+  }
   document.body.append(bg, d);
   // style TikTok : le menu suit le doigt et pousse la page
   const appEl = $('#app'), W = () => d.offsetWidth || 300;
@@ -698,6 +742,11 @@ async function openDrawer(opts = {}) {
   if (opts.drag) { setP(0); opts.drag.ctl = { move: (dx) => setP(dx), end: (dx, v) => { if (dx > W() * 0.3 || v > 0.3) setP(W(), true); else close(); } }; }
   else { setP(0); requestAnimationFrame(() => setP(W(), true)); }
   bg.onclick = close;
+  $$('[data-quality-page]', d).forEach(b => b.onclick = () => {
+    const page = b.dataset.qualityPage;
+    close();
+    Quality360Route.navigate(page);
+  });
   // glisser vers la gauche pour fermer (le menu suit le doigt)
   // glisser : on verrouille la direction (horizontal = fermer, vertical = défiler la liste), jamais les deux
   let dsx = 0, dsy = 0, dst = 0, dir = null;

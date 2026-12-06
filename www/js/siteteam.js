@@ -429,13 +429,13 @@ const ST = (() => {
   // ---------- v1.0.38 : accueil du projet — les outils de CE projet (type, fonctions du projet, service, pack), par catégorie ----------
   // Navigation locale uniquement : une sélection par espace/projet, jamais une autorisation.
   const serviceFocusByRoot = new WeakMap();
-  function renderProjectTools(root) {
+  function renderProjectTools(root, { shortcutsOnly = false } = {}) {
     const p = App.project; if (!p) return;
     const focusEnabled = ['enterprise','business'].includes(plan().k);
     const focusScope = JSON.stringify([Team.cid(),p.id]);
     const liveRoot = root.id === 'content' && root.isConnected;
     if (liveRoot && App.section === 'ptools') Quality360Route.unmount();
-    let svcFocus = serviceFocusByRoot.get(root) || (liveRoot ? currentProjectService : null) || null;
+    let svcFocus = serviceFocusByRoot.get(root) || (liveRoot || shortcutsOnly ? currentProjectService : null) || null;
     if (!focusEnabled || (svcFocus && svcFocus.scope !== focusScope)) { svcFocus = null; serviceFocusByRoot.delete(root); }
     const ok = (k) => secShown(k) && k !== 'dashboard' && k !== 'ptools' && k !== 'settings' && sectionOn(k) && Team.canSection(k);
     const first = Team.isAdmin() ? (ORG_FIRST[(Team.orgType() || {}).k] || 'trav') : grpOf();
@@ -475,8 +475,10 @@ const ST = (() => {
     if (!Array.isArray(opened)) opened = G.length ? [G[0][0]] : [];
     // v1.0.109 : raccourcis du haut = ordre et masquage choisis (appui long) ; Plans en premier par défaut
     const configured = configuredServices(Team.company() || {});
-    const v6Bar = liveRoot && Quality360Route.commonBar(p) &&
-      (svcFocus?.service === 'qual' || (configured.length === 1 && configured[0] === 'qualite'));
+    const focusedQuality = ['qual', 'sq'].includes(svcFocus?.service);
+    const v6Bar = (liveRoot || shortcutsOnly) && Quality360Route.projectBarAvailable(p) &&
+      (focusedQuality || !shortcutsOnly && configured.length === 1 && configured[0] === 'qualite');
+    if (shortcutsOnly && !v6Bar) return false;
     const v6Shortcuts = {
       qhome: ['qhome', 'home', 'Principale', '#2058a6'],
       reception: ['reception', 'layers', 'Suivi technique', '#b72b48'],
@@ -485,7 +487,7 @@ const ST = (() => {
       avancement: ['avancement', 'grid', 'Avancement', '#235eaa'],
       planning: ['planning', 'gantt', 'Planning', '#168447'],
     };
-    const qaSpec = { ...(v6Bar ? v6Shortcuts : {}), plansqa: ['plansqa', (SECTIONS.plans || {}).icon || 'layers', 'Plans', v6Bar ? '#197EB0' : '#4f46e5'], avjour: ['avjour', 'trend', 'Avancement du jour', '#0d9488'], newpv: ['newpv', 'form', 'Nouveau PV', '#2563eb'], pbatch: ['pbatch', 'camera', 'Photos en masse', '#7c3aed'] };
+    const qaSpec = { ...(v6Bar ? v6Shortcuts : {}), plansqa: ['plansqa', (SECTIONS.plans || {}).icon || 'layers', 'Plans', v6Bar ? '#197EB0' : '#4f46e5'], avjour: ['avjour', 'trend', 'Avancement du jour', '#0d9488'], newpv: ['newpv', 'form', 'Nouveau PV', '#2563eb'], pbatch: ['pbatch', 'camera', 'Photos en masse', v6Bar ? '#158fbb' : '#7c3aed'] };
     const qaAvail = { plansqa: ok('plans'), avjour: typeof openAvJour === 'function' && ok('avancement'), newpv: typeof pvCreate === 'function' && Team.canSection('forms') !== false, pbatch: typeof openPhotoBatch === 'function' };
     if (v6Bar) Object.assign(qaAvail, Object.fromEntries(Object.keys(v6Shortcuts).map(k => [k, k === 'qhome' || ok(k)])));
     const qaKey = name => v6Bar ? 'qa.v6.' + JSON.stringify([Team.uid(), Team.cid(), p.id, name]) : 'qa.' + name;
@@ -502,13 +504,80 @@ const ST = (() => {
     const XT = { anom: ['alert', 'Tableau des anomalies'], due: ['calendar', 'Tableau des échéances'], bons: ['form', 'Bons & modèles à remplir'], dwg: ['layers', 'DWG → PDF · plans'], pdf: ['pdf', 'Outils PDF'], photo: ['camera', 'Studio photo'], board: ['brush', 'Tableau de dessin'] };
     const runX = (k) => { if (k === 'dwg' && typeof planToolsMenu === 'function') planToolsMenu(null); if (k === 'pdf') openPdfTools(); if (k === 'photo') photoStudioTool(); if (k === 'suivis' && typeof openSuivis === 'function') openSuivis(p); if (k === 'board') openBoardTool(); if (k === 'bons' && typeof openBons === 'function') openBons(p); if (k === 'due' && typeof openDueTable === 'function') openDueTable(p); if (k === 'anom' && typeof openAnomalies === 'function') openAnomalies(p); };
     const QA_PAL = ['#2563eb', '#0d9488', '#7c3aed', '#db2777', '#ea580c', '#16a34a', '#0891b2', '#b45309', '#4f46e5', '#be123c'];
-    const qaCol = (k) => QA_PAL[[...String(k)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % QA_PAL.length];
+    const qaCol = (k) => (v6Bar ? ['#2499d4','#168d7f','#187e80','#ac3858','#b7791f','#218850','#158fbb','#b45309','#197eb0','#be123c'] : QA_PAL)[[...String(k)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % QA_PAL.length];
     const qaSpecOf = (k) => qaSpec[k] || (k.startsWith('x:') && XT[k.slice(2)] && qaAdd.includes(k) ? [k, XT[k.slice(2)][0], XT[k.slice(2)][1], '#B7791F'] : null) || (qaAdd.includes(k) && SECTIONS[k] ? [k, SECTIONS[k].icon || 'grid', toolName(k), qaCol(k)] : null);
     const qaAvailOf = (k) => (k in qaAvail) ? qaAvail[k] : k.startsWith('x:') ? qaAdd.includes(k) : (qaAdd.includes(k) && ok(k));
     const qaDefaults = v6Bar ? ['qhome', 'plansqa', ...Object.keys(qaSpec).filter(k => k !== 'plansqa' && k !== 'qhome')] : Object.keys(qaSpec);
     const qaKeys = [...new Set([...qaOrd.filter(k => qaSpecOf(k)), ...qaDefaults, ...qaAdd])];
     const QA = qaKeys.filter(k => qaAvailOf(k) && !qaHid.includes(k)).map(k => qaSpecOf(k)).filter(Boolean);
     const qaSave = (ord, hid, add) => { try { localStorage.setItem(qaKey('ord'), JSON.stringify(ord)); localStorage.setItem(qaKey('hid'), JSON.stringify(hid)); if (add) localStorage.setItem(qaKey('add'), JSON.stringify(add)); } catch (e) {} };
+    const shortcutsMarkup = help => `<div class="st-qa ${Math.max(1, QA.length) <= 4 ? 'qa-l' : Math.max(1, QA.length) <= 8 ? 'qa-m' : 'qa-s'}" style="--n:${Math.max(1, QA.length)}">${QA.map(([k, ic, l, c]) => `<button class="st-qa-b" data-a="${k}" style="--c:${c}"><i>${icon(ic)}</i><span>${l}</span></button>`).join('')}${QA.length ? '' : `<button class="st-qa-b st-qa-add" data-a="qaadd" style="--c:#475569"><i>${icon('plus')}</i><span>Ajouter</span></button>`}</div>
+      ${help ? '<p class="st-thint2" style="margin:-4px 0 6px">Appui long sur la barre : ajouter · réorganiser · retirer</p>' : ''}`;
+    function bindShortcuts() {
+      const npv = root.querySelector('[data-a=newpv]'); if (npv) npv.onclick = async () => { const f = await pvCreate(p); if (f) { await openFormDetail(f); } };
+      const pb = root.querySelector('[data-a=pbatch]'); if (pb) pb.onclick = () => openPhotoBatch(p);
+      const pl = root.querySelector('[data-a=plansqa]'); if (pl) pl.onclick = () => { App.section = 'plans'; App.search = ''; renderSection(); };
+      // v1.0.112 : ＋ → choisir n'importe quelle section pour le raccourci du haut
+      root.querySelectorAll('.st-qa-b').forEach(b => { const k = b.dataset.a;
+        if (v6Bar && k === 'qhome') { b.onclick = () => { if (!Quality360Route.navigate('home')) {
+          if (shortcutsOnly) { App.section = 'ptools'; App.search = ''; renderSection(); }
+          else renderProjectTools(root);
+        }
+        root.scrollTop = 0; }; return; }
+        if (k && (qaAdd.includes(k) || v6Bar && Object.prototype.hasOwnProperty.call(v6Shortcuts, k))) b.onclick = () => {
+          if (k.startsWith('x:')) return runX(k.slice(2));
+          if (!ok(k)) return;
+          if (v6Bar && k === 'reception') { App.recTab = null; if (Quality360Route.navigate('technical')) return; }
+          App.section = k; App.search = ''; renderSection();
+        };
+      });
+      const qaAddFlow = async () => {
+        const opts = [...Object.keys(SECTIONS).filter(k => k !== 'dashboard' && ok(k) && !QA.some(q => q[0] === k)).map(k => ({ value: k, label: toolName(k) })), ...Object.keys(XT).filter(x => !QA.some(q => q[0] === 'x:' + x)).map(x => ({ value: 'x:' + x, label: XT[x][1] + ' (outil)' }))];
+        if (v6Bar) for (const k of ['qhome', 'plansqa', 'avjour', 'newpv', 'pbatch'])
+          if (qaAvailOf(k) && !QA.some(q => q[0] === k)) opts.unshift({ value: k, label: qaSpec[k][2] });
+        if (!opts.length) { toast('Toutes les sections sont déjà en raccourci'); return; }
+        const r = await formSheet('Ajouter un raccourci', [{ name: 'k', label: 'Section', type: 'select', value: opts[0].value, options: opts }], { okLabel: 'Ajouter' });
+        if (!r || !r.k) return; const add = qaAdd.includes(r.k) || qaSpec[r.k] ? qaAdd : [...qaAdd, r.k]; qaSave(qaKeys.includes(r.k) ? qaKeys : [...qaKeys, r.k], qaHid.filter(x => x !== r.k), add); renderProjectTools(root, { shortcutsOnly }); };
+      const qaAddB = root.querySelector('[data-a=qaadd]'); if (qaAddB) qaAddB.onclick = qaAddFlow;
+      // appui long sur un raccourci : gauche / droite / masquer / tout réafficher
+      // v1.0.114 : appui long fiable (pointeur + menu contextuel natif) sur tous les raccourcis, y compris ceux ajoutés
+      const qaMenu = async (k) => {
+        const cur = qaKeys.filter(x => qaAvailOf(x) && !qaHid.includes(x)), i = cur.indexOf(k);
+        const v = await menu((qaSpecOf(k) || [0, 0, toolName(k)])[2], [...(i > 0 ? [{ label: '← Déplacer à gauche', icon: 'back', value: 'l' }] : []), ...(i >= 0 && i < cur.length - 1 ? [{ label: 'Déplacer à droite →', icon: 'chevright', value: 'r' }] : []), { label: 'Ajouter un raccourci', icon: 'plus', value: 'add' }, { label: 'Retirer ce raccourci', icon: 'trash', danger: true, value: 'hide' }]);
+        if (!v) return;
+        if (v === 'add') return qaAddFlow();
+        let ord = [...qaKeys], hid = [...qaHid];
+        if (v === 'l' || v === 'r') { const j = v === 'l' ? i - 1 : i + 1, x = ord.indexOf(cur[i]), y = ord.indexOf(cur[j]); [ord[x], ord[y]] = [ord[y], ord[x]]; }
+        if (v === 'hide') hid.push(k);
+        qaSave(ord, hid); renderProjectTools(root, { shortcutsOnly });
+      };
+      root.querySelectorAll('.st-qa-b:not(.st-qa-add)').forEach(b => { const k = b.dataset.a; if (!qaSpecOf(k)) return;
+        let tm = null, fired = false;
+        b.style.userSelect = 'none'; b.style.webkitTouchCallout = 'none';
+        b.addEventListener('pointerdown', () => { fired = false; clearTimeout(tm); tm = setTimeout(() => { fired = true; try { navigator.vibrate && navigator.vibrate(15); } catch (e) {} qaMenu(k); }, 500); });
+        ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => clearTimeout(tm)));
+        b.addEventListener('contextmenu', (e) => { e.preventDefault(); clearTimeout(tm); if (!fired) { fired = true; qaMenu(k); } });
+        b.addEventListener('click', (e) => { if (fired) { e.preventDefault(); e.stopImmediatePropagation(); fired = false; } }, true); });
+      // appui long sur la barre : ajouter · réorganiser (choisir un raccourci à déplacer) · réafficher les masqués
+      const qaBar = root.querySelector('.st-qa');
+      if (qaBar) {
+        const barMenu = async () => {
+          const cur = qaKeys.filter(x => qaAvailOf(x) && !qaHid.includes(x));
+          const v = await menu('Raccourcis', [{ label: 'Ajouter un raccourci', icon: 'plus', value: 'add' }, ...(cur.length > 1 ? [{ label: 'Réorganiser (choisir un raccourci à déplacer)', icon: 'rows', value: 'ord' }] : []),]);
+          if (v === 'add') return qaAddFlow();
+          if (v === 'ord') { const k = await menu('Quel raccourci déplacer ?', cur.map(x => ({ label: (qaSpecOf(x) || [0, 0, toolName(x)])[2], value: x }))); if (k) return qaMenu(k); }
+        };
+        let tb = null;
+        qaBar.addEventListener('pointerdown', (e) => { if (e.target !== qaBar) return; clearTimeout(tb); tb = setTimeout(() => { try { navigator.vibrate && navigator.vibrate(15); } catch (er) {} barMenu(); }, 500); });
+        ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => qaBar.addEventListener(ev, () => clearTimeout(tb)));
+        qaBar.addEventListener('contextmenu', (e) => { if (e.target === qaBar) { e.preventDefault(); barMenu(); } });
+      }
+    }
+    if (shortcutsOnly) {
+      root.innerHTML = '<div class="st-ptools-p">' + shortcutsMarkup(false) + '</div>';
+      bindShortcuts();
+      return true;
+    }
     // v1.0.2xx : réservé au pack Enterprise (Basic et autres packs : liste d'origine) — le service Qualité se déplie en deux volets — Administratif (bureau) et Terrain (chantier) — plus un volet Commun ; la répartition se règle (⚙️)
     // organisation partenaire invitée (Team.sharedOf) : son rôle dans le projet (bet, architecte, bcontrole…) lui ouvre SON espace d'intervenant, et seulement lui — jamais l'Entreprise ni les autres intervenants ; ses outils restent bornés par les accès (voir / modifier) donnés à l'invitation
     const IV_OF_ROLE = { mo: 'moa', mod: 'moa', architecte: 'archi', bet: 'bet', bcontrole: 'bc', labo: 'labo', topoext: 'topo' };
@@ -545,9 +614,9 @@ const ST = (() => {
     const nodeTitle=(title,ic,sub)=>`<span class="st-node-icon">${icon(ic)}</span><span class="st-node-copy"><b>${esc(title)}</b><small>${esc(sub)}</small></span><i class="st-chev">${icon('chevdown')}</i>`;
     const svcAcc = (S, ks, sub) => {
       const qualityPanel = S.k === 'qual' && Quality360Route.available(p);
-      const [serviceTone,ic]=stVisual(S.k,S.c), tone=qualityPanel?'#0874ff':serviceTone, g=S.k==='qual'?'sq':'sv-'+S.k, openedNow=!focusEnabled&&(sub?subOp.includes(S.k):opened.includes(g));
+      const [serviceTone,ic]=stVisual(S.k,S.c), tone=S.k==='qual'?'#38d8d3':serviceTone, g=S.k==='qual'?'sq':'sv-'+S.k, openedNow=!focusEnabled&&(sub?subOp.includes(S.k):opened.includes(g));
       const label=qsAllowed().filter(v=>qsTools(S,ks).some(k=>(qsMap(S)[k]||'ter')===v)).length+' volets accessibles';
-      return `<details class="st-tcat st-svc-node ${sub?'st-sub':'st-acc'}${(qualityPanel || Team.qualityV3() && S.k === 'qual') ? ' qv-service' : ''}" ${sub?'data-sg="'+S.k+'"':'data-g="'+g+'"'} style="--c:${tone};${stVisualStyle(tone)}" ${openedNow?'open':''}><summary class="st-tcat-h">${nodeTitle(S.nom,ic,label)}</summary><div class="st-volets"><div class="st-tree-connector" aria-hidden="true"></div>${qualityPanel ? (liveRoot ? '<div data-quality360-inline></div>' : '') + toolBtn('quality360', 'qual', tone) : ''}${svcSplit(S,ks)}</div></details>`;
+      return `<details class="st-tcat st-svc-node ${sub?'st-sub':'st-acc'}${(qualityPanel || Team.qualityV3() && S.k === 'qual') ? ' qv-service' : ''}" ${sub?'data-sg="'+S.k+'"':'data-g="'+g+'"'} style="--c:${tone};${stVisualStyle(tone)}" ${openedNow?'open':''}><summary class="st-tcat-h">${nodeTitle(S.nom,ic,label)}</summary><div class="st-volets"><div class="st-tree-connector" aria-hidden="true"></div>${qualityPanel && liveRoot ? '<div data-quality360-inline></div>' : svcSplit(S,ks)}</div></details>`;
     };
     // Organisation → services → volets → outils existants ; les filtres d'accès restent ceux de qsTools/ok.
     const orgAcc = (g, titre, c, inner, n) => { const [tone,ic]=stOrgVisual(g==='iv-ent'?'entreprise':g.slice(3));
@@ -577,8 +646,7 @@ const ST = (() => {
     const qaOn = plan().k !== 'basic';
     root.innerHTML = `<div class="st-ptools-p">
       <div class="st-hd"><b>${esc(T.e || '🏗️')} ${esc(p.name)}</b><small>${esc(T.n || 'Projet')}${p.address ? ' · ' + esc(p.address) : ''}</small></div>
-      ${qaOn ? `<div class="st-qa ${Math.max(1, QA.length) <= 4 ? 'qa-l' : Math.max(1, QA.length) <= 8 ? 'qa-m' : 'qa-s'}" style="--n:${Math.max(1, QA.length)}">${QA.map(([k, ic, l, c]) => `<button class="st-qa-b" data-a="${k}" style="--c:${c}"><i>${icon(ic)}</i><span>${l}</span></button>`).join('')}${QA.length ? '' : `<button class="st-qa-b st-qa-add" data-a="qaadd" style="--c:#475569"><i>${icon('plus')}</i><span>Ajouter</span></button>`}</div>
-      <p class="st-thint2" style="margin:-4px 0 6px">Appui long sur la barre : ajouter · réorganiser · retirer</p>` : ''}
+      ${qaOn ? shortcutsMarkup(true) : ''}
       ${ownHtml()}
       ${ivHtml()}
       ${G.map(([g, l, ks]) => { const shellHere = autoSvc === g ? SVC_SHELLS.find(S => S.k === g) : (!basicAutonomous && g === 'qual' && svcq() && svcChosen('qual') ? SVC_SHELLS[0] : null);
@@ -643,6 +711,38 @@ const ST = (() => {
       }
     }
     const quality = root.querySelector('[data-quality360-inline]');
+    if (liveRoot) {
+      const premium = !!quality && !!quality.closest('details')?.open;
+      const shell = root.closest('#app');
+      const changed = shell?.classList.contains('q-premium-shell') !== premium;
+      shell?.classList.toggle('q-premium-shell', premium);
+      const serviceIcon = root.querySelector('.st-service-focus .st-svc-node > summary .st-node-icon svg');
+      const branded = premium || !!serviceIcon;
+      shell?.classList.toggle('q-service-brand', branded);
+      const title = shell?.querySelector('.tb-title b');
+      if (title) {
+        title.classList.toggle('q-brand-title', branded);
+        if (branded) {
+          title.innerHTML = 'SITE<em>TEAM</em>';
+          const mark = document.createElement('span');
+          mark.className = 'q-service-mark';
+          mark.setAttribute('aria-label', premium ? 'Service Qualité' : svcFocus.label);
+          if (premium) mark.innerHTML = icon('shield');
+          else mark.append(serviceIcon.cloneNode(true));
+          title.append(mark);
+          const crumb = title.parentElement.querySelector('.tb-crumb');
+          if (crumb) {
+            const organization = crumb.querySelector('a');
+            crumb.replaceChildren(...(organization ? [organization, ' › '] : []), p.name + ' › ' + (premium ? 'Service Qualité' : svcFocus.label));
+          }
+        }
+        else title.textContent = SECTIONS.ptools.title;
+      }
+      if (changed && shell?.querySelector('#tbActions')?.hasChildNodes()) {
+        renderProjectHeader();
+        renderPointAlerts(root);
+      }
+    }
     if (quality) {
       const syncQuality = () => Quality360Route.syncInline(quality);
       quality.closest('details').addEventListener('toggle', syncQuality);
@@ -699,28 +799,8 @@ const ST = (() => {
       const tools = () => [...grid.querySelectorAll('[data-tool]')];
       tools().forEach(btn => dragBind(btn, btn, tools, (x) => x.dataset.tool, (keys) => { const O = drOrd() || {}; O.k = O.k || {}; O.k[d.dataset.g] = keys; drOrdSet(O); renderProjectTools(root); }));
     });
-    const npv = root.querySelector('[data-a=newpv]'); if (npv) npv.onclick = async () => { const f = await pvCreate(p); if (f) { await openFormDetail(f); } };
     const lib = root.querySelector('[data-a=library]'); if (lib) lib.onclick = () => openServiceLibrary({ project: p });
-    const pb = root.querySelector('[data-a=pbatch]'); if (pb) pb.onclick = () => openPhotoBatch(p);
-    const pl = root.querySelector('[data-a=plansqa]'); if (pl) pl.onclick = () => { App.section = 'plans'; App.search = ''; renderSection(); };
-    // v1.0.112 : ＋ → choisir n'importe quelle section pour le raccourci du haut
-    root.querySelectorAll('.st-qa-b').forEach(b => { const k = b.dataset.a;
-      if (v6Bar && k === 'qhome') { b.onclick = () => { renderProjectTools(root); root.scrollTop = 0; }; return; }
-      if (k && (qaAdd.includes(k) || v6Bar && Object.prototype.hasOwnProperty.call(v6Shortcuts, k))) b.onclick = () => {
-        if (k.startsWith('x:')) return runX(k.slice(2));
-        if (!ok(k)) return;
-        if (v6Bar && k === 'reception') App.recTab = null;
-        App.section = k; App.search = ''; renderSection();
-      };
-    });
-    const qaAddFlow = async () => {
-      const opts = [...Object.keys(SECTIONS).filter(k => k !== 'dashboard' && ok(k) && !QA.some(q => q[0] === k)).map(k => ({ value: k, label: toolName(k) })), ...Object.keys(XT).filter(x => !QA.some(q => q[0] === 'x:' + x)).map(x => ({ value: 'x:' + x, label: XT[x][1] + ' (outil)' }))];
-      if (v6Bar) for (const k of ['qhome', 'plansqa', 'avjour', 'newpv', 'pbatch'])
-        if (qaAvailOf(k) && !QA.some(q => q[0] === k)) opts.unshift({ value: k, label: qaSpec[k][2] });
-      if (!opts.length) { toast('Toutes les sections sont déjà en raccourci'); return; }
-      const r = await formSheet('Ajouter un raccourci', [{ name: 'k', label: 'Section', type: 'select', value: opts[0].value, options: opts }], { okLabel: 'Ajouter' });
-      if (!r || !r.k) return; const add = qaAdd.includes(r.k) || qaSpec[r.k] ? qaAdd : [...qaAdd, r.k]; qaSave(qaKeys.includes(r.k) ? qaKeys : [...qaKeys, r.k], qaHid.filter(x => x !== r.k), add); renderProjectTools(root); };
-    const qaAddB = root.querySelector('[data-a=qaadd]'); if (qaAddB) qaAddB.onclick = qaAddFlow;
+    bindShortcuts();
     // v1.0.112 : appui long sur le titre d'une catégorie → monter / descendre
     root.querySelectorAll('details.st-acc[data-g] > summary').forEach(sm => { if (focusEnabled && sm.parentElement.classList.contains('st-svc-node')) return; const g = sm.parentElement.dataset.g; let tm = null, lp = false, last = 0;
       const grpMenu = async () => { const cur = G.map(x => x[0]), i = cur.indexOf(g); const v = await menu(String(sm.textContent || g).replace(/\d+$/, '').trim(), [...(i > 0 ? [{ label: '↑ Monter', icon: 'back', value: 'u' }] : []), ...(i >= 0 && i < cur.length - 1 ? [{ label: '↓ Descendre', icon: 'chevdown', value: 'd' }] : [])]);
@@ -733,39 +813,6 @@ const ST = (() => {
       // deux tapes rapprochées : on ignore la seconde (sinon le navigateur ouvre puis referme la catégorie)
       sm.addEventListener('click', (e) => { const now = Date.now(); if (lp) { e.preventDefault(); e.stopImmediatePropagation(); lp = false; return; } if (now - last < 350) { e.preventDefault(); e.stopImmediatePropagation(); return; } last = now; }, true);
       sm.addEventListener('dblclick', (e) => e.preventDefault()); });
-    // appui long sur un raccourci : gauche / droite / masquer / tout réafficher
-    // v1.0.114 : appui long fiable (pointeur + menu contextuel natif) sur tous les raccourcis, y compris ceux ajoutés
-    const qaMenu = async (k) => {
-      const cur = qaKeys.filter(x => qaAvailOf(x) && !qaHid.includes(x)), i = cur.indexOf(k);
-      const v = await menu((qaSpecOf(k) || [0, 0, toolName(k)])[2], [...(i > 0 ? [{ label: '← Déplacer à gauche', icon: 'back', value: 'l' }] : []), ...(i >= 0 && i < cur.length - 1 ? [{ label: 'Déplacer à droite →', icon: 'chevright', value: 'r' }] : []), { label: 'Ajouter un raccourci', icon: 'plus', value: 'add' }, { label: 'Retirer ce raccourci', icon: 'trash', danger: true, value: 'hide' }]);
-      if (!v) return;
-      if (v === 'add') return qaAddFlow();
-      let ord = [...qaKeys], hid = [...qaHid];
-      if (v === 'l' || v === 'r') { const j = v === 'l' ? i - 1 : i + 1, x = ord.indexOf(cur[i]), y = ord.indexOf(cur[j]); [ord[x], ord[y]] = [ord[y], ord[x]]; }
-      if (v === 'hide') hid.push(k);
-      qaSave(ord, hid); renderProjectTools(root);
-    };
-    root.querySelectorAll('.st-qa-b:not(.st-qa-add)').forEach(b => { const k = b.dataset.a; if (!qaSpecOf(k)) return;
-      let tm = null, fired = false;
-      b.style.userSelect = 'none'; b.style.webkitTouchCallout = 'none';
-      b.addEventListener('pointerdown', () => { fired = false; clearTimeout(tm); tm = setTimeout(() => { fired = true; try { navigator.vibrate && navigator.vibrate(15); } catch (e) {} qaMenu(k); }, 500); });
-      ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => clearTimeout(tm)));
-      b.addEventListener('contextmenu', (e) => { e.preventDefault(); clearTimeout(tm); if (!fired) { fired = true; qaMenu(k); } });
-      b.addEventListener('click', (e) => { if (fired) { e.preventDefault(); e.stopImmediatePropagation(); fired = false; } }, true); });
-    // appui long sur la barre : ajouter · réorganiser (choisir un raccourci à déplacer) · réafficher les masqués
-    const qaBar = root.querySelector('.st-qa');
-    if (qaBar) {
-      const barMenu = async () => {
-        const cur = qaKeys.filter(x => qaAvailOf(x) && !qaHid.includes(x));
-        const v = await menu('Raccourcis', [{ label: 'Ajouter un raccourci', icon: 'plus', value: 'add' }, ...(cur.length > 1 ? [{ label: 'Réorganiser (choisir un raccourci à déplacer)', icon: 'rows', value: 'ord' }] : []),]);
-        if (v === 'add') return qaAddFlow();
-        if (v === 'ord') { const k = await menu('Quel raccourci déplacer ?', cur.map(x => ({ label: (qaSpecOf(x) || [0, 0, toolName(x)])[2], value: x }))); if (k) return qaMenu(k); }
-      };
-      let tb = null;
-      qaBar.addEventListener('pointerdown', (e) => { if (e.target !== qaBar) return; clearTimeout(tb); tb = setTimeout(() => { try { navigator.vibrate && navigator.vibrate(15); } catch (er) {} barMenu(); }, 500); });
-      ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => qaBar.addEventListener(ev, () => clearTimeout(tb)));
-      qaBar.addEventListener('contextmenu', (e) => { if (e.target === qaBar) { e.preventDefault(); barMenu(); } });
-    }
     if (typeof espaceBind === 'function') espaceBind(root);
   }
 

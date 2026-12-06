@@ -1,5 +1,12 @@
 # FEATURES_INVENTORY — inventaire fonctionnel réel de SiteTeam
 
+## Quality 360° · Candidate Crystal Cyan Enterprise
+
+- Les jetons Crystal Cyan habillent l’accueil Qualité, les bureaux, le menu et l’écran Memberships. L’icône du service sélectionné accompagne le logo dans Outils du projet.
+- Memberships réutilise les membres, limites de packs, invitations et actions existants. Le journal reçoit les changements de durée et les suspensions. Le filtre distingue membres actifs et accès terminés et conserve la consultation des affectations.
+- Le registre applique en mémoire les filtres sur l’intégralité des données lues avec les droits du projet. Les puces de nature pilotent le même filtre que la liste avancée. Les exports contrôlent à nouveau les droits.
+- La GED déplace un dossier par son identifiant sans réécrire les sous-dossiers, les liens ou les pièces. Les règles vérifient le chemin de destination et l’historique. L’archive binaire de recette conserve la génération exacte d’une pièce déjà synchronisée vers Storage et permet de la télécharger après remplacement.
+
 ## Quality 360° · Contrat métier
 
 Le pack dispose d’adaptateurs en lecture seule pour les délégations, les indicateurs bornés de Supervision, les équipes, les espaces et registres nominatifs, la documentation par ouvrage, la localisation et le planning. Les opérations métier passent par les outils existants. Voir [les signatures et périmètres](QUALITY_360_ADAPTERS.md) et [la matrice finale de recette](QUALITY_360_FINAL_INTEGRATION.md).

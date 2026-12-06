@@ -82,6 +82,7 @@ const Quality360Route = (() => {
         sections: Object.freeze(destinations.filter(permitted)),
         openSection,
         adapters: Quality360Adapters.create({ project: App.project, current: isCurrent, permitted, openSection }),
+        registerNavigation: handler => { session.navigate = handler; },
       });
       if (cleanup != null && typeof cleanup !== 'function') throw new TypeError('Le montage doit retourner une fonction de nettoyage');
       if (active === session) session.cleanup = cleanup;
@@ -102,5 +103,39 @@ const Quality360Route = (() => {
   // Le bandeau du projet est commun; chaque raccourci reste filtré par les droits métier.
   const projectBarAvailable = project => available(project);
   const commonBar = project => available(project) && Quality360Adapters.v6Enabled();
-  return { register, available, render, syncInline, unmount, revalidate, projectBarAvailable, commonBar };
+  function menu() {
+    if (!active || !current(active) || active.access !== accessKey()) return [];
+    const director = Quality360Adapters.isDirector();
+    const pilot = Quality360Adapters.v6Enabled();
+    const organization = permitted('org');
+    const office = permitted('monespace') && Team.qualityV3();
+    const docs = permitted('docq');
+    const reception = permitted('reception');
+    return [
+      ['home', 'Accueil Qualité', 'home', true],
+      ['team', 'Espaces professionnels', 'team', organization && office],
+      ['admin', 'Espaces administratifs', 'folder', docs || organization && office],
+      ['spatial', 'Périmètres terrain', 'layers', permitted('localisation')],
+      ['direction', 'Organigramme & affectations', 'team', director && organization],
+      ['technical', director ? 'Suivi général' : 'Suivi technique', 'layers', reception || permitted('beton')],
+      ['administrative', 'Suivi administratif', 'table', pilot && docs && reception],
+      ['laboratory', 'Laboratoire', 'form', pilot && permitted('labo')],
+      ['library', 'Bibliothèque générale', 'folder', docs],
+      ['recolement', 'Récolement et archives', 'folder', docs],
+      ['planning', 'Planning', 'calendar', permitted('planning')],
+      ['tasks', 'Mes tâches', 'tasks', permitted('tasks')],
+      ['histo', 'Historique', 'history', sectionOn('histo') && Team.canSection('histo')],
+      ['memberships', 'Memberships', 'team', Team.canInvite()],
+      ['settings', 'Paramètres', 'settings', sectionOn('settings') && Team.canSection('settings')],
+    ].filter(entry => entry[3]).map(([key, label, picture]) => [key, label, picture]);
+  }
+
+  function navigate(page) {
+    if (!active || !current(active) || active.access !== accessKey() || !available()) return false;
+    if (!menu().some(([key]) => key === page)) return false;
+    if (page === 'memberships') { Team.openCompany('membership'); return true; }
+    if (page === 'histo' || page === 'settings') { App.section = page; App.search = ''; renderSection(); return true; }
+    return active.navigate?.(page) === true;
+  }
+  return { register, available, render, syncInline, unmount, revalidate, projectBarAvailable, commonBar, menu, navigate };
 })();
