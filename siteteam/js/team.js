@@ -53,7 +53,7 @@ const storageL = (g) => (g >= 1000 ? g / 1000 + ' To' : g + ' Go') + ' (indicati
 const ST_PACK_THEME = { basic:'#4ade80', pro:'#60a5fa', business:'#22d3ee', enterprise:'#fbbf24' };
 const ST_SERVICE_THEME = {
  direction:['#60a5fa','st_orgchart','Pilotage et décisions'], travaux:['#4ade80','st_helmet','Exécution et avancement'],
- qualite:['#38d8d3','st_quality','Réceptions, contrôles, PV'], qual:['#38d8d3','st_quality','Réceptions, contrôles, PV'],
+ qualite:['#c084fc','st_quality','Réceptions, contrôles, PV'], qual:['#c084fc','st_quality','Réceptions, contrôles, PV'],
  hse:['#fb7185','st_hse','Prévention et sécurité'], materiel:['#fbbf24','st_excavator','Parc et disponibilité'],
  topo:['#2dd4bf','st_station','Implantations et levés'], labo:['#38bdf8','st_flask','Essais et traçabilité'],
  admin:['#fbbf24','st_coins','Administration et finance'], fin:['#fbbf24','st_coins','Budget et contrats'],
