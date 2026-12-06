@@ -1168,7 +1168,8 @@ try {
   assert.equal(await precheck.getByRole('button', { name: 'Attester les pièces sur le serveur', exact: true }).count(), 0);
   assert.equal(await precheck.getByRole('button', { name: 'Retourner pour correction', exact: true }).count(), 0);
   await env.withSecurityRulesDisabled(async ctx => {
-    const project = ctx.firestore().collection('companies').doc(companyId).collection('projects').doc(projectId);
+    const db = ctx.firestore();
+    const project = db.collection('companies').doc(companyId).collection('projects').doc(projectId);
     const nodes = await project.collection('qualityStructure').where('name', '==', 'PK 1+250').get();
     assert.equal(nodes.size, 1);
     const work = project.collection('qualityMandates').doc(nodes.docs[0].id).collection('works').doc(workId);
@@ -1176,7 +1177,7 @@ try {
     const previous = (await draft.get()).data();
     const event = { at: new Date(), by: accounts[2].uid, state: 'atteste-documentaire',
       reason: 'Contrôle des pièces de recette', requirements: previous.requirements };
-    const batch = ctx.firestore().batch();
+    const batch = db.batch();
     batch.update(draft, { revision: 3, state: event.state, event, history: [...previous.history, previous.event] });
     batch.set(work.collection('recolementAttestations').doc('a_3'), {
       at: event.at, by: event.by, dossierRevision: 3, evidence: [{ kind: 'lab-28', fileRevision: 42 }],
