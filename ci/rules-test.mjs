@@ -893,6 +893,16 @@ await t('Qualité V6 : l’ouvrage conserve son identifiant et son auteur après
     await assertFails(dossier(q2).update({ ...requestReview, state: 'valide', event: eventFor(q2id, 'valide', 'Auto-validation') }));
     await assertSucceeds(dossier(q2).update(requestReview));
     const d2 = (await dossier(qAdmin).get({ source: 'server' })).data();
+    const attestation = db => workOf(db).collection('recolementAttestations').doc('a_3');
+    const attested = { dossierRevision: 3, by: 'quality-admin', requirements };
+    await assertFails(dossier(qAdmin).update({ state: 'atteste-documentaire', revision: 3,
+      event: eventFor('quality-admin', 'atteste-documentaire', 'Attestation directe'), history: [...d2.history, d2.event] }));
+    await assertFails(attestation(qAdmin).set(attested));
+    await env.withSecurityRulesDisabled(ctx => attestation(ctx.firestore()).set(attested));
+    await assertFails(attestation(q1).get({ source: 'server' }));
+    await assertSucceeds(attestation(q2).get({ source: 'server' }));
+    await assertFails(attestation(qAdmin).update({ dossierRevision: 4 }));
+    await assertFails(attestation(qAdmin).delete());
     await assertFails(dossier(q2).update({ state: 'brouillon', revision: 3,
       event: eventFor(q2id, 'brouillon', 'Modification après demande'), history: [...d2.history, d2.event] }));
     await assertFails(dossier(q2).update({ state: 'a-corriger', revision: 3,

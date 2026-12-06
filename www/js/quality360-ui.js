@@ -926,9 +926,10 @@
                 read(panel, 'readEvidenceMatrix', model => {
                   const entry = model.find(item => item.id === work.id);
                   if (!entry) { status(panel, 'unavailable'); return; }
-                  status(panel, 'Préparation uniquement : sélectionner les justificatifs applicables selon le marché. Aucun visa ni archivage automatique.');
+                  status(panel, 'Sélectionnez les justificatifs applicables selon le marché.');
                   const draftPanel = add(panel, 'div', 'q-list');
-                  const states = { brouillon: 'Brouillon', 'a-revoir': 'Demande de revue', 'a-corriger': 'À corriger' };
+                  const states = { brouillon: 'Brouillon', 'a-revoir': 'Demande de revue', 'a-corriger': 'À corriger',
+                    'atteste-documentaire': 'Pièces contrôlées par le serveur' };
                   const form = add(panel, 'div', 'q-form'), selected = new Set();
                   const output = add(panel, 'div', 'q-list');
                   const check = () => {
@@ -1002,7 +1003,7 @@
                       const kind = Object.keys(evidenceLabels).find(key => evidenceLabels[key] === label);
                       input.checked = draft.requirements.includes(kind);
                       if (input.checked) selected.add(kind);
-                      input.disabled = !data.edit || draft.state === 'a-revoir';
+                      input.disabled = !data.edit || !['brouillon', 'a-corriger'].includes(draft.state);
                     }
                     check();
                     const change = async (state, label) => {
@@ -1015,7 +1016,7 @@
                       if (!ok) { status(draftPanel, 'Action refusée : droits, révision ou pièces à vérifier.'); return; }
                       load();
                     };
-                    if (data.edit && draft.state !== 'a-revoir')
+                    if (data.edit && ['brouillon', 'a-corriger'].includes(draft.state))
                       button(draftPanel, 'Enregistrer les exigences', () => change('brouillon', 'Enregistrer le brouillon'), 'q-back');
                     if (data.edit && draft.revision && draft.state === 'brouillon')
                       button(draftPanel, 'Demander une revue documentaire', () => {
@@ -1026,6 +1027,21 @@
                       }, 'q-back');
                     if (data.review && draft.state === 'a-revoir' && !draft.lastBySelf)
                       button(draftPanel, 'Retourner pour correction', () => change('a-corriger', 'Motif du retour pour correction'), 'q-back');
+                    if (data.review && draft.state === 'a-revoir' && !draft.lastBySelf && !draft.authorIsSelf) {
+                      if (a.reviewServiceAvailable()) {
+                        const action = button(draftPanel, 'Attester les pièces sur le serveur', async () => {
+                          if (!await confirmBox('Attester les pièces et les visas du dossier ?', 'Attester') ||
+                              !draftPanel.isConnected || !live()) return;
+                          action.disabled = true;
+                          const ok = await a.attestRecolementDraft(scope.id, work.id, draft.revision);
+                          if (!draftPanel.isConnected || !live()) return;
+                          if (ok) load();
+                          else { action.disabled = false; status(draftPanel, 'Attestation refusée. Actualisez puis vérifiez les droits, les visas et les révisions des pièces.'); }
+                        }, 'q-back');
+                      } else status(draftPanel, 'Service d’attestation documentaire indisponible dans ce profil.');
+                    }
+                    if (draft.state === 'atteste-documentaire')
+                      status(draftPanel, 'Attestation documentaire enregistrée. Contrôles Terrain, réserves, décompte et archivage restent à traiter.');
                     if (draft.events.length) {
                       const history = add(draftPanel, 'details', 'q-disclosure');
                       add(history, 'summary', '', 'Historique du dossier de préparation');

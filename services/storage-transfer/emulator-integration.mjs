@@ -55,8 +55,8 @@ try {
   }
   client = connect('http://127.0.0.1:' + port);
   await once(client, 'connect');
-  const request = (method, object, body, token = authResult.idToken, headers = {}) => new Promise((resolve, reject) => {
-    const req = client.request({ ':method': method, ':path': '/v1/objects/' + object, authorization: 'Bearer ' + token, ...headers });
+  const requestPath = (method, url, body, token = authResult.idToken, headers = {}) => new Promise((resolve, reject) => {
+    const req = client.request({ ':method': method, ':path': url, authorization: 'Bearer ' + token, ...headers });
     let status, data = '';
     req.on('response', headers => { status = headers[':status']; });
     req.on('data', chunk => { data += chunk; });
@@ -64,6 +64,7 @@ try {
     req.on('error', reject);
     req.end(body);
   });
+  const request = (method, object, body, token, headers) => requestPath(method, '/v1/objects/' + object, body, token, headers);
   const upload = await request('POST', project + '/files', 'données fictives');
   assert.equal(upload.status, 201, upload.data);
   const { sref } = JSON.parse(upload.data);
@@ -133,11 +134,42 @@ try {
   assert.equal((await request('DELETE', privateRef)).status, 204);
   assert.ok((await registry.get()).data().removedAt);
   assert.equal((await request('GET', privateRef)).status, 403);
+  const mandate = db.doc(project + '/qualityMandates/q_fixture');
+  const work = mandate.collection('works').doc('w_fixture');
+  const grant = mandate.collection('delegates').doc(reviewer.uid);
+  const draft = work.collection('recolement').doc('current');
+  const receipt = work.collection('recolementAttestations').doc('a_3');
+  const evidenceLink = work.collection('evidence').doc('lab-28__fixture');
+  const file = db.doc(project + '/m/files/r/files__fixture');
+  refs.push(mandate, work, grant, draft, receipt, evidenceLink, file);
+  const requirements = ['lab-28'];
+  await Promise.all([
+    mandate.set({ holder: uid, revision: 1 }), work.set({ revision: 1 }),
+    reviewerMember.set({ service: 'qualite', allProjects: true, perms: { files: 3, projet: 1, reception: 1 } }),
+    draft.set({ author: uid, state: 'a-revoir', requirements, revision: 2,
+      event: { state: 'a-revoir', by: uid, requirements }, history: [] }),
+    evidenceLink.set({ kind: 'lab-28', file: 'fixture', fileRevision: 41, revision: 2, state: 'accepte',
+      author: uid, event: { state: 'accepte', by: reviewer.uid } }),
+    file.set({ id: 'fixture', store: 'files', projectId: 'proof', updatedAt: 42 }),
+  ]);
+  const validation = '/v1/quality-recolement/' + org + '/proof/q_fixture/w_fixture/2';
+  const review = () => requestPath('POST', validation, undefined, reviewToken);
+  assert.equal((await review()).status, 403);
+  await grant.set({ epoch: 1, read: true, review: true });
+  assert.equal((await review()).status, 409);
+  assert.ok(!(await receipt.get()).exists);
+  await file.update({ updatedAt: 41 });
+  const reviews = await Promise.all([review(), review()]);
+  assert.deepEqual(reviews.map(result => result.status).sort(), [201, 409], JSON.stringify(reviews));
+  assert.equal((await draft.get()).data().state, 'atteste-documentaire');
+  assert.equal((await receipt.get()).data().evidence[0].fileRevision, 41);
+  await mandate.update({ revision: 2 });
+  assert.equal((await review()).status, 403);
   await settings.update({ storage: false });
   assert.equal((await request('POST', scoped, 'stockage désactivé')).status, 403);
   await auth.updateUser(uid, { disabled: true });
   assert.equal((await request('GET', sref)).status, 401);
-  console.log('HTTP/2 et Admin SDK : envoi, lecture, expiration, cloisonnement des services, suppression, compte désactivé et pièces privées du tableau vérifiés.');
+  console.log('HTTP/2 et Admin SDK : transferts, pièces privées, révocation et attestation documentaire concurrente vérifiés.');
 } finally {
   client?.destroy();
   proc?.kill();

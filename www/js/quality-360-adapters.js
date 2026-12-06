@@ -325,7 +325,7 @@ const Quality360Adapters = (() => {
         const d = snap.data();
         if (!validRequirements(d.requirements)) return null;
         return { revision: d.revision, state: d.state, requirements: d.requirements,
-          lastBySelf: d.event.by === Team.uid(),
+          lastBySelf: d.event.by === Team.uid(), authorIsSelf: d.author === Team.uid(),
           events: [...d.history, d.event].map(event => ({ state: event.state, reason: str(event.reason),
             requirements: event.requirements, by: nameOf(event.by), at: event.at?.toMillis?.() || null })) };
       });
@@ -355,6 +355,13 @@ const Quality360Adapters = (() => {
           else tx.set(ref, { ...change, author: actor, createdAt: timestamp() });
           return true;
         });
+      } catch { return false; }
+    }
+    async function attestRecolementDraft(scope, work, revision) {
+      if (!evidenceAvailable(scope, work) || !Team.qualityReviewAvailable()) return false;
+      try {
+        const ok = await Team.attestQualityRecolement(project.id, scope, work, revision);
+        return ok && evidenceAvailable(scope, work);
       } catch { return false; }
     }
 
@@ -699,7 +706,8 @@ const Quality360Adapters = (() => {
       readMandate, transferMandate, readDelegates, saveDelegate, readWorks, saveWork,
       readEvidence, readEvidenceMatrix, attachEvidence, attachEvidenceMany, reviewEvidence, openEvidence,
       readLibrary, saveLibraryFolder, linkLibraryDocument, changeLibraryLink, openLibraryDocument,
-      readRecolementDraft, saveRecolementDraft, exportRecolementPieces,
+      readRecolementDraft, saveRecolementDraft, exportRecolementPieces, attestRecolementDraft,
+      reviewServiceAvailable: () => usable() && Team.qualityReviewAvailable(),
       readLaboratory() {
         if (!v6Enabled()) return Promise.resolve(result('denied'));
         return read('labo', async () => {

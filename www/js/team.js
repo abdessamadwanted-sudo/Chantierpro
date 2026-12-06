@@ -1151,7 +1151,7 @@ service cloud.firestore {
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ref', 'name', 'type', 'note', 'by', 'at', 'revision'])
               && request.resource.data.revision == resource.data.revision + 1;
             // Récolement V6 : préparation persistante et demande de revue documentaire.
-            // Aucun état de validation finale ou d'archivage ne peut être écrit par ce module.
+            // L'attestation documentaire est écrite exclusivement par le serveur de recette.
             match /recolement/{dossierId} {
               function dossierAccess(action, level) {
                 return dossierId == 'current' && workAccess(action, level)
@@ -1197,6 +1197,9 @@ service cloud.firestore {
                 && request.resource.data.author == request.auth.uid && request.resource.data.createdAt == request.time
                 && request.resource.data.history == [];
               allow update: if signed() && dossierValues() && dossierNext() && (dossierEdit() || dossierReturn());
+            }
+            match /recolementAttestations/{attestationId} {
+              allow get, list: if signed() && workAccess('read', 1);
             }
             match /evidence/{evidenceId} {
               function evidenceAccess(action, level) {
@@ -1723,7 +1726,7 @@ const Team = (() => {
   // ---------- fichiers partagés (Cloud Storage) : activés par le Super Admin (config/services.storage), jamais sans son accord ----------
   const cloudCfg = () => LS.get('cloud') || { on: false, maxMb: 50 };
   const transferEndpoint = null;  // renseigné uniquement dans un build de recette dédié
-  async function cloudTransfer(method, path, body, headers = {}) {
+  async function cloudTransfer(method, path, body, headers = {}, endpoint = '/v1/objects/') {
     const user = auth?.currentUser, cid = S.cid;
     if (!user || !cid || S.user?.uid !== user.uid) throw new Error('Session de transfert absente');
     const current = () => auth.currentUser?.uid === user.uid && S.user?.uid === user.uid && S.cid === cid;
@@ -1732,7 +1735,7 @@ const Team = (() => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 180000);
     try {
-      const response = await fetch(transferEndpoint + '/v1/objects/' + path, {
+      const response = await fetch(transferEndpoint + endpoint + path, {
         method, body, headers: { ...headers, Authorization: 'Bearer ' + token }, redirect: 'error', signal: controller.signal,
       });
       if (!response.ok) {
@@ -1751,6 +1754,18 @@ const Team = (() => {
   }
   const cloudOn = () => !!(S.ready && (st || transferEndpoint) && S.cid && cloudCfg().on && (myPlan().storageGb || 0) > 0);
   const qualityFilesAvailable = () => qualityV3() && !!transferEndpoint && cloudOn();
+  const qualityReviewAvailable = () => qualityV3() && !!transferEndpoint && myPlan().k === 'enterprise';
+  async function attestQualityRecolement(pid, scope, work, revision) {
+    const key = /^[A-Za-z0-9_-]{1,128}$/;
+    if (!qualityReviewAvailable() || !canProject(pid) || sharedOf(pid) || !canSection('docq') ||
+        !key.test(S.cid || '') || typeof pid !== 'string' || !key.test(pid) ||
+        typeof scope !== 'string' || !/^q_[A-Za-z0-9_-]{1,60}$/.test(scope) ||
+        typeof work !== 'string' || !/^w_[A-Za-z0-9_-]{1,60}$/.test(work) ||
+        !Number.isSafeInteger(revision) || revision < 1 || revision > 999999999) return false;
+    const response = await cloudTransfer('POST', [S.cid, pid, scope, work, revision].join('/'),
+      undefined, {}, '/v1/quality-recolement/');
+    return response?.revision === revision + 1;
+  }
   function qualityFileBase(projectId, owner, zone, dayId) {
     const hex = Array.from(new TextEncoder().encode(zone), byte => byte.toString(16).padStart(2, '0')).join('');
     if (hex.length > 120) throw new Error('Le nom de zone est trop long pour les pièces privées.');
@@ -3835,7 +3850,8 @@ const Team = (() => {
     createEntreprise, requestEntService, unlockEntService, entUnlockSuper, entSvcKeys, entHasSvc, entHasAll, ENT_ALL, attach: att, isOwner, deleteEspace, workspaces: () => S.workspaces || [], shared: () => S.shared || [], cid: () => S.cid,
     profil: () => S.profil || {}, planState: () => planStateOf(S.company), collabFlow, isCollab, canValidateForm, svcOpen,
     openProjectShares, claimShare, openPartners, renderHistory, sharedOf, joinWithCode,
-    cloudOn, canCloud, qualityFilesAvailable, qualityFileTransfer, cloudUpload, cloudDownload, cloudRemove, cloudCfg, storageRules: STORAGE_RULES,
+    cloudOn, canCloud, qualityFilesAvailable, qualityFileTransfer, qualityReviewAvailable, attestQualityRecolement,
+    cloudUpload, cloudDownload, cloudRemove, cloudCfg, storageRules: STORAGE_RULES,
     appCfg, qualityV3, flag, FLAG_DEFS, FLAG_DEFAULT, flagCfg, allFlags, pack: packNow, applyFlags, isOff, featInfo, featGate, checkAnnonces, requestPack, logError, reportIssue, applyPackCode, isFree, askPoste,
     ready: () => S.ready, me: () => S.me, uid: () => S.user && S.user.uid, company: () => S.company, members: () => S.members, rules: FIRESTORE_RULES,
   };

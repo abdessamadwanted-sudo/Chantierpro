@@ -5,6 +5,7 @@ import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { readAccess, recordQualityAttachment } from './access.mjs';
 import { createHandler } from './handler.mjs';
+import { attestRecolement } from './recolement.mjs';
 
 const projectId = process.env.GOOGLE_CLOUD_PROJECT;
 const storageBucket = process.env.SITETEAM_BUCKET;
@@ -18,6 +19,7 @@ const handler = createHandler({
   readAccess: (uid, target) => readAccess(getFirestore(app), uid, target),
   bucket: getStorage(app).bucket(),
   recordQualityAttachment: (uid, target, operation, data) => recordQualityAttachment(getFirestore(app), uid, target, operation, data),
+  attestRecolement: (uid, target) => attestRecolement(getFirestore(app), uid, target, () => FieldValue.serverTimestamp()),
   timestamp: () => FieldValue.serverTimestamp(),
   origins: new Set(['https://siteteam-staging.localhost']),
 });

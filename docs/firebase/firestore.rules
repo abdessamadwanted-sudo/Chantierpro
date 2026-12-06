@@ -772,7 +772,7 @@ service cloud.firestore {
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ref', 'name', 'type', 'note', 'by', 'at', 'revision'])
               && request.resource.data.revision == resource.data.revision + 1;
             // Récolement V6 : préparation persistante et demande de revue documentaire.
-            // Aucun état de validation finale ou d'archivage ne peut être écrit par ce module.
+            // L'attestation documentaire est écrite exclusivement par le serveur de recette.
             match /recolement/{dossierId} {
               function dossierAccess(action, level) {
                 return dossierId == 'current' && workAccess(action, level)
@@ -818,6 +818,9 @@ service cloud.firestore {
                 && request.resource.data.author == request.auth.uid && request.resource.data.createdAt == request.time
                 && request.resource.data.history == [];
               allow update: if signed() && dossierValues() && dossierNext() && (dossierEdit() || dossierReturn());
+            }
+            match /recolementAttestations/{attestationId} {
+              allow get, list: if signed() && workAccess('read', 1);
             }
             match /evidence/{evidenceId} {
               function evidenceAccess(action, level) {

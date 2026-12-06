@@ -1160,6 +1160,12 @@ try {
     assert.equal(file.suggestedFilename(), 'Preparation_recolement_non_validee.' + extension);
     assert.equal((await readFile(await file.path())).subarray(0, signature.length).toString(), signature);
   }
+  await precheck.getByRole('button', { name: 'Demander une revue documentaire', exact: true }).click();
+  await administratorV6.locator('.sheet-bg [name=reason]').last().fill('Soumission documentaire de recette');
+  await choose(administratorV6, 'Enregistrer');
+  await precheck.getByText('Demande de revue · Révision 2', { exact: true }).waitFor();
+  assert.equal(await precheck.getByRole('button', { name: 'Attester les pièces sur le serveur', exact: true }).count(), 0);
+  assert.equal(await precheck.getByRole('button', { name: 'Retourner pour correction', exact: true }).count(), 0);
   await administratorV6.context().close();
   console.log('Qualité V6 : navigation par rôle, bureau terrain, structure, passation, fiche ouvrage et pièces vérifiés.');
 } finally {
