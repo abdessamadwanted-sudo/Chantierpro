@@ -1,3 +1,10 @@
+## SiteTeam : v1.0.358
+
+- Qualité : tuiles de la barre du service en couleurs vives (même style que « Outils du projet »), icônes blanches.
+- Pages du service (Suivi technique, etc.) : même en-tête SITETEAM + icône du service et même barre, sans bande vide sous la barre ; menu Qualité persistant aussi pour le profil Qualité intégré.
+- Registre général : filtres en rangée défilante, libellés entiers ; message clair quand « Mes ouvrages » ne trouve rien.
+- Non vérifié : rendu sur appareil réel. Gate #354 reste ouvert.
+
 ## SiteTeam : v1.0.357
 
 - Menu Qualité persistant (Application Shell) : le menu Crystal Cyan reste le seul menu du service, y compris après Historique, Classement ou Paramètres ; retour au service sans réafficher l'ancien menu Chantier (profil Qualité V3).
