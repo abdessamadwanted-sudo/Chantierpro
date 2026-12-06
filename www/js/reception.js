@@ -152,7 +152,7 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
   root.innerHTML = `<div class="kseg ${svTabs ? 'sv' : ''} ${noRec && !svTabs ? 'solo' : ''}"><button class="${!isBeton(kind) ? 'on' : ''}" data-k="reception" ${noRec ? 'hidden' : ''}>${icon('layers')} Réception${nPvAll ? ` <i>${nPvAll}</i>` : ''}</button><button class="${isBeton(kind) ? 'on' : ''}" data-k="beton">${icon('calendar')} Bétonnage</button>${svTabs}</div>
     ${!scope && isBeton(kind) ? decofBanner(p, all) : ''}
     <div class="search">${icon('search')}<input placeholder="Rechercher un ouvrage (ex : CR 77, voile…)" value="${esc(view.recSearch[kind] || '')}"></div>
-    <div class="fbar">
+    <div class="fbar ${scope ? '' : 'fbar-reg'}">
       <button class="fsel ${nivF ? 'on' : ''}" data-f="niv"><small>Niveau</small><b>${esc(nivF || 'Tous')}</b>${icon('chevdown')}</button>
       <button class="fsel ${zoneF ? 'on' : ''}" data-f="zone"><small>Zone</small><b>${esc(zoneF ? 'Zone ' + zoneF : 'Toutes')}</b>${icon('chevdown')}</button>
       ${scope ? '' : `
@@ -240,7 +240,7 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
         <div class="grow"><div class="title wrap">${esc(r.element)}</div>
         <div class="sub">📅 ${fmtDate(d.date)}${r.zone ? ' · Zone ' + esc(r.zone) : ''}${r.niv ? ' · ' + esc(r.niv) : ''}${r.classe ? ' · ' + esc(r.classe) : ''}${r.resp ? ' · 👷 ' + esc(r.resp) : ''}${r.avec ? ' · avec ' + esc(r.avec) : ''}${!isBeton(kind) && r.status !== 'pending' ? (r.pvRecu ? ' · <span style="color:#22c55e">PV reçu</span>' : ' · <span style="color:#ef4444">PV manquant</span>') : ''}${r.obs ? `<br><span style="color:${r.status === 'reserve' ? '#f59e0b' : 'var(--muted)'}">${esc(r.obs)}</span>` : ''}</div></div>
 ${!scope && !isBeton(kind) ? `<button class="btn ghost small cp-bet" data-cp="${i}" title="Copier vers le bétonnage">→ Béton</button>` : ''}</div>`).join('')}</div>`
-      : `<div class="empty">Aucun ouvrage trouvé${q ? ` pour « ${esc(q)} »` : ''}${nivF ? ` au niveau ${esc(nivF)}` : ''}${zoneF ? ` en zone ${esc(zoneF)}` : ''}.</div>`;
+      : `<div class="empty">${mineF ? 'Aucun ouvrage dans votre périmètre (responsable ou zone affectée) · touchez « Périmètre » pour tout afficher' : 'Aucun ouvrage trouvé'}${q ? ` pour « ${esc(q)} »` : ''}${nivF ? ` au niveau ${esc(nivF)}` : ''}${zoneF ? ` en zone ${esc(zoneF)}` : ''}.</div>`;
     const rx = $('[data-a=regx]', body); if (rx) rx.onclick = () => registreCsv(p, hits, kind);
     $$('[data-h]', body).forEach(el => el.onclick = async (e) => {
       const { d, r } = hits[+el.dataset.h];

@@ -9,8 +9,7 @@ const Quality360Route = (() => {
   const shellScope = () => App.project ? { uid: Team.uid(), cid: Team.cid(), pid: App.project.id } : null;
   function shellActive() {
     const now = shellScope();
-    return !!shell && !!now && shell.uid === now.uid && shell.cid === now.cid && shell.pid === now.pid && available() &&
-      (Team.qualityV3() || !!active && current(active));   // hors profil V3 le service reste intégré à Outils du projet : pas de contexte hors page
+    return !!shell && !!now && shell.uid === now.uid && shell.cid === now.cid && shell.pid === now.pid && available();   // profil standard et V3 : le retour au service passe par Outils du projet en mode intégré (navigate)
   }
   function leave() { shell = null; pendingPage = null; }
 
