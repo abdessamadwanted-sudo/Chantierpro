@@ -686,6 +686,40 @@ async function openDrawer(opts = {}) {
     ${(App.project.quickLinks || [{ id: 'reception', name: 'Tableau de réception (Drive)', url: '' }]).map(q => `<button class="item" data-q="${q.id}">${icon('grid')}<span>${esc(q.name)}</span>${q.url ? `<span class="count qe" data-qe="${q.id}">${icon('edit', 'style="width:18px;height:18px;opacity:.55"')}</span>` : '<span class="count" style="font-size:12px;opacity:.6">à lier</span>'}</button>`).join('')}
     <button class="item" data-q="__add" style="color:var(--muted)">${icon('plus')}<span>Ajouter un lien</span></button></div></div>
     </div><div class="dr-foot"><button class="item ${App.section === 'settings' ? 'active' : ''}" data-s="settings">${icon('settings')}<span>Paramètres</span></button><button class="dr-org" data-a="drorg" title="Organiser le menu">${icon('edit', 'style="width:18px;height:18px"')}</button></div>`;
+  // Menu métier contextuel : les anciens outils restent dans un groupe replié.
+  if (document.querySelector('#app.q-premium-shell') && Quality360Route.available(App.project)) {
+    d.classList.add('q-premium-drawer');
+    const scroll = d.querySelector('.dr-scroll');
+    const legacy = document.createElement('details'); legacy.className = 'q-project-legacy';
+    const summary = document.createElement('summary'); summary.textContent = 'Autres outils du projet';
+    legacy.append(summary);
+    while (scroll.firstChild) legacy.append(scroll.firstChild);
+    const nav = document.createElement('nav'); nav.className = 'q-drawer-menu'; nav.setAttribute('aria-label', 'Service Qualité');
+    const entries = [
+      ['home','Accueil Qualité','home',true],
+      ['direction','Direction Qualité','team',Quality360Adapters.isDirector()],
+      ['spatial','Périmètres et ouvrages','layers',Team.canSection('localisation')],
+      ['admin','Équipe administrative','folder',Team.canSection('org')],
+      ['terrain','Équipe terrain','hard',Team.canSection('org')],
+      ['office','Mon espace professionnel','team',Team.canSection('monespace')],
+      ['technical','Suivi technique','layers',Team.canSection('reception') || Team.canSection('beton')],
+      ['administrative','Suivi administratif','table',Quality360Adapters.v6Enabled() && Team.canSection('docq') && Team.canSection('reception')],
+      ['laboratory','Laboratoire','form',Quality360Adapters.v6Enabled() && Team.canSection('labo')],
+      ['library','Bibliothèque générale','folder',Team.canSection('docq')],
+      ['recolement','Récolement et archives','folder',Team.canSection('docq')],
+      ['planning','Planning','calendar',Team.canSection('planning')],
+      ['tasks','Mes tâches','tasks',Team.canSection('tasks')]
+    ];
+    for (const [key,label,picture,allowed] of entries) {
+      if (!allowed) continue;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'item'; b.dataset.qualityPage = key;
+      b.innerHTML = icon(picture) + '<span>' + esc(label) + '</span>';
+      nav.append(b);
+    }
+    scroll.append(nav, legacy);
+    const title = d.querySelector('.drawer-head h3');
+    title.classList.add('q-brand-title'); title.innerHTML = 'SITE<em>TEAM</em><small style="display:block;font-size:12px;letter-spacing:0">' + esc(App.project.name) + '</small>';
+  }
   document.body.append(bg, d);
   // style TikTok : le menu suit le doigt et pousse la page
   const appEl = $('#app'), W = () => d.offsetWidth || 300;
@@ -698,6 +732,11 @@ async function openDrawer(opts = {}) {
   if (opts.drag) { setP(0); opts.drag.ctl = { move: (dx) => setP(dx), end: (dx, v) => { if (dx > W() * 0.3 || v > 0.3) setP(W(), true); else close(); } }; }
   else { setP(0); requestAnimationFrame(() => setP(W(), true)); }
   bg.onclick = close;
+  $('[data-quality-page]', d).forEach(b => b.onclick = () => {
+    const page = b.dataset.qualityPage;
+    close();
+    Quality360Route.navigate(page);
+  });
   // glisser vers la gauche pour fermer (le menu suit le doigt)
   // glisser : on verrouille la direction (horizontal = fermer, vertical = défiler la liste), jamais les deux
   let dsx = 0, dsy = 0, dst = 0, dir = null;
