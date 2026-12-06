@@ -239,9 +239,10 @@
       if (caps.teams === 'available') {
         const labels = [['admin', 'Administratif', 'case'], ['chantier', 'Terrain', 'hardhat']];
         const cards = labels.map(([id, label, picture]) => {
-          const control = button(poles, null, () => go(id === 'admin' ? 'admin' : 'terrain'), 'q-pole');
+          const control = button(poles, null, () => go(id === 'admin' ? 'admin' : 'terrain'), 'q-pole ' + (id === 'admin' ? 'q-pole-admin' : 'q-pole-terrain'));
+          control.setAttribute('aria-label', label);
           symbol(control, picture);
-          add(control, 'strong', '', label);
+          add(control, 'strong', '', id === 'admin' ? 'Équipe administrative' : 'Équipe terrain');
           return [id, control];
         });
         const view = generation;
@@ -259,7 +260,7 @@
       const selected = ['direction', 'team', 'delegation'].includes(page) ? people :
         people.filter(person => person.pole === (page === 'admin' ? 'admin' : 'chantier'));
       if (!selected.length) { status(frame, 'empty'); return; }
-      const list = add(frame, 'div', 'q-list');
+      const list = add(frame, 'div', caps.v6 ? 'q-list q-members-grid' : 'q-list');
       for (const person of selected) {
         const parent = people.find(item => item.id === person.parentId);
         const position = memPoste({ poste: person.position })?.n || person.position;
@@ -268,13 +269,36 @@
           (grants.office.documents || grants.office.tasks || grants.office.tables) ? 'office' :
           grants?.zones.length ? 'terrain' : null;
         const detail = [position, person.vacant ? 'Poste vacant' : '', parent ? 'N+1 : ' + parent.name : ''].filter(Boolean).join(' · ');
-        row(list, person.name, detail, 'user', async () => {
+        const openOffice = async () => {
           officeReturn = page;
           officeMember = grants?.self ? null : person;
           if (grants?.self || kind) { go('office'); return; }
           const view = generation;
           if (view === generation && live() && !await a.openTeamMember(person.id) && view === generation) status(list, 'unavailable');
-        });
+        };
+        if (!caps.v6) { row(list, person.name, detail, 'user', openOffice); continue; }
+        const card = add(list, 'article', 'q-member-card');
+        card.dataset.pole = person.pole;
+        const heading = add(card, 'div', 'q-member-heading');
+        symbol(heading, person.pole === 'chantier' ? 'hardhat' : 'user');
+        const identity = add(heading, 'div');
+        add(identity, 'strong', '', person.name);
+        add(identity, 'small', '', detail);
+        add(identity, 'small', '', person.pole === 'admin' ? 'Équipe administrative' : person.pole === 'chantier' ? 'Équipe terrain' : 'Direction');
+        const actions = add(card, 'div', 'q-member-actions');
+        const profileControl = button(actions, 'Profil', () => {
+          details.hidden = !details.hidden;
+          profileControl.setAttribute('aria-expanded', String(!details.hidden));
+        }, 'q-back');
+        profileControl.setAttribute('aria-expanded', 'false');
+        const officeControl = button(actions, 'Bureau · ' + person.name, openOffice, 'q-back q-open-office');
+        const details = add(card, 'div', 'q-member-details');
+        details.hidden = true;
+        add(details, 'small', '', 'Fonction : ' + (position || 'Non renseignée'));
+        if (parent) add(details, 'small', '', 'N+1 : ' + parent.name);
+        if (person.vacant) add(details, 'small', '', 'Poste vacant');
+        if (grants?.zones?.length) add(details, 'small', '', 'Périmètres autorisés : ' + grants.zones.join(' · '));
+        if (!grants) add(details, 'small', '', 'Bureau : accès à vérifier');
       }
     }
     function team() {
@@ -1305,6 +1329,11 @@
       if (access.status !== 'ready') { status(frame, access.status); return; }
       caps = access.data;
       root.classList.toggle('qv6', caps.v6);
+      if (caps.v6) {
+        const brand = add(frame, 'div', 'q-brand');
+        add(brand, 'span', '', 'SITE'); add(brand, 'em', '', 'TEAM');
+        brand.setAttribute('aria-label', 'SiteTeam');
+      }
       if (page === 'home') { if (caps.v6) v6Home(); else home(); return; }
       if (caps.v6 && page === 'direction' && !caps.director) { go('home'); return; }
       const back = page === 'sharedLibrary' ? 'library' : page === 'mandate' ? 'spatial' : page === 'office' ? officeReturn : ['customize', 'folder'].includes(page) ? 'office' :
