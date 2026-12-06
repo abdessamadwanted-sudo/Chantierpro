@@ -1088,10 +1088,20 @@ try {
   await directorV6.locator('.q-drawer-x').click();
   await directorV6.locator('.drawer.q-premium-drawer').waitFor({ state: 'detached' });
   for (const target of shellPages) {
+    if (target === 'memberships') continue;   // ouvre une feuille de gestion, vérifiée ailleurs
     await navigateQuality(directorV6, target);
+    if (target === 'histo' || target === 'settings') {
+      // pages historiques : le menu Crystal Cyan doit rester le même à la page suivante (menu persistant)
+      await directorV6.waitForFunction(page => App.section === page, target);
+      await directorV6.locator('.topbar [data-a=drawer]').click();
+      await directorV6.locator('.drawer.q-premium-drawer .q-drawer-menu').waitFor();
+      await directorV6.locator('.q-drawer-x').click();
+      await directorV6.locator('.drawer.q-premium-drawer').waitFor({ state: 'detached' });
+      continue;
+    }
     await directorV6.locator('[data-quality360-inline]').waitFor();
     const lost = await directorV6.locator('[data-quality360-inline]').innerText();
-    assert.ok(!/Fonction indisponible/.test(lost) || target === 'mandate', 'Destination indisponible : ' + target);
+    assert.ok(!/Fonction indisponible/.test(lost), 'Destination indisponible : ' + target);
   }
   await directorV6.context().close();
 
