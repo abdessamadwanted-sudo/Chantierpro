@@ -953,6 +953,20 @@ try {
   for (const name of ['Principale', 'Plans', 'Suivi technique'])
     await directorV6.locator('.st-qa').getByRole('button', { name, exact: true }).waitFor();
   await directorV6.screenshot({ path: screenshots + '/q360-v6-direction.png' });
+  assert.equal(await directorPanel.locator('.q-brand').textContent(), 'SITETEAM');
+  assert.match(await directorPanel.locator('.q-director').evaluate(el => getComputedStyle(el).backgroundImage), /gradient/);
+  await directorPanel.getByRole('button', { name: 'Terrain', exact: true }).click();
+  const terrainCard = directorPanel.locator('.q-member-card').filter({ hasText: 'Technicien 01' }).first();
+  await terrainCard.getByRole('button', { name: 'Profil', exact: true }).click();
+  assert.equal(await terrainCard.getByRole('button', { name: 'Profil', exact: true }).getAttribute('aria-expanded'), 'true');
+  await terrainCard.locator('.q-member-details').waitFor({ state: 'visible' });
+  await directorV6.screenshot({ path: screenshots + '/q360-premium-terrain.png' });
+  await directorPanel.getByRole('button', { name: '‹ Retour', exact: true }).click();
+  await directorPanel.getByRole('button', { name: 'Administratif', exact: true }).click();
+  await directorPanel.getByRole('heading', { name: 'Pôle administratif', exact: true }).waitFor();
+  await directorV6.screenshot({ path: screenshots + '/q360-premium-administratif.png' });
+  await directorPanel.getByRole('button', { name: '‹ Retour', exact: true }).click();
+
   const directorBar = directorV6.locator('.st-qa');
   await directorBar.getByRole('button', { name: 'Principale', exact: true }).click({ button: 'right' });
   await choose(directorV6, 'Retirer ce raccourci');
