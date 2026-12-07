@@ -33,9 +33,11 @@ function replace(file, marker, replacement) {
   writeFileSync(file, content.replace(marker, replacement));
 }
 
-const [command, target, keyPath, value] = process.argv.slice(2);
-if (!['prepare', 'bundle'].includes(command) || !target || !keyPath || !value)
-  throw new Error('Usage : channel.mjs prepare COPIE CLE_PUBLIQUE_PEM VERSION | bundle COPIE CLE_PRIVEE_PEM DOSSIER_FEED');
+const [command, target, keyPath, value, option, ...extra] = process.argv.slice(2);
+const bootFailure = command === 'bundle' && option === '--simulate-boot-failure';
+if (!['prepare', 'bundle'].includes(command) || !target || !keyPath || !value || extra.length ||
+    (option !== undefined && !bootFailure))
+  throw new Error('Usage : channel.mjs prepare COPIE CLE_PUBLIQUE_PEM VERSION | bundle COPIE CLE_PRIVEE_PEM DOSSIER_FEED [--simulate-boot-failure]');
 const root = realpathSync(target);
 if (root === realpathSync(source)) throw new Error('Utilisez une copie de build séparée');
 const keyBytes = readFileSync(keyPath);
@@ -67,12 +69,19 @@ if (command === 'prepare') {
     throw new Error('Le paquet doit provenir du profil Development et utiliser sa clé');
   const web = resolve(root, 'www'), files = Object.create(null);
   let contentBytes = 0;
-  const names = filesIn(web);
+  const names = bootFailure ? ['index.html', 'js/development-ota.js'] : filesIn(web);
   if (!names.includes('index.html') || !names.includes('js/development-ota.js') || names.length > 1000)
     throw new Error('Paquet Development incomplet');
   for (const name of names) {
     if (!supportedPath.test(name)) throw new Error('Nom de fichier non pris en charge : ' + name);
     files[name] = readFileSync(resolve(web, name));
+    if (bootFailure && name === 'index.html') {
+      const scripts = [...files[name].toString('utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)];
+      const watchdog = scripts.find(([, script]) => script.includes('// PREPARE_STAGING_OTA_WATCHDOG'))?.[0];
+      if (!watchdog) throw new Error('Contrôle de démarrage Development introuvable');
+      files[name] = Buffer.from(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Essai de repli Development</title></head>
+<body><p>Essai Development : fermeture automatique attendue après 25 secondes.</p>${watchdog}</body></html>`);
+    }
     contentBytes += files[name].length;
     if (contentBytes > 96 * 1024 * 1024) throw new Error('Paquet décompressé trop volumineux');
   }

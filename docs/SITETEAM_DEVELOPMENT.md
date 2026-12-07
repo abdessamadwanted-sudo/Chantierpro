@@ -77,7 +77,14 @@ for port in 8080 9099 9199 8766; do adb reverse tcp:$port tcp:$port; done
 node recette/serve.mjs feed
 ```
 
-Ouvrir **SiteTeam Development**, se connecter avec le compte fictif, puis lancer **Vérifier maintenant**. Le dossier `feed/` reste associé à l’APK livré dans cet artefact. Le serveur en mode `feed` répond aux requêtes OTA du téléphone. Pour ouvrir aussi la maquette dans un navigateur, utiliser la copie `www` préparée localement et fournir ce répertoire comme premier argument de `serve.mjs`.
+Ouvrir **SiteTeam Development**, se connecter avec le compte fictif, puis lancer **Vérifier maintenant**. Le dossier `feed/` reste associé à l’APK livré dans cet artefact. Le serveur en mode `feed` répond aux requêtes OTA du téléphone. Pour ouvrir aussi l’application dans un navigateur, utiliser la copie `www` préparée localement et fournir ce répertoire comme premier argument de `serve.mjs`.
+
+### Vérifier le repli après un échec de démarrage
+
+1. Terminer l’installation de l’OTA normale **0.0.2**. Fermer et rouvrir SiteTeam Development, vérifier que **0.0.2** est toujours affichée et noter une donnée fictive à retrouver après le test.
+2. Arrêter uniquement le serveur `serve.mjs` avec `Ctrl+C`, puis exécuter `node recette/serve.mjs feed-repli` depuis la racine de l’artefact. Laisser les émulateurs et la redirection USB actifs.
+3. Dans SiteTeam Development, choisir **Vérifier maintenant**. L’OTA de contrôle **0.0.3** est signée avec la même clé. Sa page de test déclenche la fermeture automatique après 25 secondes. Garder l’application au premier plan pendant l’essai.
+4. Rouvrir l’application et vérifier le retour à **0.0.2**, la donnée fictive conservée et le refus de **0.0.3** lors d’une nouvelle vérification. Noter le modèle du téléphone et le résultat. Pour revenir au flux normal, arrêter le serveur puis relancer `node recette/serve.mjs feed`.
 
 ## Envoyer une mise à jour
 

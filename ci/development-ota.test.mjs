@@ -20,6 +20,8 @@ test('paquet Development signé, profil isolé, contrôles d’activation et ret
   mkdirSync(join(copy, 'www/js'), { recursive: true });
   for (const file of stageFiles) copyFileSync(new URL('../' + file, import.meta.url), join(copy, file));
   cpSync(new URL('../native', import.meta.url), join(copy, 'native'), { recursive: true });
+  const brokenCopy = join(dir, 'broken');
+  cpSync(copy, brokenCopy, { recursive: true });
   const pair = generateKeyPairSync('ec', { namedCurve: 'P-256' });
   const pub = join(dir, 'public.pem'), priv = join(dir, 'private.pem');
   writeFileSync(pub, pair.publicKey.export({ type: 'spki', format: 'pem' }));
@@ -44,20 +46,34 @@ test('paquet Development signé, profil isolé, contrôles d’activation et ret
   const watchdog = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].find(item => item[1].includes("localStorage.setItem('ota.bad', v)"));
   assert.ok(watchdog);
 
-  async function check({ envelope = signed, archive = zip, version = '0.0.1', pending = null, reachable = true, failWrite = false } = {}) {
+  invoke('prepare', brokenCopy, pub, '0.0.3');
+  const brokenFeed = join(dir, 'broken-feed');
+  invoke('bundle', brokenCopy, priv, brokenFeed, '--simulate-boot-failure');
+  const brokenEnvelope = JSON.parse(read(brokenFeed, 'latest.json'));
+  const brokenMeta = JSON.parse(brokenEnvelope.manifest);
+  const brokenZip = readFileSync(join(brokenFeed, brokenMeta.sha256 + '.zip'));
+  const brokenHtml = fflate.strFromU8(fflate.unzipSync(brokenZip)['index.html']);
+  assert.equal(brokenMeta.version, '0.0.3');
+  assert.equal(brokenMeta.native, meta.native);
+  assert.ok(brokenHtml.includes(watchdog[0]));
+  assert.doesNotMatch(brokenHtml, /data-src=|id="app"/);
+
+  async function check({ envelope = signed, archive = zip, version = '0.0.1', blocked = null, reachable = true, failWrite = false } = {}) {
     const writes = new Map(), visited = [], activity = [];
-    const local = new Map(pending ? [['ota.try', JSON.stringify({ v: pending, at: Date.now() })]] : []);
+    const local = new Map(blocked ? [['ota.bad', blocked]] : []);
+    const persistedPath = version === '0.0.1' ? 'public' : '/data/ota/' + version;
+    let basePath = persistedPath;
     const sandbox = {
       crypto: globalThis.crypto, Response, TextEncoder, TextDecoder, AbortSignal, atob, btoa, fflate,
       APP_VERSION: version, location: { hostname: config.server.hostname }, document: { querySelector: () => null },
       localStorage: { setItem: (key, value) => local.set(key, value), getItem: key => local.get(key), removeItem: key => local.delete(key) },
       fetch: async url => { visited.push(url); return new Response(url.endsWith('latest.json') ? JSON.stringify(envelope) : archive); },
       window: { Capacitor: { Plugins: {
-        App: { getInfo: async () => ({ id: config.appId }), exitApp: () => activity.push('exit') },
+        App: { getInfo: async () => ({ id: config.appId }), exitApp: () => { activity.push('exit'); basePath = persistedPath; } },
         Filesystem: { rmdir: async () => {}, getUri: async ({ path }) => ({ uri: 'file:///data/' + path }),
           writeFile: async ({ path, data }) => { if (failWrite) throw new Error('espace insuffisant'); writes.set(path, data); } },
-        WebView: { setServerBasePath: async ({ path }) => activity.push(path),
-          getServerBasePath: async () => ({ path: '/data/ota/' + meta.version }) },
+        WebView: { setServerBasePath: async ({ path }) => { activity.push(path); basePath = path; },
+          getServerBasePath: async () => ({ path: basePath }) },
       } } },
       loadScript: async () => {}, loading: () => ({ close() {} }), toast: value => activity.push(value),
       setTimeout: (fn, time) => { sandbox.watch = { fn, time }; },
@@ -79,6 +95,21 @@ test('paquet Development signé, profil isolé, contrôles d’activation et ret
   assert.equal(good.local.get('ota.bad'), '0.0.2');
   assert.equal(good.local.has('ota.try'), false);
   assert.equal(good.activity.at(-1), 'exit');
+
+  const broken = await check({ envelope: brokenEnvelope, archive: brokenZip, version: '0.0.2' });
+  const nativeView = broken.sandbox.window.Capacitor.Plugins.WebView;
+  assert.deepEqual(await nativeView.getServerBasePath(), { path: '/data/ota/0.0.3' });
+  runInNewContext(watchdog[1], broken.sandbox);
+  await Promise.resolve();
+  assert.equal(broken.sandbox.watch.time, 25000);
+  broken.sandbox.watch.fn();
+  assert.equal(broken.local.get('ota.bad'), '0.0.3');
+  assert.equal(broken.local.has('ota.try'), false);
+  assert.deepEqual(await nativeView.getServerBasePath(), { path: '/data/ota/0.0.2' });
+  const retry = await check({ envelope: brokenEnvelope, archive: brokenZip, version: '0.0.2', blocked: '0.0.3' });
+  assert.equal(retry.visited.length, 1);
+  assert.equal(retry.writes.size, 0);
+  assert.match(retry.activity[0], /Version écartée/);
 
   const old = await check({ version: '0.0.2' });
   assert.equal(old.visited.length, 1);
