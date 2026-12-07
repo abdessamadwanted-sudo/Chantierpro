@@ -206,7 +206,15 @@ const NATIVE_ID = '__NATIVE_ID__';
 const OTA_WV = () => window.Capacitor?.Plugins?.WebView;
 const b64ToBytes = (b64) => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
 const bytesToB64 = (u) => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+const otaVersionInPath = path => /\/ota\/(\d+\.\d+\.\d+)\/?$/.exec(path || '')?.[1];
+let otaInstalling = false;
 async function otaInstall(rel, ld) {
+  if (otaInstalling) return false;
+  otaInstalling = true;
+  try { return await otaInstallPackage(rel, ld); }
+  finally { otaInstalling = false; }
+}
+async function otaInstallPackage(rel, ld) {
   const P = window.Capacitor?.Plugins || {}, FS = P.Filesystem, WV = OTA_WV();
   if (!FS || !FS.downloadFile || !WV || !WV.setServerBasePath || /^__/.test(NATIVE_ID)) return false;
   try { if (localStorage.getItem('ota.off')) return false; } catch (e) {}
@@ -214,6 +222,9 @@ async function otaInstall(rel, ld) {
   const A = (n) => (rel.assets || []).find(a => a.name === n), aj = A('ota.json'), az = A('www.zip');
   if (!aj || !az) return false;
   const ver = relVer(rel);
+  if (!/^\d+\.\d+\.\d+$/.test(ver) || ver === APP_VERSION || localStorage.getItem('ota.try')) return false;
+  const previous = otaVersionInPath((await WV.getServerBasePath()).path);
+  if (previous === ver) return false;
   await FS.downloadFile({ url: aj.browser_download_url, path: 'ota.json', directory: 'CACHE' });
   const meta = JSON.parse(atob((await FS.readFile({ path: 'ota.json', directory: 'CACHE' })).data));
   if (meta.native !== NATIVE_ID || meta.version !== ver) return false;          // partie native modifiée → APK
@@ -221,15 +232,18 @@ async function otaInstall(rel, ld) {
   let h = null; try { if (FS.addListener) h = await FS.addListener('progress', (e) => { if (e && e.contentLength) ld.set(`Téléchargement… ${Math.round(e.bytes / e.contentLength * 100)} %`); }); } catch (e) {}
   try { await FS.downloadFile({ url: az.browser_download_url, path: 'www.zip', directory: 'CACHE', progress: true }); } finally { try { h && h.remove && h.remove(); } catch (e) {} }
   const st = await FS.stat({ path: 'www.zip', directory: 'CACHE' }).catch(() => null);
-  if (!st || Math.abs((st.size || 0) - az.size) > 16) throw new Error('téléchargement incomplet');
+  if (!Number.isSafeInteger(st?.size) || st.size <= 0 || Number.isSafeInteger(az.size) && st.size !== az.size) throw new Error('téléchargement incomplet');
   ld.set('Préparation…');
   await loadScript('vendor/fflate.min.js');
   let zipBytes = null;
   try { const { uri } = await FS.getUri({ path: 'www.zip', directory: 'CACHE' }); const r = await fetch(window.Capacitor.convertFileSrc(uri)); if (r.ok) zipBytes = new Uint8Array(await r.arrayBuffer()); } catch (e) {}
-  if (!zipBytes || Math.abs(zipBytes.length - az.size) > 16) zipBytes = b64ToBytes((await FS.readFile({ path: 'www.zip', directory: 'CACHE' })).data);
+  if (zipBytes?.length !== st.size) zipBytes = b64ToBytes((await FS.readFile({ path: 'www.zip', directory: 'CACHE' })).data);
+  if (zipBytes.length !== st.size) throw new Error('téléchargement incomplet');
   const files = fflate.unzipSync(zipBytes); zipBytes = null;
   const names = Object.keys(files).filter(n => !n.endsWith('/'));
-  if (names.length !== meta.files || !files['index.html']) throw new Error('paquet incomplet');
+  if (names.length !== meta.files || !files['index.html']?.length ||
+      meta.size != null && names.reduce((sum, name) => sum + files[name].length, 0) !== meta.size ||
+      names.some(n => n.includes('\\') || n.split('/').some(segment => !segment || segment === '.' || segment === '..'))) throw new Error('paquet incomplet');
   const dir = `ota/${ver}`;
   try { await FS.rmdir({ path: dir, directory: 'DATA', recursive: true }); } catch (e) {}
   let i = 0;
@@ -237,9 +251,10 @@ async function otaInstall(rel, ld) {
   FS.deleteFile({ path: 'www.zip', directory: 'CACHE' }).catch(() => {});
   const { uri } = await FS.getUri({ path: dir, directory: 'DATA' });
   const path = decodeURIComponent(uri.replace(/^file:\/\//, ''));
-  try { localStorage.setItem('ota.try', JSON.stringify({ v: ver, at: Date.now() })); } catch (e) {}
+  localStorage.setItem('ota.try', JSON.stringify({ v: ver, at: Date.now(), previous: previous || null }));
   ld.set('Redémarrage…');
-  await WV.setServerBasePath({ path });                                          // l'application redémarre sur la nouvelle version
+  try { await WV.setServerBasePath({ path }); }
+  catch (error) { localStorage.removeItem('ota.try'); throw error; }
   return true;
 }
 // au démarrage : rendre permanent le paquet qui vient de démarrer, nettoyer les anciens
@@ -247,18 +262,35 @@ async function otaBoot() {
   if (PLAY_STORE_BUILD) return;
   const P = window.Capacitor?.Plugins || {}, FS = P.Filesystem, WV = OTA_WV(); if (!FS || !WV || !WV.getServerBasePath) return;
   try {
-    const { path } = await WV.getServerBasePath(), onOta = /\/ota\//.test(path || '');
-    let T = null; try { T = JSON.parse(localStorage.getItem('ota.try') || 'null'); } catch (e) {}
-    // le nouveau paquet ne devient permanent qu'une fois l'écran réellement affiché (sinon : retour automatique à l'APK, voir index.html)
-    if (onOta) {
-      let ok = false; for (let i = 0; i < 40 && !ok; i++) { ok = !!document.querySelector('.home2, .tm-login, .st-onb, .fullpage, .sheet-bg'); if (!ok) await new Promise(r => setTimeout(r, 500)); }
-      if (!ok) return;
-      await WV.persistServerBasePath(); try { localStorage.removeItem('ota.try'); localStorage.removeItem('ota.bad'); } catch (e) {}
+    const { path } = await WV.getServerBasePath(), cur = otaVersionInPath(path);
+    const pending = localStorage.getItem('ota.try'), trial = JSON.parse(pending || 'null');
+    if (!cur && localStorage.getItem('ota.recover')) {
+      await WV.persistServerBasePath();
+      localStorage.removeItem('ota.recover');
     }
-    else if (T && T.v !== APP_VERSION && Date.now() - T.at < 10 * 60000) { try { localStorage.setItem('ota.off', '1'); localStorage.removeItem('ota.try'); } catch (e) {} }   // le changement n'a pas pris : on repasse par l'APK
-    const cur = onOta ? path.split('/ota/')[1].split('/')[0] : '';
+    if (!trial) return;
+    if (trial.v !== cur || cur !== APP_VERSION) {
+      if (!otaInstalling && localStorage.getItem('ota.try') === pending) {
+        localStorage.setItem('ota.bad', trial.v);
+        localStorage.removeItem('ota.try');
+      }
+      return;
+    }
+    let ready = false;
+    for (let i = 0; i < 40 && !ready; i++) {
+      ready = !!document.querySelector('.home2, .tm-login, .st-onb, .st-gate, .lock-page');
+      if (!ready) await new Promise(resolve => setTimeout(resolve, 500));
+    }
+    if (!ready || localStorage.getItem('ota.try') !== pending || (await WV.getServerBasePath()).path !== path) return;
+    await WV.persistServerBasePath();
+    localStorage.removeItem('ota.try');
+    if (!Object.hasOwn(trial, 'previous')) return;   // paquet posé par un ancien installateur
     const d = await FS.readdir({ path: 'ota', directory: 'DATA' }).catch(() => null);
-    for (const f of (d && d.files) || []) { const n = typeof f === 'string' ? f : f.name; if (n && n !== cur) FS.rmdir({ path: `ota/${n}`, directory: 'DATA', recursive: true }).catch(() => {}); }
+    for (const f of d?.files || []) {
+      if (otaInstalling || localStorage.getItem('ota.try')) break;
+      const n = typeof f === 'string' ? f : f.name;
+      if (/^\d+\.\d+\.\d+$/.test(n) && n !== cur && n !== trial.previous) await FS.rmdir({ path: `ota/${n}`, directory: 'DATA', recursive: true }).catch(() => {});
+    }
   } catch (e) { console.warn('ota', e); }
 }
 
@@ -266,6 +298,7 @@ async function otaBoot() {
 // - lien exact de la version (pas « latest », qui peut renvoyer une ancienne version en cache → « Application non installée »)
 // - nom de fichier unique, anciens APK effacés, taille vérifiée avant d'installer
 async function installUpdate() {
+  if (otaInstalling) return;
   const P = window.Capacitor?.Plugins || {}, rel = window._updRel || null;
   const asset = rel && (rel.assets || []).find(a => /\.apk$/i.test(a.name));
   const ver = rel ? relVer(rel) : 'latest', url = asset ? asset.browser_download_url : UPD_APK;

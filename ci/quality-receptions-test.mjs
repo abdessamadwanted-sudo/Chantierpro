@@ -1136,6 +1136,22 @@ try {
     await administratorV6.locator('.st-qa').getByRole('button', { name, exact: true }).waitFor();
   await navigateQuality(administratorV6, 'library');
   await administratorPanel.getByRole('button', { name: /^Arborescence commune/ }).click();
+  await administratorPanel.getByRole('group', { name: 'Opérations documentaires' }).waitFor();
+  assert.equal(await administratorV6.locator('.q-ged-tree').evaluate(node => getComputedStyle(node).backgroundImage.includes('radial-gradient')), true);
+  await administratorPanel.getByRole('navigation', { name: 'Navigation Qualité' }).getByRole('button', { name: 'Bibliothèque' }).waitFor();
+  assert.deepEqual(await administratorV6.evaluate(() => {
+    const hit = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    const parent = document.createElement('button'); parent.append(hit);
+    const strip = document.querySelector('#swipeEdge');
+    const saveHitTest = document.elementFromPoint;
+    const delivered = [];
+    parent.addEventListener('click', event => delivered.push(event.target === hit));
+    try {
+      document.elementFromPoint = () => hit;
+      for (const type of ['pointerdown', 'pointerup']) strip.dispatchEvent(new PointerEvent(type, { clientX: 390, clientY: 120, pointerId: 4 }));
+    } finally { document.elementFromPoint = saveHitTest; }
+    return delivered;
+  }), [true], 'Un toucher sur un SVG au bord droit déclenche le bouton parent');
   await administratorPanel.getByRole('button', { name: 'Créer un dossier partagé', exact: true }).click();
   await administratorV6.locator('.sheet-bg [name=name]').last().fill('Marchés recette');
   await choose(administratorV6, 'Enregistrer');
@@ -1143,6 +1159,14 @@ try {
   await administratorPanel.getByRole('button', { name: 'Créer un dossier partagé', exact: true }).click();
   await administratorV6.locator('.sheet-bg [name=name]').last().fill('CPS recette');
   await choose(administratorV6, 'Enregistrer');
+  await administratorPanel.getByRole('button', { name: 'Dossier parent', exact: true }).click();
+  await administratorPanel.getByRole('button', { name: 'Déplier Marchés recette', exact: true }).click();
+  await administratorPanel.getByRole('button', { name: 'CPS recette', exact: true }).waitFor();
+  assert.equal(await administratorPanel.getByRole('button', { name: 'Replier Marchés recette', exact: true }).getAttribute('aria-expanded'), 'true');
+  await administratorV6.screenshot({ path: screenshots + '/premium-glass-ged-arborescence.png' });
+  await administratorPanel.getByRole('button', { name: 'Replier Marchés recette', exact: true }).click();
+  await administratorPanel.getByRole('button', { name: 'CPS recette', exact: true }).waitFor({ state: 'hidden' });
+  await administratorPanel.getByRole('button', { name: /^Marchés recette/ }).click();
   await administratorPanel.getByRole('button', { name: /^CPS recette/ }).click();
   await administratorPanel.getByRole('button', { name: 'Renommer le dossier partagé', exact: true }).click();
   await administratorV6.locator('.sheet-bg [name=name]').last().fill('Pièces contractuelles');
@@ -1178,10 +1202,24 @@ try {
   await administratorV6.locator('.sheet-bg [name=name]').last().fill('Destination de classement');
   await choose(administratorV6, 'Enregistrer');
   await administratorPanel.getByRole('button', { name: /^Destination de classement/ }).waitFor();
+  await administratorPanel.getByRole('checkbox', { name: 'Sélectionner PV fictif du jour.pdf' }).check();
+  await administratorPanel.getByRole('button', { name: 'Copier', exact: true }).click();
+  await administratorPanel.getByRole('button', { name: /^Destination de classement/ }).click();
+  await administratorPanel.getByRole('button', { name: 'Coller', exact: true }).click();
+  await administratorPanel.getByRole('button', { name: /^PV fictif du jour.pdf/ }).waitFor();
+  await administratorPanel.getByRole('button', { name: 'Mettre le lien à la corbeille', exact: true }).click();
+  await administratorV6.locator('.sheet-bg [name=reason]').last().fill('Copie vérifiée pendant la recette');
+  await choose(administratorV6, 'Enregistrer');
+  await administratorPanel.getByText('Corbeille des liens (1)', { exact: true }).waitFor();
+  await administratorPanel.getByRole('button', { name: 'Dossier parent', exact: true }).click();
+  // Le déplacement historique refuse de remplacer un lien existant, même archivé.
+  await administratorPanel.getByRole('button', { name: 'Créer un dossier partagé', exact: true }).click();
+  await administratorV6.locator('.sheet-bg [name=name]').last().fill('Destination du déplacement');
+  await choose(administratorV6, 'Enregistrer');
   await administratorPanel.getByRole('button', { name: 'Déplacer le lien GED', exact: true }).click();
   await choose(administratorV6, 'Marchés recette');
   await choose(administratorV6, 'Pièces contractuelles');
-  await choose(administratorV6, 'Destination de classement');
+  await choose(administratorV6, 'Destination du déplacement');
   await choose(administratorV6, 'Utiliser ce dossier');
   await administratorPanel.getByText('Corbeille des liens (1)', { exact: true }).waitFor();
   await administratorPanel.getByRole('button', { name: 'Déplacer le dossier et ses sous-dossiers', exact: true }).click();
@@ -1189,8 +1227,27 @@ try {
   await administratorPanel.getByText('Historique des déplacements du dossier', { exact: true }).waitFor();
   await administratorPanel.getByRole('button', { name: 'Dossier parent', exact: true }).click();
   await administratorPanel.getByRole('button', { name: /^Pièces contractuelles/ }).click();
-  await administratorPanel.getByRole('button', { name: /^Destination de classement/ }).click();
+  await administratorPanel.getByRole('button', { name: /^Destination du déplacement/ }).click();
   await administratorPanel.getByRole('button', { name: /^PV fictif du jour.pdf/ }).waitFor();
+  const jpeg = Buffer.from(await administratorV6.evaluate(() => {
+    const canvas = document.createElement('canvas'); canvas.width = 240; canvas.height = 320;
+    const context = canvas.getContext('2d'); context.fillStyle = '#fff'; context.fillRect(10, 10, 220, 300);
+    return canvas.toDataURL('image/jpeg').split(',')[1];
+  }), 'base64');
+  const scanPicker = administratorV6.waitForEvent('filechooser');
+  await administratorPanel.getByRole('button', { name: 'Scanner', exact: true }).click();
+  await choose(administratorV6, 'Divers');
+  await (await scanPicker).setFiles(['page-1.jpg', 'page-2.jpg'].map(name => ({ name, mimeType: 'image/jpeg', buffer: jpeg })));
+  await administratorV6.locator('.scanpage [data-a=ok]').click();
+  await administratorV6.locator('.scanpage [data-a=ok]').click();
+  await administratorV6.locator('.sheet-bg [name=name]').last().fill('Scan fictif GED');
+  await choose(administratorV6, 'Enregistrer');
+  await administratorPanel.getByText(/1 document\(s\) ajouté\(s\) à la GED/).waitFor();
+  assert.deepEqual(await administratorV6.evaluate(async () => {
+    const file = (await DB.byProject('files', App.project.id)).find(item => item.name === 'Scan fictif GED.pdf');
+    const pdf = await (await needPdfLib()).PDFDocument.load(await file.blob.arrayBuffer());
+    return [file.projectId === App.project.id, file.docCat, pdf.getPageCount()];
+  }), [true, 'autre', 2]);
   await administratorPanel.getByRole('button', { name: '‹ Retour', exact: true }).click();
   await administratorPanel.getByRole('button', { name: '‹ Retour', exact: true }).click();
   await navigateQuality(administratorV6, 'spatial');

@@ -22,6 +22,15 @@
 <symbol id="q360-v3-plus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/></symbol>
 <symbol id="q360-v3-shield" viewBox="0 0 24 24"><path d="M12 2 3 6v5c0 5 3.5 9 9 11 5.5-2 9-6 9-11V6zM8 12l3 3 5-6"/></symbol>
 <symbol id="q360-v3-lab" viewBox="0 0 24 24"><path d="M9 3h6m-5 0v7l-6 8a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3l-6-8V3m-7 12h10"/></symbol>
+<symbol id="q360-v3-chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="q360-v3-more" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></symbol>
+<symbol id="q360-v3-import" viewBox="0 0 24 24"><path d="M7 18H6a4 4 0 0 1-.5-8 6.5 6.5 0 0 1 12-2A5 5 0 0 1 18 18h-1M12 21V11m-4 4 4-4 4 4"/></symbol>
+<symbol id="q360-v3-scan" viewBox="0 0 24 24"><path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5m3-4h12"/></symbol>
+<symbol id="q360-v3-copy" viewBox="0 0 24 24"><rect x="8" y="3" width="13" height="13" rx="2"/><path d="M16 17v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h2"/></symbol>
+<symbol id="q360-v3-move" viewBox="0 0 24 24"><path d="M12 8h7m-3-3 3 3-3 3M3 18V6a2 2 0 0 1 2-2h4l2 2m2 14H5a2 2 0 0 1-2-2m12-2h6m-3-3 3 3-3 3"/></symbol>
+<symbol id="q360-v3-edit" viewBox="0 0 24 24"><path d="m5 15 12-12 4 4L9 19l-6 2 2-6Zm10-10 4 4"/></symbol>
+<symbol id="q360-v3-history" viewBox="0 0 24 24"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7m7-11v6l4 2"/></symbol>
+<symbol id="q360-v3-home" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8v9h-6v-6H9v6H3z"/></symbol>
   `;
   const modules = [
     ['technical', 'Suivi technique', 'table'],
@@ -58,6 +67,8 @@
     let structureAxis = 'location', structurePath = [], structurePages = [null];
     let workPages = [null], evidenceSelection = null;
     let libraryPath = [];
+    const libraryExpanded = new Set();
+    let libraryClipboard = null;
     const live = () => !signal.aborted && !document.hidden && navigator.onLine;
     const add = (parent, tag, cls, text) => {
       const element = document.createElement(tag);
@@ -1236,7 +1247,80 @@
         } catch { if (host.isConnected && live()) status(host, 'unavailable'); }
       };
       read(host, 'readLibrary', data => {
-        add(host, 'h3', '', data.folder?.name || 'Racine partagée');
+        const selected = new Map();
+        const edit = async (folder, folderParent = parent) => {
+          const answer = await formSheet(folder ? 'Renommer le dossier partagé' : 'Nouveau dossier partagé',
+            [{ name: 'name', label: 'Nom du dossier', value: folder?.name || '' }], { quality: true });
+          if (answer && host.isConnected && live()) await save('saveLibraryFolder', {
+            id: folder?.id, parent: folderParent, name: answer.name, revision: folder?.revision || 0,
+          });
+        };
+        const toolbar = add(host, 'div', 'q-ged-toolbar');
+        toolbar.setAttribute('role', 'group'); toolbar.setAttribute('aria-label', 'Opérations documentaires');
+        const tool = (name, picture, action, accessible = name) => {
+          const control = button(toolbar, null, action, 'q-glass');
+          control.setAttribute('aria-label', accessible);
+          symbol(control, picture); add(control, 'span', '', name);
+          return control;
+        };
+        const notice = add(host, 'p', 'q-ged-notice');
+        notice.setAttribute('role', 'status');
+        let copy, cut, paste, pasteRunning = false, dragged = null;
+        const updateTools = () => {
+          if (!data.manage) return;
+          copy.disabled = cut.disabled = pasteRunning || !selected.size;
+          paste.disabled = pasteRunning || !parent || !libraryClipboard?.entries.some(entry => entry.folder !== parent);
+        };
+        const clipboard = move => {
+          if (!selected.size || pasteRunning) return;
+          libraryClipboard = { entries: [...selected.values()], move };
+          notice.textContent = `${selected.size} lien(s) à ${move ? 'déplacer' : 'copier'}. Choisissez un dossier de destination.`;
+          updateTools();
+        };
+        const transfer = async (payload, target) => {
+          if (!data.manage || !payload || pasteRunning || !target || !host.isConnected || !live()) return;
+          const entries = payload.entries.filter(entry => entry.folder !== target);
+          if (!entries.length) return;
+          pasteRunning = true; updateTools();
+          let completed = 0;
+          try {
+            for (const { folder, doc } of entries) {
+              if (!host.isConnected || !live()) return;
+              if (await a.refileLibraryDocument(folder, doc, payload.move, target)) completed++;
+            }
+            if (!host.isConnected || !live()) return;
+            if (libraryClipboard === payload && payload.move) libraryClipboard = null;
+            const message = `${completed}/${entries.length} lien(s) ${payload.move ? 'déplacé(s)' : 'copié(s)'}.`;
+            if (completed) { render(); toast(message); }
+            else notice.textContent = message + ' Vérifiez la destination, les accès et les révisions.';
+          } finally { pasteRunning = false; updateTools(); }
+        };
+        if (data.manage) {
+          const importFiles = async scan => {
+            try {
+              const count = await a.importLibraryDocuments(scan);
+              if (count && host.isConnected && live()) notice.textContent = `${count} document(s) ajouté(s) à la GED. Après synchronisation, utilisez « Classer un fichier GED existant ».`;
+            } catch { if (host.isConnected && live()) status(host, 'L’importation a rencontré une erreur. Vérifiez les fichiers déjà ajoutés à la GED.'); }
+          };
+          tool('Nouveau dossier', 'plus', () => edit(null), 'Créer un dossier partagé');
+          tool('Importer', 'import', () => importFiles(false));
+          tool('Scanner', 'scan', () => importFiles(true));
+          copy = tool('Copier', 'copy', () => clipboard(false));
+          tool('Déplacer', 'move', () => save('moveLibraryFolder', data.folder), 'Déplacer le dossier et ses sous-dossiers').disabled = !data.folder;
+          tool('Renommer', 'edit', () => edit(data.folder), 'Renommer le dossier partagé').disabled = !data.folder;
+          cut = tool('Couper', 'move', () => clipboard(true));
+          paste = tool('Coller', 'copy', () => transfer(libraryClipboard, parent));
+          updateTools();
+          host.onkeydown = event => {
+            if (!(event.ctrlKey || event.metaKey) || event.altKey || event.target.closest('input:not([type=checkbox]), textarea, select, [contenteditable]')) return;
+            const control = { c: copy, x: cut, v: paste }[event.key.toLowerCase()];
+            if (control && !control.disabled) { event.preventDefault(); control.click(); }
+          };
+        }
+        const tree = add(host, 'details', 'q-ged-tree'); tree.open = true;
+        const treeTitle = add(tree, 'summary', 'q-ged-root');
+        symbol(treeTitle, 'chevron'); symbol(treeTitle, 'folder');
+        add(treeTitle, 'h3', '', data.folder?.name || 'Bibliothèque générale');
         if (data.folder) {
           status(host, 'Révision du dossier : ' + data.folder.revision + ' · ' + data.folder.by);
           button(host, 'Dossier parent', () => {
@@ -1256,7 +1340,7 @@
         filter.type = 'search';
         filter.placeholder = 'Rechercher dans ce dossier';
         filter.setAttribute('aria-label', filter.placeholder);
-        const results = add(host, 'div', 'q-list');
+        const results = add(tree, 'div', 'q-list q-ged-results');
         const view = add(host, 'div', 'q-view');
         view.setAttribute('role', 'group'); view.setAttribute('aria-label', 'Affichage de la bibliothèque');
         let mode = 'list'; try { mode = localStorage.getItem('q360.libView') === 'grid' ? 'grid' : 'list'; } catch { /* préférence facultative */ }
@@ -1271,16 +1355,29 @@
         }
         filter.after(view);
         setMode(mode);
-        const showDocs = (container, docs) => {
+        const sort = add(view, 'select', 'q-ged-sort');
+        sort.setAttribute('aria-label', 'Trier les éléments');
+        for (const [label, value] of [['Nom A–Z', 'asc'], ['Nom Z–A', 'desc']]) add(sort, 'option', '', label).value = value;
+        const showDocs = (container, docs, folder = parent, access = data) => {
           for (const doc of docs) {
-            const item = add(container, 'div', 'q-list');
+            const item = add(container, 'div', 'q-list q-ged-document');
+            const title = add(item, 'div', 'q-ged-document-title');
             const subtitle = 'Révision ' + doc.revision + ' · ' + (doc.archived ? 'Lien archivé' :
               doc.available ? 'Disponible après synchronisation' : 'Révision indisponible');
-            if (doc.archived) row(item, doc.title, subtitle, 'archive');
-            else row(item, doc.title, subtitle, 'book', async () => {
-              if (!await a.openLibraryDocument(parent, doc.id) && host.isConnected && live())
+            const key = `${folder}/${doc.id}`, entry = { folder, doc };
+            if (access.manage && !doc.archived && doc.available) {
+              const check = add(title, 'input'); check.type = 'checkbox'; check.checked = selected.has(key);
+              check.setAttribute('aria-label', 'Sélectionner ' + doc.title);
+              check.onchange = () => { if (check.checked) selected.set(key, entry); else selected.delete(key); updateTools(); };
+              title.draggable = true;
+              title.ondragstart = event => { dragged = { entries: [entry], move: true }; event.dataTransfer.setData('application/x-siteteam-ged', 'link'); event.dataTransfer.effectAllowed = 'move'; };
+              title.ondragend = () => { dragged = null; };
+            }
+            const openDocument = async () => {
+              if (!await a.openLibraryDocument(folder, doc.id) && host.isConnected && live())
                 status(host, 'La révision originale est indisponible ou l’accès a changé.');
-            });
+            };
+            row(title, doc.title, subtitle, doc.archived ? 'archive' : 'book', doc.archived ? null : openDocument);
             if (doc.events.length) {
               const history = add(item, 'details', 'q-disclosure');
               add(history, 'summary', '', 'Historique du classement');
@@ -1289,35 +1386,49 @@
                 [event.archived ? 'Archivé' : event.previousArchived ? 'Restauré' : 'Révisé',
                   event.reason, event.by, event.at ? new Date(event.at).toLocaleString('fr') : ''].filter(Boolean).join(' · '), 'archive');
             }
-            if (data.archiveAvailable) {
+            if (access.archiveAvailable) {
               const revisions = new Set([doc.revision, ...doc.events.map(event => event.previousFileRevision)]);
               for (const revision of revisions) button(item, 'Télécharger l’archive ' + revision, async () => {
                 try {
-                  if (!await a.downloadLibraryRevision(parent, doc, revision) && host.isConnected && live())
+                  if (!await a.downloadLibraryRevision(folder, doc, revision) && host.isConnected && live())
                     status(item, 'Archive indisponible.');
                 } catch {
                   if (host.isConnected && live()) status(item, 'Archive indisponible ou accès révoqué.');
                 }
               }, 'q-back');
-              if (data.manage && doc.available && !doc.archived) button(item, 'Préserver cette révision', async () => {
+              if (access.manage && doc.available && !doc.archived) button(item, 'Préserver cette révision', async () => {
                 try {
-                  const saved = await a.preserveLibraryRevision(parent, doc);
+                  const saved = await a.preserveLibraryRevision(folder, doc);
                   if (host.isConnected && live()) status(item, saved ? 'Révision préservée.' : 'Archivage indisponible.');
                 } catch {
                   if (host.isConnected && live()) status(item, 'Archivage indisponible pour cette pièce.');
                 }
               }, 'q-back');
             }
-            if (!data.manage) continue;
+            if (!access.manage) continue;
             const change = async (action, title) => {
               const answer = await formSheet(title, [{ name: 'reason', label: 'Motif obligatoire', type: 'textarea' }], { quality: true });
-              if (answer && host.isConnected && live()) await save('changeLibraryLink', parent, doc, action, answer.reason);
+              if (answer && host.isConnected && live()) await save('changeLibraryLink', folder, doc, action, answer.reason);
             };
+            const archive = () => change(doc.archived ? 'restore' : 'archive', doc.archived ? 'Restaurer le classement' : 'Archiver le classement (fichier conservé)');
+            const context = async () => {
+              const options = [{ label: doc.archived ? 'Restaurer le lien' : 'Mettre le lien à la corbeille', value: 'archive', icon: 'archive' }];
+              if (!doc.archived && doc.available) options.unshift({ label: 'Ouvrir', value: 'open', icon: 'file' },
+                { label: 'Copier le lien', value: 'copy', icon: 'copy' }, { label: 'Déplacer le lien', value: 'move', icon: 'folder' });
+              const action = await menu(doc.title, options, { quality: true });
+              if (!title.isConnected || !live()) return;
+              if (action === 'archive') archive();
+              if (action === 'open') openDocument();
+              if (action === 'copy' || action === 'move') save('refileLibraryDocument', folder, doc, action === 'move');
+            };
+            const more = button(title, null, context, 'q-ged-more q-glass');
+            more.setAttribute('aria-label', 'Actions pour ' + doc.title); symbol(more, 'more');
+            title.oncontextmenu = event => { event.preventDefault(); context(); };
             button(item, doc.archived ? 'Restaurer le lien' : 'Mettre le lien à la corbeille',
-              () => change(doc.archived ? 'restore' : 'archive', doc.archived ? 'Restaurer le classement' : 'Archiver le classement (fichier conservé)'), 'q-back');
+              archive, 'q-back');
             if (!doc.archived && doc.available) {
-              button(item, 'Copier le lien GED', () => save('refileLibraryDocument', parent, doc, false), 'q-back');
-              button(item, 'Déplacer le lien GED', () => save('refileLibraryDocument', parent, doc, true), 'q-back');
+              button(item, 'Copier le lien GED', () => save('refileLibraryDocument', folder, doc, false), 'q-back');
+              button(item, 'Déplacer le lien GED', () => save('refileLibraryDocument', folder, doc, true), 'q-back');
             }
             if (!doc.archived && doc.currentRevision && doc.currentRevision !== doc.revision)
               button(item, 'Adopter la nouvelle révision GED', () => change('revision',
@@ -1325,27 +1436,74 @@
           }
         };
         const normalized = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('fr');
-        const updateResults = () => {
-          const query = normalized(filter.value.trim());
-          const children = data.children.filter(child => normalized(child.name).includes(query));
-          const documents = data.documents.filter(doc => normalized(doc.title).includes(query));
-          results.replaceChildren();
-          for (const child of children) row(results, child.name, 'Dossier partagé', 'folder', () => {
-            libraryPath.push(child.id); render();
-          });
-          showDocs(results, documents.filter(doc => !doc.archived));
+        const showFolder = (container, source, path, query = '') => {
+          const order = (a, b) => a.localeCompare(b, 'fr', { numeric: true }) * (sort.value === 'desc' ? -1 : 1);
+          const folder = source.folder?.id || '';
+          const children = source.children.filter(child => normalized(child.name).includes(query))
+            .sort((a, b) => order(a.name, b.name));
+          const documents = source.documents.filter(doc => normalized(doc.title).includes(query))
+            .sort((a, b) => order(a.title, b.title));
+          for (const child of children) {
+            if (path.includes(child.id)) continue;
+            const branch = add(container, 'div', 'q-ged-branch');
+            const line = add(branch, 'div', 'q-ged-line');
+            const nested = add(branch, 'div', 'q-ged-children'); nested.hidden = true;
+            const openFolder = () => { libraryPath = [...path, child.id]; render(); };
+            const disclosure = button(line, null, () => expand(nested.hidden), 'q-ged-chevron');
+            disclosure.setAttribute('aria-label', 'Déplier ' + child.name);
+            disclosure.setAttribute('aria-expanded', 'false'); symbol(disclosure, 'chevron');
+            const label = button(line, null, openFolder, 'q-ged-label');
+            symbol(label, 'folder'); add(label, 'span', '', child.name);
+            const context = async () => {
+              const options = [{ label: 'Ouvrir le dossier', value: 'open', icon: 'folder' },
+                { label: nested.hidden ? 'Déplier dans la liste' : 'Replier dans la liste', value: 'toggle', icon: 'layers' }];
+              if (source.manage) options.push({ label: 'Créer un sous-dossier', value: 'new', icon: 'plus' },
+                { label: 'Renommer', value: 'name', icon: 'edit' }, { label: 'Déplacer', value: 'move', icon: 'folder' });
+              const action = await menu(child.name, options, { quality: true });
+              if (!line.isConnected || !live()) return;
+              if (action === 'open') openFolder();
+              if (action === 'toggle') expand(nested.hidden);
+              if (action === 'new') edit(null, child.id);
+              if (action === 'name') edit(child, folder);
+              if (action === 'move') save('moveLibraryFolder', child);
+            };
+            const more = button(line, null, context, 'q-ged-more q-glass');
+            more.setAttribute('aria-label', 'Actions pour ' + child.name); symbol(more, 'more');
+            line.oncontextmenu = event => { event.preventDefault(); context(); };
+            if (source.manage) {
+              line.ondragover = event => { if (dragged) event.preventDefault(); };
+              line.ondrop = event => { if (dragged) { event.preventDefault(); transfer(dragged, child.id); } };
+            }
+            let loaded = false;
+            const expand = next => {
+              nested.hidden = !next;
+              disclosure.setAttribute('aria-expanded', String(next));
+              disclosure.setAttribute('aria-label', (next ? 'Replier ' : 'Déplier ') + child.name);
+              if (!next) { libraryExpanded.delete(child.id); return; }
+              libraryExpanded.add(child.id);
+              if (loaded) return;
+              loaded = true;
+              read(nested, 'readLibrary', childData => {
+                if (nested.isConnected) showFolder(nested, childData, [...path, child.id]);
+              }, child.id);
+            };
+            if (libraryExpanded.has(child.id)) expand(true);
+          }
+          showDocs(container, documents.filter(doc => !doc.archived), folder, source);
           const archived = documents.filter(doc => doc.archived);
           if (archived.length) {
-            const trash = add(results, 'details', 'q-disclosure');
+            const trash = add(container, 'details', 'q-disclosure');
             add(trash, 'summary', '', 'Corbeille des liens (' + archived.length + ')');
-            showDocs(trash, archived);
+            showDocs(trash, archived, folder, source);
           }
           if (!children.length && !documents.length)
-            status(results, query ? 'Aucun résultat dans les éléments affichés.' : 'Ce dossier est vide.');
+            status(container, query ? 'Aucun résultat dans les éléments affichés.' : 'Ce dossier est vide.');
+          if (source.limited) status(container, 'Vue limitée aux 50 premiers dossiers et 50 premières pièces.');
         };
+        const updateResults = () => { results.replaceChildren(); showFolder(results, data, libraryPath, normalized(filter.value.trim())); };
         filter.oninput = updateResults;
+        sort.onchange = updateResults;
         updateResults();
-        if (data.limited) status(host, 'Vue limitée aux 50 premiers dossiers et 50 premières pièces.');
         if (data.folder && !data.limited && data.documents.some(doc => !doc.archived)) {
           button(host, 'Exporter le bordereau du dossier (Excel)', async () => {
             try {
@@ -1359,14 +1517,6 @@
           }, 'q-back');
         }
         if (!data.manage) return;
-        const edit = async folder => {
-          const answer = await formSheet(folder ? 'Renommer le dossier partagé' : 'Nouveau dossier partagé',
-            [{ name: 'name', label: 'Nom du dossier', value: folder?.name || '' }], { quality: true });
-          if (answer && host.isConnected && live()) await save('saveLibraryFolder', {
-            id: folder?.id, parent, name: answer.name, revision: folder?.revision || 0,
-          });
-        };
-        button(host, 'Créer un dossier partagé', () => edit(null), 'q-back');
         if (!parent && !data.limited) button(host, 'Créer une catégorie documentaire', async () => {
           const categories = [
             'Marchés et contrats', 'CPS et CCTP', 'Normes', 'Études et notes de calcul', 'Plans',
@@ -1383,11 +1533,7 @@
           if (name && host.isConnected && live()) await save('saveLibraryFolder', { parent: '', name });
         }, 'q-back');
 
-        if (data.folder) {
-          button(host, 'Renommer le dossier partagé', () => edit(data.folder), 'q-back');
-          button(host, 'Déplacer le dossier et ses sous-dossiers', () => save('moveLibraryFolder', data.folder), 'q-back');
-          button(host, 'Classer un fichier GED existant', () => save('linkLibraryDocument', parent), 'q-back');
-        }
+        if (data.folder) button(host, 'Classer un fichier GED existant', () => save('linkLibraryDocument', parent), 'q-back');
       }, parent);
     }
     function laboratory() {
@@ -1564,6 +1710,7 @@
       root.classList.toggle('qv6', caps.v6);
       root.classList.add('q-premium');
       root.classList.toggle('q-home', page === 'home');
+      frame.classList.toggle('q-ged', page === 'sharedLibrary');
       if (page === 'home') { frame.replaceChildren(); homeCategories(); return; }
       if (page === 'direction' && !caps.director) { go('home'); return; }
       const back = page === 'sharedLibrary' ? 'library' : page === 'mandate' ? 'spatial' : page === 'office' ? officeReturn : ['customize', 'folder'].includes(page) ? 'office' :
@@ -1572,9 +1719,26 @@
       const backButton = button(head, null, () => go(back), 'q-back q-back-round');
       backButton.setAttribute('aria-label', '‹ Retour');
       symbol(backButton, 'back');
+      if (page === 'sharedLibrary') symbol(head, 'folder');
       add(head, 'h2', '', page === 'office' ? (officeMember ? 'Espace de ' + officeMember.name : 'Mon bureau') :
-        page === 'folder' ? 'Classement personnel' : titles[page] || moduleOf(page)?.[1]);
+        page === 'sharedLibrary' ? 'Bibliothèque' : page === 'folder' ? 'Classement personnel' : titles[page] || moduleOf(page)?.[1]);
       details();
+      if (page === 'sharedLibrary') {
+        const bar = add(root, 'nav', 'q-ged-bottom'); bar.setAttribute('aria-label', 'Navigation Qualité');
+        const choices = Quality360Route.menu().map(([key]) => key);
+        for (const [key, label, picture, click, visible] of [
+          ['home', 'Accueil', 'home', () => go('home'), true],
+          ['direction', 'Organisation', 'layers', () => go(choices.includes('direction') ? 'direction' : 'team'), choices.includes('direction') || choices.includes('team')],
+          ['library', 'Bibliothèque', 'folder', () => { libraryPath = []; go('sharedLibrary'); }, true],
+          ['histo', 'Historique', 'history', () => Quality360Route.navigate('histo'), choices.includes('histo')],
+          ['office', 'Mon bureau', 'grid', () => { officeMember = null; go('office'); }, caps.privateAccess],
+        ]) {
+          if (!visible) continue;
+          const control = button(bar, null, click, 'q-glass');
+          if (key === 'library') control.setAttribute('aria-current', 'page');
+          symbol(control, picture); add(control, 'span', '', label);
+        }
+      }
     }
 
     document.addEventListener('visibilitychange', render, { signal });

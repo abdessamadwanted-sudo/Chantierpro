@@ -1,5 +1,11 @@
 # KNOWN_ISSUES — SiteTeam
 
+## Premium Glass · Contrôles terrain restants
+
+- Le watchdog distingue l’OTA à l’essai qui doit revenir au chemin persistant et le chemin persistant qui doit lui-même revenir à l’APK. La simulation du bridge couvre les deux cas. Le journal Android est nécessaire pour attribuer les démarrages de la 1.0.360 à une cause. Les anciens messages `PTS before initialization` et `Firestore INTERNAL ASSERTION FAILED` restent à reproduire avec leur pile d’appels.
+- La recherche GED porte sur les éléments affichés dans le dossier sélectionné. Les règles courantes bornent les listes à 50 sous-dossiers et 50 pièces par niveau. Le presse-papiers travaille sur les références de documents. La copie et la corbeille des dossiers, la recherche globale et le renommage des fichiers dans l’arborescence restent à livrer.
+- Le scan accepte jusqu’à 12 pages par document. Les fichiers importés sont d’abord enregistrés dans la GED. Le lien vers le dossier commun se fait après synchronisation. Les versions binaires restent conditionnées au service de recette déjà prévu. Les contrôles Android et la vérification des services actifs relèvent de [l’issue #354](https://github.com/abdessamadwanted-sudo/Chantierpro/issues/354).
+
 ## Crystal Cyan · recette et fonctionnalités restantes
 
 - Le déplacement GED conserve le sous-arbre et permet une destination dont le chemin compte jusqu’à cinq ancêtres, y compris pour un dossier historique plus profond. La recherche par dossier reste bornée à la tranche chargée.

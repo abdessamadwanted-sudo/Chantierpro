@@ -10,10 +10,13 @@ const BN_W = [[1.2, 'Fin'], [2.2, 'Moyen'], [3.4, 'Gras']];
 
 // photo du bon → PDF d'une page (image gardée en pleine résolution)
 async function bnImageToPdf(file) {
-  const PDFLib = await needPdfLib(), im = await loadImage(URL.createObjectURL(file));
+  const PDFLib = await needPdfLib(), url = URL.createObjectURL(file);
+  let im;
+  try { im = await loadImage(url); } finally { URL.revokeObjectURL(url); }
   const c = document.createElement('canvas'), k = Math.min(1, 4000 / Math.max(im.naturalWidth, im.naturalHeight)); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
   const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
   const jpg = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.93)); c.width = c.height = 0;
+  if (!jpg) throw new Error('Conversion de la photo impossible');
   const doc = await PDFLib.PDFDocument.create(), img = await doc.embedJpg(await jpg.arrayBuffer()), s = 842 / Math.max(img.width, img.height);
   const pg = doc.addPage([img.width * s, img.height * s]); pg.drawImage(img, { x: 0, y: 0, width: img.width * s, height: img.height * s });
   return new Blob([await doc.save()], { type: 'application/pdf' });

@@ -445,24 +445,38 @@ async function openPlanViewer(plan, ctx) {
     hdi ^= 1;
   }
   const HD_M = 0.25;   // marge rendue autour de l'écran (25 % de chaque côté)
-  let pdfPage = null, pdfDoc = null, hdTimer = null, hdTask = null;
+  let pdfPage = null, pdfLoad = null, pdfLoadingTask = null, hdTimer = null, hdTask = null;
   let hdFail = 0, hdCap = 1;   // v1.0.269 : reprise automatique après un échec de rendu (résolution réduite)
   // retour au premier plan : Android peut avoir libéré les bitmaps des canvas → on masque le calque HD (l'image de base reste) et on le redessine
   { const onVis = () => { if (document.visibilityState === 'visible' && el.isConnected) { hdFail = 0; hdCap = 1; hd.style.display = 'none'; scheduleHD(); } }; document.addEventListener('visibilitychange', onVis); cleanups.push(() => document.removeEventListener('visibilitychange', onVis)); }
   let focusG = null;   // v1.0.86 : pin d'arrivée (depuis le tableau), suit le zoom, disparaît à la fermeture
   const freeCanvas = c => { try { c.width = 0; c.height = 0; } catch (e) {} };
-  cleanups.push(() => { clearTimeout(hdTimer); if (hdTask) { try { hdTask.cancel(); } catch (e) {} } hdc.forEach(freeCanvas); if (pdfDoc) { try { pdfDoc.destroy(); } catch (e) {} } pdfDoc = pdfPage = null; });
-  async function loadPdfPage() {
-    if (!plan.pdfFileId || !(await pdfReadyA())) return null;
+  const releasePdf = () => {
+    const task = pdfLoadingTask;
+    pdfLoadingTask = pdfPage = null;
+    if (task) task.destroy().catch(error => console.warn('Libération du plan PDF', error));
+  };
+  cleanups.push(() => { clearTimeout(hdTimer); if (hdTask) { try { hdTask.cancel(); } catch (e) {} } hdc.forEach(freeCanvas); releasePdf(); });
+  function loadPdfPage() {
     if (pdfPage) return pdfPage;
-    try {
+    if (pdfLoad) return pdfLoad;
+    pdfLoad = (async () => {
+      if (closed || !plan.pdfFileId || !(await pdfReadyA())) return null;
       const f = await DB.get('files', plan.pdfFileId);
-      if (!f) return null;
-      const doc = await pdfjsLib.getDocument({ data: new Uint8Array(await readWithPL(f.blob)) }).promise;
-      if (closed) { try { doc.destroy(); } catch (e) {} return null; }
-      pdfDoc = doc; pdfPage = await doc.getPage(plan.pdfPage || 1);
-    } catch (e) { console.error(e); }
-    return pdfPage;
+      if (closed || !f?.blob) return null;
+      const data = new Uint8Array(await readWithPL(f.blob));
+      if (closed) return null;
+      pdfLoadingTask = pdfjsLib.getDocument({ data });
+      const doc = await pdfLoadingTask.promise;
+      if (closed) return null;
+      const page = await doc.getPage(plan.pdfPage || 1);
+      if (closed) return null;
+      return (pdfPage = page);
+    })().catch(error => {
+      if (!closed) { releasePdf(); console.error('Chargement du plan PDF', error); }
+      return null;
+    }).finally(() => { pdfLoad = null; });
+    return pdfLoad;
   }
   const isCad = !!(plan.dwgFileId || plan.dxfFileId);
   let cad = null, cadP = null;
@@ -497,7 +511,7 @@ async function openPlanViewer(plan, ctx) {
     let dpr = Math.min(window.devicePixelRatio || 1, 2) * hdCap;   // v1.0.63 : 2 au lieu de 3 (P30 Pro) — net, et 2 fois moins de mémoire
     if (st.scale * dpr <= (lite ? 0.75 : 1.05)) { hd.style.display = 'none'; return; } // l'image de base suffit
     const page = await loadPdfPage();
-    if (!page) return;
+    if (!page || closed) return;
     const vw = viewer.clientWidth, vh = viewer.clientHeight;
     dpr = Math.max(0.5, Math.min(dpr, 2048 / Math.max(vw, vh, 1)));   // v1.0.116 : limite de 2048 px de côté (mémoire du téléphone)
     const r0 = W / page.getViewport({ scale: 1 }).width;
