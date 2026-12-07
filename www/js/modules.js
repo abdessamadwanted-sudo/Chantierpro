@@ -284,7 +284,7 @@ async function otaBoot() {
     if (!ready || localStorage.getItem('ota.try') !== pending || (await WV.getServerBasePath()).path !== path) return;
     await WV.persistServerBasePath();
     localStorage.removeItem('ota.try');
-    if (!Object.hasOwn(trial, 'previous')) return;   // paquet posé par un ancien installateur
+    if (!Object.prototype.hasOwnProperty.call(trial, 'previous')) return;   // paquet posé par un ancien installateur
     const d = await FS.readdir({ path: 'ota', directory: 'DATA' }).catch(() => null);
     for (const f of d?.files || []) {
       if (otaInstalling || localStorage.getItem('ota.try')) break;

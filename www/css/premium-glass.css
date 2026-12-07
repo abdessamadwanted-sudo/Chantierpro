@@ -10,11 +10,12 @@
   --glass-surface: linear-gradient(151deg, #6bc0ce38, #285e6c52 48%, #08313d79 85%, #20808d46);
   --glass-depth: inset 0 1px #b9f5ff39, inset 0 -1px #55dce824, 0 5px 14px #00152160;
   --glass-backdrop: radial-gradient(ellipse at 93% 0%, #00526378, transparent 45%),
-    radial-gradient(ellipse at 16% 82%, #005b653e, transparent 58%), linear-gradient(145deg, #041c25, #002b35 60%, #001f28);
+    radial-gradient(ellipse at 16% 82%, #005b653e, transparent 58%), linear-gradient(145deg, var(--glass-night), var(--glass-petrol) 60%, #001f28);
 }
 #app.q-premium-shell { background: var(--glass-backdrop); }
 #app.q-premium-shell > .topbar {
-  background: radial-gradient(ellipse at 97% 100%, #038e9c70, transparent 42%), linear-gradient(130deg, #041a23, #052d38);
+  background: radial-gradient(ellipse at 97% 100%, #038e9c70, transparent 42%), linear-gradient(130deg, #041a23, #052d38) !important;
+  color: var(--glass-ink) !important;
   border-bottom: 1px solid var(--glass-line);
   border-radius: 0 0 23px 0;
   box-shadow: 0 7px 21px #00141e4d;
@@ -31,7 +32,9 @@
   width: auto !important;
   min-height: 44px !important;
   min-width: 86px !important;
-  flex-direction: row !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 6px 10px !important;
   border: 1px solid var(--glass-line) !important;
   border-radius: 12px !important;
@@ -42,6 +45,7 @@
   width: 25px !important;
   height: 25px !important;
   background: transparent !important;
+  box-shadow: none;
 }
 .q-premium .q-home-cats .q-cat, .q-premium .q-home-cats .q-cat-tool {
   background: var(--glass-surface) !important;
@@ -62,6 +66,11 @@
   background: var(--glass-surface);
   box-shadow: var(--glass-depth);
 }
+.q-premium .q-filter { display: grid; gap: 7px; }
+.q-premium .q-filter-result { display: block; color: var(--glass-muted); font-size: 13px; line-height: 1.4; }
+.q-premium .q-filter > details { border: 1px solid var(--glass-line); border-radius: 12px; background: var(--glass-surface); padding: 6px 9px; }
+.q-premium .q-filter > details summary { cursor: pointer; }
+.q-premium .q-filter-grid { display: grid; gap: 7px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .q-premium.qv3 .q-ged {
   position: relative;
   gap: 10px;
