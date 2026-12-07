@@ -194,6 +194,7 @@ try {
   const q360 = actualUI.locator('[data-quality360-inline] > .q360');
   await q360.locator('.q-frame:empty').waitFor();
   assert.equal(await actualUI.locator('.topbar .tb-title b').innerText(), 'SITETEAM');
+  assert.match(await actualUI.locator('.q-premium-shell > .topbar').evaluate(node => getComputedStyle(node).backgroundImage), /radial-gradient/);
   await actualUI.locator('.topbar .q-service-mark[aria-label="Service Qualité"] svg').waitFor();
   await actualUI.locator('.topbar').getByRole('button', { name: 'Alertes du projet', exact: true }).waitFor();
   await actualUI.locator('.topbar').getByRole('button', { name: 'Mon compte', exact: true }).waitFor();
@@ -1136,6 +1137,19 @@ try {
     await administratorV6.locator('.st-qa').getByRole('button', { name, exact: true }).waitFor();
   await navigateQuality(administratorV6, 'library');
   await administratorPanel.getByRole('button', { name: /^Arborescence commune/ }).click();
+  assert.deepEqual(await administratorV6.evaluate(() => {
+    const hit = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    const parent = document.createElement('button'); parent.append(hit);
+    const strip = document.querySelector('#swipeEdge');
+    const saveHitTest = document.elementFromPoint;
+    const delivered = [];
+    parent.addEventListener('click', event => delivered.push(event.target === hit));
+    try {
+      document.elementFromPoint = () => hit;
+      for (const type of ['pointerdown', 'pointerup']) strip.dispatchEvent(new PointerEvent(type, { clientX: 390, clientY: 120, pointerId: 4 }));
+    } finally { document.elementFromPoint = saveHitTest; }
+    return delivered;
+  }), [true], 'Un toucher sur un SVG au bord droit déclenche le bouton parent');
   await administratorPanel.getByRole('button', { name: 'Créer un dossier partagé', exact: true }).click();
   await administratorV6.locator('.sheet-bg [name=name]').last().fill('Marchés recette');
   await choose(administratorV6, 'Enregistrer');
