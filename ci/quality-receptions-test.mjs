@@ -1138,7 +1138,9 @@ try {
   await administratorPanel.getByRole('button', { name: /^Arborescence commune/ }).click();
   await administratorPanel.getByRole('group', { name: 'Opérations documentaires' }).waitFor();
   assert.equal(await administratorV6.locator('.q-ged-tree').evaluate(node => getComputedStyle(node).backgroundImage.includes('radial-gradient')), true);
-  await administratorPanel.getByRole('navigation', { name: 'Navigation Qualité' }).getByRole('button', { name: 'Bibliothèque' }).waitFor();
+  const libraryNav = administratorPanel.getByRole('navigation', { name: 'Navigation Qualité' });
+  await libraryNav.getByRole('button', { name: 'Bibliothèque' }).waitFor();
+  assert.equal(await libraryNav.evaluate(element => element.getBoundingClientRect().bottom <= innerHeight), true);
   assert.deepEqual(await administratorV6.evaluate(() => {
     const hit = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     const parent = document.createElement('button'); parent.append(hit);
@@ -1161,7 +1163,9 @@ try {
   await choose(administratorV6, 'Enregistrer');
   await administratorPanel.getByRole('button', { name: 'Dossier parent', exact: true }).click();
   await administratorPanel.getByRole('button', { name: 'Déplier Marchés recette', exact: true }).click();
-  await administratorPanel.getByRole('button', { name: 'CPS recette', exact: true }).waitFor();
+  const inlineFolder = administratorPanel.getByRole('button', { name: 'CPS recette', exact: true });
+  await inlineFolder.waitFor();
+  assert.equal(await inlineFolder.locator('svg').evaluate(svg => getComputedStyle(svg).stroke), 'rgb(255, 219, 119)');
   assert.equal(await administratorPanel.getByRole('button', { name: 'Replier Marchés recette', exact: true }).getAttribute('aria-expanded'), 'true');
   await administratorV6.screenshot({ path: screenshots + '/premium-glass-ged-arborescence.png' });
   await administratorPanel.getByRole('button', { name: 'Replier Marchés recette', exact: true }).click();
@@ -1217,10 +1221,11 @@ try {
   await administratorV6.locator('.sheet-bg [name=name]').last().fill('Destination du déplacement');
   await choose(administratorV6, 'Enregistrer');
   await administratorPanel.getByRole('button', { name: 'Déplacer le lien GED', exact: true }).click();
-  await choose(administratorV6, 'Marchés recette');
-  await choose(administratorV6, 'Pièces contractuelles');
-  await choose(administratorV6, 'Destination du déplacement');
-  await choose(administratorV6, 'Utiliser ce dossier');
+  const chooseLibraryDestination = label => administratorV6.locator('.sheet-bg').last().getByRole('button', { name: label, exact: true }).click();
+  await chooseLibraryDestination('Marchés recette');
+  await chooseLibraryDestination('Pièces contractuelles');
+  await chooseLibraryDestination('Destination du déplacement');
+  await chooseLibraryDestination('Utiliser ce dossier');
   await administratorPanel.getByText('Corbeille des liens (1)', { exact: true }).waitFor();
   await administratorPanel.getByRole('button', { name: 'Déplacer le dossier et ses sous-dossiers', exact: true }).click();
   await choose(administratorV6, 'Déplacer à la racine');

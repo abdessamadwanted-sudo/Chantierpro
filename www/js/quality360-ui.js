@@ -31,6 +31,8 @@
 <symbol id="q360-v3-edit" viewBox="0 0 24 24"><path d="m5 15 12-12 4 4L9 19l-6 2 2-6Zm10-10 4 4"/></symbol>
 <symbol id="q360-v3-history" viewBox="0 0 24 24"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7m7-11v6l4 2"/></symbol>
 <symbol id="q360-v3-home" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8v9h-6v-6H9v6H3z"/></symbol>
+<symbol id="q360-v3-ged-folder" viewBox="0 0 24 24"><path d="M3 18V6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v2M3 18a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2l2-7a1 1 0 0 0-1-1H7a2 2 0 0 0-2 1.5L3 18Z"/></symbol>
+<symbol id="q360-v3-new-folder" viewBox="0 0 24 24"><path d="M11 20H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v2m-4 2v8m-4-4h8"/></symbol>
   `;
   const modules = [
     ['technical', 'Suivi technique', 'table'],
@@ -1302,7 +1304,7 @@
               if (count && host.isConnected && live()) notice.textContent = `${count} document(s) ajouté(s) à la GED. Après synchronisation, utilisez « Classer un fichier GED existant ».`;
             } catch { if (host.isConnected && live()) status(host, 'L’importation a rencontré une erreur. Vérifiez les fichiers déjà ajoutés à la GED.'); }
           };
-          tool('Nouveau dossier', 'plus', () => edit(null), 'Créer un dossier partagé');
+          tool('Nouveau dossier', 'new-folder', () => edit(null), 'Créer un dossier partagé');
           tool('Importer', 'import', () => importFiles(false));
           tool('Scanner', 'scan', () => importFiles(true));
           copy = tool('Copier', 'copy', () => clipboard(false));
@@ -1319,7 +1321,7 @@
         }
         const tree = add(host, 'details', 'q-ged-tree'); tree.open = true;
         const treeTitle = add(tree, 'summary', 'q-ged-root');
-        symbol(treeTitle, 'chevron'); symbol(treeTitle, 'folder');
+        symbol(treeTitle, 'chevron'); symbol(treeTitle, 'ged-folder');
         add(treeTitle, 'h3', '', data.folder?.name || 'Bibliothèque générale');
         if (data.folder) {
           status(host, 'Révision du dossier : ' + data.folder.revision + ' · ' + data.folder.by);
@@ -1453,7 +1455,7 @@
             disclosure.setAttribute('aria-label', 'Déplier ' + child.name);
             disclosure.setAttribute('aria-expanded', 'false'); symbol(disclosure, 'chevron');
             const label = button(line, null, openFolder, 'q-ged-label');
-            symbol(label, 'folder'); add(label, 'span', '', child.name);
+            symbol(label, 'ged-folder'); add(label, 'span', '', child.name);
             const context = async () => {
               const options = [{ label: 'Ouvrir le dossier', value: 'open', icon: 'folder' },
                 { label: nested.hidden ? 'Déplier dans la liste' : 'Replier dans la liste', value: 'toggle', icon: 'layers' }];
@@ -1719,7 +1721,7 @@
       const backButton = button(head, null, () => go(back), 'q-back q-back-round');
       backButton.setAttribute('aria-label', '‹ Retour');
       symbol(backButton, 'back');
-      if (page === 'sharedLibrary') symbol(head, 'folder');
+      if (page === 'sharedLibrary') symbol(head, 'ged-folder');
       add(head, 'h2', '', page === 'office' ? (officeMember ? 'Espace de ' + officeMember.name : 'Mon bureau') :
         page === 'sharedLibrary' ? 'Bibliothèque' : page === 'folder' ? 'Classement personnel' : titles[page] || moduleOf(page)?.[1]);
       details();
@@ -1729,7 +1731,7 @@
         for (const [key, label, picture, click, visible] of [
           ['home', 'Accueil', 'home', () => go('home'), true],
           ['direction', 'Organisation', 'layers', () => go(choices.includes('direction') ? 'direction' : 'team'), choices.includes('direction') || choices.includes('team')],
-          ['library', 'Bibliothèque', 'folder', () => { libraryPath = []; go('sharedLibrary'); }, true],
+          ['library', 'Bibliothèque', 'ged-folder', () => { libraryPath = []; go('sharedLibrary'); }, true],
           ['histo', 'Historique', 'history', () => Quality360Route.navigate('histo'), choices.includes('histo')],
           ['office', 'Mon bureau', 'grid', () => { officeMember = null; go('office'); }, caps.privateAccess],
         ]) {
