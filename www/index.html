@@ -54,6 +54,7 @@
   // Une OTA en essai revient au dernier chemin persistant. Si ce chemin est lui-même en panne,
   // le WebView recharge les ressources de l'APK au lieu de fermer l'application en boucle.
   (function () { try {
+    // PREPARE_STAGING_OTA_WATCHDOG
     var C = window.Capacitor, W = C && C.Plugins && C.Plugins.WebView; if (!W || !W.getServerBasePath) return;
     W.getServerBasePath().then(function (r) {
       var version = /\/ota\/(\d+\.\d+\.\d+)\/?$/.exec((r && r.path) || ''); if (!version) return;

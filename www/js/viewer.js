@@ -522,14 +522,18 @@ async function openPlanViewer(plan, ctx) {
     const c = document.createElement('canvas');
     c.width = Math.round((vw + 2 * mx) * dpr); c.height = Math.round((vh + 2 * my) * dpr);
     if (hdTask) { try { hdTask.cancel(); } catch (e) {} }
-    hdTask = page.render({ canvasContext: c.getContext('2d'), viewport: vp, background: 'white' });
-    try { await hdTask.promise; }
-    catch (e) {   // annulé (nouveau geste) : rien ; échec réel (mémoire…) : le dernier rendu reste affiché, on retente moins fin (2 fois) puis on garde l'image de base
-      freeCanvas(c); if (e && e.name === 'RenderingCancelledException') return;
-      if (++hdFail <= 2) { hdCap *= 0.6; return scheduleHD(); }
-      return;
+    let job;
+    try {
+      job = hdTask = page.render({ canvasContext: c.getContext('2d'), viewport: vp, background: 'white' });
+      await job.promise;
     }
-    hdTask = null; hdFail = 0; hdCap = Math.min(1, hdCap * 1.25);
+    catch (e) {   // annulé (nouveau geste) : rien ; échec réel (mémoire…) : le dernier rendu reste affiché, on retente moins fin (2 fois) puis on garde l'image de base
+      freeCanvas(c); if (closed || e?.name === 'RenderingCancelledException') return;
+      if (++hdFail <= 2) { hdCap *= 0.6; return scheduleHD(); }
+      console.warn('Rendu HD du plan PDF', e);
+      return;
+    } finally { if (hdTask === job) hdTask = null; }
+    hdFail = 0; hdCap = Math.min(1, hdCap * 1.25);
     if (closed) return freeCanvas(c);
     if (st.scale !== sc || st.tx !== tx || st.ty !== ty) { freeCanvas(c); return scheduleHD(); }   // l'écran a bougé pendant le rendu : on recommence
     hdShow(c, (-tx - mx) / sc, (-ty - my) / sc, (vw + 2 * mx) / sc, (vh + 2 * my) / sc); freeCanvas(c);
