@@ -59,7 +59,25 @@ Ouvrir **SiteTeam Development** et se connecter avec `site-dev@example.invalid` 
 
 Le workflow **SiteTeam Development isolé** peut fournir un APK et un feed de contrôle signés avec une clé éphémère. Ils permettent de rejouer une mise à jour de contrôle sur téléphone. Les futures mises à jour personnelles nécessitent l’APK initial construit avec votre propre clé publique.
 
-Le lot de recette reprend la candidate web de la PR [#404](https://github.com/abdessamadwanted-sudo/Chantierpro/pull/404). Utiliser ensemble l’APK et le dossier `feed/` d’un même artefact. Depuis ce dépôt, servir `feed/` sur le poste connecté au téléphone avec `node ci/development/serve.mjs CHEMIN_WWW CHEMIN_FEED`, puis lancer les trois émulateurs et les quatre redirections USB ci-dessus.
+### Rejouer l’artefact de contrôle sur Android
+
+Le lot de recette reprend la candidate web de la PR [#404](https://github.com/abdessamadwanted-sudo/Chantierpro/pull/404). Extraire l’artefact et exécuter ces commandes depuis sa racine, sur l’ordinateur connecté au téléphone. Le dossier `recette/` contient le profil des émulateurs et les outils locaux.
+
+```sh
+sha256sum -c SHA256SUMS
+firebase emulators:start --config recette/firebase.json --only auth,firestore,storage --project demo-siteteam-dev
+```
+
+Une fois les émulateurs démarrés, lancer les commandes suivantes dans un autre terminal.
+
+```sh
+node recette/seed.mjs
+adb install -r SiteTeam-Development.apk
+for port in 8080 9099 9199 8766; do adb reverse tcp:$port tcp:$port; done
+node recette/serve.mjs feed
+```
+
+Ouvrir **SiteTeam Development**, se connecter avec le compte fictif, puis lancer **Vérifier maintenant**. Le dossier `feed/` reste associé à l’APK livré dans cet artefact. Le serveur en mode `feed` répond aux requêtes OTA du téléphone. Pour ouvrir aussi la maquette dans un navigateur, utiliser la copie `www` préparée localement et fournir ce répertoire comme premier argument de `serve.mjs`.
 
 ## Envoyer une mise à jour
 

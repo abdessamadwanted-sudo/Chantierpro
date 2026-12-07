@@ -2,9 +2,10 @@ import { createReadStream, realpathSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { sep, resolve } from 'node:path';
 
-const [www, packages] = process.argv.slice(2);
-if (!www || !packages) throw new Error('Usage : serve.mjs COPIE/www DOSSIER_FEED');
-const web = realpathSync(www), feed = realpathSync(packages);
+const [webOrFeed, packages] = process.argv.slice(2);
+if (!webOrFeed) throw new Error('Usage : serve.mjs [COPIE/www] DOSSIER_FEED');
+const web = packages ? realpathSync(webOrFeed) : null;
+const feed = realpathSync(packages || webOrFeed);
 const types = { js: 'text/javascript', html: 'text/html', css: 'text/css', json: 'application/json',
   svg: 'image/svg+xml', png: 'image/png', wasm: 'application/wasm', zip: 'application/zip', pdf: 'application/pdf' };
 
@@ -20,6 +21,7 @@ createServer((req, res) => {
     const name = path === '/' ? 'index.html' : path.slice(isFeed ? 6 : 1);
     if (isFeed && !/^(latest\.json|[a-f0-9]{64}\.zip)$/.test(name)) throw new Error();
     const root = isFeed ? feed : web;
+    if (!root) { res.writeHead(404).end(); return; }
     const file = realpathSync(resolve(root, name)), info = statSync(file);
     if (!file.startsWith(root + sep) || !info.isFile()) throw new Error();
     const headers = { 'content-length': info.size, 'content-type': types[name.split('.').pop()] || 'application/octet-stream',

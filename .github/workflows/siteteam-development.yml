@@ -48,6 +48,10 @@ jobs:
           cp android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/dev-result/SiteTeam-Development.apk"
           node "$GITHUB_WORKSPACE/ci/development/channel.mjs" bundle "$RUNNER_TEMP/dev-update" "$RUNNER_TEMP/dev-ci.key" "$RUNNER_TEMP/dev-result/feed"
           rm "$RUNNER_TEMP/dev-ci.key"
+          node ci/rules.mjs
+          mkdir "$RUNNER_TEMP/dev-result/recette"
+          cp ci/firebase.json ci/firestore.rules ci/storage.rules ci/development/{seed,serve}.mjs "$RUNNER_TEMP/dev-result/recette/"
+          cp docs/SITETEAM_DEVELOPMENT.md "$RUNNER_TEMP/dev-result/RECETTE.md"
       - name: Vérifier le paquet Android et préparer les preuves
         run: |
           set -euo pipefail
@@ -56,7 +60,7 @@ jobs:
           test "$("$tools/aapt2" dump packagename SiteTeam-Development.apk)" = com.siteteam.app.development
           "$tools/apksigner" verify --print-certs SiteTeam-Development.apk > certificat.txt
           git -C "$GITHUB_WORKSPACE" rev-parse HEAD > SOURCE_COMMIT
-          sha256sum SiteTeam-Development.apk feed/* > SHA256SUMS
+          sha256sum SiteTeam-Development.apk SOURCE_COMMIT certificat.txt RECETTE.md feed/* recette/* > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: SiteTeam-Development-test-unique
