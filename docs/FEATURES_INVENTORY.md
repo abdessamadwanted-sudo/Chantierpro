@@ -1,5 +1,9 @@
 # FEATURES_INVENTORY — inventaire fonctionnel réel de SiteTeam
 
+## Habillage Qualité Premium Glass
+
+- Le bandeau Qualité, les raccourcis, les filtres et la bibliothèque existante adoptent les tons Bleu Nuit, Petrol et Cyan. Les parcours et les opérations métier existants sont conservés.
+
 ## Quality 360° · Candidate Crystal Cyan Enterprise
 
 - Les jetons Crystal Cyan habillent l’accueil Qualité, les bureaux, le menu et l’écran Memberships. L’icône du service sélectionné accompagne le logo dans Outils du projet.
