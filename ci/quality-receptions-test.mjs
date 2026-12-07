@@ -234,7 +234,7 @@ try {
   await projectMenu.getByRole('button', { name: 'Documents', exact: true }).click();
   await q360.getByRole('heading', { name: 'Bibliothèque générale', exact: true }).waitFor();
   await projectMenu.getByRole('button', { name: 'Tableau de bord', exact: true }).click();
-  await q360.getByRole('heading', { name: 'Service Qualité', exact: true }).waitFor();
+  await q360.getByRole('heading', { name: 'Tableau de bord', exact: true }).waitFor();
   await actualUI.setViewportSize({ width: 390, height: 844 });
   await navigateQuality(actualUI, 'team');
   await q360.getByRole('button', { name: /^Mon bureau/ }).click();

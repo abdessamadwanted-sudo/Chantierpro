@@ -1554,23 +1554,25 @@
       return control;
     }
 
-    function projectDashboard(host, entries) {
+    function projectDashboard(host, entries, loadIndicators) {
       const hero = add(host, 'header', 'q-project-hero');
       hero.insertAdjacentHTML('beforeend', icon('shield', 'aria-hidden="true"'));
       const heading = add(hero, 'div');
-      add(heading, 'h2', '', 'Service Qualité');
+      const title = add(heading, 'h2');
+      add(title, 'span', 'q-project-title-phone', 'Service Qualité');
+      add(title, 'span', 'q-project-title-desktop', 'Tableau de bord');
       add(heading, 'p', '', project.name);
 
-      const quick = entries.filter(([key]) => ['technical', 'administrative', 'library', 'team'].includes(key));
+      const quick = ['technical', 'administrative', 'library', 'team'].map(key => entries.find(entry => entry[0] === key)).filter(Boolean);
       if (quick.length) {
         const nav = add(host, 'nav', 'q-project-quick');
         nav.setAttribute('aria-label', 'Actions Qualité');
-        for (const [key, label, picture] of quick) projectAction(nav, label, picture, () => Quality360Route.navigate(key));
+        for (const [key, label, picture] of quick) projectAction(nav, key === 'technical' ? 'Suivi technique' : label, picture, () => Quality360Route.navigate(key));
       }
       if (caps.privateAccess && caps.director && caps.direction === 'available') {
         const panel = add(host, 'section', 'q-project-panel');
         add(panel, 'h3', '', 'Indicateurs de supervision');
-        read(panel, 'readDirection', data => {
+        const load = () => read(panel, 'readDirection', data => {
           const cards = add(panel, 'div', 'q-project-metrics');
           for (const [name, key, picture] of [
             ['Journées soumises', 'submittedDays', 'calendar'], ['Documents référencés', 'referencedDocuments', 'file'],
@@ -1586,6 +1588,10 @@
           if (!cards.children.length) status(panel, 'Aucun indicateur disponible sur ce périmètre.');
           if (data.coverage) add(panel, 'small', '', 'Périmètre de lecture : jusqu’à ' + data.coverage.membersPerPage + ' membres et ' + data.coverage.zonesPerMember + ' zones par membre.');
         });
+        if (loadIndicators) load();
+        else {
+          const refresh = projectAction(panel, 'Actualiser les indicateurs', 'redo', () => { refresh.remove(); load(); });
+        }
       } else if (caps.privateAccess && caps.workspaces === 'available') {
         const panel = add(host, 'section', 'q-project-panel');
         add(panel, 'h3', '', 'Mon espace');
@@ -1602,7 +1608,7 @@
       if (caps.director && links('drawings').includes('avancement')) {
         const panel = add(host, 'section', 'q-project-panel');
         add(panel, 'h3', '', 'Avancement par lot');
-        read(panel, 'readProjectProgress', lots => {
+        const load = () => read(panel, 'readProjectProgress', lots => {
           for (const lot of lots) {
             const line = add(panel, 'div', 'q-project-progress');
             add(line, 'span', '', lot.name);
@@ -1613,6 +1619,10 @@
             progress.setAttribute('aria-label', lot.name);
           }
         });
+        if (loadIndicators) load();
+        else {
+          const refresh = projectAction(panel, 'Actualiser l’avancement', 'redo', () => { refresh.remove(); load(); });
+        }
         projectAction(panel, 'Ouvrir l’avancement', 'grid', () => open('avancement'));
       }
       homeCategories(host, entries);
@@ -1703,7 +1713,7 @@
       }
     }
 
-    function render() {
+    function render(loadIndicators = true) {
       generation++;
       root.replaceChildren();
       root.insertAdjacentHTML('afterbegin', '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>' + symbols + '</defs></svg>');
@@ -1725,7 +1735,7 @@
       frame.classList.toggle('q-library', page === 'library' || page === 'sharedLibrary');
       frame.dataset.qPage = page;
       projectNavigation(layout, entries);
-      if (page === 'home') { projectDashboard(body, entries); return; }
+      if (page === 'home') { projectDashboard(body, entries, loadIndicators); return; }
       if (page === 'direction' && !caps.director) { go('home'); return; }
       const back = page === 'sharedLibrary' ? 'library' : page === 'mandate' ? 'spatial' : page === 'office' ? officeReturn : ['customize', 'folder'].includes(page) ? 'office' :
         moduleOf(page) && moduleReturn === 'office' ? 'office' : 'home';
@@ -1742,7 +1752,7 @@
     document.addEventListener('visibilitychange', render, { signal });
     window.addEventListener('offline', render, { signal });
     window.addEventListener('online', render, { signal });
-    const timer = setInterval(render, 60_000);
+    const timer = setInterval(() => render(false), 60_000);
     render();
     return () => { clearInterval(timer); generation++; };
   }
