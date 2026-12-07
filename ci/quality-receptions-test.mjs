@@ -1152,7 +1152,7 @@ try {
   const marketIcon = marketFolder.locator('svg.ico');
   await marketIcon.waitFor();
   assert.equal(await marketIcon.locator('use').getAttribute('href'), '#q360-v3-folder');
-  assert.equal(await marketIcon.evaluate(node => getComputedStyle(node).stroke), 'rgb(255, 219, 119)');
+  assert.equal(await administratorPanel.locator('#q-fold-front stop').first().evaluate(node => getComputedStyle(node).stopColor), 'rgb(255, 219, 119)');
   await administratorV6.screenshot({ path: screenshots + '/q360-premium-dossiers.png' });
   await marketFolder.click();
   await administratorPanel.getByRole('button', { name: 'Créer un dossier partagé', exact: true }).click();
