@@ -147,6 +147,8 @@ try {
   await baseline.screenshot({ path: screenshots + '/01-avant-espace-standard.png' });
 
   await baseline.evaluate(async () => {
+    // Le tableau est testé après lecture du rappel quotidien, dont le déclenchement est différé.
+    localStorage.setItem('pvRemind_' + App.project.id, todayISO());
     await DB.putRaw('receptions', { id: 'shared-demo', projectId: App.project.id, type: 'Ferraillage', date: '2026-11-28',
       rows: [{ id: 'shared-row', zone: 'Générale', niv: 'RDC', element: 'Ouvrage fictif partagé', status: 'ok' }] });
     App.section = 'reception';
@@ -194,12 +196,16 @@ try {
   const q360 = actualUI.locator('[data-quality360-inline] > .q360');
   await q360.locator('.q-frame:empty').waitFor();
   assert.equal(await actualUI.locator('.topbar .tb-title b').innerText(), 'SITETEAM');
+  assert.match(await actualUI.locator('.q-premium-shell > .topbar').evaluate(node => getComputedStyle(node).backgroundImage), /radial-gradient/);
   await actualUI.locator('.topbar .q-service-mark[aria-label="Service Qualité"] svg').waitFor();
   await actualUI.locator('.topbar').getByRole('button', { name: 'Alertes du projet', exact: true }).waitFor();
   await actualUI.locator('.topbar').getByRole('button', { name: 'Mon compte', exact: true }).waitFor();
   assert.equal(await q360.evaluate(el => getComputedStyle(el).backgroundImage), 'none');
   assert.equal(await q360.locator('.q-common, .q-brand, .q-director, .q-poles, .q-modules, .q-categories').count(), 0);
   assert.equal(await actualUI.locator('.st-qa').count(), 1);
+  const plansIcon = actualUI.locator('.st-qa button[data-a=plansqa] i svg');
+  await plansIcon.waitFor();
+  assert.match(await plansIcon.evaluate(node => getComputedStyle(node.parentElement).backgroundImage), /linear-gradient/);
   assert.deepEqual(await actualUI.locator('.st-qa button[data-a]').evaluateAll(buttons =>
     buttons.slice(0, 3).map(button => button.dataset.a)), ['qhome', 'plansqa', 'reception']);
   const visual = new URL('../docs/quality360-visual-v3/reference.css', import.meta.url);
@@ -1135,11 +1141,43 @@ try {
   for (const name of ['Maquette 3D', 'Modèles 3D', 'Avancement', 'Planning'])
     await administratorV6.locator('.st-qa').getByRole('button', { name, exact: true }).waitFor();
   await navigateQuality(administratorV6, 'library');
+  await administratorV6.locator('.topbar .q-service-mark').waitFor({ state: 'hidden' });
   await administratorPanel.getByRole('button', { name: /^Arborescence commune/ }).click();
+  const libraryView = administratorPanel.getByRole('group', { name: 'Affichage de la bibliothèque' });
+  await libraryView.getByRole('button', { name: 'Vue liste' }).waitFor();
+  assert.match(await libraryView.evaluate(node => getComputedStyle(node.closest('.q-frame')).backgroundImage), /radial-gradient/);
+  const folderSuggestions = administratorPanel.locator('.q-library-suggestions');
+  await folderSuggestions.getByText('Dossiers à créer', { exact: true }).click();
+  await folderSuggestions.getByRole('button', { name: /^Matériaux et agréments/ }).waitFor();
+  await folderSuggestions.getByRole('button', { name: /^Cahiers du marché/ }).click();
+  const folderName = administratorV6.locator('.sheet-bg [name=name]').last();
+  assert.equal(await folderName.inputValue(), 'Cahiers du marché');
+  await choose(administratorV6, 'Enregistrer');
+  await administratorPanel.getByRole('button', { name: /^Cahiers du marché/ }).click();
+  await folderSuggestions.getByText('Dossiers à créer', { exact: true }).click();
+  for (const name of ['CPS', 'CPC', 'CCTP', 'GRH'])
+    await folderSuggestions.getByRole('button', { name: name + ' Créer ce dossier', exact: true }).waitFor();
+  await folderSuggestions.getByRole('button', { name: 'CPC Créer ce dossier', exact: true }).click();
+  assert.equal(await folderName.inputValue(), 'CPC');
+  await choose(administratorV6, 'Enregistrer');
+  await administratorPanel.getByRole('button', { name: 'Dossier parent', exact: true }).click();
+  const expandCahiers = administratorPanel.getByRole('button', { name: 'Déplier Cahiers du marché', exact: true });
+  await expandCahiers.click();
+  await administratorPanel.getByRole('heading', { name: 'Racine partagée', exact: true }).waitFor();
+  const cpc = administratorPanel.getByRole('button', { name: /^CPC Dossier partagé/ });
+  await cpc.waitFor();
+  await administratorPanel.getByRole('button', { name: 'Replier Cahiers du marché', exact: true }).click();
+  await cpc.waitFor({ state: 'hidden' });
   await administratorPanel.getByRole('button', { name: 'Créer un dossier partagé', exact: true }).click();
   await administratorV6.locator('.sheet-bg [name=name]').last().fill('Marchés recette');
   await choose(administratorV6, 'Enregistrer');
-  await administratorPanel.getByRole('button', { name: /^Marchés recette/ }).click();
+  const marketFolder = administratorPanel.getByRole('button', { name: /^Marchés recette/ });
+  const marketIcon = marketFolder.locator('svg.ico');
+  await marketIcon.waitFor();
+  assert.equal(await marketIcon.locator('use').getAttribute('href'), '#q360-v3-folder');
+  assert.equal(await administratorPanel.locator('#q-fold-front stop').first().evaluate(node => getComputedStyle(node).stopColor), 'rgb(255, 219, 119)');
+  await administratorV6.screenshot({ path: screenshots + '/q360-premium-dossiers.png' });
+  await marketFolder.click();
   await administratorPanel.getByRole('button', { name: 'Créer un dossier partagé', exact: true }).click();
   await administratorV6.locator('.sheet-bg [name=name]').last().fill('CPS recette');
   await choose(administratorV6, 'Enregistrer');

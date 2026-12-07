@@ -587,14 +587,14 @@ const Quality360Adapters = (() => {
     const library = () => structure().parent.collection('qualityLibrary');
     const libraryAvailable = () => v6Enabled() && liveSection('docq')() && Team.lvl('files') >= 1;
     const libraryManager = () => libraryAvailable() && Team.isAdmin() && Team.lvl('files') >= 2;
-    async function readLibrary(parent = '') {
+    async function readLibrary(parent = '', { foldersOnly = false } = {}) {
       if (!libraryAvailable() || parent !== '' && !validFolder(parent)) return result('denied');
       return read('docq', async () => {
         const folderRef = parent ? library().doc(parent) : null;
         const [folder, children, refs] = await Promise.all([
           folderRef ? folderRef.get(server) : null,
           library().where('parent', '==', parent).limit(51).get(server),
-          folderRef ? folderRef.collection('references').limit(51).get(server) : null,
+          folderRef && !foldersOnly ? folderRef.collection('references').limit(51).get(server) : null,
         ]);
         if (!libraryAvailable() || folderRef && !folder.exists) return null;
         const dto = doc => ({ id: doc.id, name: str(doc.data().name), parent: str(doc.data().parent),

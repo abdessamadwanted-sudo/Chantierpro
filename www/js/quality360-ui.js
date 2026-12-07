@@ -1227,6 +1227,15 @@
     }
     function commonLibrary() {
       const host = frame, parent = libraryPath.at(-1) || '';
+      const normalized = value => value.normalize('NFD').replace(/\p{M}/gu, '').replace(/[’']/g, ' ').toLocaleLowerCase('fr');
+      const subjects = [
+        { title: 'Cahiers du marché', aliases: ['CPS et CCTP'], folders: ['CPS', 'CPC', 'CCTP', 'GRH', 'CCAP', 'RC', 'BPU et DQE'] },
+        { title: 'Matériaux et agréments', aliases: ['Dossiers d’agrément', 'Agrément des matériaux'], folders: [
+          'Béton et mortiers', 'Ciments et liants', 'Armatures et aciers', 'Granulats et sables', 'Adjuvants',
+          'Remblais et terrassements', 'Étanchéité', 'Préfabrication', 'Réseaux et équipements', 'Autres matériaux',
+        ] },
+      ];
+      const subjectFor = name => subjects.find(subject => [subject.title, ...subject.aliases].some(label => normalized(label) === normalized(name)));
       const save = async (operation, ...args) => {
         try {
           const ok = await a[operation](...args);
@@ -1235,6 +1244,38 @@
           else status(host, 'Action refusée, accès ou révision à actualiser.');
         } catch { if (host.isConnected && live()) status(host, 'unavailable'); }
       };
+      function showFolders(container, folders, path) {
+        const sorted = [...folders].sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true }));
+        for (const folder of sorted) {
+          if (path.includes(folder.id)) continue;
+          const nextPath = [...path, folder.id];
+          const branch = add(container, 'div', 'q-library-branch');
+          const strip = add(branch, 'div', 'q-library-strip');
+          const nested = add(branch, 'div', 'q-library-nested');
+          nested.hidden = true;
+          const toggle = button(strip, null, () => {
+            const opening = nested.hidden;
+            nested.hidden = !opening;
+            toggle.setAttribute('aria-expanded', String(opening));
+            toggle.setAttribute('aria-label', (opening ? 'Replier ' : 'Déplier ') + folder.name);
+            nested.replaceChildren();
+            if (!opening) return;
+            const content = add(nested, 'div', 'q-list');
+            read(content, 'readLibrary', preview => {
+              if (!content.isConnected) return;
+              showFolders(content, preview.children, nextPath);
+              if (!preview.children.length) status(content, 'Aucun sous-dossier.');
+              if (preview.limited) status(content, 'Aperçu limité aux 50 premiers sous-dossiers.');
+            }, folder.id, { foldersOnly: true });
+          }, 'q-library-toggle');
+          toggle.setAttribute('aria-expanded', 'false');
+          toggle.setAttribute('aria-label', 'Déplier ' + folder.name);
+          toggle.innerHTML = icon('chevdown');
+          row(strip, folder.name, 'Dossier partagé', 'folder', () => {
+            libraryPath = nextPath; render();
+          });
+        }
+      }
       read(host, 'readLibrary', data => {
         add(host, 'h3', '', data.folder?.name || 'Racine partagée');
         if (data.folder) {
@@ -1324,15 +1365,12 @@
                 'Remplacer la référence ' + doc.revision + ' par ' + doc.currentRevision), 'q-back');
           }
         };
-        const normalized = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('fr');
         const updateResults = () => {
           const query = normalized(filter.value.trim());
           const children = data.children.filter(child => normalized(child.name).includes(query));
           const documents = data.documents.filter(doc => normalized(doc.title).includes(query));
           results.replaceChildren();
-          for (const child of children) row(results, child.name, 'Dossier partagé', 'folder', () => {
-            libraryPath.push(child.id); render();
-          });
+          showFolders(results, children, libraryPath);
           showDocs(results, documents.filter(doc => !doc.archived));
           const archived = documents.filter(doc => doc.archived);
           if (archived.length) {
@@ -1359,14 +1397,25 @@
           }, 'q-back');
         }
         if (!data.manage) return;
-        const edit = async folder => {
+        const edit = async (folder, suggestion = '') => {
           const answer = await formSheet(folder ? 'Renommer le dossier partagé' : 'Nouveau dossier partagé',
-            [{ name: 'name', label: 'Nom du dossier', value: folder?.name || '' }], { quality: true });
+            [{ name: 'name', label: 'Nom du dossier', value: folder?.name || suggestion }], { quality: true });
           if (answer && host.isConnected && live()) await save('saveLibraryFolder', {
             id: folder?.id, parent, name: answer.name, revision: folder?.revision || 0,
           });
         };
         button(host, 'Créer un dossier partagé', () => edit(null), 'q-back');
+        if (!data.limited) {
+          const subject = data.folder && subjectFor(data.folder.name);
+          const saved = new Set(data.children.map(folder => normalized(folder.name)));
+          const suggestions = parent ? (subject?.folders || []).filter(name => !saved.has(normalized(name))) :
+            subjects.filter(item => !data.children.some(folder => subjectFor(folder.name) === item)).map(item => item.title);
+          if (suggestions.length) {
+            const section = add(host, 'details', 'q-disclosure q-library-suggestions');
+            add(section, 'summary', '', 'Dossiers à créer');
+            for (const name of suggestions) row(section, name, 'Créer ce dossier', 'folder', () => edit(null, name));
+          }
+        }
         if (!parent && !data.limited) button(host, 'Créer une catégorie documentaire', async () => {
           const categories = [
             'Marchés et contrats', 'CPS et CCTP', 'Normes', 'Études et notes de calcul', 'Plans',
@@ -1564,6 +1613,7 @@
       root.classList.toggle('qv6', caps.v6);
       root.classList.add('q-premium');
       root.classList.toggle('q-home', page === 'home');
+      frame.classList.toggle('q-library', page === 'library' || page === 'sharedLibrary');
       if (page === 'home') { frame.replaceChildren(); homeCategories(); return; }
       if (page === 'direction' && !caps.director) { go('home'); return; }
       const back = page === 'sharedLibrary' ? 'library' : page === 'mandate' ? 'spatial' : page === 'office' ? officeReturn : ['customize', 'folder'].includes(page) ? 'office' :
