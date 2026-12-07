@@ -147,6 +147,8 @@ try {
   await baseline.screenshot({ path: screenshots + '/01-avant-espace-standard.png' });
 
   await baseline.evaluate(async () => {
+    // Le tableau est testé après lecture du rappel quotidien, dont le déclenchement est différé.
+    localStorage.setItem('pvRemind_' + App.project.id, todayISO());
     await DB.putRaw('receptions', { id: 'shared-demo', projectId: App.project.id, type: 'Ferraillage', date: '2026-11-28',
       rows: [{ id: 'shared-row', zone: 'Générale', niv: 'RDC', element: 'Ouvrage fictif partagé', status: 'ok' }] });
     App.section = 'reception';
