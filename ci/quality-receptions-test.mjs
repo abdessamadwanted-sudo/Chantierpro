@@ -1160,13 +1160,15 @@ try {
   const folderName = administratorV6.locator('.sheet-bg [name=name]').last();
   assert.equal(await folderName.inputValue(), 'Cahiers du marché');
   await choose(administratorV6, 'Enregistrer');
-  await administratorPanel.getByRole('button', { name: /^Cahiers du marché/ }).click();
+  await administratorPanel.getByRole('button', { name: 'Cahiers du marché Dossier partagé', exact: true }).click();
+  await administratorPanel.getByRole('heading', { name: 'Cahiers du marché', exact: true }).waitFor();
   await folderSuggestions.getByText('Dossiers à créer', { exact: true }).click();
   for (const name of ['CPS', 'CPC', 'CCTP', 'GRH'])
     await folderSuggestions.getByRole('button', { name: name + ' Créer ce dossier', exact: true }).waitFor();
   await folderSuggestions.getByRole('button', { name: 'CPC Créer ce dossier', exact: true }).click();
   assert.equal(await folderName.inputValue(), 'CPC');
   await choose(administratorV6, 'Enregistrer');
+  await administratorPanel.getByRole('button', { name: 'CPC Dossier partagé', exact: true }).waitFor();
   await administratorPanel.getByRole('button', { name: 'Dossier parent', exact: true }).click();
   const expandCahiers = administratorPanel.getByRole('button', { name: 'Déplier Cahiers du marché', exact: true });
   await expandCahiers.click();
