@@ -7,7 +7,6 @@
   --glass-ink: #e9f5ff;
   --glass-muted: #9fb9ce;
   --glass-cyan: #34d9f5;
-  --glass-gold: #ffe289;
   --glass-line: #31536e;
   --glass-action: #075ed7;
   --glass-surface: linear-gradient(120deg, var(--glass-raised), var(--glass-tint));
@@ -151,11 +150,6 @@
 .q-premium .q-frame:has(> .q-view) :is(.q-status, .q-row small) { color: var(--glass-muted); }
 .q-premium .q-frame:has(> .q-view) input[type="search"]::placeholder { color: var(--glass-muted); opacity: 1; }
 .q-premium .q-frame:has(> .q-view) .ico { stroke: var(--glass-cyan); stroke-width: 2; }
-.q-premium #q-fold-back stop:first-child { stop-color: #ffc15b; }
-.q-premium #q-fold-back stop:last-child { stop-color: #986124; }
-.q-premium #q-fold-front stop:first-child { stop-color: var(--glass-gold); }
-.q-premium #q-fold-front stop:nth-child(2) { stop-color: #ffc04f; }
-.q-premium #q-fold-front stop:last-child { stop-color: #e18b26; }
 .q-premium .q-frame:has(> .q-view) .q-view-b[aria-pressed="true"] {
   border-color: var(--glass-cyan);
   background: var(--glass-icon);

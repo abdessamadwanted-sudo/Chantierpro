@@ -53,7 +53,7 @@
   const evidenceStatuses = { recu: 'Reçu', 'a-verifier': 'À vérifier', accepte: 'Accepté', rejete: 'Rejeté' };
   const ico = id => '<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#q360-v3-' + id + '"/></svg>';
 
-  function mount({ root, signal, adapters: a, registerNavigation }) {
+  function mount({ root, signal, project, adapters: a, registerNavigation }) {
     let generation = 0, page = 'home', officeReturn = 'home', moduleReturn = 'home', directionPage = 0;
     let caps, frame, officeMember = null, folderId = null;
     let structureAxis = 'location', structurePath = [], structurePages = [null];
@@ -1486,17 +1486,16 @@
     }
     // Accueil du service : sous la barre, les entrées du menu Qualité rangées par catégorie (même gabarit que « Outils du projet »).
     // Hors du cadre (.q-frame reste vide) ; mêmes droits que le menu latéral (Quality360Route.menu()).
-    function homeCategories() {
-      const entries = (typeof Quality360Route !== 'undefined' && Quality360Route.menu?.()) || [];
+    function homeCategories(host, entries) {
       const groups = [
         ['espaces', 'Espaces & équipe', '#2563EB', ['team', 'admin', 'direction', 'memberships']],
         ['terrain', 'Terrain & contrôles', '#16A34A', ['spatial', 'technical', 'laboratory', 'planning', 'tasks']],
-        ['documents', 'Documents', '#7C3AED', ['library', 'recolement', 'administrative']],
+        ['documents', 'Documents', '#0EA5CF', ['library', 'recolement', 'administrative']],
         ['autres', 'Autres', '#B7791F', ['histo', 'settings']],
       ];
       let opened = [];
       try { opened = JSON.parse(localStorage.getItem('q360.homeCats') || '[]'); } catch { opened = []; }
-      const box = add(root, 'div', 'q-home-cats');
+      const box = add(host, 'div', 'q-home-cats');
       for (const [id, title, color, keys] of groups) {
         const items = keys.map(key => entries.find(entry => entry[0] === key)).filter(Boolean);
         if (!items.length) continue;
@@ -1523,6 +1522,100 @@
         }
       }
       if (!box.children.length) box.remove();
+    }
+
+    function projectNavigation(layout, entries) {
+      const sidebar = add(layout, 'aside', 'q-project-sidebar');
+      const identity = add(sidebar, 'div', 'q-project-identity');
+      identity.insertAdjacentHTML('beforeend', icon('plans', 'aria-hidden="true"'));
+      add(identity, 'strong', '', project.name);
+      const nav = add(sidebar, 'nav', 'q-project-menu');
+      nav.setAttribute('aria-label', 'Navigation du projet Qualité');
+      const captions = {
+        home: 'Tableau de bord', direction: 'Organigramme', team: 'Équipes & rôles',
+        technical: 'Suivi technique', administrative: 'Suivi administratif', spatial: 'Structure du projet',
+        library: 'Documents', recolement: 'Récolement', planning: 'Planning', tasks: 'Mes tâches', histo: 'Historique',
+      };
+      for (const key of Object.keys(captions)) {
+        const entry = entries.find(([destination]) => destination === key);
+        if (!entry) continue;
+        const control = projectAction(nav, captions[key], entry[2], () => Quality360Route.navigate(key));
+        if (page === key || page === 'sharedLibrary' && key === 'library') control.setAttribute('aria-current', 'page');
+      }
+      if (links('drawings').includes('models3d') || links('drawings').includes('maquette'))
+        projectAction(nav, 'BIM / Maquette', 'cube', () => open(links('drawings').includes('models3d') ? 'models3d' : 'maquette'));
+      layout.prepend(sidebar);
+    }
+
+    function projectAction(host, label, pictogram, action) {
+      const control = button(host, null, action, 'q-project-action');
+      control.innerHTML = icon(pictogram, 'aria-hidden="true"');
+      add(control, 'span', '', label);
+      return control;
+    }
+
+    function projectDashboard(host, entries) {
+      const hero = add(host, 'header', 'q-project-hero');
+      hero.insertAdjacentHTML('beforeend', icon('shield', 'aria-hidden="true"'));
+      const heading = add(hero, 'div');
+      add(heading, 'h2', '', 'Service Qualité');
+      add(heading, 'p', '', project.name);
+
+      const quick = entries.filter(([key]) => ['technical', 'administrative', 'library', 'team'].includes(key));
+      if (quick.length) {
+        const nav = add(host, 'nav', 'q-project-quick');
+        nav.setAttribute('aria-label', 'Actions Qualité');
+        for (const [key, label, picture] of quick) projectAction(nav, label, picture, () => Quality360Route.navigate(key));
+      }
+      if (caps.privateAccess && caps.director && caps.direction === 'available') {
+        const panel = add(host, 'section', 'q-project-panel');
+        add(panel, 'h3', '', 'Indicateurs de supervision');
+        read(panel, 'readDirection', data => {
+          const cards = add(panel, 'div', 'q-project-metrics');
+          for (const [name, key, picture] of [
+            ['Journées soumises', 'submittedDays', 'calendar'], ['Documents référencés', 'referencedDocuments', 'file'],
+            ['Tâches en retard', 'overdueTasks', 'clock'],
+          ]) {
+            const value = data.metrics?.[key];
+            if (!Number.isFinite(value)) continue;
+            const card = add(cards, 'div', 'q-project-metric');
+            card.insertAdjacentHTML('beforeend', icon(picture, 'aria-hidden="true"'));
+            add(card, 'span', '', name);
+            add(card, 'strong', '', String(value));
+          }
+          if (!cards.children.length) status(panel, 'Aucun indicateur disponible sur ce périmètre.');
+          if (data.coverage) add(panel, 'small', '', 'Périmètre de lecture : jusqu’à ' + data.coverage.membersPerPage + ' membres et ' + data.coverage.zonesPerMember + ' zones par membre.');
+        });
+      } else if (caps.privateAccess && caps.workspaces === 'available') {
+        const panel = add(host, 'section', 'q-project-panel');
+        add(panel, 'h3', '', 'Mon espace');
+        read(panel, 'readWorkspaces', data => {
+          const own = data.find(space => space.self);
+          if (!own) { status(panel, 'Aucun bureau attribué.'); return; }
+          projectAction(panel, a.actorName() || 'Ouvrir mon bureau', 'idcard', openOwnOffice);
+          if (own.zones.length) {
+            const zones = add(panel, 'ul', 'q-project-zones');
+            for (const zone of own.zones) add(zones, 'li', '', zone);
+          }
+        });
+      }
+      if (caps.director && links('drawings').includes('avancement')) {
+        const panel = add(host, 'section', 'q-project-panel');
+        add(panel, 'h3', '', 'Avancement par lot');
+        read(panel, 'readProjectProgress', lots => {
+          for (const lot of lots) {
+            const line = add(panel, 'div', 'q-project-progress');
+            add(line, 'span', '', lot.name);
+            add(line, 'strong', '', lot.percent + ' %');
+            const progress = add(line, 'progress');
+            progress.max = 100;
+            progress.value = lot.percent;
+            progress.setAttribute('aria-label', lot.name);
+          }
+        });
+        projectAction(panel, 'Ouvrir l’avancement', 'grid', () => open('avancement'));
+      }
+      homeCategories(host, entries);
     }
     function details() {
       switch (page) {
@@ -1614,7 +1707,9 @@
       generation++;
       root.replaceChildren();
       root.insertAdjacentHTML('afterbegin', '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>' + symbols + '</defs></svg>');
-      frame = add(root, 'section', 'q-frame');
+      const layout = add(root, 'div', 'q-project-layout');
+      const body = add(layout, 'main', 'q-project-content');
+      frame = add(body, 'section', 'q-frame');
       if (!live()) {
         add(frame, 'h2', 'q-title', 'Service Qualité 360°');
         status(frame, document.hidden ? 'stale' : 'offline');
@@ -1623,11 +1718,14 @@
       const access = a.capabilities();
       if (access.status !== 'ready') { status(frame, access.status); return; }
       caps = access.data;
+      const entries = Quality360Route.menu();
       root.classList.toggle('qv6', caps.v6);
       root.classList.add('q-premium');
       root.classList.toggle('q-home', page === 'home');
       frame.classList.toggle('q-library', page === 'library' || page === 'sharedLibrary');
-      if (page === 'home') { frame.replaceChildren(); homeCategories(); return; }
+      frame.dataset.qPage = page;
+      projectNavigation(layout, entries);
+      if (page === 'home') { projectDashboard(body, entries); return; }
       if (page === 'direction' && !caps.director) { go('home'); return; }
       const back = page === 'sharedLibrary' ? 'library' : page === 'mandate' ? 'spatial' : page === 'office' ? officeReturn : ['customize', 'folder'].includes(page) ? 'office' :
         moduleOf(page) && moduleReturn === 'office' ? 'office' : 'home';

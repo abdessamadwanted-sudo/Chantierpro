@@ -5,6 +5,7 @@
 - Le bandeau Qualité, les filtres et la bibliothèque reprennent le fond bleu nuit, les surfaces vitrées et les accents cyan du prototype interactif des espaces individuels Qualité V3. La barre principale conserve la couleur de chaque raccourci.
 - L’arborescence commune permet de déplier les sous-dossiers dans la liste. Elle utilise les mêmes droits que l’ouverture d’un dossier et ne charge ses sous-dossiers qu’à la demande. Les responsables autorisés peuvent créer les dossiers suggérés pour les cahiers du marché et les agréments des matériaux. Chaque création passe par le formulaire existant.
 - Une barre d’actions au-dessus de l’arborescence regroupe les commandes disponibles pour le dossier consulté. Les droits et les opérations de création, de classement, de renommage, de déplacement et d’export sont inchangés.
+- Le projet Qualité affiche un tableau de bord et une navigation latérale sur écran large. Sur téléphone, les actions ouvrent les mêmes routes que le menu existant. La supervision montre ses compteurs autorisés et l’avancement par lot reprend les calculs du moteur Avancement. Les périmètres individuels et les montages en lecture seule conservent leurs contrôles.
 
 ## Quality 360° · Candidate Crystal Cyan Enterprise
 
