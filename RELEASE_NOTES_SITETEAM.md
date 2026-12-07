@@ -1,3 +1,10 @@
+## SiteTeam : v1.0.360
+
+- Accueil Qualité : les entrées du menu rangées en catégories repliables sous la barre (Espaces & équipe, Terrain & contrôles, Documents, Autres), même style que « Outils du projet ».
+- Suivi technique : ouvre directement les tableaux, sans page intermédiaire (le registre de supervision du directeur, pilote V6, reste).
+- Barre de raccourcis du service : de nouveau visible (écrasée sous l'en-tête en v1.0.359).
+- Non vérifié : rendu sur appareil réel. Gate #354 reste ouvert.
+
 ## SiteTeam : v1.0.359
 
 - Couleurs d'avant Crystal (choix du propriétaire) : service Qualité en violet, styles Quality 360° de la v1.0.353 ; tuiles de la barre en couleurs vives comme « Outils du projet ».
