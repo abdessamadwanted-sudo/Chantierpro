@@ -2,7 +2,7 @@
 
 ## Habillage Qualité Premium Glass
 
-- Le bandeau Qualité, les filtres et la bibliothèque adoptent des tons bleu nuit, pétrole et cyan. La barre principale conserve la couleur de chaque raccourci.
+- Le bandeau Qualité, les filtres et la bibliothèque reprennent le fond bleu nuit, les surfaces vitrées et les accents cyan du prototype interactif des espaces individuels Qualité V3. La barre principale conserve la couleur de chaque raccourci.
 - L’arborescence commune permet de déplier les sous-dossiers dans la liste. Elle utilise les mêmes droits que l’ouverture d’un dossier et ne charge ses sous-dossiers qu’à la demande. Les responsables autorisés peuvent créer les dossiers suggérés pour les cahiers du marché et les agréments des matériaux. Chaque création passe par le formulaire existant.
 - Une barre d’actions au-dessus de l’arborescence regroupe les commandes disponibles pour le dossier consulté. Les droits et les opérations de création, de classement, de renommage, de déplacement et d’export sont inchangés.
 

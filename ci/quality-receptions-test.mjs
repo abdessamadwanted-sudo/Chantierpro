@@ -196,6 +196,11 @@ try {
   const q360 = actualUI.locator('[data-quality360-inline] > .q360');
   await q360.locator('.q-frame:empty').waitFor();
   assert.equal(await actualUI.locator('.topbar .tb-title b').innerText(), 'SITETEAM');
+  const referencePalette = await q360.evaluate(node => {
+    const style = getComputedStyle(node);
+    return ['--glass-night', '--glass-raised', '--glass-cyan'].map(name => style.getPropertyValue(name).trim());
+  });
+  assert.deepEqual(referencePalette, ['#08111f', '#17324c', '#34d9f5']);
   assert.match(await actualUI.locator('.q-premium-shell > .topbar').evaluate(node => getComputedStyle(node).backgroundImage), /radial-gradient/);
   await actualUI.locator('.topbar .q-service-mark[aria-label="Service Qualité"] svg').waitFor();
   await actualUI.locator('.topbar').getByRole('button', { name: 'Alertes du projet', exact: true }).waitFor();

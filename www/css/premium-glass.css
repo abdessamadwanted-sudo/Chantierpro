@@ -1,22 +1,23 @@
-/* Jetons et surfaces Premium Glass des écrans Qualité existants. */
+/* Palette sombre du prototype interactif des espaces individuels Qualité V3. */
 .q-premium-shell, .q-premium {
-  --glass-night: #071932;
-  --glass-petrol: #064453;
-  --glass-ink: #f6fdff;
-  --glass-muted: #d4edf9;
-  --glass-cyan: #65f4ff;
+  --glass-night: #08111f;
+  --glass-base: #102238;
+  --glass-raised: #17324c;
+  --glass-tint: rgb(21 45 68 / 85%);
+  --glass-ink: #e9f5ff;
+  --glass-muted: #9fb9ce;
+  --glass-cyan: #34d9f5;
   --glass-gold: #ffe289;
-  --glass-line: #76ddf7bf;
-  --glass-surface: linear-gradient(145deg, #249abdd9, #125e88e8 31%, #0d385be8 68%, #126884d9);
-  --glass-icon: linear-gradient(150deg, #41d9f8, #156fa0 48%, #0c3c68);
-  --glass-depth: inset 0 1px #d5faffaf, inset 0 -2px #31bcd879, 0 6px 17px #0012218c;
-  --glass-backdrop: radial-gradient(ellipse 125% 63% at 100% 0%, #177bcc 0%, #115aaa 32%, #0b3b77a6 60%, transparent 82%),
-    radial-gradient(ellipse 85% 48% at 4% 94%, #0b8ca2b8, transparent 78%),
-    linear-gradient(153deg, var(--glass-night) 12%, #0a315a 52%, var(--glass-petrol) 84%, #061d32);
+  --glass-line: #31536e;
+  --glass-action: #075ed7;
+  --glass-surface: linear-gradient(120deg, var(--glass-raised), var(--glass-tint));
+  --glass-icon: linear-gradient(145deg, #0868ed, #006c8b);
+  --glass-depth: inset 0 1px #bfeeff38, inset 0 -1px #34d9f537, 0 10px 30px #0003;
+  --glass-backdrop: radial-gradient(ellipse at 85% 0%, #12365b 0, transparent 50%), var(--glass-night);
 }
 #app.q-premium-shell { background: var(--glass-backdrop); }
 #app.q-premium-shell > .topbar {
-  background: radial-gradient(ellipse at 97% 100%, #19c7e095, transparent 44%), linear-gradient(130deg, #081b37, #114b83 74%, #09576b) !important;
+  background: radial-gradient(ellipse at 97% 100%, #006c8b80, transparent 44%), var(--glass-tint) !important;
   color: var(--glass-ink) !important;
   border-bottom: 1px solid var(--glass-line);
   border-radius: 0 0 23px 0;
@@ -39,7 +40,7 @@
 }
 .q-premium .q-home-cats .q-cat-h { color: var(--glass-ink); }
 .q-premium .q-home-cats .q-cat-h::before { background: var(--glass-cyan); box-shadow: 0 0 0 4px #53eff322; }
-.q-premium .q-home-cats .q-cat-h small { background: #03283e; color: var(--glass-cyan); }
+.q-premium .q-home-cats .q-cat-h small { background: var(--glass-base); color: var(--glass-cyan); }
 .q-premium .q-home-cats .q-cat-chev { color: var(--glass-cyan); }
 .q-premium .q-home-cats .q-cat-tool .q-cat-ico {
   border: 1px solid var(--glass-line);
@@ -58,10 +59,10 @@
 .q-premium .q-library .q-head {
   min-height: 72px;
   padding: 9px;
-  border-bottom: 1px solid #b4f7ff91;
-  border-radius: 16px;
-  background: radial-gradient(ellipse at 100% 0%, #26dbfd65, transparent 57%), linear-gradient(130deg, #0b365e, #0b5578 69%, #077887);
-  box-shadow: inset 0 1px #c7f6ff7a, 0 8px 18px #00162b77;
+  border: 1px solid var(--glass-line);
+  border-radius: 18px;
+  background: var(--glass-surface);
+  box-shadow: var(--glass-depth);
 }
 .q-premium .q-library .q-head h2 { color: var(--glass-ink); font-size: clamp(20px, 5.9vw, 29px); }
 .q-premium .q-library .q-library-emblem { display: grid; place-items: center; flex: none; }
@@ -72,11 +73,10 @@
   filter: drop-shadow(0 2px 5px #00d5ff85);
 }
 .q-premium .q-library {
-  background: radial-gradient(ellipse 100% 54% at 8% 0%, #3cc9f36e 0%, #176cbc91 39%, transparent 76%),
-    radial-gradient(ellipse 87% 48% at 97% 99%, #1bccd47a, transparent 72%),
-    linear-gradient(151deg, #124d87, #07334f 57%, #095463 91%);
-  border-color: var(--glass-cyan);
-  box-shadow: inset 0 0 16px #62e5fb70, var(--glass-depth), 0 0 22px #05c5ec59;
+  background: radial-gradient(ellipse at 85% 0%, #12365b 0, transparent 50%),
+    radial-gradient(ellipse at 0% 100%, #006c8b52, transparent 50%), var(--glass-base);
+  border-color: #34d9f582;
+  box-shadow: inset 0 0 16px #34d9f534, var(--glass-depth);
   color: var(--glass-ink);
 }
 .q-premium .q-library :is(.q-row, .q-back, .q-view-b, .q-disclosure, input[type="search"]) {
@@ -91,7 +91,7 @@
   padding: 5px;
   border: 1px solid var(--glass-line);
   border-radius: 16px;
-  background: linear-gradient(116deg, #2badcd8a, #0b4c71 45%, #096779);
+  background: var(--glass-tint);
   box-shadow: var(--glass-depth);
   scrollbar-width: thin;
 }
@@ -101,10 +101,10 @@
   place-items: center;
   gap: 4px;
   padding: 8px 5px;
-  border: 1px solid #82eaff9e;
-  border-radius: 11px;
-  background: linear-gradient(151deg, #2488ad, #10456c 43%, #092d51);
-  box-shadow: inset 0 1px #c1faff90, inset 0 -2px #03bfd53d;
+  border: 1px solid var(--glass-line);
+  border-radius: 12px;
+  background: var(--glass-surface);
+  box-shadow: var(--glass-depth);
   color: var(--glass-ink);
   text-align: center;
   font-weight: 700;
@@ -112,6 +112,8 @@
   line-height: 1.2;
 }
 .q-premium .q-library-command .i { width: 23px; height: 23px; color: var(--glass-cyan); }
+.q-premium .q-library-command[aria-label="Créer un dossier partagé"] { background: var(--glass-action); border-color: #3487f8; }
+.q-premium .q-library-command[aria-label="Créer un dossier partagé"] .i { color: #fff; }
 .q-premium .q-library-strip {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr);
@@ -136,7 +138,7 @@
   border: 0;
   border-right: 1px solid var(--glass-line);
   border-radius: 14px 0 0 14px;
-  background: #09233868;
+  background: var(--glass-base);
   color: var(--glass-cyan);
 }
 .q-premium .q-library-toggle svg { width: 17px; height: 17px; transform: rotate(-90deg); }
