@@ -21,3 +21,22 @@
 .q-drawer-x{margin-left:auto}
 .qv3 .q-head{display:flex;align-items:center;gap:10px}.qv3 .q-back-round{width:40px;height:40px;min-height:40px!important;border-radius:50%;display:grid;place-items:center;padding:0}
 .qv3 .q-view{display:flex;justify-content:flex-end;gap:6px}.qv3 .q-view-b{width:40px;height:40px;border-radius:12px;display:grid;place-items:center}
+/* Barre de raccourcis du service : tuiles défilantes de taille fixe (sans ces règles la barre s'écrasait sous l'en-tête en v1.0.359) */
+.q-premium-shell .st-ptools-p .st-qa,.q-crystal-fixed-tools .st-qa{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;gap:8px!important;padding:8px 6px 10px!important;scrollbar-width:none;grid-template-columns:none!important;height:auto!important;max-height:none!important;visibility:visible!important;position:relative;z-index:1}
+.q-premium-shell .st-ptools-p .st-qa .st-qa-b,.q-crystal-fixed-tools .st-qa .st-qa-b{flex:0 0 78px!important;min-width:78px!important;width:78px!important;min-height:88px!important;height:auto!important;border-radius:16px!important;padding:8px 4px!important;color:#fff!important;border:0!important;background:linear-gradient(150deg,color-mix(in srgb,var(--c,#2058a6) 92%,#fff 8%),color-mix(in srgb,var(--c,#2058a6) 70%,#000 30%))!important;box-shadow:0 8px 18px -10px var(--c,#2058a6)!important}
+.q-premium-shell .st-ptools-p .st-qa .st-qa-b i,.q-crystal-fixed-tools .st-qa .st-qa-b i{width:38px!important;height:38px!important;border-radius:12px!important;background:rgba(255,255,255,.2)!important;color:#fff!important}
+.q-premium-shell .st-ptools-p .st-qa .st-qa-b span,.q-crystal-fixed-tools .st-qa .st-qa-b span{font-size:11px!important;white-space:normal!important;overflow-wrap:anywhere;line-height:1.2!important;color:#fff!important}
+/* Accueil du service : catégories repliables (même gabarit que « Outils du projet ») */
+.q-home-cats{display:grid;gap:12px;margin-top:12px}
+.q-home-cats .q-cat{padding:12px 10px!important;border-radius:22px!important;border:1px solid color-mix(in srgb,var(--c) 30%,var(--line,#334155))!important;background:linear-gradient(170deg,color-mix(in srgb,var(--c) 16%,var(--card,#1f2937)) 0%,var(--card,#1f2937) 55%)!important;box-shadow:0 10px 24px -18px color-mix(in srgb,var(--c) 80%,#000)!important}
+.q-home-cats .q-cat-h{display:flex;align-items:center;gap:10px;list-style:none;cursor:pointer;font-size:15px;font-weight:800;color:var(--text,#fff);padding:6px 4px}
+.q-home-cats .q-cat-h::-webkit-details-marker{display:none}
+.q-home-cats .q-cat-h::before{content:'';width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 25%,transparent);flex:none}
+.q-home-cats .q-cat-h small{margin-left:auto;background:color-mix(in srgb,var(--c) 22%,transparent);color:color-mix(in srgb,var(--c) 70%,#fff);padding:1px 9px;border-radius:99px;font-weight:800}
+.q-home-cats .q-cat-chev{display:grid;font-style:normal;color:var(--muted,#94a3b8);transition:transform .2s}.q-home-cats .q-cat-chev svg{width:18px;height:18px}.q-home-cats details[open] .q-cat-chev{transform:rotate(180deg)}
+.q-home-cats .q-cat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:8px 2px 2px}
+.q-home-cats .q-cat-tool{display:grid;justify-items:center;gap:7px;padding:11px 3px 9px;border-radius:16px;background:color-mix(in srgb,var(--c) 7%,var(--card,#1f2937));border:1px solid color-mix(in srgb,var(--c) 18%,var(--line,#334155));color:var(--text,#fff)}
+.q-home-cats .q-cat-tool .q-cat-ico{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(145deg,color-mix(in srgb,var(--c) 85%,#fff 15%),color-mix(in srgb,var(--c) 80%,#000 20%));box-shadow:0 6px 14px -6px var(--c)}
+.q-home-cats .q-cat-tool .q-cat-ico svg{width:20px;height:20px;color:#fff;stroke:#fff}
+.q-home-cats .q-cat-tool span{font-size:11px;font-weight:700;line-height:1.2;text-align:center}
+.qv3 .q-frame:empty{border-color:transparent!important;background:none!important;box-shadow:none!important;min-height:1px!important;padding:0!important;margin:0!important}

@@ -77,6 +77,10 @@
     const status = (parent, value) => add(parent, 'p', 'q-status', messages[value] || value);
     const go = target => {
       if (!live()) return;
+      // Suivi technique : ouvre directement les tableaux (plus de page intermédiaire), sauf le registre de supervision de la direction (pilote V6)
+      if (target === 'technical' && caps && !(caps.v6 && (caps.director || moduleReturn === 'office'))) {
+        if (open(caps.historical?.ferraillage === 'available' ? 'reception' : 'beton')) return;
+      }
       page = target;
       render();
     };
@@ -1418,6 +1422,46 @@
         };
       });
     }
+    // Accueil du service : sous la barre, les entrées du menu Qualité rangées par catégorie (même gabarit que « Outils du projet »).
+    // Hors du cadre (.q-frame reste vide) ; mêmes droits que le menu latéral (Quality360Route.menu()).
+    function homeCategories() {
+      const entries = (typeof Quality360Route !== 'undefined' && Quality360Route.menu?.()) || [];
+      const groups = [
+        ['espaces', 'Espaces & équipe', '#2563EB', ['team', 'admin', 'direction', 'memberships']],
+        ['terrain', 'Terrain & contrôles', '#16A34A', ['spatial', 'technical', 'laboratory', 'planning', 'tasks']],
+        ['documents', 'Documents', '#7C3AED', ['library', 'recolement', 'administrative']],
+        ['autres', 'Autres', '#B7791F', ['histo', 'settings']],
+      ];
+      let opened = [];
+      try { opened = JSON.parse(localStorage.getItem('q360.homeCats') || '[]'); } catch { opened = []; }
+      const box = add(root, 'div', 'q-home-cats');
+      for (const [id, title, color, keys] of groups) {
+        const items = keys.map(key => entries.find(entry => entry[0] === key)).filter(Boolean);
+        if (!items.length) continue;
+        const group = add(box, 'details', 'q-cat');
+        group.style.setProperty('--c', color);
+        group.open = opened.includes(id);
+        const summary = add(group, 'summary', 'q-cat-h', title);
+        add(summary, 'small', '', String(items.length));
+        const chevron = add(summary, 'i', 'q-cat-chev');
+        chevron.innerHTML = typeof icon === 'function' ? icon('chevdown') : '';
+        group.dataset.qcat = id;
+        group.addEventListener('toggle', () => {
+          const list = [...box.querySelectorAll('details.q-cat[open]')].map(d => d.dataset.qcat);
+          try { localStorage.setItem('q360.homeCats', JSON.stringify(list)); } catch {}
+        });
+        const grid = add(group, 'div', 'q-cat-grid');
+        for (const [key, label, picture] of items) {
+          const tool = add(grid, 'button', 'q-cat-tool');
+          tool.type = 'button'; tool.dataset.qhome = key;
+          const tile = add(tool, 'i', 'q-cat-ico');
+          tile.innerHTML = typeof icon === 'function' ? icon(picture) : '';
+          add(tool, 'span', '', label);
+          tool.onclick = () => { if (live()) Quality360Route.navigate(key); };
+        }
+      }
+      if (!box.children.length) box.remove();
+    }
     function details() {
       switch (page) {
         case 'direction': direction(); break;
@@ -1520,7 +1564,7 @@
       root.classList.toggle('qv6', caps.v6);
       root.classList.add('q-premium');
       root.classList.toggle('q-home', page === 'home');
-      if (page === 'home') { frame.replaceChildren(); return; }
+      if (page === 'home') { frame.replaceChildren(); homeCategories(); return; }
       if (page === 'direction' && !caps.director) { go('home'); return; }
       const back = page === 'sharedLibrary' ? 'library' : page === 'mandate' ? 'spatial' : page === 'office' ? officeReturn : ['customize', 'folder'].includes(page) ? 'office' :
         moduleOf(page) && moduleReturn === 'office' ? 'office' : 'home';
