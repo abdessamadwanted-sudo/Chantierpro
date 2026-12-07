@@ -20,7 +20,8 @@ export async function verifyQuality360Viewer(page) {
     const blob = await new Promise(resolve => image.toBlob(resolve));
     await DB.putRaw('files', { id: 'q360-pdf', projectId, name: 'Recette.pdf', blob: pdf });
     await DB.putRaw('files', { id: 'q360-image', projectId, name: 'Recette.png', blob });
-    const plan = { id: 'q360-plan', projectId, name: 'Plan fictif', fileId: 'q360-image', w: 1_000, h: 1_000, annotations: [] };
+    const plan = { id: 'q360-plan', projectId, name: 'Plan fictif', fileId: 'q360-image', pdfFileId: 'q360-pdf', pdfPage: 1,
+      w: 1_000, h: 1_000, annotations: [] };
     await DB.putRaw('plans', plan);
     await DB.putRaw('links', { id: 'q360-repere', projectId, planId: plan.id, kind: 'planlink', shape: 'point',
       x: 500, y: 500, rot: 90, name: 'Coupe fictive', fileId: 'q360-pdf', items: [] });
@@ -40,7 +41,7 @@ export async function verifyQuality360Viewer(page) {
   try {
     await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x - 24, y, id: 1 }] });
     await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x - 24, y, id: 1 }, { x: x + 24, y, id: 2 }] });
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - 72, y, id: 1 }, { x: x + 72, y, id: 2 }] });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - 96, y, id: 1 }, { x: x + 96, y, id: 2 }] });
     await page.waitForFunction(width => document.querySelector('.fullpage .viewer .stage').getBoundingClientRect().width > width * 1.5, planWidth);
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   } finally {
@@ -50,7 +51,10 @@ export async function verifyQuality360Viewer(page) {
     !/NaN|Infinity/.test(el.getAttribute('transform')) && Array.from(el.transform.baseVal).every(item =>
       ['a', 'b', 'c', 'd', 'e', 'f'].every(axis => Number.isFinite(item.matrix[axis])))));
   assert.equal(finite, true);
+  await page.waitForFunction(() => [...document.querySelectorAll('.viewer canvas.hd')].some(canvas => canvas.width > 0 && canvas.style.opacity === '1'));
+  await viewer.locator('canvas.hd').evaluateAll(canvases => { window.testPlanCanvases = canvases; });
   await page.locator('.fullpage [data-a=back]').last().tap();
+  assert.equal(await page.evaluate(() => window.testPlanCanvases.every(canvas => canvas.width === 0 && canvas.height === 0)), true);
 
   await page.evaluate(async () => showPdf((await DB.get('files', 'q360-pdf')).blob, 'PDF de recette'));
   const reader = page.locator('.lightbox').last();

@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="css/quality360.css">
   <link rel="stylesheet" href="css/quality360-integration.css">
+  <link rel="stylesheet" href="css/premium-glass.css">
   <link rel="stylesheet" href="auth.css">
   <link rel="stylesheet" href="selecteur-entreprise.css">
 </head>
@@ -50,14 +51,29 @@
   })();
   </script>
   <script>
-  // Sécurité des mises à jour rapides (OTA) : si une nouvelle version ne s'affiche pas en 25 s, l'application se ferme
-  // et repart sur la version installée (APK) ; cette version n'est plus proposée en mise à jour rapide.
+  // Une OTA en essai revient au dernier chemin persistant. Si ce chemin est lui-même en panne,
+  // le WebView recharge les ressources de l'APK au lieu de fermer l'application en boucle.
   (function () { try {
+    // PREPARE_STAGING_OTA_WATCHDOG
     var C = window.Capacitor, W = C && C.Plugins && C.Plugins.WebView; if (!W || !W.getServerBasePath) return;
-    W.getServerBasePath().then(function (r) { var p = (r && r.path) || ''; if (p.indexOf('/ota/') < 0) return; var v = p.split('/ota/')[1].split('/')[0];
-      setTimeout(function () { if (document.querySelector('.home2, .tm-login, .st-onb, .fullpage, .sheet-bg')) return;
-        try { localStorage.setItem('ota.bad', v); localStorage.removeItem('ota.try'); } catch (e) {}
-        var A = C.Plugins.App; if (A && A.exitApp) A.exitApp(); }, 25000); }).catch(function () {});
+    W.getServerBasePath().then(function (r) {
+      var version = /\/ota\/(\d+\.\d+\.\d+)\/?$/.exec((r && r.path) || ''); if (!version) return;
+      var v = version[1];
+      setTimeout(function () {
+        if (document.querySelector('.home2, .tm-login, .st-onb, .st-gate, .lock-page')) return;
+        var trial;
+        try { trial = JSON.parse(localStorage.getItem('ota.try') || 'null'); } catch (e) {}
+        try { localStorage.setItem('ota.bad', v); if (trial && trial.v === v) localStorage.removeItem('ota.try'); } catch (e) {}
+        var A = C.Plugins.App;
+        if (trial && trial.v === v) { if (A && A.exitApp) A.exitApp(); return; }
+        if (!W.setServerAssetPath) return;
+        try { localStorage.setItem('ota.recover', v); } catch (e) {}
+        // Capacitor exécute les appels du bridge dans l'ordre. Les transmettre avant le rechargement de la page.
+        var switching = W.setServerAssetPath({ path: 'public' });
+        var persisting = W.persistServerBasePath ? W.persistServerBasePath() : null;
+        Promise.all([switching, persisting]).catch(function (e) { console.error('Récupération du WebView', e); });
+      }, 25000);
+    }).catch(function (e) { console.warn('Chemin du WebView indisponible', e); });
   } catch (e) {} })();
   </script>
   <!-- scripts de l'application : chargés après le premier affichage, dans l'ordre -->

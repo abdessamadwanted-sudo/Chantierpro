@@ -1201,6 +1201,37 @@ const ST = (() => {
   // ---------- Archive & Documentation (qualité) : classement des documents du projet ----------
   const DOC_CATS = [['paq', 'PAQ — Plan d\'assurance qualité', '📘'], ['proc', 'Procédures', '📑'], ['pc', 'Plans de contrôle', '🗂️'], ['ft', 'Fiches techniques et agréments', '🧾'],
     ['pv', 'PV de réception', '✅'], ['labo', 'Rapports d\'essais labo', '🧪'], ['nc', 'NC et actions correctives', '⚠️'], ['visa', 'Visas', '🖋️'], ['audit', 'Audits', '🔍'], ['autre', 'Divers', '📎'], ['archive', 'Archives', '🗄️']];
+  async function importDocs(pid, cat, allowed, scan = false) {
+    if (!allowed()) return 0;
+    if (!cat) cat = await menu('Catégorie GED des nouveaux documents', DOC_CATS.filter(([key]) => key !== 'archive')
+      .map(([value, label]) => ({ value, label, icon: 'folder' })));
+    if (!DOC_CATS.some(([key]) => key === cat && key !== 'archive') || !allowed()) return 0;
+    let files = await pickFiles({ accept: scan ? 'image/*' : '*/*', multiple: true });
+    if (!files?.length || !allowed()) return 0;
+    if (scan) {
+      if (files.length > 12) { toast('Choisissez jusqu’à 12 pages à scanner.'); return 0; }
+      const pages = await scanDocuments(files);
+      if (!pages?.length || !allowed()) return 0;
+      const answer = await formSheet('Nom du PDF numérisé', [{ name: 'name', label: 'Nom du document', value: 'Document numérisé' }]);
+      if (!answer?.name?.trim() || !allowed()) return 0;
+      const PDF = await needPdfLib(), document = await PDF.PDFDocument.create();
+      for (const page of pages) {
+        if (!allowed()) return 0;
+        const source = await PDF.PDFDocument.load(await (await bnImageToPdf(page)).arrayBuffer());
+        const [copy] = await document.copyPages(source, [0]);
+        document.addPage(copy);
+      }
+      files = [new File([await document.save()], answer.name.trim().replace(/\.pdf$/i, '') + '.pdf', { type: 'application/pdf' })];
+    }
+    let saved = 0;
+    for (const file of files) {
+      if (!allowed()) break;
+      await DB.put('files', { projectId: pid, blob: file, mime: mimeFromName(file.name, file.type), name: file.name, role: 'doc', docCat: cat, by: Team.uid() });
+      saved++;
+    }
+    return saved;
+  }
+
   async function renderDocs(root) {
     root.classList.toggle('qv-docs', QualityReceptions.glass(App.project));
     if (!App.docCat && App.docView !== 'type' && window.QualiteDocs && Team.flag('qdocs')) return QualiteDocs.render(root);   // v1.0.2xx : par partie d'ouvrage (par défaut)
@@ -1227,12 +1258,14 @@ const ST = (() => {
       if (v === 'del' && await confirmBox(`Supprimer « ${f.name} » ?`, 'Supprimer')) await DB.del('files', f.id);
       renderDocs(root); });
     if (canW && cat !== 'archive') fab(root, async () => {
-      const files = await pickFiles({ accept: '*/*', multiple: true }); if (!files || !files.length) return;
-      for (const file of files) await DB.put('files', { projectId: pid, blob: file, mime: mimeFromName(file.name, file.type), name: file.name, role: 'doc', docCat: cat, by: Team.uid() });
-      toast(`${files.length} document(s) ajouté(s) ✓`); renderDocs(root);
+      const company = Team.cid(), actor = Team.uid();
+      const allowed = () => root.isConnected && App.project?.id === pid && Team.cid() === company && Team.uid() === actor &&
+        Team.canSection('docq') && Team.lvl('files') >= 2;
+      const count = await importDocs(pid, cat, allowed);
+      if (count && allowed()) { toast(`${count} document(s) ajouté(s) ✓`); renderDocs(root); }
     });
   }
 
   function refreshRole() { applyRole(); try { App.project ? renderSection() : renderHome(); } catch (e) {} }
-  return { families: FAMILIES, openDash, openPro, openTeamHub, openServiceLibrary, profileCardHTML, wsBtnHTML, wsMenu, roleLabel, workspaceContext, configuredServices, projectServiceLabel, renderProjectTools, isEnt: () => plan().k === 'enterprise', svcq, quickPack, setPack, SVC_SHELLS, INTERVENANTS, bottomNav, ivKeyOfRole: (r) => ({ mo: 'moa', mod: 'moa', architecte: 'archi', bet: 'bet', bcontrole: 'bc', labo: 'labo', topoext: 'topo' })[r] || null, directionHTML, serviceHTML, toolsHTML, dashHTML, dashBind, startPreview, stopPreview, preview: () => PV.get(), plan, lvl, org, newProject, projectFiche, refreshRole, isPerso: perso, vBox, vBind, vChip, renderDocs };
+  return { families: FAMILIES, openDash, openPro, openTeamHub, openServiceLibrary, profileCardHTML, wsBtnHTML, wsMenu, roleLabel, workspaceContext, configuredServices, projectServiceLabel, renderProjectTools, isEnt: () => plan().k === 'enterprise', svcq, quickPack, setPack, SVC_SHELLS, INTERVENANTS, bottomNav, ivKeyOfRole: (r) => ({ mo: 'moa', mod: 'moa', architecte: 'archi', bet: 'bet', bcontrole: 'bc', labo: 'labo', topoext: 'topo' })[r] || null, directionHTML, serviceHTML, toolsHTML, dashHTML, dashBind, startPreview, stopPreview, preview: () => PV.get(), plan, lvl, org, newProject, projectFiche, refreshRole, isPerso: perso, vBox, vBind, vChip, renderDocs, importDocs };
 })();

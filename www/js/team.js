@@ -1894,7 +1894,12 @@ const Team = (() => {
   }
 
   // ---------- démarrage : connexion obligatoire ----------
-  async function boot() {
+  let bootPromise = null, bootAuthListener = null, announcementTimer = null;
+  function boot() {
+    if (!bootPromise) bootPromise = bootOnce().finally(() => { bootPromise = null; });
+    return bootPromise;
+  }
+  async function bootOnce() {
     if (!init()) { toast('Module de connexion absent — mode local'); return; }
     const user = await new Promise((res) => { const un = auth.onAuthStateChanged(u => { un(); res(u); }); });
     if (!user) { await loginScreen(); }
@@ -1903,8 +1908,8 @@ const Team = (() => {
     await gate();
     setTimeout(() => askPoste().catch(e => console.warn('poste', e)), 1500);
     setTimeout(() => checkAnnonces().catch(e => console.warn('annonces', e)), 3000);
-    setInterval(() => { if (document.visibilityState === 'visible') checkAnnonces().catch(() => {}); }, 10 * 60000);
-    auth.onAuthStateChanged(u => { if (!u && S.ready) { S.ready = false; location.reload(); } });
+    if (!announcementTimer) announcementTimer = setInterval(() => { if (document.visibilityState === 'visible') checkAnnonces().catch(() => {}); }, 10 * 60000);
+    if (!bootAuthListener) bootAuthListener = auth.onAuthStateChanged(u => { if (!u && S.ready) { S.ready = false; stopAccessWatch(); location.reload(); } });
   }
   // ---------- espace personnel : Basic = Free (sans poste) ; Pro et plus = service + poste choisis une fois ----------
   const isFree = () => isPerso() && myPlan().k === 'basic';
@@ -2443,24 +2448,34 @@ const Team = (() => {
     S.me = { uid: S.user.uid, ...m.data() }; LS.set('me', S.me); if (!S.company) S.company = LS.get('company') || { id: S.cid, name: '' }; return true; } catch (e) { return false; } }
   // pendant que l'application est ouverte : retrait, blocage ou suspension appliqués tout de suite (pas au prochain démarrage)
   let watched = null;
+  function stopAccessWatch() {
+    for (const unsubscribe of watched?.cleanup || []) unsubscribe();
+    watched = null;
+  }
   function watchAccess() {
-    if (watched === S.cid || isSuper() || !fs.collection('users').doc(S.user.uid).onSnapshot) return; watched = S.cid;
-    const cid = S.cid, uid = S.user.uid; window.__stWatch = cid;
-    fs.collection('companies').doc(cid).collection('members').doc(uid).onSnapshot(async (m) => {
-      if (m.exists && !m.metadata.fromCache && S.cid === cid) { const was = tsMs(S.me && S.me.until); S.me = { uid, ...m.data() }; LS.set('me', S.me); if (tsMs(S.me.until) !== was) gate(); Quality360Route.revalidate(); return; }
-      if (m.exists || m.metadata.fromCache || S.cid !== cid || leaving) return;
+    const cid = S.cid, uid = S.user.uid;
+    if (watched?.cid === cid && watched.uid === uid && !isSuper()) return;
+    stopAccessWatch();
+    if (isSuper() || !fs.collection('users').doc(uid).onSnapshot) return;
+    const session = watched = { cid, uid, cleanup: [] };
+    const current = () => watched === session && S.cid === cid && S.user?.uid === uid && auth.currentUser?.uid === uid;
+    window.__stWatch = cid;
+    session.cleanup.push(fs.collection('companies').doc(cid).collection('members').doc(uid).onSnapshot(async (m) => {
+      if (!current() || m.metadata.fromCache) return;
+      if (m.exists) { const was = tsMs(S.me && S.me.until); S.me = { uid, ...m.data() }; LS.set('me', S.me); if (tsMs(S.me.until) !== was) gate(); Quality360Route.revalidate(); return; }
+      if (leaving) return;
       let c = null; try { c = await fs.collection('companies').doc(cid).get(); } catch (e) {}
-      await leftOrg(c); location.reload();
+      if (current() && !leaving) { await leftOrg(c); location.reload(); }
     }, async (e) => { console.warn('accès (membre)', e && e.code);
-      if (denied(e) && S.cid === cid && !leaving && !(await stillMember(cid))) { await leftOrg(null); location.reload(); } });
+      if (denied(e) && current() && !leaving && !(await stillMember(cid)) && current() && !leaving) { await leftOrg(null); location.reload(); } }));
     // v1.0.130 : version minimale imposée par l'équipe SiteTeam (Centre de contrôle › utilisateur › Version minimale)
     const verLt = (a, b) => { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { const p = x[i] || 0, q = y[i] || 0; if (p !== q) return p < q; } return false; };
-    fs.collection('users').doc(uid).onSnapshot((d) => { if (d.metadata.fromCache || !d.exists) return; const v = d.data(); LS.set('profile', v);
+    session.cleanup.push(fs.collection('users').doc(uid).onSnapshot((d) => { if (!current() || d.metadata.fromCache || !d.exists) return; const v = d.data(); LS.set('profile', v);
       S.packAccounts = v.packAccounts || {}; S.homeCid = v.homeCid || '';
       if (v.blocked !== true && v.minVersion && typeof APP_VERSION === 'string' && !APP_VERSION.startsWith('__') && verLt(APP_VERSION, v.minVersion)) return gateScreen('⬆ Mise à jour requise', `Votre version (${APP_VERSION}) n'est plus autorisée. Installez la version ${v.minVersion} ou plus récente depuis les Releases GitHub.\nPour toute question : ${SUPPORT_EMAIL}`, false);
-      if (v.blocked === true) gateScreen('⛔ Compte bloqué', `Ce compte a été bloqué par SiteTeam.${v.blockedWhy ? '\nMotif : ' + v.blockedWhy : ''}\nPour toute question : ${SUPPORT_EMAIL}`, false); }, (e) => console.warn('accès (profil)', e && e.code));
-    fs.collection('companies').doc(cid).onSnapshot((c) => { if (c.metadata.fromCache || !c.exists || S.cid !== cid) return; const was = S.company && S.company.planStatus;
-      S.company = { ...(S.company || {}), id: c.id, ...c.data(), qualityV3: c.data().qualityV3 === true }; LS.set('company', S.company); if (S.company.planStatus !== was || S.company.allowed === false) gate(); Quality360Route.revalidate(); }, (e) => console.warn('accès (organisation)', e && e.code));
+      if (v.blocked === true) gateScreen('⛔ Compte bloqué', `Ce compte a été bloqué par SiteTeam.${v.blockedWhy ? '\nMotif : ' + v.blockedWhy : ''}\nPour toute question : ${SUPPORT_EMAIL}`, false); }, (e) => console.warn('accès (profil)', e && e.code)));
+    session.cleanup.push(fs.collection('companies').doc(cid).onSnapshot((c) => { if (!current() || c.metadata.fromCache || !c.exists) return; const was = S.company && S.company.planStatus;
+      S.company = { ...(S.company || {}), id: c.id, ...c.data(), qualityV3: c.data().qualityV3 === true }; LS.set('company', S.company); if (S.company.planStatus !== was || S.company.allowed === false) gate(); Quality360Route.revalidate(); }, (e) => console.warn('accès (organisation)', e && e.code)));
   }
   async function loadProfile(uid) {
     const cached = LS.get('profile');

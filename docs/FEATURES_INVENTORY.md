@@ -1,5 +1,11 @@
 # FEATURES_INVENTORY — inventaire fonctionnel réel de SiteTeam
 
+## Quality 360° · Premium Glass et arborescence commune
+
+- Le shell Qualité reprend les surfaces Bleu Nuit et Petrol et les accents Cyan. Le bandeau projet conserve ses destinations et ses réglages. La GED ajoute une barre d’opérations et une navigation Qualité filtrée par l’accès courant.
+- Dans la bibliothèque commune, les sous-dossiers s’ouvrent dans la liste. Le menu de ligne donne accès au classement. Le tri porte sur le niveau affiché. Les gestionnaires peuvent sélectionner des liens GED puis les copier, les couper ou les coller entre deux dossiers. Le glisser-déposer réutilise la transaction de déplacement et le journal existants.
+- L’import classique et la numérisation PDF multipage alimentent la GED existante. Le fichier est classable dans l’arborescence après confirmation de sa révision par le serveur. Le fichier source reste accessible selon les permissions du projet.
+
 ## Quality 360° · Candidate Crystal Cyan Enterprise
 
 - Les jetons Crystal Cyan habillent l’accueil Qualité, les bureaux, le menu et l’écran Memberships. L’icône du service sélectionné accompagne le logo dans Outils du projet.

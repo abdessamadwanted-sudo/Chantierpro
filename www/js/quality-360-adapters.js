@@ -727,11 +727,12 @@ const Quality360Adapters = (() => {
         });
       } catch { return false; }
     }
-    async function refileLibraryDocument(folderId, doc, move) {
+    async function refileLibraryDocument(folderId, doc, move, target = null) {
       if (!libraryManager() || !validFolder(folderId) || !fileKey(doc?.id) || doc.archived) return false;
+      if (target !== null && !validFolder(target)) return false;
       try {
         const actor = Team.uid();
-        const destination = (await pickLibraryDestination(move ? 'Déplacer le lien GED' : 'Copier le lien GED', ''))?.[0];
+        const destination = target ?? (await pickLibraryDestination(move ? 'Déplacer le lien GED' : 'Copier le lien GED', ''))?.[0];
         if (!destination || destination === folderId || !libraryManager() || Team.uid() !== actor) return false;
         const targetFolder = library().doc(destination);
         const from = library().doc(folderId).collection('references').doc(doc.id);
@@ -875,6 +876,7 @@ const Quality360Adapters = (() => {
       readMandate, transferMandate, readDelegates, saveDelegate, readWorks, saveWork,
       readEvidence, readEvidenceMatrix, attachEvidence, attachEvidenceMany, reviewEvidence, openEvidence,
       readLibrary, saveLibraryFolder, moveLibraryFolder, linkLibraryDocument, changeLibraryLink, refileLibraryDocument, openLibraryDocument, preserveLibraryRevision, downloadLibraryRevision,
+      importLibraryDocuments(scan) { return ST.importDocs(project.id, null, libraryManager, scan === true); },
       readRecolementDraft, saveRecolementDraft, exportRecolementPieces, attestRecolementDraft,
       reviewServiceAvailable: () => usable() && Team.qualityReviewAvailable(),
       readLaboratory() {
