@@ -9,6 +9,7 @@
 <symbol id="q360-v3-user" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M3 22v-2a9 9 0 0 1 18 0v2"/></symbol>
 <symbol id="q360-v3-hardhat" viewBox="0 0 24 24"><path d="M3 16v-2a9 9 0 0 1 5-8V4h8v2a9 9 0 0 1 5 8v2M8 6v7m8-7v7M2 16h20v4H2z"/></symbol>
 <symbol id="q360-v3-case" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 12h18M10 12v3h4v-3"/></symbol>
+<symbol id="q360-v3-folder-outline" viewBox="0 0 24 24"><path d="M3 19V6a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v2M3 19l2.5-7.3A2.4 2.4 0 0 1 8 10h12a1.8 1.8 0 0 1 1.7 2.4l-1.9 5.7a2.8 2.8 0 0 1-2.6 1.9H4.5A1.5 1.5 0 0 1 3 19Z"/></symbol>
 <linearGradient id="q-fold-back" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2fb9b8"/><stop offset="1" stop-color="#0f6a70"/></linearGradient>
 <linearGradient id="q-fold-front" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8ffcf1"/><stop offset=".45" stop-color="#38d8d3"/><stop offset="1" stop-color="#14868c"/></linearGradient>
 <symbol id="q360-v3-folder" viewBox="0 0 24 24"><path d="M2.4 6.3c0-1 .8-1.8 1.8-1.8h4.5c.5 0 .9.2 1.2.6l1.1 1.3h8.8c1 0 1.8.8 1.8 1.8V18c0 1-.8 1.8-1.8 1.8H4.2c-1 0-1.8-.8-1.8-1.8z" fill="url(#q-fold-back)" stroke="#0e5b61" stroke-width=".7"/><path d="M2.6 10.4c0-.9.8-1.7 1.7-1.6h15.4c1 0 1.8.8 1.7 1.7l-.7 7.7c-.1 1-.9 1.7-1.9 1.7H4.9c-1 0-1.8-.7-1.9-1.7z" fill="url(#q-fold-front)" stroke="#c8fff9" stroke-opacity=".6" stroke-width=".6"/><path d="M4 10.3h16" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width=".7"/></symbol>
@@ -1277,6 +1278,18 @@
         }
       }
       read(host, 'readLibrary', data => {
+        const canExport = data.folder && !data.limited && data.documents.some(doc => !doc.archived);
+        const actions = data.manage || canExport ? add(host, 'div', 'q-library-actions') : null;
+        if (actions) {
+          actions.setAttribute('role', 'group');
+          actions.setAttribute('aria-label', 'Actions de la bibliothèque');
+        }
+        const command = (name, label, pictogram, action) => {
+          const control = button(actions, null, action, 'q-library-command');
+          control.setAttribute('aria-label', name);
+          control.innerHTML = icon(pictogram, 'aria-hidden="true"');
+          add(control, 'span', '', label);
+        };
         add(host, 'h3', '', data.folder?.name || 'Racine partagée');
         if (data.folder) {
           status(host, 'Révision du dossier : ' + data.folder.revision + ' · ' + data.folder.by);
@@ -1384,8 +1397,8 @@
         filter.oninput = updateResults;
         updateResults();
         if (data.limited) status(host, 'Vue limitée aux 50 premiers dossiers et 50 premières pièces.');
-        if (data.folder && !data.limited && data.documents.some(doc => !doc.archived)) {
-          button(host, 'Exporter le bordereau du dossier (Excel)', async () => {
+        if (canExport) {
+          command('Exporter le bordereau du dossier (Excel)', 'Excel', 'sheet', async () => {
             try {
               const fresh = await a.readLibrary(parent);
               if (!host.isConnected || !live()) return;
@@ -1394,7 +1407,7 @@
               const blob = await xlsxBlob([{ name: 'Bordereau GED', head: 1, rows: [['Document', 'Révision GED', 'Classé par'], ...rows] }]);
               if (host.isConnected && live() && a.capabilities().status === 'ready') await shareBlob(blob, 'Bordereau_GED.xlsx');
             } catch { if (host.isConnected && live()) status(host, 'unavailable'); }
-          }, 'q-back');
+          });
         }
         if (!data.manage) return;
         const edit = async (folder, suggestion = '') => {
@@ -1404,7 +1417,7 @@
             id: folder?.id, parent, name: answer.name, revision: folder?.revision || 0,
           });
         };
-        button(host, 'Créer un dossier partagé', () => edit(null), 'q-back');
+        command('Créer un dossier partagé', 'Nouveau dossier', 'plus', () => edit(null));
         if (!data.limited) {
           const subject = data.folder && subjectFor(data.folder.name);
           const saved = new Set(data.children.map(folder => normalized(folder.name)));
@@ -1416,7 +1429,7 @@
             for (const name of suggestions) row(section, name, 'Créer ce dossier', 'folder', () => edit(null, name));
           }
         }
-        if (!parent && !data.limited) button(host, 'Créer une catégorie documentaire', async () => {
+        if (!parent && !data.limited) command('Créer une catégorie documentaire', 'Catégories', 'layers', async () => {
           const categories = [
             'Marchés et contrats', 'CPS et CCTP', 'Normes', 'Études et notes de calcul', 'Plans',
             'Maquettes BIM et IFC', 'PAQ et procédures', 'Matériaux et agréments', 'Réceptions et contrôles',
@@ -1430,12 +1443,12 @@
           if (!options.length) return;
           const name = await menu('Catégories documentaires', options, { quality: true });
           if (name && host.isConnected && live()) await save('saveLibraryFolder', { parent: '', name });
-        }, 'q-back');
+        });
 
         if (data.folder) {
-          button(host, 'Renommer le dossier partagé', () => edit(data.folder), 'q-back');
-          button(host, 'Déplacer le dossier et ses sous-dossiers', () => save('moveLibraryFolder', data.folder), 'q-back');
-          button(host, 'Classer un fichier GED existant', () => save('linkLibraryDocument', parent), 'q-back');
+          command('Renommer le dossier partagé', 'Renommer', 'pen', () => edit(data.folder));
+          command('Déplacer le dossier et ses sous-dossiers', 'Déplacer', 'move', () => save('moveLibraryFolder', data.folder));
+          command('Classer un fichier GED existant', 'Classer', 'file', () => save('linkLibraryDocument', parent));
         }
       }, parent);
     }
@@ -1622,6 +1635,7 @@
       const backButton = button(head, null, () => go(back), 'q-back q-back-round');
       backButton.setAttribute('aria-label', '‹ Retour');
       symbol(backButton, 'back');
+      if (frame.classList.contains('q-library')) symbol(add(head, 'span', 'q-library-emblem'), 'folder-outline');
       add(head, 'h2', '', page === 'office' ? (officeMember ? 'Espace de ' + officeMember.name : 'Mon bureau') :
         page === 'folder' ? 'Classement personnel' : titles[page] || moduleOf(page)?.[1]);
       details();

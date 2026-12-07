@@ -205,7 +205,11 @@ try {
   assert.equal(await actualUI.locator('.st-qa').count(), 1);
   const plansIcon = actualUI.locator('.st-qa button[data-a=plansqa] i svg');
   await plansIcon.waitFor();
-  assert.match(await plansIcon.evaluate(node => getComputedStyle(node.parentElement).backgroundImage), /linear-gradient/);
+  const shortcutPalette = await actualUI.locator('.st-qa button:is([data-a=plansqa], [data-a=reception])').evaluateAll(buttons =>
+    buttons.map(button => [button.style.getPropertyValue('--c').toLowerCase(), getComputedStyle(button).backgroundImage]));
+  assert.deepEqual(shortcutPalette.map(([color]) => color), ['#197eb0', '#b72b48']);
+  assert.ok(shortcutPalette.every(([, background]) => background.startsWith('linear-gradient(')));
+  assert.notEqual(shortcutPalette[0][1], shortcutPalette[1][1], 'Préserve une teinte distincte pour chaque raccourci');
   assert.deepEqual(await actualUI.locator('.st-qa button[data-a]').evaluateAll(buttons =>
     buttons.slice(0, 3).map(button => button.dataset.a)), ['qhome', 'plansqa', 'reception']);
   const visual = new URL('../docs/quality360-visual-v3/reference.css', import.meta.url);
@@ -1145,6 +1149,9 @@ try {
   await administratorPanel.getByRole('button', { name: /^Arborescence commune/ }).click();
   const libraryView = administratorPanel.getByRole('group', { name: 'Affichage de la bibliothèque' });
   await libraryView.getByRole('button', { name: 'Vue liste' }).waitFor();
+  const folderActions = administratorPanel.getByRole('group', { name: 'Actions de la bibliothèque' });
+  await folderActions.getByRole('button', { name: 'Créer un dossier partagé', exact: true }).waitFor();
+  await folderActions.getByRole('button', { name: 'Créer une catégorie documentaire', exact: true }).waitFor();
   assert.match(await libraryView.evaluate(node => getComputedStyle(node.closest('.q-frame')).backgroundImage), /radial-gradient/);
   const folderSuggestions = administratorPanel.locator('.q-library-suggestions');
   await folderSuggestions.getByText('Dossiers à créer', { exact: true }).click();
@@ -1175,7 +1182,7 @@ try {
   const marketIcon = marketFolder.locator('svg.ico');
   await marketIcon.waitFor();
   assert.equal(await marketIcon.locator('use').getAttribute('href'), '#q360-v3-folder');
-  assert.equal(await administratorPanel.locator('#q-fold-front stop').first().evaluate(node => getComputedStyle(node).stopColor), 'rgb(255, 219, 119)');
+  assert.equal(await administratorPanel.locator('#q-fold-front stop').first().evaluate(node => getComputedStyle(node).stopColor), 'rgb(255, 226, 137)');
   await administratorV6.screenshot({ path: screenshots + '/q360-premium-dossiers.png' });
   await marketFolder.click();
   await administratorPanel.getByRole('button', { name: 'Créer un dossier partagé', exact: true }).click();
