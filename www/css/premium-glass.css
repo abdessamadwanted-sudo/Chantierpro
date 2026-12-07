@@ -76,16 +76,61 @@
 .q-premium .q-filter-grid { display: grid; gap: 7px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 /* Habillage de la bibliothèque commune déjà présente dans Qualité. */
+#app.q-premium-shell:has(.q-library) > .topbar .q-service-mark { display: none; }
+.q-premium .q-library .q-head h2 { color: var(--glass-ink); }
+.q-premium .q-library .q-head h2::before {
+  content: '';
+  display: inline-block;
+  height: 1em;
+  width: 4px;
+  margin-right: 9px;
+  border-radius: 4px;
+  background: var(--glass-cyan);
+  box-shadow: 0 0 10px #55eaff69;
+  vertical-align: -.08em;
+}
 .q-premium .q-frame:has(> .q-view) {
   background: var(--glass-backdrop);
   border-color: var(--glass-cyan);
   box-shadow: var(--glass-depth), 0 0 18px #02b9dc36;
   color: var(--glass-ink);
 }
-.q-premium .q-frame:has(> .q-view) :is(.q-row, .q-back, .q-view-b, .q-disclosure, input[type="search"]) {
+.q-premium .q-library :is(.q-row, .q-back, .q-view-b, .q-disclosure, input[type="search"]) {
   background: var(--glass-surface);
   border-color: var(--glass-line);
   box-shadow: var(--glass-depth);
+}
+.q-premium .q-library-strip {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: stretch;
+  border: 1px solid var(--glass-line);
+  border-radius: 14px;
+  background: var(--glass-surface);
+  box-shadow: var(--glass-depth);
+}
+.q-premium .q-library-strip .q-row {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  padding-left: 7px;
+  min-width: 0;
+}
+.q-premium .q-library-toggle {
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-right: 1px solid var(--glass-line);
+  border-radius: 14px 0 0 14px;
+  background: #09233868;
+  color: var(--glass-cyan);
+}
+.q-premium .q-library-toggle svg { width: 17px; height: 17px; transform: rotate(-90deg); }
+.q-premium .q-library-toggle[aria-expanded="true"] svg { transform: none; }
+.q-premium .q-library-nested {
+  margin: 5px 0 0 10px;
+  padding: 3px 0 3px 7px;
+  border-left: 1px solid var(--glass-line);
 }
 .q-premium .q-frame:has(> .q-view) :is(.q-status, .q-row small) { color: var(--glass-muted); }
 .q-premium .q-frame:has(> .q-view) input[type="search"]::placeholder { color: var(--glass-muted); opacity: 1; }

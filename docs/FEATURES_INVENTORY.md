@@ -3,6 +3,7 @@
 ## Habillage Qualité Premium Glass
 
 - Le bandeau Qualité, les raccourcis, les filtres et la bibliothèque existante adoptent les tons Bleu Nuit, Petrol et Cyan. Les parcours et les opérations métier existants sont conservés.
+- L’arborescence commune permet de déplier les sous-dossiers dans la liste. Elle utilise les mêmes droits que l’ouverture d’un dossier et ne charge ses sous-dossiers qu’à la demande. Les responsables autorisés peuvent créer les dossiers suggérés pour les cahiers du marché et les agréments des matériaux. Chaque création passe par le formulaire existant.
 
 ## Quality 360° · Candidate Crystal Cyan Enterprise
 

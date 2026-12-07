@@ -1141,10 +1141,33 @@ try {
   for (const name of ['Maquette 3D', 'Modèles 3D', 'Avancement', 'Planning'])
     await administratorV6.locator('.st-qa').getByRole('button', { name, exact: true }).waitFor();
   await navigateQuality(administratorV6, 'library');
+  await administratorV6.locator('.topbar .q-service-mark').waitFor({ state: 'hidden' });
   await administratorPanel.getByRole('button', { name: /^Arborescence commune/ }).click();
   const libraryView = administratorPanel.getByRole('group', { name: 'Affichage de la bibliothèque' });
   await libraryView.getByRole('button', { name: 'Vue liste' }).waitFor();
   assert.match(await libraryView.evaluate(node => getComputedStyle(node.closest('.q-frame')).backgroundImage), /radial-gradient/);
+  const folderSuggestions = administratorPanel.locator('.q-library-suggestions');
+  await folderSuggestions.getByText('Dossiers à créer', { exact: true }).click();
+  await folderSuggestions.getByRole('button', { name: /^Matériaux et agréments/ }).waitFor();
+  await folderSuggestions.getByRole('button', { name: /^Cahiers du marché/ }).click();
+  const folderName = administratorV6.locator('.sheet-bg [name=name]').last();
+  assert.equal(await folderName.inputValue(), 'Cahiers du marché');
+  await choose(administratorV6, 'Enregistrer');
+  await administratorPanel.getByRole('button', { name: /^Cahiers du marché/ }).click();
+  await folderSuggestions.getByText('Dossiers à créer', { exact: true }).click();
+  for (const name of ['CPS', 'CPC', 'CCTP', 'GRH'])
+    await folderSuggestions.getByRole('button', { name: name + ' Créer ce dossier', exact: true }).waitFor();
+  await folderSuggestions.getByRole('button', { name: 'CPC Créer ce dossier', exact: true }).click();
+  assert.equal(await folderName.inputValue(), 'CPC');
+  await choose(administratorV6, 'Enregistrer');
+  await administratorPanel.getByRole('button', { name: 'Dossier parent', exact: true }).click();
+  const expandCahiers = administratorPanel.getByRole('button', { name: 'Déplier Cahiers du marché', exact: true });
+  await expandCahiers.click();
+  await administratorPanel.getByRole('heading', { name: 'Racine partagée', exact: true }).waitFor();
+  const cpc = administratorPanel.getByRole('button', { name: /^CPC Dossier partagé/ });
+  await cpc.waitFor();
+  await administratorPanel.getByRole('button', { name: 'Replier Cahiers du marché', exact: true }).click();
+  await cpc.waitFor({ state: 'hidden' });
   await administratorPanel.getByRole('button', { name: 'Créer un dossier partagé', exact: true }).click();
   await administratorV6.locator('.sheet-bg [name=name]').last().fill('Marchés recette');
   await choose(administratorV6, 'Enregistrer');
