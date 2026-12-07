@@ -1,5 +1,10 @@
 # FEATURES_INVENTORY — inventaire fonctionnel réel de SiteTeam
 
+## Correctif web · Stabilisation et Premium Glass
+
+- Le shell Qualité et les filtres existants adoptent les surfaces Bleu Nuit, Petrol et Cyan. Les itinéraires, les commandes et les opérations GED existantes sont conservés.
+- La navigation écarte les rendus devenus obsolètes. La visionneuse et le scanner libèrent leurs ressources à la fermeture. Le retour automatique après un échec OTA conserve le délai de 25 secondes.
+
 ## Quality 360° · Candidate Crystal Cyan Enterprise
 
 - Les jetons Crystal Cyan habillent l’accueil Qualité, les bureaux, le menu et l’écran Memberships. L’icône du service sélectionné accompagne le logo dans Outils du projet.

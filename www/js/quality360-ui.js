@@ -714,7 +714,7 @@
         order.setAttribute('aria-label', 'Ordre par date');
         add(order, 'option', '', 'Les plus récents').value = 'desc';
         add(order, 'option', '', 'Les plus anciens').value = 'asc';
-        const count = add(toolbar, 'small');
+        const count = add(toolbar, 'output', 'q-filter-result');
         count.setAttribute('aria-live', 'polite');
         const chips = add(toolbar, 'div', 'q-actions');
         const pagination = add(host, 'div', 'q-actions');
