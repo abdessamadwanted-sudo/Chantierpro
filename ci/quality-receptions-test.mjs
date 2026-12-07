@@ -201,6 +201,9 @@ try {
   assert.equal(await q360.evaluate(el => getComputedStyle(el).backgroundImage), 'none');
   assert.equal(await q360.locator('.q-common, .q-brand, .q-director, .q-poles, .q-modules, .q-categories').count(), 0);
   assert.equal(await actualUI.locator('.st-qa').count(), 1);
+  const plansIcon = actualUI.locator('.st-qa button[data-a=plansqa] i svg');
+  await plansIcon.waitFor();
+  assert.match(await plansIcon.evaluate(node => getComputedStyle(node.parentElement).backgroundImage), /linear-gradient/);
   assert.deepEqual(await actualUI.locator('.st-qa button[data-a]').evaluateAll(buttons =>
     buttons.slice(0, 3).map(button => button.dataset.a)), ['qhome', 'plansqa', 'reception']);
   const visual = new URL('../docs/quality360-visual-v3/reference.css', import.meta.url);
@@ -1143,7 +1146,13 @@ try {
   await administratorPanel.getByRole('button', { name: 'Créer un dossier partagé', exact: true }).click();
   await administratorV6.locator('.sheet-bg [name=name]').last().fill('Marchés recette');
   await choose(administratorV6, 'Enregistrer');
-  await administratorPanel.getByRole('button', { name: /^Marchés recette/ }).click();
+  const marketFolder = administratorPanel.getByRole('button', { name: /^Marchés recette/ });
+  const marketIcon = marketFolder.locator('svg.ico');
+  await marketIcon.waitFor();
+  assert.equal(await marketIcon.locator('use').getAttribute('href'), '#q360-v3-folder');
+  assert.equal(await marketIcon.evaluate(node => getComputedStyle(node).stroke), 'rgb(255, 219, 119)');
+  await administratorV6.screenshot({ path: screenshots + '/q360-premium-dossiers.png' });
+  await marketFolder.click();
   await administratorPanel.getByRole('button', { name: 'Créer un dossier partagé', exact: true }).click();
   await administratorV6.locator('.sheet-bg [name=name]').last().fill('CPS recette');
   await choose(administratorV6, 'Enregistrer');
