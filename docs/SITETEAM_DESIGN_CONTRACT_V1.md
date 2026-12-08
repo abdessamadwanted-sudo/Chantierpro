@@ -28,6 +28,13 @@ Les références Wanted AI ne servent qu'à la qualité graphique et au mouvemen
 10. Cibles tactiles ≥ 44 px, libellés sans troncature, corps 14–16 px, contraste lisible, navigation au clavier. Les couleurs décoratives ne remplacent jamais un statut métier (texte et icône).
 11. Aucune dépendance à un CDN. Polices locales si présentes (Rajdhani, Orbitron, JetBrains Mono), sinon piles système. Compatible WebView Android 10, SVG/CSS/JS vanilla.
 
+### Maquette « Design Protocol » (vidéo du propriétaire, 08/12/2026)
+- En-tête du hub : bouton accueil à gauche, titre du module coloré par le thème avec fil d'Ariane « SiteTeam / Service Qualité », bouton retour à droite.
+- Thème choisi dans une liste déroulante « Quantum // Design Protocol » (Quantum, Amethyst, Sapphire, Matrix). Onglets Liste · Icônes 3D · Radial.
+- HUD : `[ CATEGORY_NAVIGATION.EXE ]` et `360°`, `// ACTIVE_MODULE`, `N NODES`, `[ SELECT CATEGORY ]`, `QUANTUM_ENGINE / READY`, puis « N catégories » et `[ MODULE_EXPLORER ]`.
+- Barre de raccourcis historique (Maquette 3D, Suivi technique, Plans, Bibliothèque…) en tuiles de verre sombre avec pictogrammes fins, mêmes routes qu'avant.
+- Sur téléphone, le hub affiche le radar dès l'ouverture (le titre et les accès directs redondants sont portés par le hub).
+
 ## 3. Visual Acceptance Gate (obligatoire avant toute publication)
 Une CI fonctionnelle verte ne vaut pas validation graphique.
 

@@ -217,3 +217,64 @@ body:has(#app.q-premium-shell) .st-mc3d .mcview { border-color: #333951; box-sha
 /* Robustesse : la colonne ne s'élargit jamais au contenu intrinsèque du hub (polices de repli plus larges) */
 .q-project-content { grid-template-columns: minmax(0, 1fr); }
 .q-home-cats, .qg, .qg-foot-row, .qg-bar, .qg-tools { min-width: 0; max-width: 100%; }
+
+/* ===== Maquette « Design Protocol » (vidéo du 08/12) : en-tête, thème en liste, onglets, HUD ===== */
+.qg { --core: #bd8cff; }
+.qg[data-theme="Sapphire"] { --core: #42e4ff; }
+.qg[data-theme="Amethyst"] { --core: #bd8cff; }
+.qg[data-theme="Matrix"] { --core: #49ff82; }
+.qg-head { display: flex; align-items: center; gap: 10px; padding: 2px 0 10px; }
+.qg-title { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; text-align: end; }
+.qg-title strong { font: 600 19px/1.2 var(--font-title); letter-spacing: .3px; color: var(--accent); overflow-wrap: anywhere; }
+.qg-title .qg-crumb { flex: none; justify-content: flex-end; font: 13px/1.3 var(--font-ui); letter-spacing: 0; color: var(--muted); }
+.qg-title .qg-crumb b { color: var(--muted); font-weight: 400; }
+.qg .qg-pill { display: grid; place-items: center; flex: none; width: 44px; min-width: 44px; height: 44px; padding: 0; border-radius: 14px; background: transparent; border: 1px solid #3a3f5e; }
+.qg .qg-pill svg { width: 22px; height: 22px; fill: none; stroke: var(--text); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.qg .qg-find-toggle[aria-expanded="true"] { border-color: var(--accent); }
+.qg .qg-theme {
+  width: 100%; min-height: 50px; padding: 0 18px 0 44px; border-radius: 999px; border: 1px solid #3a3f5e; color: var(--text); font: 500 16px var(--font-ui);
+  appearance: none; -webkit-appearance: none; background: #0a0e1b url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e7eaf8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat 16px center / 16px;
+}
+[dir="rtl"] .qg .qg-theme { padding: 0 44px 0 18px; background-position: calc(100% - 16px) center; }
+.qg-tools { display: flex; align-items: center; gap: 8px; padding: 10px 0 8px; }
+.qg .qg-views { flex: 1 1 auto; justify-content: flex-end; border: 0; border-radius: 0; overflow: visible; gap: 4px; max-width: none; }
+.qg .qg-views button { flex: 0 0 auto; border-radius: 999px; padding: 8px 14px; color: var(--muted); font: 500 15px var(--font-ui); background: transparent; border: 0; }
+.qg .qg-views button[aria-pressed="true"] { background: #24252e; color: #fff; box-shadow: none; }
+.qg-hud-row { display: flex; justify-content: space-between; gap: 8px; }
+.qg-status { align-items: center; gap: 10px; justify-content: flex-start; }
+.qg-dashes { display: inline-flex; gap: 4px; }
+.qg-dashes i { width: 14px; height: 3px; border-radius: 2px; background: var(--accent); }
+.qg-dashes i:last-child { opacity: .3; }
+.qg-status span:last-child { color: var(--accent); letter-spacing: 1px; }
+.qg-foot-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 12px; }
+.qg-count { color: var(--muted); font-size: 14px; }
+.qg-explorer { font: 600 13px var(--font-hud); letter-spacing: 1px; color: var(--text); }
+.qg-disc { fill: color-mix(in srgb, var(--c) 24%, #0d1220); }
+.qg-disc2 { fill: color-mix(in srgb, var(--c) 14%, transparent); fill-opacity: 1; stroke-opacity: .3; }
+.qg-core { fill: #1b1633; }
+.qg[data-theme="Matrix"] .qg-core { fill: #0d2a1a; }
+
+/* Barre de raccourcis historique : tuiles de verre sombre, pictogrammes fins (maquette) */
+.q-premium-shell .st-ptools-p .st-qa .st-qa-b, .q-crystal-fixed-tools .st-qa .st-qa-b {
+  background: linear-gradient(160deg, #ffffff14, #ffffff08) !important;
+  border: 1px solid #ffffff1f !important;
+  box-shadow: inset 0 1px #ffffff1a !important;
+  color: #cfd5ee !important;
+  min-height: 72px !important;
+}
+.q-premium-shell .st-ptools-p .st-qa .st-qa-b i, .q-crystal-fixed-tools .st-qa .st-qa-b i {
+  background: transparent !important; width: 30px !important; height: 30px !important; box-shadow: none !important;
+  color: color-mix(in srgb, var(--c, #bd8cff) 38%, #c9cff0) !important;
+}
+.q-premium-shell .st-ptools-p .st-qa .st-qa-b span, .q-crystal-fixed-tools .st-qa .st-qa-b span { color: #cfd5ee !important; font-weight: 500; }
+/* Téléphone : le hub porte déjà le titre et les accès directs (mêmes routes) ; le radar s'affiche dès l'ouverture comme dans la maquette */
+@media (max-width: 999px) {
+  .q-project-content:has(.qg) > .q-project-hero, .q-project-content:has(.qg) > .q-project-quick { display: none; }
+}
+.qg-tools { gap: 6px; }
+.qg .qg-views { gap: 2px; min-width: 0; }
+.qg .qg-views button { padding: 8px 10px; font-size: 14.5px; }
+.qg-status .qg-eco { margin-inline-start: auto; min-height: 36px; padding: 4px 10px; }
+.qg-status { flex-wrap: nowrap; font-size: 10px; }
+.qg-status > span:not(.qg-dashes) { white-space: nowrap; letter-spacing: .5px; min-width: 0; overflow: hidden; text-overflow: clip; }
+.qg-status .qg-eco { min-height: 32px; padding: 2px 8px; flex: none; }

@@ -34,11 +34,13 @@ function page(menu) {
 ${['styles.css', 'css/quality360.css', 'css/quality360-integration.css', 'css/premium-glass.css', 'css/quality-project.css', 'css/quantum-glass.css']
     .map(file => `<link rel="stylesheet" href="file://${www}/${file}">`).join('\n')}
 <style>html,body{margin:0;height:100%}#app{min-height:100%}</style></head><body>
-<div id="app" class="q-premium-shell q-service-brand"><div class="topbar dark"><div class="tb-title"><b class="q-brand-title">SITE<em>TEAM</em></b></div></div><div class="content" id="content" style="padding:0 12px"></div></div>
+<div id="app" class="q-premium-shell q-service-brand"><div class="topbar dark"><div class="tb-title"><b class="q-brand-title">SITE<em>TEAM</em></b></div></div><nav class="q-premium-shell q-crystal-fixed-tools"><div class="st-qa qa-m" id="shortcuts" style="--n:4"></div></nav><div class="content" id="content" style="padding:0 12px"></div></div>
 <script src="file://${www}/js/ui.js"></script>
 <script>
 window.esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 window.opened = [];
+document.getElementById('shortcuts').innerHTML = [['maquette', 'Maquette 3D', 'cube', '#2563eb'], ['reception', 'Suivi technique', 'layers', '#be123c'], ['plansqa', 'Plans', 'plans', '#4f46e5'], ['library', 'Bibliothèque', 'folder', '#16a34a']]
+  .map(([k, l, i, c]) => '<button class="st-qa-b" data-a="' + k + '" style="--c:' + c + '"><i>' + icon(i) + '</i><span>' + l + '</span></button>').join('');
 window.Quality360Route = { register(m) { window.__mount = m; return () => {}; }, navigate(k) { window.opened.push(k); return true; }, menu() { return ${JSON.stringify(menu)}; } };
 </script>
 <script src="file://${www}/js/quantum-nav.js"></script>
@@ -71,7 +73,7 @@ async function open(context, menu, name) {
 // Les polices installées diffèrent selon la machine : le contrôle est refait avec une police de repli large.
 const WIDE = '*{font-family:"DejaVu Sans",Verdana,sans-serif !important}';
 const setView = (p, key) => p.locator(`.qg-seg button[data-view="${key}"]`).click();
-const setTheme = (p, key) => p.locator(`.qg-themes button[data-theme="${key}"]`).click();
+const setTheme = (p, key) => p.locator('.qg-theme').selectOption(key);
 
 // ---------- 1. Références : couleurs mesurées sur la capture prioritaire ----------
 const refPage = await (await browser.newContext()).newPage();
@@ -100,6 +102,26 @@ for (const [name, [w, h]] of Object.entries(viewports)) {
   if (name === 'mobile-360') {
     const radarBox = await p.locator('.qg-radial').boundingBox();
     check(radarBox.y + radarBox.height * 0.6 < h, `${name} : le radar est visible dès l'ouverture (y=${Math.round(radarBox.y)})`);
+    // maquette « Design Protocol » : en-tête, thème en liste, onglets, HUD, barre historique en verre sombre
+    const protocol = await p.evaluate(() => {
+      const q = sel => document.querySelector(sel), accent = getComputedStyle(q('.qg')).getPropertyValue('--accent').trim();
+      const tile = q('.st-qa-b'), cs = getComputedStyle(tile);
+      return {
+        title: q('.qg-title strong').textContent, titleColor: getComputedStyle(q('.qg-title strong')).color, crumb: q('.qg-crumb').innerText.replace(/\s+/g, ' '),
+        home: !!q('.qg-home'), backDisabled: q('.qg-back').disabled, themeText: q('.qg-theme').selectedOptions[0].textContent, options: [...q('.qg-theme').options].map(o => o.textContent),
+        tabs: [...document.querySelectorAll('.qg-views button')].map(b => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')),
+        hud: q('.qg-hud-row').innerText.replace(/\s+/g, ' '), count: q('.qg-count').textContent, explorer: q('.qg-explorer').textContent, status: q('.qg-status').innerText.replace(/\s+/g, ' '), accent,
+        tileImage: cs.backgroundImage, tileHeight: tile.getBoundingClientRect().height, tileLabel: getComputedStyle(tile.querySelector('span')).color,
+      };
+    });
+    check(protocol.title === 'Service Qualité' && protocol.crumb === 'SiteTeam / Service Qualité', `${name} : en-tête « ${protocol.title} » et fil « ${protocol.crumb} »`);
+    check(protocol.home && protocol.backDisabled, `${name} : bouton accueil et retour (inactif à la racine)`);
+    check(near(rgb(protocol.titleColor), [189, 140, 255], 2), `${name} : titre coloré par le thème Quantum (${protocol.titleColor})`);
+    check(protocol.themeText === 'Quantum // Design Protocol' && JSON.stringify(protocol.options) === JSON.stringify(['Quantum // Design Protocol', 'Amethyst // Design Protocol', 'Sapphire // Design Protocol', 'Matrix // Design Protocol']), `${name} : thèmes en liste déroulante « X // Design Protocol »`);
+    check(JSON.stringify(protocol.tabs) === JSON.stringify(['Liste', 'Icônes 3D', 'Radial*']), `${name} : onglets Liste · Icônes 3D · Radial (${protocol.tabs})`);
+    check(protocol.hud === '[ CATEGORY_NAVIGATION.EXE ] 360°' && protocol.count === '8 catégories' && protocol.explorer === '[ MODULE_EXPLORER ]' && /QUANTUM_ENGINE \/ READY/.test(protocol.status), `${name} : textes HUD de la maquette (${protocol.hud} | ${protocol.count})`);
+    check(/rgba\(255, 255, 255, 0\.\d+\)/.test(protocol.tileImage) && !/rgb\((3\d|[0-9]), /.test(protocol.tileImage) && protocol.tileHeight >= 44 && near(rgb(protocol.tileLabel), [207, 213, 238], 3), `${name} : barre de raccourcis en tuiles de verre sombre (${protocol.tileLabel})`);
+    await p.screenshot({ path: path.join(out, `${name}-barre-et-entete.png`), clip: { x: 0, y: 0, width: w, height: Math.min(h, 560) } });
     // chevauchements et cibles tactiles
     const geometry = await p.locator('.qg-node').evaluateAll(list => list.map(n => {
       const disc = n.querySelector('.qg-disc').getBoundingClientRect(), hit = n.querySelector('.qg-hit').getBoundingClientRect(), text = [...n.querySelectorAll('.qg-label')].map(t => t.getBoundingClientRect());
@@ -156,7 +178,7 @@ for (const [name, [w, h]] of Object.entries(viewports)) {
     await p.locator('.qg-node[data-n="more"]').click();
     check((await p.locator('.qg-crumb').innerText()).includes('Plus de modules'), 'changement de catégorie : fil d’Ariane mis à jour');
     check(await p.locator('.qg-node').count() === 7, 'la catégorie ne contient que ses enfants (7 modules)');
-    await p.locator('.qg-back:not(.qg-find-toggle)').click();
+    await p.locator('.qg-back').click();
     check(await p.locator('.qg-node').count() === 8, 'retour à la racine');
     await p.locator('.qg-node[data-n="technical"]').click();
     check(JSON.stringify(await p.evaluate(() => window.opened)) === '["technical"]', 'Suivi technique ouvre immédiatement la route réelle, sans écran intermédiaire');
@@ -164,7 +186,7 @@ for (const [name, [w, h]] of Object.entries(viewports)) {
     await p.locator('.qg-node[data-n="planning"]').click();
     check((await p.evaluate(() => window.opened)).at(-1) === 'planning', 'un module d’une catégorie ouvre sa route réelle');
     // clavier
-    await p.locator('.qg-back:not(.qg-find-toggle)').click();
+    await p.locator('.qg-back').click();
     await p.locator('.qg-node').first().focus();
     await p.keyboard.press('ArrowRight');
     check(await p.evaluate(() => document.activeElement?.dataset.n) === 'administrative', 'clavier : flèches entre les nœuds');
@@ -268,7 +290,7 @@ for (const [name, [w, h]] of Object.entries(viewports)) {
   const p = await open(context, FULL, 'video');
   await p.waitForTimeout(2500);
   await p.locator('.qg-node[data-n="more"]').click(); await p.waitForTimeout(800);
-  await p.locator('.qg-back:not(.qg-find-toggle)').click(); await p.waitForTimeout(500);
+  await p.locator('.qg-back').click(); await p.waitForTimeout(500);
   await setView(p, 'list'); await p.waitForTimeout(600);
   await setView(p, 'grid'); await p.waitForTimeout(600);
   await setTheme(p, 'Matrix'); await p.waitForTimeout(600);

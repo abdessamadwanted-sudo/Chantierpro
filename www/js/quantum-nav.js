@@ -6,7 +6,7 @@ const QuantumNav = (() => {
   'use strict';
   const NS = 'http://www.w3.org/2000/svg';
   const THEMES = ['Quantum', 'Amethyst', 'Sapphire', 'Matrix'];
-  const VIEWS = [['radial', 'Radial'], ['list', 'Liste'], ['grid', 'Icônes 3D']];
+  const VIEWS = [['list', 'Liste'], ['grid', 'Icônes 3D'], ['radial', 'Radial']];
   const PALETTE = ['#bd8cff', '#42e4ff', '#64f2b0', '#ffb45e', '#709aff', '#f58bc7'];
   const RING = 8;                       // au-delà, le radial se pagine par groupes (la liste complète reste disponible)
   const CX = 190, CY = 203;
@@ -73,13 +73,26 @@ const QuantumNav = (() => {
     const root = el(host, 'section', 'qg');
     root.setAttribute('aria-label', 'Navigation du service');
     root.dataset.theme = state.theme;
-    const bar = el(root, 'div', 'qg-bar');
-    const back = el(bar, 'button', 'qg-back'); back.type = 'button'; back.setAttribute('aria-label', 'Retour');
-    back.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
-    const crumb = el(bar, 'nav', 'qg-crumb'); crumb.setAttribute('aria-label', 'Fil d’Ariane');
-    const findToggle = el(bar, 'button', 'qg-back qg-find-toggle'); findToggle.type = 'button';
+    // En-tête (maquette « Design Protocol ») : accueil à gauche, titre du module coloré par le thème, retour à droite.
+    const head = el(root, 'div', 'qg-head');
+    const home = el(head, 'button', 'qg-pill qg-home'); home.type = 'button'; home.setAttribute('aria-label', 'Accueil du service');
+    home.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6 10v10h12V10M10 20v-6h4v6"/></svg>';
+    const titleBox = el(head, 'div', 'qg-title');
+    const heading = el(titleBox, 'strong');
+    const crumb = el(titleBox, 'nav', 'qg-crumb'); crumb.setAttribute('aria-label', 'Fil d’Ariane');
+    const back = el(head, 'button', 'qg-pill qg-back'); back.type = 'button'; back.setAttribute('aria-label', 'Retour');
+    back.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l-6 6 6 6M4 12h16"/></svg>';
+    const themeSel = el(root, 'select', 'qg-theme'); themeSel.setAttribute('aria-label', 'Thème');
+    for (const name of THEMES) themeSel.add(new Option(name + ' // Design Protocol', name));
+    themeSel.addEventListener('change', () => { state.theme = themeSel.value; store.set('st.qg.theme', state.theme); sync(); });
+    const tools = el(root, 'div', 'qg-tools');
+    const findToggle = el(tools, 'button', 'qg-pill qg-find-toggle'); findToggle.type = 'button';
     findToggle.setAttribute('aria-label', 'Rechercher ou aller à un module'); findToggle.setAttribute('aria-expanded', 'false');
     findToggle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>';
+    const eco = document.createElement('button'); eco.className = 'qg-eco'; eco.textContent = 'Éco'; eco.type = 'button';
+    eco.title = 'Réduit les animations pour économiser la batterie';
+    eco.addEventListener('click', () => { state.eco = !state.eco; store.set('st.qg.eco', state.eco ? '1' : '0'); sync(); draw(); });
+    const views = el(tools, 'div', 'qg-seg qg-views'); views.setAttribute('role', 'group'); views.setAttribute('aria-label', 'Affichage');
     const finder = el(root, 'div', 'qg-find'); finder.hidden = true;
     const search = el(finder, 'input', 'qg-search'); search.type = 'search';
     search.placeholder = 'Rechercher un module'; search.setAttribute('aria-label', 'Rechercher un module');
@@ -88,25 +101,15 @@ const QuantumNav = (() => {
       finder.hidden = !finder.hidden; findToggle.setAttribute('aria-expanded', String(!finder.hidden));
       if (!finder.hidden) search.focus();
     });
-    const tools = el(root, 'div', 'qg-tools');
-    const views = el(tools, 'div', 'qg-seg qg-views'); views.setAttribute('role', 'group'); views.setAttribute('aria-label', 'Affichage');
     const viewButtons = VIEWS.map(([key, label]) => {
       const button = el(views, 'button', '', label); button.type = 'button'; button.dataset.view = key;
       button.addEventListener('click', () => { state.view = key; store.set('st.qg.view', key); state.query = ''; search.value = ''; sync(); draw(); });
       return button;
     });
-    const eco = el(tools, 'button', 'qg-eco', 'Éco'); eco.type = 'button';
-    eco.title = 'Réduit les animations pour économiser la batterie';
-    eco.addEventListener('click', () => { state.eco = !state.eco; store.set('st.qg.eco', state.eco ? '1' : '0'); sync(); draw(); });
     const content = el(root, 'div', 'qg-content');
     const foot = el(root, 'div', 'qg-foot-row');
-    el(foot, 'span', 'qg-hud', 'COLOR ENGINE');
-    const themes = el(foot, 'div', 'qg-seg qg-themes'); themes.setAttribute('role', 'group'); themes.setAttribute('aria-label', 'Thème');
-    const themeButtons = THEMES.map(name => {
-      const button = el(themes, 'button', '', name); button.type = 'button'; button.dataset.theme = name;
-      button.addEventListener('click', () => { state.theme = name; store.set('st.qg.theme', name); sync(); });
-      return button;
-    });
+    const countLabel = el(foot, 'span', 'qg-count');
+    el(foot, 'span', 'qg-explorer', '[ MODULE_EXPLORER ]');
     const live = el(root, 'p', 'qg-live'); live.setAttribute('aria-live', 'polite');
 
     function openNode(node) {
@@ -115,6 +118,7 @@ const QuantumNav = (() => {
       open(node.id);
     }
     back.addEventListener('click', () => { state.path.pop(); state.page = 0; sync(); draw(); });
+    home.addEventListener('click', () => { state.path = []; state.page = 0; state.query = ''; search.value = ''; sync(); draw(); });
     search.addEventListener('input', () => { state.query = search.value.trim().toLowerCase(); draw(); });
     search.addEventListener('keydown', event => {
       if (event.key !== 'Enter') return;
@@ -134,13 +138,15 @@ const QuantumNav = (() => {
       root.classList.toggle('qg-eco', state.eco);
       eco.setAttribute('aria-pressed', String(state.eco));
       viewButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === state.view)));
-      themeButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.theme === state.theme)));
-      back.hidden = !state.path.length;
+      themeSel.value = state.theme;
+      back.disabled = !state.path.length;
+      heading.textContent = current()?.label || title;
       crumb.replaceChildren();
-      const trail = [[title, -1], ...state.path.map((target, i) => [find(nodes, target).at(-1).label, i])];
+      const trail = [['SiteTeam', null], [title, -1], ...state.path.map((target, i) => [find(nodes, target).at(-1).label, i])];
       trail.forEach(([label, depth], i) => {
         if (i) el(crumb, 'span', 'qg-sep', '/').setAttribute('aria-hidden', 'true');
         if (i === trail.length - 1) { const here = el(crumb, 'b', '', label); here.setAttribute('aria-current', 'page'); return; }
+        if (depth === null) { el(crumb, 'span', '', label); return; }
         const link = el(crumb, 'button', '', label); link.type = 'button';
         link.addEventListener('click', () => { state.path = state.path.slice(0, depth + 1); state.page = 0; sync(); draw(); });
       });
@@ -204,7 +210,7 @@ const QuantumNav = (() => {
     // ---- Radial : grille, anneaux, balayage radar, anneau segmenté, rayons et particules, nœuds stables ----
     function radial(parent, entries, label, total) {
       const panel = el(parent, 'div', 'qg-panel');
-      el(panel, 'div', 'qg-hud', '[ CATEGORY_NAVIGATION ]');
+      const hud = el(panel, 'div', 'qg-hud qg-hud-row'); el(hud, 'span', '', '[ CATEGORY_NAVIGATION.EXE ]'); el(hud, 'span', '', '360°');
       const gid = 'qg' + id;
       const svg = sv(panel, 'svg', { viewBox: '0 0 380 410', role: 'group', 'aria-label': 'Navigation radiale : ' + label, class: 'qg-radial' });
       const defs = sv(svg, 'defs');
@@ -255,14 +261,16 @@ const QuantumNav = (() => {
       });
       sv(svg, 'circle', { cx: CX, cy: CY, r: 57, class: 'qg-core' });
       sv(svg, 'circle', { cx: CX, cy: CY, r: 65, class: 'qg-orbit qg-seg-ring', 'pointer-events': 'none' });
-      sv(svg, 'text', { x: CX, y: 182, class: 'qg-core-a' }, 'MODULE ACTIF');
+      sv(svg, 'text', { x: CX, y: 182, class: 'qg-core-a' }, '// ACTIVE_MODULE');
       const head = words(label);
       head.forEach((line, k) => sv(svg, 'text', { x: CX, y: (head.length > 1 ? 201 : 206) + k * 15, class: 'qg-core-t' }, line));
-      sv(svg, 'text', { x: CX, y: 226, class: 'qg-core-a' }, total + (total > 1 ? ' MODULES' : ' MODULE'));
-      sv(svg, 'text', { x: CX, y: 398, class: 'qg-foot' }, '// SÉLECTIONNEZ UN MODULE');
+      sv(svg, 'text', { x: CX, y: 226, class: 'qg-core-a' }, total + (total > 1 ? ' NODES' : ' NODE'));
+      sv(svg, 'text', { x: CX, y: 398, class: 'qg-foot' }, '[ SELECT CATEGORY ]');
       const status = el(panel, 'div', 'qg-status');
-      el(status, 'span', '', 'QUANTUM_RENDER_ENGINE');
-      el(status, 'b', '', 'READY');
+      const dashes = el(status, 'span', 'qg-dashes'); dashes.setAttribute('aria-hidden', 'true');
+      for (let k = 0; k < 5; k++) el(dashes, 'i');
+      el(status, 'span', '', 'QUANTUM_ENGINE / READY');
+      status.append(eco);   // l'option Éco ne concerne que les animations du radar
       return svg;
     }
 
@@ -287,6 +295,7 @@ const QuantumNav = (() => {
       observer?.disconnect();
       const hits = searchHits();
       const entries = siblings();
+      countLabel.textContent = entries.length + (entries.length > 1 ? ' catégories' : ' catégorie');
       const label = current()?.label || title;
       if (state.query) {
         el(content, 'p', 'qg-hud', hits.length + (hits.length > 1 ? ' RÉSULTATS' : ' RÉSULTAT'));
