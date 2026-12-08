@@ -217,13 +217,9 @@ const QuantumNav = (() => {
       const defs = sv(svg, 'defs');
       const pattern = sv(defs, 'pattern', { id: gid + 'g', width: 19, height: 19, patternUnits: 'userSpaceOnUse' });
       sv(pattern, 'path', { d: 'M19 0H0V19', fill: 'none', class: 'qg-gridline' });
-      const sweepGradient = sv(defs, 'linearGradient', { id: gid + 's', x1: 0, y1: 0, x2: 1, y2: 1 });
-      sv(sweepGradient, 'stop', { offset: 0, class: 'qg-sweep-a' });
-      sv(sweepGradient, 'stop', { offset: 1, class: 'qg-sweep-b' });
       sv(svg, 'rect', { x: 0, y: 0, width: 380, height: 410, fill: 'url(#' + gid + 'g)', 'pointer-events': 'none' });
       for (const r of [63, 94, 125, 155, 179]) sv(svg, 'circle', { cx: CX, cy: CY, r, class: 'qg-ring', 'pointer-events': 'none' });
-      const sweep = sv(svg, 'g', { class: 'qg-orbit qg-radar', 'pointer-events': 'none' });
-      sv(sweep, 'path', { d: 'M190 203V28A175 175 0 0 1 341 116Z', fill: 'url(#' + gid + 's)', class: 'qg-sweep' });
+      // Plus de balayage radar rotatif (demande du propriétaire, 1.0.363) : anneau segmenté et particules uniquement.
       const count = entries.length;
       const layer = sv(svg, 'g', { class: 'qg-rays', 'pointer-events': 'none' });
       entries.forEach((node, i) => {
@@ -231,9 +227,9 @@ const QuantumNav = (() => {
         const x = +(CX + 141 * Math.cos(angle)).toFixed(1), y = +(CY + 151 * Math.sin(angle)).toFixed(1);
         const lit = sv(layer, 'g'); lit.style.setProperty('--nc', shade(i)); lit.dataset.n = node.id;
         sv(lit, 'line', { x1: CX, y1: CY, x2: x, y2: y, class: 'qg-ray' });
-        const particle = sv(lit, 'circle', { r: 2.6, class: 'qg-particle' });
+        const particle = sv(lit, 'circle', { r: 2.6, cx: CX, cy: CY, class: 'qg-particle' });
         if (motionOff()) { particle.setAttribute('cx', ((CX + x) / 2).toFixed(1)); particle.setAttribute('cy', ((CY + y) / 2).toFixed(1)); }
-        else sv(particle, 'animateMotion', { path: `M${CX} ${CY}L${x} ${y}`, dur: (2 + (i % 3) * 0.8).toFixed(1) + 's', begin: (i * 0.3).toFixed(1) + 's', repeatCount: 'indefinite' });
+        else sv(particle, 'animateMotion', { path: `M0 0L${(x - CX).toFixed(1)} ${(y - CY).toFixed(1)}`, dur: (2 + (i % 3) * 0.8).toFixed(1) + 's', begin: (i * 0.3).toFixed(1) + 's', repeatCount: 'indefinite' });
       });
       entries.forEach((node, i) => {
         const angle = -Math.PI / 2 + i * 2 * Math.PI / count;

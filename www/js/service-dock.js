@@ -80,13 +80,15 @@
       b.style.setProperty('--sg', color);
       b.innerHTML = '<i>' + iconOf(item.def) + '</i><span></span><u class="sgd-ind" aria-hidden="true"></u>';
       b.querySelector('span').textContent = label(item);
-      b.addEventListener('click', () => { if (!active) opts.onSelect(item); });
+      if (item.available === false) { b.classList.add('off'); b.title = 'Service à activer'; }
+      b.addEventListener('click', () => { if (item.available === false) { if (opts.onInactive) opts.onInactive(item); } else if (!active) opts.onSelect(item); });
       track.append(b);
       const m = document.createElement('button');
       m.type = 'button'; m.className = 'sgd-mi' + (active ? ' on' : ''); m.setAttribute('role', 'menuitem'); m.style.setProperty('--sg', color);
       m.innerHTML = '<i>' + iconOf(item.def) + '</i><span></span>';
       m.querySelector('span').textContent = item.label || item.def.name;
-      m.addEventListener('click', () => { close(); if (!active) opts.onSelect(item); });
+      if (item.available === false) m.classList.add('off');
+      m.addEventListener('click', () => { close(); if (item.available === false) { if (opts.onInactive) opts.onInactive(item); } else if (!active) opts.onSelect(item); });
       menu.append(m);
     }
     function close() { menu.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); doc.removeEventListener('pointerdown', outside, true); }

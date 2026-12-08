@@ -29,3 +29,9 @@
 @keyframes sgd-in { from { opacity: 0; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .sgd *, .sgd { animation: none !important; transition: none !important; } }
 @media (min-width: 700px) { .sgd-b { width: 74px; min-height: 60px; font-size: 11.5px; } }
+
+/* Libellés dans la couleur du service (maquette) ; services à activer : mêmes couleurs, un peu plus discrets, sans cadenas */
+.sgd-b { background: linear-gradient(165deg, color-mix(in srgb, var(--sg) 6%, #101523), #0b0f1b); }
+.sgd-b span { color: var(--sg); }
+.sgd-b.on span { color: #fff; }
+.sgd-b.off, .sgd-mi.off { opacity: .72; }

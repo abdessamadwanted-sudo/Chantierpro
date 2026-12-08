@@ -141,14 +141,14 @@ for (const [name, [w, h]] of Object.entries(viewports)) {
     const before = geometry.map(g => g.disc.map(v => Math.round(v)));
     const frame = async tag => { const clip = await p.locator('.qg-radial').boundingBox(); await p.screenshot({ path: path.join(out, `radar-${tag}.png`), clip }); return fs.readFileSync(path.join(out, `radar-${tag}.png`)); };
     const f0 = await frame('t0'); await p.waitForTimeout(1500); const f1 = await frame('t1'); await p.waitForTimeout(1500); const f2 = await frame('t2');
-    check(!f0.equals(f1) && !f1.equals(f2), `${name} : le radar, l'anneau et les particules évoluent entre les images`);
+    check(!f0.equals(f1) && !f1.equals(f2), `${name} : l'anneau et les particules évoluent entre les images`);
     const after = await p.locator('.qg-node .qg-disc').evaluateAll(list => list.map(n => { const r = n.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(v => Math.round(v)); }));
     check(JSON.stringify(after) === JSON.stringify(before), `${name} : positions des nœuds stables pendant l'animation`);
     const motion = await p.evaluate(() => ({
-      radar: getComputedStyle(document.querySelector('.qg-radar')).animationDuration, ring: getComputedStyle(document.querySelector('.qg-seg-ring')).animationDuration,
-      name: getComputedStyle(document.querySelector('.qg-radar')).animationName, particles: [...document.querySelectorAll('animateMotion')].map(a => a.getAttribute('dur')),
+      ring: getComputedStyle(document.querySelector('.qg-seg-ring')).animationDuration,
+      name: getComputedStyle(document.querySelector('.qg-seg-ring')).animationName, sweep: document.querySelectorAll('.qg-radar, .qg-sweep').length, particles: [...document.querySelectorAll('animateMotion')].map(a => a.getAttribute('dur')),
     }));
-    check(motion.radar === '18s' && motion.ring === '22s' && motion.name === 'qg-spin', `${name} : radar 18 s, anneau 22 s (${motion.radar}/${motion.ring})`);
+    check(motion.sweep === 0 && motion.ring === '22s' && motion.name === 'qg-spin', `${name} : aucun balayage radar rotatif, anneau 22 s (${motion.ring})`);
     check(motion.particles.length === 8 && motion.particles.every(d => parseFloat(d) >= 2 && parseFloat(d) <= 4), `${name} : 8 particules de 2 à 4 s (${motion.particles.join(',')})`);
     // suspension hors écran (l'écran entier est de toute façon remplacé quand la page est masquée)
     await p.evaluate(() => { document.querySelector('.qg').style.marginTop = '4000px'; });
@@ -274,13 +274,13 @@ for (const [name, [w, h]] of Object.entries(viewports)) {
 {
   const context = await browser.newContext(ctxOptions(390, 800, { reducedMotion: 'reduce' }));
   const p = await open(context, FULL, 'mouvement-reduit');
-  const state = await p.evaluate(() => ({ radar: getComputedStyle(document.querySelector('.qg-radar')).animationName, particles: document.querySelectorAll('animateMotion').length }));
+  const state = await p.evaluate(() => ({ radar: getComputedStyle(document.querySelector('.qg-seg-ring')).animationName, particles: document.querySelectorAll('animateMotion').length }));
   check(state.radar === 'none' && state.particles === 0, 'prefers-reduced-motion : aucune animation, particules fixes');
   await context.close();
   const eco = await browser.newContext(ctxOptions(390, 800));
   const q = await open(eco, FULL, 'economie');
   await q.locator('.qg-eco').click();
-  const ecoState = await q.evaluate(() => ({ radar: getComputedStyle(document.querySelector('.qg-radar')).animationName, particles: document.querySelectorAll('animateMotion').length }));
+  const ecoState = await q.evaluate(() => ({ radar: getComputedStyle(document.querySelector('.qg-seg-ring')).animationName, particles: document.querySelectorAll('animateMotion').length }));
   check(ecoState.radar === 'none' && ecoState.particles === 0, 'option Éco : animations coupées');
   await eco.close();
 }
@@ -297,7 +297,7 @@ for (const [name, [w, h]] of Object.entries(viewports)) {
       <script src="file://${www}/js/service-dock.js"></script></body></html>`);
     await p.goto('file://' + dockHtml);
     await p.waitForFunction(() => window.CompactGlassServiceDock);
-    await p.evaluate(items => { window.__sel = []; CompactGlassServiceDock.mount(document.getElementById('h'), { items: items.map(([key, label]) => ({ id: 'id-' + key, key, label })), active: 'id-hse', onSelect: it => window.__sel.push(it.key) }); }, ids);
+    await p.evaluate(items => { window.__sel = []; window.__off = []; CompactGlassServiceDock.mount(document.getElementById('h'), { items: items.map(([key, label]) => ({ id: 'id-' + key, key, label, available: key !== 'methodes' })), active: 'id-hse', onSelect: it => window.__sel.push(it.key), onInactive: it => window.__off.push(it.key) }); }, ids);
     await p.waitForTimeout(500);
     const m = await p.evaluate(() => {
       const b = document.querySelector('.sgd-b'), r = b.getBoundingClientRect(), ic = b.querySelector('i svg').getBoundingClientRect(), t = parseFloat(getComputedStyle(b.querySelector('span')).fontSize);
@@ -316,6 +316,9 @@ for (const [name, [w, h]] of Object.entries(viewports)) {
     check(JSON.stringify(await p.evaluate(() => window.__sel)) === '["fin"]' && await p.locator('.sgd-menu').isHidden(), `${name} dock : sélection depuis le menu, menu refermé`);
     await p.locator('.sgd-b[data-svc="topo"]').click();
     check(JSON.stringify(await p.evaluate(() => window.__sel)) === '["fin","topo"]', `${name} dock : sélection d'un service dans la barre`);
+    await p.locator('.sgd-more').click(); await p.locator('.sgd-mi', { hasText: 'Méthodes' }).click();
+    const labelOk = await p.evaluate(() => [...document.querySelectorAll('.sgd-b:not(.on) span')].every(sp => { const b = sp.closest('.sgd-b'); return getComputedStyle(sp).color === getComputedStyle(b.querySelector('i')).color; }));
+    check(JSON.stringify(await p.evaluate(() => [window.__sel, window.__off])) === '[["fin","topo"],["methodes"]]' && labelOk, `${name} dock : libellés dans la couleur du service ; service à activer → onInactive, jamais onSelect`);
     await p.screenshot({ path: path.join(out, `${name}-service-dock.png`), clip: { x: 0, y: 0, width: w, height: 190 } });
     await context.close();
   }
