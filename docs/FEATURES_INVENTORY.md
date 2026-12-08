@@ -6,6 +6,10 @@
 - L’arborescence commune permet de déplier les sous-dossiers dans la liste. Elle utilise les mêmes droits que l’ouverture d’un dossier et ne charge ses sous-dossiers qu’à la demande. Les responsables autorisés peuvent créer les dossiers suggérés pour les cahiers du marché et les agréments des matériaux. Chaque création passe par le formulaire existant.
 - Une barre d’actions au-dessus de l’arborescence regroupe les commandes disponibles pour le dossier consulté. Les droits et les opérations de création, de classement, de renommage, de déplacement et d’export sont inchangés.
 - Le projet Qualité affiche un tableau de bord et une navigation latérale sur écran large. Sur téléphone, les actions ouvrent les mêmes routes que le menu existant. La supervision montre ses compteurs autorisés et l’avancement par lot reprend les calculs du moteur Avancement. Les périmètres individuels et les montages en lecture seule conservent leurs contrôles.
+## Correctif web · Stabilisation et Premium Glass
+
+- Le shell Qualité et les filtres existants adoptent les surfaces Bleu Nuit, Petrol et Cyan. Les itinéraires, les commandes et les opérations GED existantes sont conservés.
+- La navigation écarte les rendus devenus obsolètes. La visionneuse et le scanner libèrent leurs ressources à la fermeture. Le retour automatique après un échec OTA conserve le délai de 25 secondes.
 
 ## Quality 360° · Candidate Crystal Cyan Enterprise
 

@@ -1,5 +1,9 @@
 # KNOWN_ISSUES — SiteTeam
 
+## Correctif web · Contrôles de publication
+
+- Le correctif conserve les règles Firestore et Storage du dépôt, l’identifiant Android officiel et les bases locales. La concordance avec les règles effectivement déployées et le repli de cette candidate sur Android physique restent à vérifier dans [#354](https://github.com/abdessamadwanted-sudo/Chantierpro/issues/354).
+
 ## Crystal Cyan · recette et fonctionnalités restantes
 
 - Le déplacement GED conserve le sous-arbre et permet une destination dont le chemin compte jusqu’à cinq ancêtres, y compris pour un dossier historique plus profond. La recherche par dossier reste bornée à la tranche chargée.

@@ -1205,6 +1205,19 @@ try {
   await cpc.waitFor();
   await administratorPanel.getByRole('button', { name: 'Replier Cahiers du marché', exact: true }).click();
   await cpc.waitFor({ state: 'hidden' });
+  assert.deepEqual(await administratorV6.evaluate(() => {
+    const hit = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    const parent = document.createElement('button'); parent.append(hit);
+    const strip = document.querySelector('#swipeEdge');
+    const saveHitTest = document.elementFromPoint;
+    const delivered = [];
+    parent.addEventListener('click', event => delivered.push(event.target === hit));
+    try {
+      document.elementFromPoint = () => hit;
+      for (const type of ['pointerdown', 'pointerup']) strip.dispatchEvent(new PointerEvent(type, { clientX: 390, clientY: 120, pointerId: 4 }));
+    } finally { document.elementFromPoint = saveHitTest; }
+    return delivered;
+  }), [true], 'Un toucher sur un SVG au bord droit déclenche le bouton parent');
   await administratorPanel.getByRole('button', { name: 'Créer un dossier partagé', exact: true }).click();
   await administratorV6.locator('.sheet-bg [name=name]').last().fill('Marchés recette');
   await choose(administratorV6, 'Enregistrer');

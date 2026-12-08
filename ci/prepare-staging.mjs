@@ -70,8 +70,7 @@ for (const call of [
 ]) stop('www/js/modules.js', call, 'false');
 stop('www/js/modules.js', 'async function fetchLatestVersion() {', "''");
 stop('www/js/licence.js', 'async function licPickVersion(L) {', 'undefined');
-replace('www/index.html', "  // Sécurité des mises à jour rapides (OTA)", "  // Recette : le canal OTA public est désactivé.\n  // Sécurité des mises à jour rapides (OTA)");
-replace('www/index.html', '    var C = window.Capacitor, W = C && C.Plugins && C.Plugins.WebView;', '    return;\n    var C = window.Capacitor, W = C && C.Plugins && C.Plugins.WebView;');
+replace('www/index.html', '    // PREPARE_STAGING_OTA_WATCHDOG', '    return; // Recette : le canal OTA public est désactivé.');
 
 config.appId = 'com.siteteam.app.staging';
 config.appName = 'SiteTeam Recette';

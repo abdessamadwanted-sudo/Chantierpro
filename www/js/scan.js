@@ -7,7 +7,7 @@ async function scanLoad(file) {
     if (k >= 1) return full;
     const c = document.createElement('canvas'); c.width = Math.round(full.width * k); c.height = Math.round(full.height * k);
     const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(full, 0, 0, c.width, c.height); full.close && full.close();
-    return createImageBitmap(c);
+    try { return await createImageBitmap(c); } finally { c.width = c.height = 0; }
   } catch (e) { const { blob } = await compressImage(file, 2400, 0.92); return createImageBitmap(blob); }
 }
 // détection de la feuille : seuil d'Otsu sur une image réduite, plus grande zone claire, puis 4 coins extrêmes
@@ -112,12 +112,27 @@ function scanFilter(d, f) {
 function scanDocuments(files) {
   return new Promise(async (resolve) => {
     const el = document.createElement('div'); el.className = 'fullpage scanpage'; document.body.appendChild(el);
-    const unBack = pushBack(() => { el.remove(); resolve(null); });
     const docs = []; let i = 0, filter = localStorage.getItem('scan.filter') || 'doc';
+    let closed = false, resize = null;
+    const close = files => {
+      if (closed) return;
+      closed = true;
+      if (resize) window.removeEventListener('resize', resize);
+      for (const { bmp } of docs) bmp.close();
+      for (const canvas of el.querySelectorAll('canvas')) canvas.width = canvas.height = 0;
+      el.remove(); resolve(files);
+    };
+    const unBack = pushBack(() => close(null));
     const ld = loading('Détection des documents…');
-    try { for (const f of files) { const bmp = await scanLoad(f); docs.push({ f, bmp, quad: scanDetect(bmp), rot: 0 }); ld.set(`Détection des documents… ${docs.length}/${files.length}`); } } catch (e) { console.error(e); }
-    ld.close();
-    if (!docs.length) { unBack(); el.remove(); return resolve(files); }
+    try { for (const f of files) {
+      const bmp = await scanLoad(f);
+      if (closed) { bmp.close(); return; }
+      try { docs.push({ f, bmp, quad: scanDetect(bmp), rot: 0 }); }
+      catch (error) { bmp.close(); throw error; }
+      ld.set(`Détection des documents… ${docs.length}/${files.length}`);
+    } } catch (e) { console.error(e); } finally { ld.close(); }
+    if (closed) return;
+    if (docs.length !== files.length) { unBack(); return close(files); }
     el.innerHTML = `<div class="topbar dark"><button class="iconbtn" data-a="x">${icon('close')}</button><h1 style="flex:1;font-size:17px">Recadrer <span data-n></span></h1>
         <button class="btn small" data-a="ok" style="flex:none">${icon('check')} <span data-okl>Valider</span></button></div>
       <div class="sc-hint">Ajustez les 4 coins sur les bords de la feuille</div>
@@ -165,19 +180,28 @@ function scanDocuments(files) {
     ($('[data-a=auto]', el)||{}).onclick = () => { D().quad = scanDetect(D().bmp); drawOv(); };
     ($('[data-a=prev]', el)||{}).onclick = () => { if (i > 0) { i--; layout(); } };
     ($('[data-a=next]', el)||{}).onclick = () => { if (i < docs.length - 1) { i++; layout(); } };
-    ($('[data-a=x]', el)||{}).onclick = async () => { if (await confirmBox('Garder les photos sans recadrage ?', 'Sans recadrage')) { unBack(); el.remove(); resolve(files); } };
+    ($('[data-a=x]', el)||{}).onclick = async () => { if (await confirmBox('Garder les photos sans recadrage ?', 'Sans recadrage')) { unBack(); close(files); } };
     ($('[data-a=ok]', el)||{}).onclick = async () => {
       if (i < docs.length - 1) { i++; layout(); return; }
       const ld2 = loading('Traitement…'), out = [];
       try {
         for (const [j, d] of docs.entries()) { ld2.set(`Traitement… ${j + 1}/${docs.length}`); await new Promise(r => setTimeout(r, 20));
-          const c = scanWarp(d.bmp, d.quad, d.rot, filter); const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.86));
-          const nf = new File([blob], (d.f.name || 'scan').replace(/\.\w+$/, '') + '_scan.jpg', { type: 'image/jpeg' }); nf._w = c.width; nf._h = c.height; out.push(nf); c.width = c.height = 0; }
-      } catch (e) { console.error(e); ld2.close(); alertBox('Traitement impossible : ' + (e.message || e)); return; }
-      ld2.close(); unBack(); el.remove(); resolve(out);
+          if (closed) return;
+          const c = scanWarp(d.bmp, d.quad, d.rot, filter);
+          try {
+            const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.86));
+            if (!blob) throw new Error('Conversion de la page impossible');
+            const nf = new File([blob], (d.f.name || 'scan').replace(/\.\w+$/, '') + '_scan.jpg', { type: 'image/jpeg' });
+            nf._w = c.width; nf._h = c.height; out.push(nf);
+          } finally { c.width = c.height = 0; }
+        }
+      } catch (e) { console.error(e); if (!closed) alertBox('Traitement impossible : ' + (e.message || e)); return; }
+      finally { ld2.close(); }
+      unBack(); close(out);
     };
-    window.addEventListener('resize', () => el.isConnected && layout());
-    requestAnimationFrame(layout);
+    resize = () => { if (!closed) layout(); };
+    window.addEventListener('resize', resize);
+    requestAnimationFrame(resize);
   });
 }
 
