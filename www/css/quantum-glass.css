@@ -214,3 +214,6 @@ body:has(#app.q-premium-shell) .st-mc3d .mcview { border-color: #333951; box-sha
   .qg-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .qg-views { max-width: 520px; }
+/* Robustesse : la colonne ne s'élargit jamais au contenu intrinsèque du hub (polices de repli plus larges) */
+.q-project-content { grid-template-columns: minmax(0, 1fr); }
+.q-home-cats, .qg, .qg-foot-row, .qg-bar, .qg-tools { min-width: 0; max-width: 100%; }

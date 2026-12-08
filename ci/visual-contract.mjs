@@ -68,6 +68,8 @@ async function open(context, menu, name) {
   await p.locator('.qg').waitFor();
   return p;
 }
+// Les polices installées diffèrent selon la machine : le contrôle est refait avec une police de repli large.
+const WIDE = '*{font-family:"DejaVu Sans",Verdana,sans-serif !important}';
 const setView = (p, key) => p.locator(`.qg-seg button[data-view="${key}"]`).click();
 const setTheme = (p, key) => p.locator(`.qg-themes button[data-theme="${key}"]`).click();
 
@@ -219,6 +221,19 @@ for (const [name, [w, h]] of Object.entries(viewports)) {
   check(crystal.gradients === 2 && crystal.paths >= 5 && crystal.shadow !== 'none', `${name} grille 3D : dossier en relief (dégradés, reflet, ombre)`);
   await p.screenshot({ path: path.join(out, `${name}-icones3d-quantum.png`) });
   if (name === 'mobile-360') { await setTheme(p, 'Matrix'); await p.screenshot({ path: path.join(out, `${name}-icones3d-matrix.png`) }); await setTheme(p, 'Quantum'); }
+  await context.close();
+}
+
+// ---------- 2b. Police de repli large : aucun débordement ni chevauchement ----------
+for (const [name, [w, h]] of Object.entries(viewports)) {
+  const context = await browser.newContext(ctxOptions(w, h));
+  const p = await open(context, FULL, 'police-large-' + name);
+  await p.addStyleTag({ content: WIDE }); await p.waitForTimeout(300);
+  for (const view of ['radial', 'list', 'grid']) {
+    await setView(p, view);
+    const extra = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    check(extra <= 0, `${name} (police large, ${view}) : aucun débordement horizontal (${extra}px)`);
+  }
   await context.close();
 }
 
