@@ -1,3 +1,11 @@
+## SiteTeam : v1.0.364
+
+- Hub Quantum : thème unique (le sélecteur « Design Protocol » est retiré), carte « Service Qualité · volets accessibles » et cadre supprimés (le dashboard remonte), cadre du graphique à hauteur stable, centré, non collant.
+- Barre d'accès rapide fixe en haut, tuiles plus petites (mêmes teintes verre).
+- En-tête : « SITETEAM » + icône du service choisi, à la place de « Outils du projet ».
+- Plans : barre horizontale des niveaux (0-SSL, 1-MEZZ, R+1…) ; un tap sur un niveau affiche ses plans dessous (recherche inchangée).
+- Limites : barres fixes vérifiées en navigateur de test, pas sur appareil réel ; bandeau « Accès refusé par le serveur » non investigué ; gate #354 ouvert.
+
 ## SiteTeam : v1.0.363
 
 - Barre des services compacte : un seul bouton à droite (sur la ligne du 🔔) qui affiche le service actif ; un tap ouvre un menu vertical avec les autres services (inactifs visibles, sans cadenas, un tap explique comment les activer). Gain de place.
