@@ -131,7 +131,10 @@ async function homeBlocksEdit() {
   }
   renderHome();
 }
+let homeRender = 0;
 async function renderHome() {
+  const revision = ++homeRender, company = Team.cid();
+  const current = () => revision === homeRender && !App.project && Team.cid() === company;
   Quality360Route.unmount();
   Quality360Route.leave();   // retour à l'accueil des projets : on quitte le contexte du Service Qualité
   // v1.0.2xx : Qualité (aut_0) revient sur l'accueil standard (demande du propriétaire, capture à l'appui) — un
@@ -167,10 +170,11 @@ async function renderHome() {
     return;
   }
   const allP = await DB.all('projects');
+  if (!current()) return;
   const projects = allP.filter(p => Team.canProject(p.id)).sort((a, b) => b.updatedAt - a.updatedAt);
   if (!projects.length && allP.length) {
     setTimeout(async () => {
-      if (App.project) return;
+      if (!current()) return;
       const choice = await menu('Vérifiez votre connexion pour confirmer votre accès aux projets de cet espace.', [
         { label: 'Réessayer la connexion', icon: 'refresh', value: 'retry' },
         { label: 'Envoyer le rapport (WhatsApp)', icon: 'share', value: 'diag' },
@@ -181,6 +185,7 @@ async function renderHome() {
     }, 700);
   }
   const [allTasks, allRecs, allLinks, allForms] = await Promise.all([DB.all('tasks'), DB.all('receptions'), DB.all('links'), DB.all('forms').catch(() => [])]);
+  if (!current()) return;
   const meUid = Team.ready() ? Team.uid() : '';
   const HB = homeBlocks(), fRec = featOn('reception') && (HB.has('rec') || HB.has('pv')), fTasks = featOn('tasks') && HB.has('res'), fAv = featOn('avancement') && HB.has('av'), fLots = HB.has('lots') && typeof lsState === 'function', fPvv = HB.has('pvv'), fRap = HB.has('rap');
   const today = todayISO();
@@ -411,13 +416,17 @@ async function renderHome() {
 }
 
 async function openProject(p, sec) {
+  if (!p?.id || !Team.canProject(p.id)) return renderHome();
+  homeRender++;
   try { App._dueS = App._dueS || new Set(); if (p && !App._dueS.has(p.id) && typeof dueSchedule === 'function') { App._dueS.add(p.id); setTimeout(() => dueSchedule(p).catch(() => {}), 4000); } } catch (e) {}   // v1.0.67 : notifications des échéances reprogrammées à l'ouverture du projet
   App.project = p; App.section = sec || 'plans';   // on arrive directement sur les plans (dossiers) App.search = ''; App.companyFilter = 'all'; App.taskFilter = 'all';
+  const section = App.section;
   p.updatedAt = Date.now(); await DB.put('projects', p);
+  if (App.project !== p || App.section !== section) return;
   renderSection();
   const late = (await DB.byProject('tasks', p.id)).filter(isLate).length;
-  if (late) setTimeout(() => toast(`⚠ ${late} réserve(s) en retard`), 400);
-  if (featOn('reception')) setTimeout(() => pvReminder(p), 700);
+  if (late) setTimeout(() => { if (App.project === p) toast(`⚠ ${late} réserve(s) en retard`); }, 400);
+  if (featOn('reception')) setTimeout(() => { if (App.project === p) pvReminder(p); }, 700);
 }
 
 // ---------- Structure d'un projet ----------
@@ -509,11 +518,15 @@ async function renderSection() {
     shortcuts.setAttribute('aria-label', 'Outils du projet');
     if (ST.renderProjectTools(shortcuts, { shortcutsOnly: true })) $('#content')?.before(shortcuts);
   }
-  await s.render($('#content'));
-  if (App.section === 'ptools' && !$('#tbActions')?.hasChildNodes()) renderProjectHeader();
-  await renderPointAlerts($('#content'));
-  const sv = App.secScroll[secKey]; if (sv && !App.scrollFolder) requestAnimationFrame(() => { const c1 = $('#content'); if (c1 && App.lastSecKey === secKey) { c1.scrollTop = sv[0]; if (document.scrollingElement) document.scrollingElement.scrollTop = sv[1]; } });
-  Team.decorateSection(App.section);
+  const content = $('#content'), project = App.project, section = App.section;
+  const current = () => content.isConnected && App.project === project && App.section === section;
+  await s.render(content);
+  if (!current()) return;
+  if (section === 'ptools' && !$('#tbActions')?.hasChildNodes()) renderProjectHeader();
+  await renderPointAlerts(content);
+  if (!current()) return;
+  const sv = App.secScroll[secKey]; if (sv && !App.scrollFolder) requestAnimationFrame(() => { if (current()) { content.scrollTop = sv[0]; if (document.scrollingElement) document.scrollingElement.scrollTop = sv[1]; } });
+  Team.decorateSection(section);
 }
 
 function renderProjectHeader() {
@@ -2184,7 +2197,16 @@ function initSwipeBack() {
     ind.classList.toggle('ready', d >= TRIGGER);
   };
   const hide = () => { if (ind) { ind.remove(); ind = null; } };
-  const passTap = (x, y) => { strip.style.pointerEvents = 'none'; const t = document.elementFromPoint(x, y); strip.style.pointerEvents = ''; if (t) { t.click(); if (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) t.focus(); } };
+  const passTap = (x, y) => {
+    const pointerEvents = strip.style.pointerEvents;
+    let target;
+    try { strip.style.pointerEvents = 'none'; target = document.elementFromPoint(x, y); }
+    finally { strip.style.pointerEvents = pointerEvents; }
+    if (!target) return;
+    if (typeof target.click === 'function') target.click();
+    else target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y }));
+    if (target.matches('input, textarea, select')) target.focus();
+  };
   strip.addEventListener('pointerdown', (e) => { sx = e.clientX; sy = e.clientY; t0 = Date.now(); on = true; fired = false; try { strip.setPointerCapture(e.pointerId); } catch (er) {} });
   strip.addEventListener('pointermove', (e) => {
     if (!on || fired) return;

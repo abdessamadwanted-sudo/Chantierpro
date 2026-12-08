@@ -854,6 +854,20 @@ const Quality360Adapters = (() => {
         if (!Number.isSafeInteger(page) || page < 0 || page > Math.floor(Number.MAX_SAFE_INTEGER / 10) - 1) return Promise.resolve(result('unavailable'));
         return read('monespace', () => QualityReceptions.integrationDirection(project, page, usable));
       },
+      readProjectProgress() {
+        if (!isDirector()) return Promise.resolve(result('denied'));
+        return read('avancement', async () => {
+          const source = await projectMetadata();
+          if (!source) return null;
+          const lots = Array.isArray(source.lots) ? source.lots.filter(lot => lot?.id && str(lot.name)) : [];
+          if (!lots.length || !source.avNiveaux?.length) return [];
+          const { nivs, locaux } = await avData(source);
+          const levels = new Set(nivs.map(level => level.id));
+          const tracked = locaux.filter(room => levels.has(room.nivId));
+          if (!tracked.length) return [];
+          return lots.slice(0, 6).map(lot => ({ name: lot.name, percent: avStats(tracked, lot.id).pct }));
+        });
+      },
       readDelegation() {
         return read('monespace', () => QualityReceptions.integrationHasDelegation(project, usable));
       },

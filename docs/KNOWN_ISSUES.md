@@ -1,5 +1,15 @@
 # KNOWN_ISSUES — SiteTeam
 
+## Quantum Glass 360° · limites de la 1.0.361
+
+- Le hub Quantum est branché sur le service Qualité. Le service Travaux (DCE, marchés, métrés, planning, attachements, décomptes, DOE) n'a pas de hub Quantum : le composant `QuantumNav` est générique, mais un registre Travaux fondé sur ses routes réelles reste à construire et à tester. Aucun écran fictif n'est présenté.
+- Le contrôle visuel de la CI utilise un harnais à données fictives. La recette sur Android 10 réel (360 et 412 px, fluidité sur appareil modeste) reste à consigner dans [#354](https://github.com/abdessamadwanted-sudo/Chantierpro/issues/354). Le gate #354 (règles déployées, recette sur deux Android) reste ouvert.
+- Le filtre « Mes ouvrages » et la supervision du Directeur restent des filtres d'interface ; l'application côté serveur dépend des règles Firestore, jamais publiées depuis ce dépôt sans validation.
+
+## Correctif web · Contrôles de publication
+
+- Le correctif conserve les règles Firestore et Storage du dépôt, l’identifiant Android officiel et les bases locales. La concordance avec les règles effectivement déployées et le repli de cette candidate sur Android physique restent à vérifier dans [#354](https://github.com/abdessamadwanted-sudo/Chantierpro/issues/354).
+
 ## Crystal Cyan · recette et fonctionnalités restantes
 
 - Le déplacement GED conserve le sous-arbre et permet une destination dont le chemin compte jusqu’à cinq ancêtres, y compris pour un dossier historique plus profond. La recherche par dossier reste bornée à la tranche chargée.

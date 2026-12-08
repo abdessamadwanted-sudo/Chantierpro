@@ -9,6 +9,7 @@
 <symbol id="q360-v3-user" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M3 22v-2a9 9 0 0 1 18 0v2"/></symbol>
 <symbol id="q360-v3-hardhat" viewBox="0 0 24 24"><path d="M3 16v-2a9 9 0 0 1 5-8V4h8v2a9 9 0 0 1 5 8v2M8 6v7m8-7v7M2 16h20v4H2z"/></symbol>
 <symbol id="q360-v3-case" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 12h18M10 12v3h4v-3"/></symbol>
+<symbol id="q360-v3-folder-outline" viewBox="0 0 24 24"><path d="M3 19V6a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v2M3 19l2.5-7.3A2.4 2.4 0 0 1 8 10h12a1.8 1.8 0 0 1 1.7 2.4l-1.9 5.7a2.8 2.8 0 0 1-2.6 1.9H4.5A1.5 1.5 0 0 1 3 19Z"/></symbol>
 <linearGradient id="q-fold-back" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2fb9b8"/><stop offset="1" stop-color="#0f6a70"/></linearGradient>
 <linearGradient id="q-fold-front" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8ffcf1"/><stop offset=".45" stop-color="#38d8d3"/><stop offset="1" stop-color="#14868c"/></linearGradient>
 <symbol id="q360-v3-folder" viewBox="0 0 24 24"><path d="M2.4 6.3c0-1 .8-1.8 1.8-1.8h4.5c.5 0 .9.2 1.2.6l1.1 1.3h8.8c1 0 1.8.8 1.8 1.8V18c0 1-.8 1.8-1.8 1.8H4.2c-1 0-1.8-.8-1.8-1.8z" fill="url(#q-fold-back)" stroke="#0e5b61" stroke-width=".7"/><path d="M2.6 10.4c0-.9.8-1.7 1.7-1.6h15.4c1 0 1.8.8 1.7 1.7l-.7 7.7c-.1 1-.9 1.7-1.9 1.7H4.9c-1 0-1.8-.7-1.9-1.7z" fill="url(#q-fold-front)" stroke="#c8fff9" stroke-opacity=".6" stroke-width=".6"/><path d="M4 10.3h16" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width=".7"/></symbol>
@@ -52,7 +53,7 @@
   const evidenceStatuses = { recu: 'Reçu', 'a-verifier': 'À vérifier', accepte: 'Accepté', rejete: 'Rejeté' };
   const ico = id => '<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><use href="#q360-v3-' + id + '"/></svg>';
 
-  function mount({ root, signal, adapters: a, registerNavigation }) {
+  function mount({ root, signal, project, adapters: a, registerNavigation }) {
     let generation = 0, page = 'home', officeReturn = 'home', moduleReturn = 'home', directionPage = 0;
     let caps, frame, officeMember = null, folderId = null;
     let structureAxis = 'location', structurePath = [], structurePages = [null];
@@ -714,7 +715,7 @@
         order.setAttribute('aria-label', 'Ordre par date');
         add(order, 'option', '', 'Les plus récents').value = 'desc';
         add(order, 'option', '', 'Les plus anciens').value = 'asc';
-        const count = add(toolbar, 'small');
+        const count = add(toolbar, 'output', 'q-filter-result');
         count.setAttribute('aria-live', 'polite');
         const chips = add(toolbar, 'div', 'q-actions');
         const pagination = add(host, 'div', 'q-actions');
@@ -1277,6 +1278,18 @@
         }
       }
       read(host, 'readLibrary', data => {
+        const canExport = data.folder && !data.limited && data.documents.some(doc => !doc.archived);
+        const actions = data.manage || canExport ? add(host, 'div', 'q-library-actions') : null;
+        if (actions) {
+          actions.setAttribute('role', 'group');
+          actions.setAttribute('aria-label', 'Actions de la bibliothèque');
+        }
+        const command = (name, label, pictogram, action) => {
+          const control = button(actions, null, action, 'q-library-command');
+          control.setAttribute('aria-label', name);
+          control.innerHTML = icon(pictogram, 'aria-hidden="true"');
+          add(control, 'span', '', label);
+        };
         add(host, 'h3', '', data.folder?.name || 'Racine partagée');
         if (data.folder) {
           status(host, 'Révision du dossier : ' + data.folder.revision + ' · ' + data.folder.by);
@@ -1384,8 +1397,8 @@
         filter.oninput = updateResults;
         updateResults();
         if (data.limited) status(host, 'Vue limitée aux 50 premiers dossiers et 50 premières pièces.');
-        if (data.folder && !data.limited && data.documents.some(doc => !doc.archived)) {
-          button(host, 'Exporter le bordereau du dossier (Excel)', async () => {
+        if (canExport) {
+          command('Exporter le bordereau du dossier (Excel)', 'Excel', 'sheet', async () => {
             try {
               const fresh = await a.readLibrary(parent);
               if (!host.isConnected || !live()) return;
@@ -1394,7 +1407,7 @@
               const blob = await xlsxBlob([{ name: 'Bordereau GED', head: 1, rows: [['Document', 'Révision GED', 'Classé par'], ...rows] }]);
               if (host.isConnected && live() && a.capabilities().status === 'ready') await shareBlob(blob, 'Bordereau_GED.xlsx');
             } catch { if (host.isConnected && live()) status(host, 'unavailable'); }
-          }, 'q-back');
+          });
         }
         if (!data.manage) return;
         const edit = async (folder, suggestion = '') => {
@@ -1404,7 +1417,7 @@
             id: folder?.id, parent, name: answer.name, revision: folder?.revision || 0,
           });
         };
-        button(host, 'Créer un dossier partagé', () => edit(null), 'q-back');
+        command('Créer un dossier partagé', 'Nouveau dossier', 'plus', () => edit(null));
         if (!data.limited) {
           const subject = data.folder && subjectFor(data.folder.name);
           const saved = new Set(data.children.map(folder => normalized(folder.name)));
@@ -1416,7 +1429,7 @@
             for (const name of suggestions) row(section, name, 'Créer ce dossier', 'folder', () => edit(null, name));
           }
         }
-        if (!parent && !data.limited) button(host, 'Créer une catégorie documentaire', async () => {
+        if (!parent && !data.limited) command('Créer une catégorie documentaire', 'Catégories', 'layers', async () => {
           const categories = [
             'Marchés et contrats', 'CPS et CCTP', 'Normes', 'Études et notes de calcul', 'Plans',
             'Maquettes BIM et IFC', 'PAQ et procédures', 'Matériaux et agréments', 'Réceptions et contrôles',
@@ -1430,12 +1443,12 @@
           if (!options.length) return;
           const name = await menu('Catégories documentaires', options, { quality: true });
           if (name && host.isConnected && live()) await save('saveLibraryFolder', { parent: '', name });
-        }, 'q-back');
+        });
 
         if (data.folder) {
-          button(host, 'Renommer le dossier partagé', () => edit(data.folder), 'q-back');
-          button(host, 'Déplacer le dossier et ses sous-dossiers', () => save('moveLibraryFolder', data.folder), 'q-back');
-          button(host, 'Classer un fichier GED existant', () => save('linkLibraryDocument', parent), 'q-back');
+          command('Renommer le dossier partagé', 'Renommer', 'pen', () => edit(data.folder));
+          command('Déplacer le dossier et ses sous-dossiers', 'Déplacer', 'move', () => save('moveLibraryFolder', data.folder));
+          command('Classer un fichier GED existant', 'Classer', 'file', () => save('linkLibraryDocument', parent));
         }
       }, parent);
     }
@@ -1473,43 +1486,121 @@
     }
     // Accueil du service : sous la barre, les entrées du menu Qualité rangées par catégorie (même gabarit que « Outils du projet »).
     // Hors du cadre (.q-frame reste vide) ; mêmes droits que le menu latéral (Quality360Route.menu()).
-    function homeCategories() {
-      const entries = (typeof Quality360Route !== 'undefined' && Quality360Route.menu?.()) || [];
-      const groups = [
-        ['espaces', 'Espaces & équipe', '#2563EB', ['team', 'admin', 'direction', 'memberships']],
-        ['terrain', 'Terrain & contrôles', '#16A34A', ['spatial', 'technical', 'laboratory', 'planning', 'tasks']],
-        ['documents', 'Documents', '#7C3AED', ['library', 'recolement', 'administrative']],
-        ['autres', 'Autres', '#B7791F', ['histo', 'settings']],
-      ];
-      let opened = [];
-      try { opened = JSON.parse(localStorage.getItem('q360.homeCats') || '[]'); } catch { opened = []; }
-      const box = add(root, 'div', 'q-home-cats');
-      for (const [id, title, color, keys] of groups) {
-        const items = keys.map(key => entries.find(entry => entry[0] === key)).filter(Boolean);
-        if (!items.length) continue;
-        const group = add(box, 'details', 'q-cat');
-        group.style.setProperty('--c', color);
-        group.open = opened.includes(id);
-        const summary = add(group, 'summary', 'q-cat-h', title);
-        add(summary, 'small', '', String(items.length));
-        const chevron = add(summary, 'i', 'q-cat-chev');
-        chevron.innerHTML = typeof icon === 'function' ? icon('chevdown') : '';
-        group.dataset.qcat = id;
-        group.addEventListener('toggle', () => {
-          const list = [...box.querySelectorAll('details.q-cat[open]')].map(d => d.dataset.qcat);
-          try { localStorage.setItem('q360.homeCats', JSON.stringify(list)); } catch {}
-        });
-        const grid = add(group, 'div', 'q-cat-grid');
-        for (const [key, label, picture] of items) {
-          const tool = add(grid, 'button', 'q-cat-tool');
-          tool.type = 'button'; tool.dataset.qhome = key;
-          const tile = add(tool, 'i', 'q-cat-ico');
-          tile.innerHTML = typeof icon === 'function' ? icon(picture) : '';
-          add(tool, 'span', '', label);
-          tool.onclick = () => { if (live()) Quality360Route.navigate(key); };
-        }
+    // Accueil Qualité : navigation Quantum Glass (radial, liste, icônes 3D) construite sur les routes réelles et filtrée par les droits.
+    // Chaque destination finale ouvre directement le vrai module ; aucune donnée métier n'est lue ici.
+    function homeCategories(host, entries) {
+      if (typeof QuantumNav === 'undefined') return;
+      const nodes = QuantumNav.qualityRegistry(entries);
+      if (!nodes.length) return;
+      const box = add(host, 'div', 'q-home-cats');
+      QuantumNav.mount(box, {
+        title: 'Service Qualité', nodes, icon, signal,
+        open: key => { if (live()) Quality360Route.navigate(key); },
+      });
+    }
+
+    function projectNavigation(layout, entries) {
+      const sidebar = add(layout, 'aside', 'q-project-sidebar');
+      const identity = add(sidebar, 'div', 'q-project-identity');
+      identity.insertAdjacentHTML('beforeend', icon('plans', 'aria-hidden="true"'));
+      add(identity, 'strong', '', project.name);
+      const nav = add(sidebar, 'nav', 'q-project-menu');
+      nav.setAttribute('aria-label', 'Navigation du projet Qualité');
+      const captions = {
+        home: 'Tableau de bord', direction: 'Organigramme', team: 'Équipes & rôles',
+        technical: 'Suivi technique', administrative: 'Suivi administratif', spatial: 'Structure du projet',
+        library: 'Documents', recolement: 'Récolement', planning: 'Planning', tasks: 'Mes tâches', histo: 'Historique',
+      };
+      for (const key of Object.keys(captions)) {
+        const entry = entries.find(([destination]) => destination === key);
+        if (!entry) continue;
+        const control = projectAction(nav, captions[key], entry[2], () => Quality360Route.navigate(key));
+        if (page === key || page === 'sharedLibrary' && key === 'library') control.setAttribute('aria-current', 'page');
       }
-      if (!box.children.length) box.remove();
+      if (links('drawings').includes('models3d') || links('drawings').includes('maquette'))
+        projectAction(nav, 'BIM / Maquette', 'cube', () => open(links('drawings').includes('models3d') ? 'models3d' : 'maquette'));
+      layout.prepend(sidebar);
+    }
+
+    function projectAction(host, label, pictogram, action) {
+      const control = button(host, null, action, 'q-project-action');
+      control.innerHTML = icon({ table: 'rows', form: 'sheet' }[pictogram] || pictogram, 'aria-hidden="true"');
+      add(control, 'span', '', label);
+      return control;
+    }
+
+    function projectDashboard(host, entries, loadIndicators) {
+      const hero = add(host, 'header', 'q-project-hero');
+      hero.insertAdjacentHTML('beforeend', icon('shield', 'aria-hidden="true"'));
+      const heading = add(hero, 'div');
+      const title = add(heading, 'h2');
+      add(title, 'span', 'q-project-title-phone', 'Service Qualité');
+      add(title, 'span', 'q-project-title-desktop', 'Tableau de bord');
+      add(heading, 'p', '', project.name);
+
+      const quick = ['technical', 'administrative', 'library', 'team'].map(key => entries.find(entry => entry[0] === key)).filter(Boolean);
+      if (quick.length) {
+        const nav = add(host, 'nav', 'q-project-quick');
+        nav.setAttribute('aria-label', 'Actions Qualité');
+        for (const [key, label, picture] of quick) projectAction(nav, key === 'technical' ? 'Suivi technique' : label, picture, () => Quality360Route.navigate(key));
+      }
+      if (caps.privateAccess && caps.director && caps.direction === 'available') {
+        const panel = add(host, 'section', 'q-project-panel');
+        add(panel, 'h3', '', 'Indicateurs de supervision');
+        const load = () => read(panel, 'readDirection', data => {
+          const cards = add(panel, 'div', 'q-project-metrics');
+          for (const [name, key, picture] of [
+            ['Journées soumises', 'submittedDays', 'calendar'], ['Documents référencés', 'referencedDocuments', 'file'],
+            ['Tâches en retard', 'overdueTasks', 'clock'],
+          ]) {
+            const value = data.metrics?.[key];
+            if (!Number.isFinite(value)) continue;
+            const card = add(cards, 'div', 'q-project-metric');
+            card.insertAdjacentHTML('beforeend', icon(picture, 'aria-hidden="true"'));
+            add(card, 'span', '', name);
+            add(card, 'strong', '', String(value));
+          }
+          if (!cards.children.length) status(panel, 'Aucun indicateur disponible sur ce périmètre.');
+          if (data.coverage) add(panel, 'small', '', 'Périmètre de lecture : jusqu’à ' + data.coverage.membersPerPage + ' membres et ' + data.coverage.zonesPerMember + ' zones par membre.');
+        });
+        if (loadIndicators) load();
+        else {
+          const refresh = projectAction(panel, 'Actualiser les indicateurs', 'redo', () => { refresh.remove(); load(); });
+        }
+      } else if (caps.privateAccess && caps.workspaces === 'available') {
+        const panel = add(host, 'section', 'q-project-panel');
+        add(panel, 'h3', '', 'Mon espace');
+        read(panel, 'readWorkspaces', data => {
+          const own = data.find(space => space.self);
+          if (!own) { status(panel, 'Aucun bureau attribué.'); return; }
+          projectAction(panel, a.actorName() || 'Ouvrir mon bureau', 'idcard', openOwnOffice);
+          if (own.zones.length) {
+            const zones = add(panel, 'ul', 'q-project-zones');
+            for (const zone of own.zones) add(zones, 'li', '', zone);
+          }
+        });
+      }
+      if (caps.director && links('drawings').includes('avancement')) {
+        const panel = add(host, 'section', 'q-project-panel');
+        add(panel, 'h3', '', 'Avancement par lot');
+        const load = () => read(panel, 'readProjectProgress', lots => {
+          for (const lot of lots) {
+            const line = add(panel, 'div', 'q-project-progress');
+            add(line, 'span', '', lot.name);
+            add(line, 'strong', '', lot.percent + ' %');
+            const progress = add(line, 'progress');
+            progress.max = 100;
+            progress.value = lot.percent;
+            progress.setAttribute('aria-label', lot.name);
+          }
+        });
+        if (loadIndicators) load();
+        else {
+          const refresh = projectAction(panel, 'Actualiser l’avancement', 'redo', () => { refresh.remove(); load(); });
+        }
+        projectAction(panel, 'Ouvrir l’avancement', 'grid', () => open('avancement'));
+      }
+      homeCategories(host, entries);
     }
     function details() {
       switch (page) {
@@ -1597,11 +1688,13 @@
       }
     }
 
-    function render() {
+    function render(loadIndicators = true) {
       generation++;
       root.replaceChildren();
       root.insertAdjacentHTML('afterbegin', '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>' + symbols + '</defs></svg>');
-      frame = add(root, 'section', 'q-frame');
+      const layout = add(root, 'div', 'q-project-layout');
+      const body = add(layout, 'main', 'q-project-content');
+      frame = add(body, 'section', 'q-frame');
       if (!live()) {
         add(frame, 'h2', 'q-title', 'Service Qualité 360°');
         status(frame, document.hidden ? 'stale' : 'offline');
@@ -1610,11 +1703,14 @@
       const access = a.capabilities();
       if (access.status !== 'ready') { status(frame, access.status); return; }
       caps = access.data;
+      const entries = Quality360Route.menu();
       root.classList.toggle('qv6', caps.v6);
       root.classList.add('q-premium');
       root.classList.toggle('q-home', page === 'home');
       frame.classList.toggle('q-library', page === 'library' || page === 'sharedLibrary');
-      if (page === 'home') { frame.replaceChildren(); homeCategories(); return; }
+      frame.dataset.qPage = page;
+      projectNavigation(layout, entries);
+      if (page === 'home') { projectDashboard(body, entries, loadIndicators); return; }
       if (page === 'direction' && !caps.director) { go('home'); return; }
       const back = page === 'sharedLibrary' ? 'library' : page === 'mandate' ? 'spatial' : page === 'office' ? officeReturn : ['customize', 'folder'].includes(page) ? 'office' :
         moduleOf(page) && moduleReturn === 'office' ? 'office' : 'home';
@@ -1622,6 +1718,7 @@
       const backButton = button(head, null, () => go(back), 'q-back q-back-round');
       backButton.setAttribute('aria-label', '‹ Retour');
       symbol(backButton, 'back');
+      if (frame.classList.contains('q-library')) symbol(add(head, 'span', 'q-library-emblem'), 'folder-outline');
       add(head, 'h2', '', page === 'office' ? (officeMember ? 'Espace de ' + officeMember.name : 'Mon bureau') :
         page === 'folder' ? 'Classement personnel' : titles[page] || moduleOf(page)?.[1]);
       details();
@@ -1630,7 +1727,7 @@
     document.addEventListener('visibilitychange', render, { signal });
     window.addEventListener('offline', render, { signal });
     window.addEventListener('online', render, { signal });
-    const timer = setInterval(render, 60_000);
+    const timer = setInterval(() => render(false), 60_000);
     render();
     return () => { clearInterval(timer); generation++; };
   }
