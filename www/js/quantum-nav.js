@@ -92,7 +92,7 @@ const QuantumNav = (() => {
     const eco = document.createElement('button'); eco.className = 'qg-eco'; eco.textContent = 'Éco'; eco.type = 'button';
     eco.title = 'Réduit les animations pour économiser la batterie';
     eco.addEventListener('click', () => { state.eco = !state.eco; store.set('st.qg.eco', state.eco ? '1' : '0'); sync(); draw(); });
-    const views = el(tools, 'div', 'qg-seg qg-views'); views.setAttribute('role', 'group'); views.setAttribute('aria-label', 'Affichage');
+    const views = document.createElement('div'); views.className = 'qg-seg qg-views'; views.setAttribute('role', 'group'); views.setAttribute('aria-label', 'Affichage');
     const finder = el(root, 'div', 'qg-find'); finder.hidden = true;
     const search = el(finder, 'input', 'qg-search'); search.type = 'search';
     search.placeholder = 'Rechercher un module'; search.setAttribute('aria-label', 'Rechercher un module');
@@ -106,10 +106,12 @@ const QuantumNav = (() => {
       button.addEventListener('click', () => { state.view = key; store.set('st.qg.view', key); state.query = ''; search.value = ''; sync(); draw(); });
       return button;
     });
-    const content = el(root, 'div', 'qg-content');
+    // Cadre unique : sélecteur d'affichage (Liste · Icônes 3D · Radial) en haut, puis le graphique (demande du propriétaire)
+    const stage = el(root, 'div', 'qg-stage');
+    stage.append(views);
+    const content = el(stage, 'div', 'qg-content');
     const foot = el(root, 'div', 'qg-foot-row');
     const countLabel = el(foot, 'span', 'qg-count');
-    el(foot, 'span', 'qg-explorer', '[ MODULE_EXPLORER ]');
     const live = el(root, 'p', 'qg-live'); live.setAttribute('aria-live', 'polite');
 
     function openNode(node) {
@@ -210,7 +212,6 @@ const QuantumNav = (() => {
     // ---- Radial : grille, anneaux, balayage radar, anneau segmenté, rayons et particules, nœuds stables ----
     function radial(parent, entries, label, total) {
       const panel = el(parent, 'div', 'qg-panel');
-      const hud = el(panel, 'div', 'qg-hud qg-hud-row'); el(hud, 'span', '', '[ CATEGORY_NAVIGATION.EXE ]'); el(hud, 'span', '', '360°');
       const gid = 'qg' + id;
       const svg = sv(panel, 'svg', { viewBox: '0 0 380 410', role: 'group', 'aria-label': 'Navigation radiale : ' + label, class: 'qg-radial' });
       const defs = sv(svg, 'defs');

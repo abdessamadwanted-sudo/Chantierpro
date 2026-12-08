@@ -679,6 +679,9 @@ const ST = (() => {
     }
     const serviceNodes = [...panel.querySelectorAll('details.st-svc-node')];
     const focusKey = d => JSON.stringify([d.closest('.st-org-node')?.dataset.g || d.closest('.st-own-tree')?.dataset.ownOrg || 'direct',d.dataset.sg || d.dataset.g]);
+    // Service Dock (Quantum Glass 1.0.362) : services réellement accessibles, relevés AVANT que le panneau ne soit réduit au service ciblé.
+    const dockItems = focusEnabled && !singleShell && typeof CompactGlassServiceDock !== 'undefined'
+      ? serviceNodes.map(d => ({ id: focusKey(d), key: d.dataset.sg || d.dataset.g || '', service: d.dataset.sg || d.dataset.g, label: d.querySelector('.st-node-copy b')?.textContent || '' })) : [];
     if (focusEnabled) {
       panel.classList.add('st-service-directory');
       const selected = singleShell ? serviceNodes[0] : svcFocus && serviceNodes.find(d => focusKey(d) === svcFocus.key);
@@ -708,6 +711,13 @@ const ST = (() => {
           if (!sum) return;
           sum.addEventListener('click', e => { e.preventDefault(); e.stopImmediatePropagation(); svcFocus = {scope:focusScope,key:focusKey(d),label:d.querySelector('.st-node-copy b')?.textContent || '',service:d.dataset.sg || d.dataset.g}; serviceFocusByRoot.set(root,svcFocus); publishContext(svcFocus.label); renderProjectTools(root); root.scrollTop=0; }, true);
         });
+      }
+      if (dockItems.length > 1) {
+        const holder = document.createElement('div');
+        CompactGlassServiceDock.mount(holder, { items: dockItems, active: svcFocus ? svcFocus.key : null,
+          onSelect: item => { svcFocus = { scope: focusScope, key: item.id, label: item.label, service: item.service }; serviceFocusByRoot.set(root, svcFocus); publishContext(item.label); renderProjectTools(root); } });
+        const anchor = panel.querySelector('.st-service-focus, details.st-svc-node, .st-org-node');
+        if (anchor && anchor.parentElement === panel) anchor.before(holder.firstChild); else panel.prepend(holder.firstChild);
       }
     }
     const quality = root.querySelector('[data-quality360-inline]');
