@@ -1,3 +1,9 @@
+## SiteTeam : v1.0.366
+
+- Page d'un service : une seule rangée dans le cadre (accueil · recherche · + · service · 🔔 · retour), cadre du graphique agrandi, barre d'accès rapide réduite, plus de décalage horizontal, page ajustée à l'écran.
+- Plans : tous les niveaux dans un seul bouton déroulant, sélecteur de catégorie à côté, niveau repliable, icône d'alerte par niveau, icônes de niveau colorées en verre.
+- Limites : rendu appareil réel non vérifié ; Plans testé en DOM simulé ; bandeaux « Quota Firestore dépassé » non traités.
+
 ## SiteTeam : v1.0.365
 
 - Bouton « + » dans le cadre du graphique : ajoute une catégorie là où vous êtes, vide ou liée à une page/outil/catégorie existants (suppression possible). Enregistré sur l'appareil.
