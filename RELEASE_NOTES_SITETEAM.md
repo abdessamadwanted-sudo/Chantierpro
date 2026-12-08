@@ -1,3 +1,10 @@
+## SiteTeam : v1.0.363
+
+- Barre des services compacte : un seul bouton à droite (sur la ligne du 🔔) qui affiche le service actif ; un tap ouvre un menu vertical avec les autres services (inactifs visibles, sans cadenas, un tap explique comment les activer). Gain de place.
+- Design Quantum généralisé à tous les services (Travaux, HSE, Topo, etc.) : cercle central, tap sur une catégorie = ses branches, tap sur un élément = il devient le centre, jusqu'à la page réelle ; transition animée courte. Les modules et boutons d'origine restent intacts.
+- Radar rotatif retiré, carte « Service Qualité » et cadre redondant retirés, rendu adapté tablette et téléphone.
+- Limites : le hub des services est construit à partir de leurs volets/outils existants ; déplacement par appui long disponible seulement sur les raccourcis d'origine ; rendu sur appareil réel non vérifié ; gate #354 ouvert.
+
 ## SiteTeam : v1.0.362
 
 - Nouveau « Compact Glass Service Dock » : barre compacte sous les raccourcis pour passer d'un service à l'autre (icônes colorées par service, indicateur lumineux, défilement tactile, menu déroulant). Le projet actif est conservé et seuls les services accessibles apparaissent.
