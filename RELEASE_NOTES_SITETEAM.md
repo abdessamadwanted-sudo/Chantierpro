@@ -1,3 +1,11 @@
+## SiteTeam : v1.0.365
+
+- Bouton « + » dans le cadre du graphique : ajoute une catégorie là où vous êtes, vide ou liée à une page/outil/catégorie existants (suppression possible). Enregistré sur l'appareil.
+- Le dock des services et l'icône 🔔 sont maintenant dans le cadre du graphique (plus de titre redondant) ; cercle à taille stable sans défilement.
+- Barre d'accès rapide visible quand un service est choisi.
+- Retirés à votre demande : mode « Icônes 3D » et barre « Répartition Administratif / Terrain / Commun » (l'écran ne les affiche plus).
+- Limites : catégories personnalisées non synchronisées entre appareils ; erreur « Délai dépassé (connexion lente ?) » non investiguée ; rendu appareil réel non vérifié ; gate #354 ouvert.
+
 ## SiteTeam : v1.0.364
 
 - Hub Quantum : thème unique (le sélecteur « Design Protocol » est retiré), carte « Service Qualité · volets accessibles » et cadre supprimés (le dashboard remonte), cadre du graphique à hauteur stable, centré, non collant.
