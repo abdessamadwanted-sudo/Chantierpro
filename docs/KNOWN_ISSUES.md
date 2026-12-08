@@ -1,3 +1,9 @@
+## Limites de la 1.0.364
+
+- Barres sticky (accès rapide, niveaux des Plans) vérifiées en harnais navigateur ; comportement sur appareil réel non vérifié (dépend du conteneur de défilement de l'app).
+- Le bandeau rouge « Accès refusé par le serveur » vu sur une capture n'a pas été investigué (alerte Firebase, indépendante du design).
+- Gate #354 reste ouvert.
+
 # KNOWN_ISSUES — SiteTeam
 
 ## Service Dock complet · limites de la 1.0.363

@@ -881,16 +881,31 @@ async function renderPlans(root) {
   const dRank = (g) => { const k = g.f.disc || ''; const i = DISCIPLINES.findIndex(d => d.k === k); return i >= 0 ? i : k ? 98 : 99; };
   groups.sort((a, b) => dRank(a) - dRank(b));
   let lastDk = null; const anyTyped = groups.some(g => g.f.disc);
+  // 1.0.364 : barre horizontale des niveaux (comme la barre des services) ; seul le niveau choisi affiche ses plans, sous la barre
+  const lvl = !q && groups.length ? (groups.find(g => g.f.id === App.planLevel) || groups[0]) : null;
+  if (lvl) {
+    App.planLevel = lvl.f.id;
+    const bar = document.createElement('nav'); bar.className = 'plv'; bar.setAttribute('aria-label', 'Niveaux');
+    const nOf = g => g.plans.length + g.subs.reduce((a, s2) => a + s2.plans.length, 0);
+    bar.innerHTML = groups.map(g => { const gc = FOLDER_COLORS.find(x => x.k === g.f.color) || FOLDER_COLORS[0]; return `<button type="button" class="plv-b${g === lvl ? ' on' : ''}" data-fid="${esc(g.f.id)}" style="--fc:${gc.c}"><i>${icon('folder')}</i><b>${esc(g.f.name)}</b><small>${nOf(g)} plan${nOf(g) > 1 ? 's' : ''}</small></button>`; }).join('')
+      + (lvl.f.id !== '_none' ? `<button type="button" class="plv-more" data-lvmore aria-label="Options du niveau">${icon('more')}</button>` : '');
+    box.before(bar);
+    bar.querySelectorAll('.plv-b').forEach(b => { b.onclick = () => { App.planLevel = b.dataset.fid; renderPlans(root); }; });
+    const lm = bar.querySelector('[data-lvmore]'); if (lm) lm.onclick = () => folderMenu(lvl.f, root);
+    const on = bar.querySelector('.plv-b.on'); if (on) requestAnimationFrame(() => { try { bar.scrollTo({ left: on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2 }); } catch (e) {} });
+    $('[data-a=fold]')?.remove();
+  }
   for (let { f, plans: ps, subs } of groups) {
+    if (lvl && f !== lvl.f) continue;
     // v1.0.99 : titre centré entre les groupes ; « Sans type » pour les niveaux sans type (si d'autres en ont un)
     // v1.0.100 : le type s'affiche dans la carte du niveau (plus de titres entre les groupes)
     // v1.0.85 : un sous-dossier créé dans un lot n'apparaît que dans ce lot (sans lot = partout)
     if (f.id !== '_none') { const cl = lotSelDefault(f, ps.concat(...subs.map(s => s.plans))); subs = subs.filter(s => !s.f.lotId || s.f.lotId === cl); }
-    const open = q ? true : App.openFolders[f.id];
+    const open = q || lvl ? true : App.openFolders[f.id];
     const card = document.createElement('div');
     const fc = FOLDER_COLORS.find(x => x.k === f.color) || FOLDER_COLORS[0];
     const nAll = ps.length + subs.reduce((a, s) => a + s.plans.length, 0);
-    card.className = 'card fcard' + (open ? ' open' : ''); card.dataset.fid = f.id; card.style.setProperty('--fc', fc.c);
+    card.className = 'card fcard' + (open ? ' open' : '') + (lvl ? ' lvl-only' : ''); card.dataset.fid = f.id; card.style.setProperty('--fc', fc.c);
     card.innerHTML = `<div class="folder-head ${f.color ? '' : 'th-fold'}" style="${f.color || !document.documentElement.classList.contains('glass') ? `background:${fc.c}` : ''}"><span class="fh-ic">📁</span>
       <div class="grow"><div class="title">${esc(f.name)}${f.disc ? ` <span class="disc-tag">${esc(discLabel(f))}</span>` : ''}</div><div class="sub">${subs.length ? `${subs.length} dossier${subs.length > 1 ? 's' : ''} · ` : ''}${nAll} plan${nAll > 1 ? 's' : ''}</div></div>
       ${f.id !== '_none' ? `<button class="iconbtn" data-more>${icon('more')}</button>` : ''}
@@ -898,7 +913,7 @@ async function renderPlans(root) {
       ${open ? `<div class="fbody">${subs.length ? '<div class="subfs"></div>' : ''}${ps.length || !subs.length ? gridHTML() : ''}${f.id !== '_none' && !q ? `<div class="fb-actions">${subs.length ? `<button class="fb-btn" data-a="addplan">${icon('plus')} Plan ici</button>` : ''}<button class="fb-btn" data-a="addsub">${icon('folder')} Sous-dossier</button></div>` : ''}</div>` : ''}`;
     box.appendChild(card);
     ($('.folder-head', card)||{}).onclick = (e) => {
-      if (e.target.closest('[data-more]')) return;
+      if (lvl || e.target.closest('[data-more]')) return;
       App.openFolders[f.id] = !open; renderPlans(root);
     };
     const more = $('[data-more]', card);

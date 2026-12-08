@@ -1,3 +1,10 @@
+## Interface 1.0.364
+
+- Hub Quantum : thème unique (plus de sélecteur « Design Protocol »), cadre/carte du service retirés (le dashboard remonte), cadre du graphique à hauteur stable et non collant.
+- Barre d'accès rapide fixe (sticky) en haut, tuiles 70×66 px (icônes 28 px), mêmes teintes verre.
+- En-tête : « SITETEAM » (SITE blanc, TEAM cyan) + icône du service choisi, à la place de « Outils du projet ».
+- Plans : barre horizontale des niveaux (sticky, un bouton par niveau avec son nombre de plans) ; le niveau choisi affiche ses plans dessous, menu ⋯ du niveau conservé. Recherche : comportement inchangé (tous les niveaux concernés).
+
 # FEATURES_INVENTORY — inventaire fonctionnel réel de SiteTeam
 
 ## Compact Glass Service Dock (1.0.362, compact depuis la 1.0.363)
