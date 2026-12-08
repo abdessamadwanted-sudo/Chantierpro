@@ -73,7 +73,8 @@ async function open(context, menu, name) {
 // Les polices installées diffèrent selon la machine : le contrôle est refait avec une police de repli large.
 const WIDE = '*{font-family:"DejaVu Sans",Verdana,sans-serif !important}';
 const setView = (p, key) => p.locator(`.qg-seg button[data-view="${key}"]`).click();
-const setTheme = (p, key) => p.locator('.qg-theme').selectOption(key);
+// Plus de sélecteur de thème (1.0.364) : les thèmes CSS restent testés en posant data-theme directement.
+const setTheme = (p, key) => p.evaluate(k => { document.querySelector('.qg').dataset.theme = k; }, key);
 
 // ---------- 1. Références : couleurs mesurées sur la capture prioritaire ----------
 const refPage = await (await browser.newContext()).newPage();
@@ -110,7 +111,7 @@ for (const [name, [w, h]] of Object.entries(viewports)) {
       const tile = q('.st-qa-b'), cs = getComputedStyle(tile);
       return {
         title: q('.qg-title strong').textContent, titleColor: getComputedStyle(q('.qg-title strong')).color, crumb: q('.qg-crumb').innerText.replace(/\s+/g, ' '),
-        home: !!q('.qg-home'), backDisabled: q('.qg-back').disabled, themeText: q('.qg-theme').selectedOptions[0].textContent, options: [...q('.qg-theme').options].map(o => o.textContent),
+        home: !!q('.qg-home'), backDisabled: q('.qg-back').disabled, themeSelect: !!q('.qg-theme'),
         tabs: [...document.querySelectorAll('.qg-views button')].map(b => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')),
         hud: document.querySelector('.qg-hud-row, .qg-explorer') ? 'present' : 'absent', viewsInStage: !!q('.qg-stage > .qg-views'), count: q('.qg-count').textContent, status: q('.qg-status').innerText.replace(/\s+/g, ' '), accent,
         tileImage: cs.backgroundImage, tileDistinct: new Set([...document.querySelectorAll('.st-qa-b')].map(b => getComputedStyle(b).backgroundImage)).size === document.querySelectorAll('.st-qa-b').length, tileHeight: tile.getBoundingClientRect().height, tileLabel: getComputedStyle(tile.querySelector('span')).color,
@@ -119,7 +120,9 @@ for (const [name, [w, h]] of Object.entries(viewports)) {
     check(protocol.title === 'Service Qualité' && protocol.crumb === 'SiteTeam / Service Qualité', `${name} : en-tête « ${protocol.title} » et fil « ${protocol.crumb} »`);
     check(protocol.home && protocol.backDisabled, `${name} : bouton accueil et retour (inactif à la racine)`);
     check(near(rgb(protocol.titleColor), [189, 140, 255], 2), `${name} : titre coloré par le thème Quantum (${protocol.titleColor})`);
-    check(protocol.themeText === 'Quantum // Design Protocol' && JSON.stringify(protocol.options) === JSON.stringify(['Quantum // Design Protocol', 'Amethyst // Design Protocol', 'Sapphire // Design Protocol', 'Matrix // Design Protocol']), `${name} : thèmes en liste déroulante « X // Design Protocol »`);
+    const bar = await p.evaluate(() => { const qa = document.querySelector('.st-qa'), b = document.querySelector('.st-qa-b'), r = b.getBoundingClientRect(), sp = b.querySelector('span'); return { sticky: getComputedStyle(qa).position, w: r.width, h: r.height, icon: b.querySelector('i').getBoundingClientRect().width, wraps: sp.scrollWidth <= sp.clientWidth + 1 }; });
+    check(bar.sticky === 'sticky' && bar.w <= 72 && bar.h <= 90 && bar.icon <= 30, `${name} : barre d'accès rapide fixe (sticky), tuiles ${Math.round(bar.w)}×${Math.round(bar.h)} px, icône ${Math.round(bar.icon)} px (${bar.sticky})`);
+    check(protocol.themeSelect === false, `${name} : plus de sélecteur « Design Protocol » (thème Quantum unique)`);
     check(JSON.stringify(protocol.tabs) === JSON.stringify(['Liste', 'Icônes 3D', 'Radial*']), `${name} : onglets Liste · Icônes 3D · Radial (${protocol.tabs})`);
     check(protocol.hud === 'absent' && protocol.viewsInStage && protocol.count === '8 catégories' && /QUANTUM_ENGINE \/ READY/.test(protocol.status), `${name} : textes HUD de la maquette (${protocol.hud} | ${protocol.count})`);
     check(/^linear-gradient\(/.test(protocol.tileImage) && protocol.tileHeight >= 44 && protocol.tileDistinct, `${name} : barre de raccourcis d'origine conservée, une teinte de verre distincte par tuile`);
@@ -172,8 +175,6 @@ for (const [name, [w, h]] of Object.entries(viewports)) {
     check(colours.Quantum.length >= 5, `Quantum : accents multicolores (${colours.Quantum.length} teintes)`);
     check(colours.Matrix.length === 1 && near(rgb(colours.Matrix[0]), [73, 255, 130], 2), `Matrix : vert monochrome (${colours.Matrix})`);
     check(colours.Amethyst.length === 1 && colours.Sapphire.length === 1 && colours.Amethyst[0] !== colours.Sapphire[0], 'Amethyst et Sapphire : monochromes distincts');
-    const saved = await p.evaluate(() => localStorage.getItem('st.qg.theme'));
-    check(saved === 'Matrix', 'le thème choisi est mémorisé');
     await setTheme(p, 'Quantum');
 
     // interactions : catégorie, retour, fil d'Ariane, accès direct aux vrais modules
@@ -360,6 +361,31 @@ ${volet('travaux.ter', 'Terrain', [['avancement', 'Avancement'], ['beton', 'Bét
     check(JSON.stringify(await p.evaluate(() => window.__tools)) === '["beton"]', `${name} hub service : un clic sur « Béton » déclenche le vrai bouton d'origine`);
     await p.screenshot({ path: path.join(out, `${name}-hub-service-travaux.png`) });
     check(errors2.length === 0, `${name} hub service : aucune erreur JavaScript${errors2.length ? ' : ' + errors2[0] : ''}`);
+    await context.close();
+  }
+}
+
+// ---------- 4d. Plans : barre horizontale des niveaux (1.0.364) ----------
+{
+  for (const [name, w, h] of [['mobile-390', 390, 844], ['tablette-820', 820, 1180]]) {
+    const context = await browser.newContext(ctxOptions(w, h));
+    const p = await context.newPage();
+    const html = path.join(out, `harnais-plans-${name}.html`);
+    const lv = ['0-SSL', '1-MEZZ', '2-RDC', 'R+1', 'R+2', 'R+3', 'R+4', 'R+5', 'R+6'];
+    fs.writeFileSync(html, `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+${['styles.css', 'css/quantum-glass.css'].map(f => `<link rel="stylesheet" href="file://${www}/${f}">`).join('')}</head>
+<body style="margin:0;background:#080b15"><div id="app"><div id="content" style="height:100dvh;overflow:auto;padding:0 12px"><div style="height:60px"></div>
+<nav class="plv">${lv.map((n, k) => `<button class="plv-b${k === 3 ? ' on' : ''}" style="--fc:#facc15"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="12" rx="2"/></svg></i><b>${n}</b><small>2 plans</small></button>`).join('')}<button class="plv-more">⋯</button></nav>
+<div id="folders"><div class="card fcard lvl-only open"><div class="folder-head">bandeau</div><div class="fbody"><div class="plan-grid fw"><div class="ptile">P1</div></div></div></div></div><div style="height:1800px"></div></div></div></body></html>`);
+    await p.goto('file://' + html);
+    const m = await p.evaluate(() => { const bar = document.querySelector('.plv'), b = document.querySelector('.plv-b'), r = b.getBoundingClientRect();
+      return { sticky: getComputedStyle(bar).position, scroll: bar.scrollWidth > bar.clientWidth, h: r.height, w: r.width, head: getComputedStyle(document.querySelector('.fcard .folder-head')).display, page: document.documentElement.scrollWidth <= document.documentElement.clientWidth }; });
+    check(m.sticky === 'sticky' && m.h >= 52 && m.h <= 70 && m.w >= 70 && m.w <= 125, `${name} Plans : barre des niveaux sticky, boutons ${Math.round(m.w)}×${Math.round(m.h)} px`);
+    check(m.scroll === (w < 700) && m.head === 'none' && m.page, `${name} Plans : défilement horizontal interne, bandeau de dossier masqué, aucun débordement`);
+    await p.evaluate(() => { document.getElementById('content').scrollTop = 400; });
+    const top = await p.evaluate(() => Math.round(document.querySelector('.plv').getBoundingClientRect().top));
+    check(top <= 1, `${name} Plans : la barre reste fixée en haut au défilement (top ${top})`);
+    await p.screenshot({ path: path.join(out, `${name}-plans-niveaux.png`), clip: { x: 0, y: 0, width: w, height: 300 } });
     await context.close();
   }
 }

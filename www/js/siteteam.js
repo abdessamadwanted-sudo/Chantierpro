@@ -746,22 +746,24 @@ const ST = (() => {
       shell?.classList.toggle('q-service-brand', branded);
       const title = shell?.querySelector('.tb-title b');
       if (title) {
-        title.classList.toggle('q-brand-title', branded);
-        if (branded) {
+        // 1.0.364 : « Outils du projet » remplacé par SITETEAM (toujours) + l'icône du service choisi, quand il y en a un.
+        title.classList.add('q-brand-title');
+        {
           title.innerHTML = 'SITE<em>TEAM</em>';
-          const mark = document.createElement('span');
-          mark.className = 'q-service-mark';
-          mark.setAttribute('aria-label', premium ? 'Service Qualité' : svcFocus.label);
-          if (premium) mark.innerHTML = icon('shield');
-          else mark.append(serviceIcon.cloneNode(true));
-          title.append(mark);
+          if (branded) {
+            const mark = document.createElement('span');
+            mark.className = 'q-service-mark';
+            mark.setAttribute('aria-label', premium ? 'Service Qualité' : svcFocus.label);
+            if (premium) mark.innerHTML = icon('shield');
+            else mark.append(serviceIcon.cloneNode(true));
+            title.append(mark);
+          }
           const crumb = title.parentElement.querySelector('.tb-crumb');
-          if (crumb) {
+          if (crumb && branded) {
             const organization = crumb.querySelector('a');
             crumb.replaceChildren(...(organization ? [organization, ' › '] : []), p.name + ' › ' + (premium ? 'Service Qualité' : svcFocus.label));
           }
         }
-        else title.textContent = SECTIONS.ptools.title;
       }
       if (changed && shell?.querySelector('#tbActions')?.hasChildNodes()) {
         renderProjectHeader();

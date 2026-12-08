@@ -40,7 +40,7 @@ const QuantumNav = (() => {
     const state = {
       path: [], page: 0, query: '',
       view: VIEWS.some(v => v[0] === store.get('st.qg.view')) ? store.get('st.qg.view') : 'radial',
-      theme: THEMES.includes(store.get('st.qg.theme')) ? store.get('st.qg.theme') : 'Quantum',
+      theme: 'Quantum', // thème unique (1.0.364) : plus de sélecteur « Design Protocol », on gagne la place
       eco: store.get('st.qg.eco') === '1',
     };
     const el = (parent, tag, cls, text) => {
@@ -85,9 +85,6 @@ const QuantumNav = (() => {
     const crumb = el(titleBox, 'nav', 'qg-crumb'); crumb.setAttribute('aria-label', 'Fil d’Ariane');
     const back = el(head, 'button', 'qg-pill qg-back'); back.type = 'button'; back.setAttribute('aria-label', 'Retour');
     back.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l-6 6 6 6M4 12h16"/></svg>';
-    const themeSel = el(root, 'select', 'qg-theme'); themeSel.setAttribute('aria-label', 'Thème');
-    for (const name of THEMES) themeSel.add(new Option(name + ' // Design Protocol', name));
-    themeSel.addEventListener('change', () => { state.theme = themeSel.value; store.set('st.qg.theme', state.theme); sync(); });
     const tools = el(root, 'div', 'qg-tools');
     const findToggle = el(tools, 'button', 'qg-pill qg-find-toggle'); findToggle.type = 'button';
     findToggle.setAttribute('aria-label', 'Rechercher ou aller à un module'); findToggle.setAttribute('aria-expanded', 'false');
@@ -143,7 +140,6 @@ const QuantumNav = (() => {
       root.classList.toggle('qg-eco', state.eco);
       eco.setAttribute('aria-pressed', String(state.eco));
       viewButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === state.view)));
-      themeSel.value = state.theme;
       back.disabled = !state.path.length;
       heading.textContent = current()?.label || title;
       crumb.replaceChildren();
