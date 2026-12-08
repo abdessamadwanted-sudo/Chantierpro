@@ -32,7 +32,9 @@ const QuantumNav = (() => {
 
   /** nodes : [{ id, label, short?, picture, children?: nodes }] ; options.open(id) pour une destination finale. */
   function mount(host, options) {
-    const { title = 'SiteTeam', nodes, open, icon, signal } = options;
+    const { title = 'SiteTeam', nodes, open, icon, signal, accent } = options;
+    // Un nœud peut fournir son pictogramme tel quel (node.svg) : utilisé par les services dont les outils portent déjà leur icône.
+    const pic = node => node.svg || icon(node.picture);
     const id = ++uid;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
     const state = {
@@ -73,6 +75,7 @@ const QuantumNav = (() => {
     const root = el(host, 'section', 'qg');
     root.setAttribute('aria-label', 'Navigation du service');
     root.dataset.theme = state.theme;
+    if (accent) { root.style.setProperty('--accent', accent); root.style.setProperty('--core', accent); }
     // En-tête (maquette « Design Protocol ») : accueil à gauche, titre du module coloré par le thème, retour à droite.
     const head = el(root, 'div', 'qg-head');
     const home = el(head, 'button', 'qg-pill qg-home'); home.type = 'button'; home.setAttribute('aria-label', 'Accueil du service');
@@ -116,11 +119,11 @@ const QuantumNav = (() => {
 
     function openNode(node) {
       if (signal?.aborted) return;
-      if (node.children) { state.path.push(node.id); state.page = 0; state.query = ''; search.value = ''; sync(); draw(); live.textContent = node.label; return; }
+      if (node.children) { flow = 'in'; state.path.push(node.id); state.page = 0; state.query = ''; search.value = ''; sync(); draw(); live.textContent = node.label; return; }
       open(node.id);
     }
-    back.addEventListener('click', () => { state.path.pop(); state.page = 0; sync(); draw(); });
-    home.addEventListener('click', () => { state.path = []; state.page = 0; state.query = ''; search.value = ''; sync(); draw(); });
+    back.addEventListener('click', () => { flow = 'out'; state.path.pop(); state.page = 0; sync(); draw(); });
+    home.addEventListener('click', () => { flow = 'out'; state.path = []; state.page = 0; state.query = ''; search.value = ''; sync(); draw(); });
     search.addEventListener('input', () => { state.query = search.value.trim().toLowerCase(); draw(); });
     search.addEventListener('keydown', event => {
       if (event.key !== 'Enter') return;
@@ -150,7 +153,7 @@ const QuantumNav = (() => {
         if (i === trail.length - 1) { const here = el(crumb, 'b', '', label); here.setAttribute('aria-current', 'page'); return; }
         if (depth === null) { el(crumb, 'span', '', label); return; }
         const link = el(crumb, 'button', '', label); link.type = 'button';
-        link.addEventListener('click', () => { state.path = state.path.slice(0, depth + 1); state.page = 0; sync(); draw(); });
+        link.addEventListener('click', () => { flow = 'out'; state.path = state.path.slice(0, depth + 1); state.page = 0; sync(); draw(); });
       });
       jump.replaceChildren(new Option('Aller à…', ''));
       for (const { node, trail: where } of leaves(nodes)) {
@@ -161,7 +164,7 @@ const QuantumNav = (() => {
 
     function pictogram(parent, node, size) {
       const holder = el(parent, 'span', 'qg-pic');
-      holder.innerHTML = icon(node.picture);
+      holder.innerHTML = pic(node);
       holder.style.setProperty('--s', size + 'px');
       return holder;
     }
@@ -173,7 +176,7 @@ const QuantumNav = (() => {
         const node = entry.node || entry;
         const card = el(box, 'button', 'qg-card'); card.type = 'button';
         card.dataset.n = node.id; card.dataset.qhome = node.id; card.style.setProperty('--nc', shade(i));
-        const glyph = el(card, 'span', 'qg-glyph'); glyph.innerHTML = icon(node.picture);
+        const glyph = el(card, 'span', 'qg-glyph'); glyph.innerHTML = pic(node);
         const name = el(card, 'span', 'qg-name');
         el(name, 'strong', '', node.label);
         const detail = node.children ? node.children.length + ' modules' : (where && entry.trail?.length ? entry.trail.join(' › ') : '');
@@ -241,7 +244,7 @@ const QuantumNav = (() => {
         sv(group, 'circle', { cx: x, cy: y, r: 30, class: 'qg-disc2' });
         sv(group, 'path', { d: `M${x - 19} ${y - 21}Q${x} ${y - 34} ${x + 19} ${y - 21}`, class: 'qg-gloss' });
         const picture = sv(group, 'svg', { x: x - 10, y: y - 23, width: 20, height: 20, viewBox: '0 0 24 24', class: 'i qg-pict' });
-        picture.innerHTML = svgInner(icon(node.picture));
+        picture.innerHTML = svgInner(pic(node));
         const lines = words(node.short || node.label);
         const longest = Math.max(...lines.map(l => l.length)), size = longest <= 9 ? 10 : longest <= 12 ? 8.9 : 7.9;
         lines.forEach((line, k) => sv(group, 'text', { x, y: y + (lines.length > 1 ? 7 + k * 10 : 13), class: 'qg-label', 'font-size': size }, line));
@@ -287,7 +290,14 @@ const QuantumNav = (() => {
         try { running && !motionOff() ? svg.unpauseAnimations() : svg.pauseAnimations(); } catch { /* SMIL indisponible */ }
       }
     }
+    let flow = '';
     function draw() {
+      drawNow();
+      const svg = flow && content.querySelector('.qg-radial');
+      if (svg) { svg.classList.add('qg-flow-' + flow); svg.addEventListener('animationend', () => svg.classList.remove('qg-flow-in', 'qg-flow-out'), { once: true }); }
+      flow = '';
+    }
+    function drawNow() {
       content.replaceChildren();
       observer?.disconnect();
       const hits = searchHits();

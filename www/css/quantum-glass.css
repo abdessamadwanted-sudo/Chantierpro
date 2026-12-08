@@ -325,3 +325,16 @@ body:has(#app.q-premium-shell) .st-mc3d .mcview { border-color: #333951; box-sha
   .qg-stage { padding: 12px 16px 14px; }
 }
 @media (min-width: 700px) and (max-width: 999px) { .qg-grid { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); } .qg-list { grid-template-columns: 1fr 1fr; } }
+
+/* Hub Quantum généralisé aux services : outils d'origine conservés (masqués) derrière le hub ; carte du service, retour et contexte retirés */
+.st-qg-on > .st-volets > details.st-qs, .st-qg-on > .st-volets > .st-tree-connector { display: none; }
+.st-qg-hub { min-width: 0; }
+.st-service-focus.st-hub-on > .st-focus-back, .st-service-focus.st-hub-on > .st-focus-context, .st-service-focus.st-hub-on > details.st-svc-node > summary { display: none; }
+.st-service-focus.st-hub-on { padding-top: 6px; }
+
+/* Transition douce lors de la descente/remontée dans la hiérarchie (le centre devient le noeud ouvert) */
+@keyframes qg-flow-in { from { opacity: 0; transform: scale(.82); } to { opacity: 1; transform: none; } }
+@keyframes qg-flow-out { from { opacity: 0; transform: scale(1.14); } to { opacity: 1; transform: none; } }
+.qg-radial.qg-flow-in { animation: qg-flow-in .26s ease-out both; transform-origin: 50% 50%; }
+.qg-radial.qg-flow-out { animation: qg-flow-out .26s ease-out both; transform-origin: 50% 50%; }
+@media (prefers-reduced-motion: reduce) { .qg-radial.qg-flow-in, .qg-radial.qg-flow-out { animation: none; } }

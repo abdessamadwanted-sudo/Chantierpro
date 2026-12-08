@@ -678,6 +678,7 @@ const ST = (() => {
       panel.innerHTML = svcAcc(singleShell, [], false);
     }
     const serviceNodes = [...panel.querySelectorAll('details.st-svc-node')];
+    const mountServiceHub = (wrap, selected) => { if (typeof ServiceHub !== 'undefined') ServiceHub.mount(wrap, selected, icon); };
     const focusKey = d => JSON.stringify([d.closest('.st-org-node')?.dataset.g || d.closest('.st-own-tree')?.dataset.ownOrg || 'direct',d.dataset.sg || d.dataset.g]);
     // Service Dock (Quantum Glass 1.0.362) : services réellement accessibles, relevés AVANT que le panneau ne soit réduit au service ciblé.
     const dockItems = (() => {
@@ -705,6 +706,7 @@ const ST = (() => {
         serviceFocusByRoot.set(root,svcFocus); publishContext(serviceName);
         wrap.innerHTML = `<button class="st-focus-back" type="button" data-a="svcback">${icon('back')}<span>${singleShell?'Retour aux projets':'Retour aux services'}</span></button><div class="st-focus-context">${esc(p.name)} · ${esc(plan().l)} · ${esc(serviceName)}</div>`;
         selected.open = true; wrap.appendChild(selected);
+        mountServiceHub(wrap, selected);
         panel.replaceChildren(...(selected.querySelector('[data-quality360-inline]') ? historicalProjectBar : []), wrap);
         panel.classList.remove('st-service-directory');
         wrap.querySelector('[data-a=svcback]').onclick = () => { svcFocus = null; serviceFocusByRoot.delete(root); publishContext(''); if(singleShell) return renderHome(); renderProjectTools(root); };

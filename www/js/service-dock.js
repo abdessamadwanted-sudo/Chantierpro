@@ -118,6 +118,30 @@
     return nav;
   }
 
+
+  // Design Quantum Glass généralisé à tous les services (1.0.363) : le hub (Radial · Liste · Icônes 3D) est construit sur les volets et outils RÉELS
+  // du service (mêmes boutons, mêmes droits) ; un clic sur une destination déclenche le bouton d'origine, qui reste dans le DOM mais masqué.
+  function mountHub(wrap, selected, icon) {
+    if (typeof QuantumNav === 'undefined' || selected.querySelector('[data-quality360-inline]')) return false;
+    const host = selected.querySelector(':scope > .st-volets'); if (!host) return false;
+    const volets = [...host.querySelectorAll(':scope > details.st-qs')];
+    const make = (b, id) => ({ id, label: (b.querySelector('span') || {}).textContent ? b.querySelector('span').textContent.trim() : id, svg: (b.querySelector('i') || {}).innerHTML || '', picture: 'grid', el: b });
+    const groups = volets.map((d, i) => ({ d, i, tools: [...d.querySelectorAll('.st-tgrid > button')].filter(b => !b.hidden) })).filter(g => g.tools.length);
+    if (!groups.length) return false;
+    const nodes = groups.length === 1 ? groups[0].tools.map((b, j) => make(b, 't' + j))
+      : groups.map(g => ({ id: 'v' + g.i, label: ((g.d.querySelector('summary b') || {}).textContent || 'Outils').trim(), svg: (g.d.querySelector('.st-qs-ic') || {}).innerHTML || '', picture: 'folder', children: g.tools.map((b, j) => make(b, 'v' + g.i + 't' + j)) }));
+    const byId = new Map(); (function walk(list) { for (const n of list) { byId.set(n.id, n); if (n.children) walk(n.children); } })(nodes);
+    const key = selected.dataset.sg || (selected.dataset.g || '').replace(/^sv-/, '').replace(/^sq$/, 'qual');
+    const def = resolve(key);
+    const name = (selected.querySelector('.st-node-copy b') || {}).textContent || 'Service';
+    const box = document.createElement('div'); box.className = 'st-qg-hub';
+    host.prepend(box);
+    QuantumNav.mount(box, { title: name, nodes, icon, accent: def ? def.color : undefined, open: id => { const n = byId.get(id); if (n && n.el) n.el.click(); } });
+    wrap.classList.add('st-hub-on'); selected.classList.add('st-qg-on');
+    return true;
+  }
+
+  root.ServiceHub = { mount: mountHub };
   root.ServiceRegistry = { register, resolve, meta, all: () => REGISTRY.slice() };
   root.CompactGlassServiceDock = { mount };
 })(typeof window !== 'undefined' ? window : globalThis);

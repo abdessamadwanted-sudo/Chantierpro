@@ -324,6 +324,50 @@ for (const [name, [w, h]] of Object.entries(viewports)) {
   }
 }
 
+// ---------- 4c. Design Quantum généralisé aux services (ServiceHub) ----------
+{
+  const svg = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>';
+  const tool = (k, l) => `<button class="st-tool" data-tool="${k}" style="--c:#4ade80"><i class="st-ico">${svg}</i><span>${l}</span></button>`;
+  const volet = (v, t, tools) => `<details class="st-qs" data-qs="${v}" open><summary><i class="st-qs-ic">${svg}</i><span><b>${t}</b><small>x</small></span><em>${tools.length}</em></summary><div class="st-tgrid">${tools.map(([k, l]) => tool(k, l)).join('')}</div></details>`;
+  for (const [name, w, h] of [['mobile-390', 390, 844], ['tablette-820', 820, 1180]]) {
+    const context = await browser.newContext(ctxOptions(w, h));
+    const p = await context.newPage();
+    const errors2 = []; p.on('pageerror', e => errors2.push(String(e)));
+    const hubHtml = path.join(out, `harnais-hub-${name}.html`);
+    fs.writeFileSync(hubHtml, `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+${['styles.css', 'css/quality360.css', 'css/premium-glass.css', 'css/quantum-glass.css', 'css/service-dock.css'].map(f => `<link rel="stylesheet" href="file://${www}/${f}">`).join('')}</head>
+<body style="margin:0;background:#080b15"><div id="app"><div class="content" id="content" style="padding:0 12px"><div class="st-ptools-p" id="panel"><section class="st-service-focus" data-service-focus="travaux" id="wrap">
+<button class="st-focus-back" data-a="svcback">Retour aux services</button><div class="st-focus-context">Projet · Enterprise · Service Travaux</div>
+<details class="st-tcat st-svc-node" data-sg="travaux" open style="--c:#4ade80"><summary class="st-tcat-h"><span class="st-node-icon"></span><span class="st-node-copy"><b>Service Travaux</b><small>3 volets accessibles</small></span></summary>
+<div class="st-volets" id="vol"><div class="st-tree-connector"></div>
+${volet('travaux.adm', 'Administratif', [['planning', 'Planning'], ['reunions', 'Réunions'], ['gestion', 'Gestion']])}
+${volet('travaux.ter', 'Terrain', [['avancement', 'Avancement'], ['beton', 'Béton'], ['calc', 'Calculs & Topo'], ['materiaux', 'Matériaux']])}
+<button class="st-qs-set" data-a="qsset">⚙️ Répartition Administratif / Terrain / Commun</button></div></details></section></div></div></div>
+<script src="file://${www}/js/ui.js"></script><script src="file://${www}/js/quantum-nav.js"></script><script src="file://${www}/js/service-dock.js"></script></body></html>`);
+    await p.goto('file://' + hubHtml);
+    await p.waitForFunction(() => typeof ServiceHub !== 'undefined' && typeof QuantumNav !== 'undefined' && typeof icon !== 'undefined');
+    await p.evaluate(() => { window.__tools = []; document.querySelectorAll('.st-tool').forEach(b => b.onclick = () => window.__tools.push(b.dataset.tool)); });
+    const mounted = await p.evaluate(() => ServiceHub.mount(document.getElementById('wrap'), document.querySelector('.st-svc-node'), icon));
+    await p.waitForTimeout(400);
+    const st = await p.evaluate(() => {
+      const vis = sel => { const e = document.querySelector(sel); return !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height > 0; };
+      return { hub: !!document.querySelector('.st-qg-hub .qg'), title: document.querySelector('.qg-title strong').textContent, color: getComputedStyle(document.querySelector('.qg-title strong')).color,
+        originals: document.querySelectorAll('.st-tool').length, originalsVisible: vis('.st-tool') || vis('details.st-qs'), card: vis('.st-svc-node > summary'), back: vis('.st-focus-back'), ctx: vis('.st-focus-context'), set: vis('.st-qs-set'),
+        overflow: document.documentElement.scrollWidth <= document.documentElement.clientWidth };
+    });
+    check(mounted && st.hub && st.title === 'Service Travaux' && near(rgb(st.color), [255, 180, 94], 3), `${name} hub service : Quantum monté sur les volets réels, titre aux couleurs du service (${st.color})`);
+    check(st.originals === 7 && !st.originalsVisible && !st.card && !st.back && !st.ctx && st.set, `${name} hub service : 7 outils d'origine conservés (masqués), carte du service / retour / contexte retirés, répartition accessible`);
+    check(st.overflow, `${name} hub service : aucun débordement horizontal`);
+    await p.locator('.qg-views button[data-view="list"]').click();
+    await p.locator('.qg-card', { hasText: 'Terrain' }).click();
+    await p.locator('.qg-card', { hasText: 'Béton' }).click();
+    check(JSON.stringify(await p.evaluate(() => window.__tools)) === '["beton"]', `${name} hub service : un clic sur « Béton » déclenche le vrai bouton d'origine`);
+    await p.screenshot({ path: path.join(out, `${name}-hub-service-travaux.png`) });
+    check(errors2.length === 0, `${name} hub service : aucune erreur JavaScript${errors2.length ? ' : ' + errors2[0] : ''}`);
+    await context.close();
+  }
+}
+
 // ---------- 5. Vidéo de recette du mouvement ----------
 {
   const videos = path.join(out, 'video');
