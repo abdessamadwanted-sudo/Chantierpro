@@ -1,3 +1,11 @@
+## SiteTeam : v1.0.362
+
+- Nouveau « Compact Glass Service Dock » : barre compacte sous les raccourcis pour passer d'un service à l'autre (icônes colorées par service, indicateur lumineux, défilement tactile, menu déroulant). Le projet actif est conservé et seuls les services accessibles apparaissent.
+- Hub Qualité : sélecteur Liste · Icônes 3D · Radial dans le cadre du graphique, radar centré et fixe, textes et pictogrammes des nœuds en blanc lisible, liste et dossiers 3D plus compacts et moins lumineux ; `[ CATEGORY_NAVIGATION.EXE ]` et `[ MODULE_EXPLORER ]` retirés.
+- Accueil Qualité (téléphone/tablette) : bandeau et raccourcis en doublon et carte « Avancement par lot » retirés de l'écran (modules et données conservés). Raccourcis du service : style verre teinté d'origine rétabli.
+- Limites : le hub Quantum reste propre au service Qualité ; Méthodes, Matériel, Achats, RH, Administration, Bibliothèque et BIM n'apparaissent que s'ils existent dans le projet.
+- Non vérifié : rendu sur appareil réel. Gate #354 reste ouvert.
+
 ## SiteTeam : v1.0.361
 
 - Accueil Qualité : nouveau hub « Quantum Glass 360° » (Design Protocol, thème Obsidian) avec trois modes : Radial (radar animé, anneaux, particules), Liste et Icônes 3D ; chaque catégorie ouvre directement les vrais modules et tableaux existants.
