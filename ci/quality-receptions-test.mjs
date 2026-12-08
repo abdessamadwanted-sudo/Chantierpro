@@ -200,7 +200,7 @@ try {
   const wideHome = (actualUI.viewportSize()?.width || 0) >= 1000;
   assert.equal(await q360.locator('.q-project-hero').isVisible(), wideHome);
   assert.equal(await q360.locator('.q-project-quick').isVisible(), wideHome);
-  assert.equal(await q360.getByRole('navigation', { name: 'Actions Qualité' }).count(), 1);
+  assert.equal(await q360.locator('nav.q-project-quick[aria-label="Actions Qualité"]').count(), 1);
   assert.equal(await actualUI.locator('.topbar .tb-title b').innerText(), 'SITETEAM');
   const referencePalette = await q360.evaluate(node => {
     const style = getComputedStyle(node);
