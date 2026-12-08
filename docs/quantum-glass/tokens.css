@@ -1,0 +1,4 @@
+.st-quantum { --bg:#080b15; --surface:#141829; --border:#333951; --text:#e7eaf8; --muted:#a7aecb; --quality:#bd8cff; --works:#ffb45e; --bim:#42e4ff; --hse:#62efa6; --library:#709aff; --admin:#f58bc7; --matrix:#49ff82; --accent:var(--quality); --radius:16px; --motion:220ms; --font-ui:Inter,'Segoe UI',system-ui,sans-serif; --font-hud:'JetBrains Mono',Consolas,monospace; }
+.st-quantum[data-theme="Matrix"]{--accent:var(--matrix)}
+.st-quantum[data-theme="Amethyst"]{--accent:var(--quality)}
+.st-quantum[data-theme="Sapphire"]{--accent:var(--bim)}

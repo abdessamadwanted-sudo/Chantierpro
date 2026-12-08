@@ -1,5 +1,12 @@
 # FEATURES_INVENTORY — inventaire fonctionnel réel de SiteTeam
 
+## Quantum Glass 360° · navigation du service Qualité
+
+- L'accueil du service Qualité affiche un hub de navigation en trois modes (Radial, Liste, Icônes 3D) et quatre thèmes (Quantum, Amethyst, Sapphire, Matrix). Le registre est construit à partir des routes réelles autorisées du menu Qualité, sans donnée de démonstration. Les sept modules prioritaires (Suivi technique, Suivi administratif, Laboratoire, Bibliothèque, Récolement, Équipes, Direction) sont affichés en premier ; les autres sont regroupés dans « Plus de modules ». Une destination finale ouvre directement le vrai module, Suivi technique ouvre le tableau existant.
+- Radar animé (balayage 18 s, anneau 22 s, particules 2–4 s), suspendu hors écran, coupé par la préférence de mouvement réduit et par l'option « Éco ». Recherche, menu déroulant, fil d'Ariane, clavier, miroir RTL. Choix du thème et du mode mémorisés sur l'appareil.
+- La coque Qualité utilise les jetons Quantum (fond Obsidian). Le contrat de design et son contrôle visuel obligatoire sont décrits dans `docs/SITETEAM_DESIGN_CONTRACT_V1.md` (script `ci/visual-contract.mjs`).
+- Corrige le toucher sur une icône SVG au bord de l'écran (`t.click is not a function`) et intègre la stabilisation du démarrage OTA de #404.
+
 ## Habillage Qualité Premium Glass
 
 - Le bandeau Qualité, les filtres et la bibliothèque reprennent le fond bleu nuit, les surfaces vitrées et les accents cyan du prototype interactif des espaces individuels Qualité V3. La barre principale conserve la couleur de chaque raccourci.

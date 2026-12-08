@@ -202,7 +202,16 @@ try {
     const style = getComputedStyle(node);
     return ['--glass-night', '--glass-raised', '--glass-cyan'].map(name => style.getPropertyValue(name).trim());
   });
-  assert.deepEqual(referencePalette, ['#08111f', '#17324c', '#34d9f5']);
+  assert.deepEqual(referencePalette, ['#080b15', '#1c2038', '#42e4ff']);   // jetons Quantum Glass (docs/SITETEAM_DESIGN_CONTRACT_V1.md)
+  // Navigation Quantum Glass : le registre est celui des routes réelles autorisées, jamais un graphe artificiel.
+  const hub = q360.locator('.qg');
+  await hub.waitFor();
+  const hubIds = await hub.locator('.qg-node').evaluateAll(list => list.map(node => node.dataset.n));
+  const routeIds = await actualUI.evaluate(() => Quality360Route.menu().map(entry => entry[0]).filter(key => key !== 'home'));
+  assert.ok(hubIds.length > 0 && hubIds.length <= 8, 'le radar affiche au plus huit nœuds');
+  assert.ok(hubIds.every(id => id === 'more' || routeIds.includes(id)), 'chaque nœud du radar correspond à une route existante : ' + hubIds + ' / ' + routeIds);
+  assert.equal(await hub.locator('.qg-seg[aria-label="Affichage"] button').count(), 3, 'trois modes : Radial, Liste, Icônes 3D');
+  assert.equal(await hub.locator('.qg-themes button').count(), 4, 'quatre thèmes : Quantum, Amethyst, Sapphire, Matrix');
   assert.match(await actualUI.locator('.q-premium-shell > .topbar').evaluate(node => getComputedStyle(node).backgroundImage), /radial-gradient/);
   await actualUI.locator('.topbar .q-service-mark[aria-label="Service Qualité"] svg').waitFor();
   await actualUI.locator('.topbar').getByRole('button', { name: 'Alertes du projet', exact: true }).waitFor();

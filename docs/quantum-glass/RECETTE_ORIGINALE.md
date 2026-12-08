@@ -1,0 +1,13 @@
+# Gates de livraison (à remplir avec preuves, pas prévalidés)
+- [ ] État réel 1.0.361 et travail Codex identifié, aucun changement perdu.
+- [ ] Capture Liste conforme à PRIORITE_liste : fond, espacement, icônes, chevrons, alignement, couleurs.
+- [ ] Vidéo radar conforme : anneaux en mouvement, nœuds stables, particules, labels nets, aucun chevauchement.
+- [ ] Thèmes Quantum, Matrix, Amethyst, Sapphire ; grille et liste cohérentes.
+- [ ] Qualité → Suivi technique = tableau existant directement ; aucun graphe vide ; barre historique conservée.
+- [ ] Toutes routes existantes vérifiées ; droits testés au backend, pas seulement visibilité UI.
+- [ ] Équipe, espaces, périmètres, entreprises, données, synchronisation et historique intacts.
+- [ ] Android 10 / 360–412 px, tablette et PC testés ; clavier et mode mouvement réduit.
+- [ ] Tests existants complets + tests nouveaux, CI verte, aucun test supprimé.
+- [ ] PR cible siteteam, approbations obligatoires obtenues, merge vérifié.
+- [ ] OTA officielle compatible, signature/intégrité vérifiées, rollback, test de téléchargement et version.
+- [ ] Rapport avec preuves et limites ; aucune fonctionnalité fictive en production.

@@ -1486,42 +1486,17 @@
     }
     // Accueil du service : sous la barre, les entrées du menu Qualité rangées par catégorie (même gabarit que « Outils du projet »).
     // Hors du cadre (.q-frame reste vide) ; mêmes droits que le menu latéral (Quality360Route.menu()).
+    // Accueil Qualité : navigation Quantum Glass (radial, liste, icônes 3D) construite sur les routes réelles et filtrée par les droits.
+    // Chaque destination finale ouvre directement le vrai module ; aucune donnée métier n'est lue ici.
     function homeCategories(host, entries) {
-      const groups = [
-        ['espaces', 'Espaces & équipe', '#2563EB', ['team', 'admin', 'direction', 'memberships']],
-        ['terrain', 'Terrain & contrôles', '#16A34A', ['spatial', 'technical', 'laboratory', 'planning', 'tasks']],
-        ['documents', 'Documents', '#0EA5CF', ['library', 'recolement', 'administrative']],
-        ['autres', 'Autres', '#B7791F', ['histo', 'settings']],
-      ];
-      let opened = [];
-      try { opened = JSON.parse(localStorage.getItem('q360.homeCats') || '[]'); } catch { opened = []; }
+      if (typeof QuantumNav === 'undefined') return;
+      const nodes = QuantumNav.qualityRegistry(entries);
+      if (!nodes.length) return;
       const box = add(host, 'div', 'q-home-cats');
-      for (const [id, title, color, keys] of groups) {
-        const items = keys.map(key => entries.find(entry => entry[0] === key)).filter(Boolean);
-        if (!items.length) continue;
-        const group = add(box, 'details', 'q-cat');
-        group.style.setProperty('--c', color);
-        group.open = opened.includes(id);
-        const summary = add(group, 'summary', 'q-cat-h', title);
-        add(summary, 'small', '', String(items.length));
-        const chevron = add(summary, 'i', 'q-cat-chev');
-        chevron.innerHTML = typeof icon === 'function' ? icon('chevdown') : '';
-        group.dataset.qcat = id;
-        group.addEventListener('toggle', () => {
-          const list = [...box.querySelectorAll('details.q-cat[open]')].map(d => d.dataset.qcat);
-          try { localStorage.setItem('q360.homeCats', JSON.stringify(list)); } catch {}
-        });
-        const grid = add(group, 'div', 'q-cat-grid');
-        for (const [key, label, picture] of items) {
-          const tool = add(grid, 'button', 'q-cat-tool');
-          tool.type = 'button'; tool.dataset.qhome = key;
-          const tile = add(tool, 'i', 'q-cat-ico');
-          tile.innerHTML = typeof icon === 'function' ? icon(picture) : '';
-          add(tool, 'span', '', label);
-          tool.onclick = () => { if (live()) Quality360Route.navigate(key); };
-        }
-      }
-      if (!box.children.length) box.remove();
+      QuantumNav.mount(box, {
+        title: 'Service Qualité', nodes, icon, signal,
+        open: key => { if (live()) Quality360Route.navigate(key); },
+      });
     }
 
     function projectNavigation(layout, entries) {
@@ -1549,7 +1524,7 @@
 
     function projectAction(host, label, pictogram, action) {
       const control = button(host, null, action, 'q-project-action');
-      control.innerHTML = icon(pictogram, 'aria-hidden="true"');
+      control.innerHTML = icon({ table: 'rows', form: 'sheet' }[pictogram] || pictogram, 'aria-hidden="true"');
       add(control, 'span', '', label);
       return control;
     }
