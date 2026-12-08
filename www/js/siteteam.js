@@ -678,10 +678,17 @@ const ST = (() => {
       panel.innerHTML = svcAcc(singleShell, [], false);
     }
     const serviceNodes = [...panel.querySelectorAll('details.st-svc-node')];
+    const mountServiceHub = (wrap, selected) => { if (typeof ServiceHub !== 'undefined') ServiceHub.mount(wrap, selected, icon); };
     const focusKey = d => JSON.stringify([d.closest('.st-org-node')?.dataset.g || d.closest('.st-own-tree')?.dataset.ownOrg || 'direct',d.dataset.sg || d.dataset.g]);
     // Service Dock (Quantum Glass 1.0.362) : services réellement accessibles, relevés AVANT que le panneau ne soit réduit au service ciblé.
-    const dockItems = focusEnabled && !singleShell && typeof CompactGlassServiceDock !== 'undefined'
-      ? serviceNodes.map(d => ({ id: focusKey(d), key: d.dataset.sg || d.dataset.g || '', service: d.dataset.sg || d.dataset.g, label: d.querySelector('.st-node-copy b')?.textContent || '' })) : [];
+    const dockItems = (() => {
+      if (!focusEnabled || typeof CompactGlassServiceDock === 'undefined') return [];
+      const real = serviceNodes.map(d => ({ id: focusKey(d), key: d.dataset.sg || d.dataset.g || '', service: d.dataset.sg || d.dataset.g, label: d.querySelector('.st-node-copy b')?.textContent || '', available: true }));
+      const seen = new Set(real.map(i => (ServiceRegistry.resolve(i.key) || { key: i.key }).key));
+      // Services du catalogue pas encore activés dans l'organisation : visibles (mêmes couleurs, sans cadenas) ; un appui explique comment les activer.
+      const rest = ServiceRegistry.all().filter(def => !seen.has(def.key)).map(def => ({ id: 'off:' + def.key, key: def.key, label: def.name, available: false }));
+      return [...real, ...rest];
+    })();
     if (focusEnabled) {
       panel.classList.add('st-service-directory');
       const selected = singleShell ? serviceNodes[0] : svcFocus && serviceNodes.find(d => focusKey(d) === svcFocus.key);
@@ -699,6 +706,7 @@ const ST = (() => {
         serviceFocusByRoot.set(root,svcFocus); publishContext(serviceName);
         wrap.innerHTML = `<button class="st-focus-back" type="button" data-a="svcback">${icon('back')}<span>${singleShell?'Retour aux projets':'Retour aux services'}</span></button><div class="st-focus-context">${esc(p.name)} · ${esc(plan().l)} · ${esc(serviceName)}</div>`;
         selected.open = true; wrap.appendChild(selected);
+        mountServiceHub(wrap, selected);
         panel.replaceChildren(...(selected.querySelector('[data-quality360-inline]') ? historicalProjectBar : []), wrap);
         panel.classList.remove('st-service-directory');
         wrap.querySelector('[data-a=svcback]').onclick = () => { svcFocus = null; serviceFocusByRoot.delete(root); publishContext(''); if(singleShell) return renderHome(); renderProjectTools(root); };
@@ -712,12 +720,19 @@ const ST = (() => {
           sum.addEventListener('click', e => { e.preventDefault(); e.stopImmediatePropagation(); svcFocus = {scope:focusScope,key:focusKey(d),label:d.querySelector('.st-node-copy b')?.textContent || '',service:d.dataset.sg || d.dataset.g}; serviceFocusByRoot.set(root,svcFocus); publishContext(svcFocus.label); renderProjectTools(root); root.scrollTop=0; }, true);
         });
       }
-      if (dockItems.length > 1) {
+      if (dockItems.length) {
         const holder = document.createElement('div');
         CompactGlassServiceDock.mount(holder, { items: dockItems, active: svcFocus ? svcFocus.key : null,
+          onInactive: async item => {
+            if (!Team.isAdmin()) { toast('Service « ' + item.label + ' » non activé pour votre organisation : demandez à l’administrateur.'); return; }
+            const v = await menu('Service ' + item.label + ' non activé', [{ label: 'Activer dans Organisation › Services', icon: 'team', value: 'org' }]);
+            if (v === 'org') { App.section = 'org'; App.search = ''; renderSection(); }
+          },
           onSelect: item => { svcFocus = { scope: focusScope, key: item.id, label: item.label, service: item.service }; serviceFocusByRoot.set(root, svcFocus); publishContext(item.label); renderProjectTools(root); } });
         const anchor = panel.querySelector('.st-service-focus, details.st-svc-node, .st-org-node');
-        if (anchor && anchor.parentElement === panel) anchor.before(holder.firstChild); else panel.prepend(holder.firstChild);
+        const dockBar = root.querySelector(':scope > .pt-bar');
+        if (dockBar) { dockBar.querySelector('.sgd')?.remove(); dockBar.append(holder.firstChild); }
+        else if (anchor && anchor.parentElement === panel) anchor.before(holder.firstChild); else panel.prepend(holder.firstChild);
       }
     }
     const quality = root.querySelector('[data-quality360-inline]');

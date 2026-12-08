@@ -32,7 +32,9 @@ const QuantumNav = (() => {
 
   /** nodes : [{ id, label, short?, picture, children?: nodes }] ; options.open(id) pour une destination finale. */
   function mount(host, options) {
-    const { title = 'SiteTeam', nodes, open, icon, signal } = options;
+    const { title = 'SiteTeam', nodes, open, icon, signal, accent } = options;
+    // Un nœud peut fournir son pictogramme tel quel (node.svg) : utilisé par les services dont les outils portent déjà leur icône.
+    const pic = node => node.svg || icon(node.picture);
     const id = ++uid;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
     const state = {
@@ -73,6 +75,7 @@ const QuantumNav = (() => {
     const root = el(host, 'section', 'qg');
     root.setAttribute('aria-label', 'Navigation du service');
     root.dataset.theme = state.theme;
+    if (accent) { root.style.setProperty('--accent', accent); root.style.setProperty('--core', accent); }
     // En-tête (maquette « Design Protocol ») : accueil à gauche, titre du module coloré par le thème, retour à droite.
     const head = el(root, 'div', 'qg-head');
     const home = el(head, 'button', 'qg-pill qg-home'); home.type = 'button'; home.setAttribute('aria-label', 'Accueil du service');
@@ -116,11 +119,11 @@ const QuantumNav = (() => {
 
     function openNode(node) {
       if (signal?.aborted) return;
-      if (node.children) { state.path.push(node.id); state.page = 0; state.query = ''; search.value = ''; sync(); draw(); live.textContent = node.label; return; }
+      if (node.children) { flow = 'in'; state.path.push(node.id); state.page = 0; state.query = ''; search.value = ''; sync(); draw(); live.textContent = node.label; return; }
       open(node.id);
     }
-    back.addEventListener('click', () => { state.path.pop(); state.page = 0; sync(); draw(); });
-    home.addEventListener('click', () => { state.path = []; state.page = 0; state.query = ''; search.value = ''; sync(); draw(); });
+    back.addEventListener('click', () => { flow = 'out'; state.path.pop(); state.page = 0; sync(); draw(); });
+    home.addEventListener('click', () => { flow = 'out'; state.path = []; state.page = 0; state.query = ''; search.value = ''; sync(); draw(); });
     search.addEventListener('input', () => { state.query = search.value.trim().toLowerCase(); draw(); });
     search.addEventListener('keydown', event => {
       if (event.key !== 'Enter') return;
@@ -150,7 +153,7 @@ const QuantumNav = (() => {
         if (i === trail.length - 1) { const here = el(crumb, 'b', '', label); here.setAttribute('aria-current', 'page'); return; }
         if (depth === null) { el(crumb, 'span', '', label); return; }
         const link = el(crumb, 'button', '', label); link.type = 'button';
-        link.addEventListener('click', () => { state.path = state.path.slice(0, depth + 1); state.page = 0; sync(); draw(); });
+        link.addEventListener('click', () => { flow = 'out'; state.path = state.path.slice(0, depth + 1); state.page = 0; sync(); draw(); });
       });
       jump.replaceChildren(new Option('Aller à…', ''));
       for (const { node, trail: where } of leaves(nodes)) {
@@ -161,7 +164,7 @@ const QuantumNav = (() => {
 
     function pictogram(parent, node, size) {
       const holder = el(parent, 'span', 'qg-pic');
-      holder.innerHTML = icon(node.picture);
+      holder.innerHTML = pic(node);
       holder.style.setProperty('--s', size + 'px');
       return holder;
     }
@@ -173,7 +176,7 @@ const QuantumNav = (() => {
         const node = entry.node || entry;
         const card = el(box, 'button', 'qg-card'); card.type = 'button';
         card.dataset.n = node.id; card.dataset.qhome = node.id; card.style.setProperty('--nc', shade(i));
-        const glyph = el(card, 'span', 'qg-glyph'); glyph.innerHTML = icon(node.picture);
+        const glyph = el(card, 'span', 'qg-glyph'); glyph.innerHTML = pic(node);
         const name = el(card, 'span', 'qg-name');
         el(name, 'strong', '', node.label);
         const detail = node.children ? node.children.length + ' modules' : (where && entry.trail?.length ? entry.trail.join(' › ') : '');
@@ -217,13 +220,9 @@ const QuantumNav = (() => {
       const defs = sv(svg, 'defs');
       const pattern = sv(defs, 'pattern', { id: gid + 'g', width: 19, height: 19, patternUnits: 'userSpaceOnUse' });
       sv(pattern, 'path', { d: 'M19 0H0V19', fill: 'none', class: 'qg-gridline' });
-      const sweepGradient = sv(defs, 'linearGradient', { id: gid + 's', x1: 0, y1: 0, x2: 1, y2: 1 });
-      sv(sweepGradient, 'stop', { offset: 0, class: 'qg-sweep-a' });
-      sv(sweepGradient, 'stop', { offset: 1, class: 'qg-sweep-b' });
       sv(svg, 'rect', { x: 0, y: 0, width: 380, height: 410, fill: 'url(#' + gid + 'g)', 'pointer-events': 'none' });
       for (const r of [63, 94, 125, 155, 179]) sv(svg, 'circle', { cx: CX, cy: CY, r, class: 'qg-ring', 'pointer-events': 'none' });
-      const sweep = sv(svg, 'g', { class: 'qg-orbit qg-radar', 'pointer-events': 'none' });
-      sv(sweep, 'path', { d: 'M190 203V28A175 175 0 0 1 341 116Z', fill: 'url(#' + gid + 's)', class: 'qg-sweep' });
+      // Plus de balayage radar rotatif (demande du propriétaire, 1.0.363) : anneau segmenté et particules uniquement.
       const count = entries.length;
       const layer = sv(svg, 'g', { class: 'qg-rays', 'pointer-events': 'none' });
       entries.forEach((node, i) => {
@@ -231,9 +230,9 @@ const QuantumNav = (() => {
         const x = +(CX + 141 * Math.cos(angle)).toFixed(1), y = +(CY + 151 * Math.sin(angle)).toFixed(1);
         const lit = sv(layer, 'g'); lit.style.setProperty('--nc', shade(i)); lit.dataset.n = node.id;
         sv(lit, 'line', { x1: CX, y1: CY, x2: x, y2: y, class: 'qg-ray' });
-        const particle = sv(lit, 'circle', { r: 2.6, class: 'qg-particle' });
+        const particle = sv(lit, 'circle', { r: 2.6, cx: CX, cy: CY, class: 'qg-particle' });
         if (motionOff()) { particle.setAttribute('cx', ((CX + x) / 2).toFixed(1)); particle.setAttribute('cy', ((CY + y) / 2).toFixed(1)); }
-        else sv(particle, 'animateMotion', { path: `M${CX} ${CY}L${x} ${y}`, dur: (2 + (i % 3) * 0.8).toFixed(1) + 's', begin: (i * 0.3).toFixed(1) + 's', repeatCount: 'indefinite' });
+        else sv(particle, 'animateMotion', { path: `M0 0L${(x - CX).toFixed(1)} ${(y - CY).toFixed(1)}`, dur: (2 + (i % 3) * 0.8).toFixed(1) + 's', begin: (i * 0.3).toFixed(1) + 's', repeatCount: 'indefinite' });
       });
       entries.forEach((node, i) => {
         const angle = -Math.PI / 2 + i * 2 * Math.PI / count;
@@ -245,7 +244,7 @@ const QuantumNav = (() => {
         sv(group, 'circle', { cx: x, cy: y, r: 30, class: 'qg-disc2' });
         sv(group, 'path', { d: `M${x - 19} ${y - 21}Q${x} ${y - 34} ${x + 19} ${y - 21}`, class: 'qg-gloss' });
         const picture = sv(group, 'svg', { x: x - 10, y: y - 23, width: 20, height: 20, viewBox: '0 0 24 24', class: 'i qg-pict' });
-        picture.innerHTML = svgInner(icon(node.picture));
+        picture.innerHTML = svgInner(pic(node));
         const lines = words(node.short || node.label);
         const longest = Math.max(...lines.map(l => l.length)), size = longest <= 9 ? 10 : longest <= 12 ? 8.9 : 7.9;
         lines.forEach((line, k) => sv(group, 'text', { x, y: y + (lines.length > 1 ? 7 + k * 10 : 13), class: 'qg-label', 'font-size': size }, line));
@@ -291,7 +290,14 @@ const QuantumNav = (() => {
         try { running && !motionOff() ? svg.unpauseAnimations() : svg.pauseAnimations(); } catch { /* SMIL indisponible */ }
       }
     }
+    let flow = '';
     function draw() {
+      drawNow();
+      const svg = flow && content.querySelector('.qg-radial');
+      if (svg) { svg.classList.add('qg-flow-' + flow); svg.addEventListener('animationend', () => svg.classList.remove('qg-flow-in', 'qg-flow-out'), { once: true }); }
+      flow = '';
+    }
+    function drawNow() {
       content.replaceChildren();
       observer?.disconnect();
       const hits = searchHits();

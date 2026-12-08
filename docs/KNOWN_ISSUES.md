@@ -1,5 +1,10 @@
 # KNOWN_ISSUES — SiteTeam
 
+## Service Dock complet · limites de la 1.0.363
+
+- Le dock affiche tout le catalogue de services (couleurs du contrat). Un service non activé dans l'organisation reste visible, sans cadenas ; l'appui explique comment l'activer (administrateur : ouvre Organisation › Services). Aucun faux écran n'est ouvert pour un service sans outils.
+- Le balayage radar rotatif est retiré du radial (anneau segmenté et particules conservés). Carte « Service Qualité · volets accessibles », « Retour aux projets » et contexte retirés des pages du service Qualité.
+
 ## Compact Glass Service Dock · limites de la 1.0.362
 
 - Seul le service Qualité affiche le hub Quantum : choisir un autre service dans le dock ouvre son panneau historique, sans hub ni radar aux couleurs du service (aucun faux écran). Les services non configurés (Méthodes, Matériel, Achats, RH, Administration, Bibliothèque, BIM) sont déclarés dans le registre mais n'apparaissent que s'ils existent réellement dans le projet.

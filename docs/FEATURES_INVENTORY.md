@@ -1,6 +1,8 @@
 # FEATURES_INVENTORY — inventaire fonctionnel réel de SiteTeam
 
-## Compact Glass Service Dock (1.0.362)
+## Compact Glass Service Dock (1.0.362, compact depuis la 1.0.363)
+
+- 1.0.363 : le dock devient un bouton unique aligné à droite (sur la ligne du carré 🔔 quand il existe) qui n'affiche que le service actif ; un tap ouvre un menu vertical avec les autres services (inactifs visibles, sans cadenas, tap = explication d'activation). Gain de place ; le hub Quantum (cercle central, descente/remontée animée) est généralisé à tous les services.
 
 - Barre compacte et permanente sous les raccourcis (pack Enterprise/Business) pour passer d'un service à l'autre : boutons 62×56 px, icônes colorées par service, indicateur lumineux sous le service actif, défilement tactile, menu déroulant avec tous les services. Composant `CompactGlassServiceDock` et registre extensible `ServiceRegistry` (`www/js/service-dock.js`, `www/css/service-dock.css`) ; elle ne liste que les services réellement accessibles (droits inchangés) et conserve le projet actif.
 - Hub Quantum : sélecteur Liste · Icônes 3D · Radial dans le cadre du graphique, radar centré et fixe sur téléphone, `[ CATEGORY_NAVIGATION.EXE ]` et `[ MODULE_EXPLORER ]` retirés, nœuds au texte blanc lisible, liste et dossiers 3D plus compacts, moins lumineux.

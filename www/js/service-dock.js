@@ -57,65 +57,74 @@
   const meta = key => resolve(key) || FALLBACK;
   const iconOf = def => ICONS[def.icon] || ICONS.building;
 
+  // Dock compact (1.0.363) : un seul bouton avec le service actif ; le menu vertical liste les autres services (gain de place, aligné à droite).
   function mount(host, opts) {
     const items = (opts.items || []).map(item => ({ ...item, def: meta(item.key) }));
-    const reduced = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const act = items.find(item => item.id === opts.active) || null;
     const nav = document.createElement('nav');
     nav.className = 'sgd'; nav.setAttribute('aria-label', 'Services du projet');
-    const track = document.createElement('div');
-    track.className = 'sgd-track'; track.setAttribute('role', 'tablist');
-    const menuBtn = document.createElement('button');
-    menuBtn.type = 'button'; menuBtn.className = 'sgd-more'; menuBtn.setAttribute('aria-label', 'Afficher tous les services');
-    menuBtn.setAttribute('aria-haspopup', 'true'); menuBtn.setAttribute('aria-expanded', 'false');
-    menuBtn.innerHTML = ICONS.chevron;
+    const cur = document.createElement('button');
+    cur.type = 'button'; cur.className = 'sgd-cur'; cur.setAttribute('aria-haspopup', 'true'); cur.setAttribute('aria-expanded', 'false');
+    const curColor = act ? act.def.color : '#A4B0D7';
+    cur.style.setProperty('--sg', curColor);
+    cur.innerHTML = '<i>' + (act ? iconOf(act.def) : ICONS.grid) + '</i><span></span><b class="sgd-chev">' + ICONS.chevron + '</b>';
+    cur.querySelector('span').textContent = act ? (act.def.short && act.label.length > 11 ? act.def.short : (act.def.name || act.label)) : 'Services';
+    cur.setAttribute('aria-label', act ? 'Service actif : ' + (act.label || act.def.name) + '. Changer de service' : 'Choisir un service');
     const menu = document.createElement('div');
     menu.className = 'sgd-menu'; menu.hidden = true; menu.setAttribute('role', 'menu');
-
-    const label = item => item.def.short && item.label.length > 11 ? item.def.short : (item.def.name || item.label);
     for (const item of items) {
-      const color = item.def.color, active = item.id === opts.active;
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'sgd-b' + (active ? ' on' : ''); b.dataset.svc = item.key; b.setAttribute('role', 'tab');
-      b.setAttribute('aria-selected', String(active)); b.setAttribute('aria-label', item.label || item.def.name);
-      b.style.setProperty('--sg', color);
-      b.innerHTML = '<i>' + iconOf(item.def) + '</i><span></span><u class="sgd-ind" aria-hidden="true"></u>';
-      b.querySelector('span').textContent = label(item);
-      b.addEventListener('click', () => { if (!active) opts.onSelect(item); });
-      track.append(b);
+      const active = item.id === opts.active;
       const m = document.createElement('button');
-      m.type = 'button'; m.className = 'sgd-mi' + (active ? ' on' : ''); m.setAttribute('role', 'menuitem'); m.style.setProperty('--sg', color);
+      m.type = 'button'; m.className = 'sgd-mi' + (active ? ' on' : ''); m.dataset.svc = item.key; m.setAttribute('role', 'menuitem'); m.style.setProperty('--sg', item.def.color);
       m.innerHTML = '<i>' + iconOf(item.def) + '</i><span></span>';
       m.querySelector('span').textContent = item.label || item.def.name;
-      m.addEventListener('click', () => { close(); if (!active) opts.onSelect(item); });
+      if (item.available === false) { m.classList.add('off'); m.title = 'Service à activer'; }
+      m.addEventListener('click', () => { close(); if (item.available === false) { if (opts.onInactive) opts.onInactive(item); } else if (!active) opts.onSelect(item); });
       menu.append(m);
     }
-    function close() { menu.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); doc.removeEventListener('pointerdown', outside, true); }
     const doc = document;
+    function close() { menu.hidden = true; cur.setAttribute('aria-expanded', 'false'); doc.removeEventListener('pointerdown', outside, true); }
     function outside(e) { if (!nav.contains(e.target)) close(); }
-    menuBtn.addEventListener('click', () => {
+    cur.addEventListener('click', () => {
       const show = menu.hidden;
-      menu.hidden = !show; menuBtn.setAttribute('aria-expanded', String(show));
+      menu.hidden = !show; cur.setAttribute('aria-expanded', String(show));
       if (show) doc.addEventListener('pointerdown', outside, true); else doc.removeEventListener('pointerdown', outside, true);
     });
     nav.addEventListener('keydown', e => {
-      if (e.key === 'Escape') { close(); menuBtn.focus(); return; }
-      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-      const tabs = [...track.querySelectorAll('.sgd-b')], at = tabs.indexOf(doc.activeElement);
-      if (at < 0) return;
-      const rtl = getComputedStyle(nav).direction === 'rtl', step = (e.key === 'ArrowRight') !== rtl ? 1 : -1;
-      tabs[(at + step + tabs.length) % tabs.length].focus(); e.preventDefault();
+      if (e.key === 'Escape') { close(); cur.focus(); return; }
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      const list = [...menu.querySelectorAll('.sgd-mi')], at = list.indexOf(doc.activeElement);
+      if (menu.hidden || !list.length) return;
+      list[(at + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length].focus(); e.preventDefault();
     });
-    nav.append(track, menuBtn, menu);
+    nav.append(cur, menu);
     host.prepend(nav);
-    // Le service actif est ramené au centre de la barre (sans faire défiler la page).
-    const on = track.querySelector('.sgd-b.on');
-    if (on) requestAnimationFrame(() => {
-      const target = on.offsetLeft - (track.clientWidth - on.offsetWidth) / 2;
-      try { track.scrollTo({ left: target, behavior: reduced ? 'auto' : 'smooth' }); } catch (e) { track.scrollLeft = target; }
-    });
     return nav;
   }
 
+  // Design Quantum Glass généralisé à tous les services (1.0.363) : le hub (Radial · Liste · Icônes 3D) est construit sur les volets et outils RÉELS
+  // du service (mêmes boutons, mêmes droits) ; un clic sur une destination déclenche le bouton d'origine, qui reste dans le DOM mais masqué.
+  function mountHub(wrap, selected, icon) {
+    if (typeof QuantumNav === 'undefined' || selected.querySelector('[data-quality360-inline]')) return false;
+    const host = selected.querySelector(':scope > .st-volets'); if (!host) return false;
+    const volets = [...host.querySelectorAll(':scope > details.st-qs')];
+    const make = (b, id) => ({ id, label: (b.querySelector('span') || {}).textContent ? b.querySelector('span').textContent.trim() : id, svg: (b.querySelector('i') || {}).innerHTML || '', picture: 'grid', el: b });
+    const groups = volets.map((d, i) => ({ d, i, tools: [...d.querySelectorAll('.st-tgrid > button')].filter(b => !b.hidden) })).filter(g => g.tools.length);
+    if (!groups.length) return false;
+    const nodes = groups.length === 1 ? groups[0].tools.map((b, j) => make(b, 't' + j))
+      : groups.map(g => ({ id: 'v' + g.i, label: ((g.d.querySelector('summary b') || {}).textContent || 'Outils').trim(), svg: (g.d.querySelector('.st-qs-ic') || {}).innerHTML || '', picture: 'folder', children: g.tools.map((b, j) => make(b, 'v' + g.i + 't' + j)) }));
+    const byId = new Map(); (function walk(list) { for (const n of list) { byId.set(n.id, n); if (n.children) walk(n.children); } })(nodes);
+    const key = selected.dataset.sg || (selected.dataset.g || '').replace(/^sv-/, '').replace(/^sq$/, 'qual');
+    const def = resolve(key);
+    const name = (selected.querySelector('.st-node-copy b') || {}).textContent || 'Service';
+    const box = document.createElement('div'); box.className = 'st-qg-hub';
+    host.prepend(box);
+    QuantumNav.mount(box, { title: name, nodes, icon, accent: def ? def.color : undefined, open: id => { const n = byId.get(id); if (n && n.el) n.el.click(); } });
+    wrap.classList.add('st-hub-on'); selected.classList.add('st-qg-on');
+    return true;
+  }
+
+  root.ServiceHub = { mount: mountHub };
   root.ServiceRegistry = { register, resolve, meta, all: () => REGISTRY.slice() };
   root.CompactGlassServiceDock = { mount };
 })(typeof window !== 'undefined' ? window : globalThis);

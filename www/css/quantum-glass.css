@@ -277,8 +277,10 @@ body:has(#app.q-premium-shell) .st-mc3d .mcview { border-color: #333951; box-sha
 @media (max-width: 999px) {
   .q-project-content:has(.qg) > .q-project-hero, .q-project-content:has(.qg) > .q-project-quick, .q-project-content:has(.qg) > .q-project-progress-panel { display: none; }
 }
-/* Service ciblé avec hub : bannière du service et retour doublons retirés (le Service Dock les remplace). */
-.st-service-focus:has(.qg) > .st-focus-back, .st-service-focus:has(.qg) > .st-focus-context, .st-service-focus:has(.qg) > details.st-svc-node > summary { display: none; }
+/* Service Qualité : carte « Service Qualité · volets accessibles », fil « Retour aux projets » et contexte retirés sur toutes les pages du service (demande du propriétaire) ; les modules s'ouvrent normalement, le Service Dock remplace la navigation entre services. */
+.st-service-focus:is(:has(.qg), [data-service-focus="sq"], [data-service-focus="qual"]) > .st-focus-back,
+.st-service-focus:is(:has(.qg), [data-service-focus="sq"], [data-service-focus="qual"]) > .st-focus-context,
+.st-service-focus:is(:has(.qg), [data-service-focus="sq"], [data-service-focus="qual"]) > details.st-svc-node > summary { display: none; }
 
 /* Cadre unique : sélecteur d'affichage dans le graphique, radar centré et fixe (demande du propriétaire) */
 .qg-stage { border: 1px solid var(--qg-line, #42435d); border-radius: 22px; padding: 10px 10px 12px; background: radial-gradient(ellipse at 50% 38%, color-mix(in srgb, var(--accent) 10%, #0c0f1c), #060811 78%); min-width: 0; }
@@ -314,3 +316,25 @@ body:has(#app.q-premium-shell) .st-mc3d .mcview { border-color: #333951; box-sha
 .qg-folder .f-gloss { opacity: .14; }
 .qg-folder .f-edge { stroke-opacity: .4; }
 .qg-tile:is(:hover, :focus-visible) .qg-folder { transform: translateY(-2px); }
+
+/* Tablette (700–999 px) et PC : contenu centré, jamais étiré ; radar à taille maîtrisée */
+@media (min-width: 700px) {
+  .qg { max-width: 900px; margin-inline: auto; }
+  .qg-theme { max-width: 380px; }
+  .qg-stage .qg-radial { max-width: 640px; }
+  .qg-stage { padding: 12px 16px 14px; }
+}
+@media (min-width: 700px) and (max-width: 999px) { .qg-grid { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); } .qg-list { grid-template-columns: 1fr 1fr; } }
+
+/* Hub Quantum généralisé aux services : outils d'origine conservés (masqués) derrière le hub ; carte du service, retour et contexte retirés */
+.st-qg-on > .st-volets > details.st-qs, .st-qg-on > .st-volets > .st-tree-connector { display: none; }
+.st-qg-hub { min-width: 0; }
+.st-service-focus.st-hub-on > .st-focus-back, .st-service-focus.st-hub-on > .st-focus-context, .st-service-focus.st-hub-on > details.st-svc-node > summary { display: none; }
+.st-service-focus.st-hub-on { padding-top: 6px; }
+
+/* Transition douce lors de la descente/remontée dans la hiérarchie (le centre devient le noeud ouvert) */
+@keyframes qg-flow-in { from { opacity: 0; transform: scale(.82); } to { opacity: 1; transform: none; } }
+@keyframes qg-flow-out { from { opacity: 0; transform: scale(1.14); } to { opacity: 1; transform: none; } }
+.qg-radial.qg-flow-in { animation: qg-flow-in .26s ease-out both; transform-origin: 50% 50%; }
+.qg-radial.qg-flow-out { animation: qg-flow-out .26s ease-out both; transform-origin: 50% 50%; }
+@media (prefers-reduced-motion: reduce) { .qg-radial.qg-flow-in, .qg-radial.qg-flow-out { animation: none; } }
