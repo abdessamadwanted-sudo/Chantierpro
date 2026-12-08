@@ -360,8 +360,8 @@ ${volet('travaux.ter', 'Terrain', [['avancement', 'Avancement'], ['beton', 'Bét
       const bar = document.createElement('div'); bar.className = 'pt-bar'; bar.innerHTML = '<button class="pt-sq" data-x="data">🔔 <b>7</b></button>'; document.getElementById('panel').prepend(bar);
       CompactGlassServiceDock.adopt();
     });
-    const slot = await p.evaluate(() => { const qg = document.querySelector('.qg'), d = qg.querySelector('.qg-title .sgd'), bell = qg.querySelector('.qg-tools .qg-bell'), r = d && d.getBoundingClientRect(), br = bell && bell.getBoundingClientRect();
-      return { dock: !!d, bell: !!bell, outside: document.querySelectorAll('.sgd').length === 1 && !document.querySelector('.pt-bar .pt-sq'), titleHidden: getComputedStyle(qg.querySelector('.qg-title strong')).position === 'absolute', inFrame: !!r && !!br && r.right <= innerWidth && br.right <= innerWidth && r.height >= 44 }; });
+    const slot = await p.evaluate(() => { const qg = document.querySelector('.qg'), d = qg.querySelector('.qg-title .sgd'), bell = qg.querySelector('.qg-head .qg-bell'), r = d && d.getBoundingClientRect(), br = bell && bell.getBoundingClientRect();
+      return { dock: !!d, bell: !!bell, outside: document.querySelectorAll('.sgd').length === 1 && !document.querySelector('.pt-bar .pt-sq'), titleHidden: getComputedStyle(qg.querySelector('.qg-title strong')).position === 'absolute', inFrame: !!r && !!br && r.right <= innerWidth && br.right <= innerWidth && r.height >= 40 }; });
     check(slot.dock && slot.bell && slot.outside && slot.titleHidden && slot.inFrame, `${name} hub service : dock des services et 🔔 rangés dans le cadre du graphique, titre redondant masqué`);
     await p.locator('.qg-title .sgd-cur').click();
     check(await p.evaluate(() => { const m = document.querySelector('.qg-title .sgd-menu').getBoundingClientRect(); return m.left >= 0 && m.right <= innerWidth && m.height > 100; }), `${name} hub service : menu vertical des services visible dans l'écran depuis le cadre`);
@@ -389,27 +389,95 @@ ${volet('travaux.ter', 'Terrain', [['avancement', 'Avancement'], ['beton', 'Bét
   }
 }
 
-// ---------- 4d. Plans : barre horizontale des niveaux (1.0.364) ----------
+// ---------- 4d. Plans : niveaux en bouton déroulant, catégorie à côté, repli, alertes, icônes colorées (1.0.366) ----------
 {
   for (const [name, w, h] of [['mobile-390', 390, 844], ['tablette-820', 820, 1180]]) {
     const context = await browser.newContext(ctxOptions(w, h));
     const p = await context.newPage();
     const html = path.join(out, `harnais-plans-${name}.html`);
-    const lv = ['0-SSL', '1-MEZZ', '2-RDC', 'R+1', 'R+2', 'R+3', 'R+4', 'R+5', 'R+6'];
+    const lv = [['0-SSL', '#38bdf8', 3, 0], ['1-MEZZ', '#a78bfa', 2, 2], ['2-RDC', '#34d399', 1, 0], ['R+1', '#fbbf24', 2, 5], ['R+2', '#fb7185', 2, 0], ['R+3', '#f472b6', 2, 0], ['R+4', '#60a5fa', 1, 0], ['R+5', '#fb923c', 1, 0], ['R+6', '#2dd4bf', 1, 0]];
+    const ic = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h6l2 2h10v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg>';
+    const al = n => n ? `<em class="plv-al${n > 3 ? ' red' : ''}">${ic}<b>${n}</b></em>` : '';
     fs.writeFileSync(html, `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 ${['styles.css', 'css/quantum-glass.css'].map(f => `<link rel="stylesheet" href="file://${www}/${f}">`).join('')}</head>
 <body style="margin:0;background:#080b15"><div id="app"><div id="content" style="height:100dvh;overflow:auto;padding:0 12px"><div style="height:60px"></div>
-<nav class="plv">${lv.map((n, k) => `<button class="plv-b${k === 3 ? ' on' : ''}" style="--fc:#facc15"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="12" rx="2"/></svg></i><b>${n}</b><small>2 plans</small></button>`).join('')}<button class="plv-more">⋯</button></nav>
-<div id="folders"><div class="card fcard lvl-only open"><div class="folder-head">bandeau</div><div class="fbody"><div class="plan-grid fw"><div class="ptile">P1</div></div></div></div></div><div style="height:1800px"></div></div></div></body></html>`);
+<nav class="plv"><div class="plv-row"><div class="plv-sel"><button class="plv-cur" aria-expanded="false" style="--fc:${lv[3][1]}"><i class="plv-ic">${ic}</i><span><b>R+1</b><small>2 plans</small></span>${al(5)}<u class="plv-chev">${ic}</u></button>
+<div class="plv-menu" hidden>${lv.map(([n, c, k, a]) => `<button class="plv-mi${n === 'R+1' ? ' on' : ''}" style="--fc:${c}"><i class="plv-ic">${ic}</i><span><b>${n}</b><small>${k} plan${k > 1 ? 's' : ''}</small></span>${al(a)}</button>`).join('')}</div></div>
+<div class="plv-cat"><details class="lot-tacc"><summary class="lot-tbox"><span>STR · Structure / béton armé</span><small>1</small></summary><div class="lot-pick">liste</div></details></div><button class="plv-fold" aria-expanded="true"><u>${ic}</u></button></div></nav>
+<div id="folders"><div class="card fcard lvl-only open"><div class="folder-head">bandeau</div><div class="fbody"><div class="plan-grid fw"><div class="ptile">P1</div></div></div></div></div><div style="height:1800px"></div></div></div>
+<script>
+const cur = document.querySelector('.plv-cur'), menu = document.querySelector('.plv-menu');
+cur.onclick = () => { menu.hidden = !menu.hidden; cur.setAttribute('aria-expanded', String(!menu.hidden)); };
+document.querySelector('.plv-fold').onclick = () => { document.getElementById('folders').classList.toggle('plv-folded'); };
+</script></body></html>`);
     await p.goto('file://' + html);
-    const m = await p.evaluate(() => { const bar = document.querySelector('.plv'), b = document.querySelector('.plv-b'), r = b.getBoundingClientRect();
-      return { sticky: getComputedStyle(bar).position, scroll: bar.scrollWidth > bar.clientWidth, h: r.height, w: r.width, head: getComputedStyle(document.querySelector('.fcard .folder-head')).display, page: document.documentElement.scrollWidth <= document.documentElement.clientWidth }; });
-    check(m.sticky === 'sticky' && m.h >= 52 && m.h <= 70 && m.w >= 70 && m.w <= 125, `${name} Plans : barre des niveaux sticky, boutons ${Math.round(m.w)}×${Math.round(m.h)} px`);
-    check(m.scroll === (w < 700) && m.head === 'none' && m.page, `${name} Plans : défilement horizontal interne, bandeau de dossier masqué, aucun débordement`);
+    const m = await p.evaluate(() => { const bar = document.querySelector('.plv'), c = document.querySelector('.plv-cur'), t = document.querySelector('.plv-cat .lot-tbox'), cr = c.getBoundingClientRect(), tr = t.getBoundingClientRect();
+      return { sticky: getComputedStyle(bar).position, h: cr.height, sameRow: Math.abs(cr.top - tr.top) < 6, side: tr.left >= cr.right - 1, head: getComputedStyle(document.querySelector('.fcard .folder-head')).display, page: document.documentElement.scrollWidth <= document.documentElement.clientWidth, row: document.querySelector('.plv-row').scrollWidth <= document.querySelector('.plv-row').clientWidth + 1 }; });
+    check(m.sticky === 'sticky' && m.h >= 48 && m.sameRow && m.side, `${name} Plans : bouton niveau (${Math.round(m.h)} px) + catégorie côte à côte, barre sticky`);
+    check(m.head === 'none' && m.page && m.row, `${name} Plans : bandeau de dossier masqué, aucun débordement`);
+    await p.locator('.plv-cur').click();
+    const v = await p.evaluate(() => { const it = [...document.querySelectorAll('.plv-mi')].map(i => i.getBoundingClientRect()), mn = document.querySelector('.plv-menu').getBoundingClientRect();
+      return { n: it.length, vertical: it.every((r, k) => k === 0 || r.top > it[k - 1].top + 20), inView: mn.left >= 0 && mn.right <= innerWidth, colors: new Set([...document.querySelectorAll('.plv-mi .plv-ic')].map(i => getComputedStyle(i).color)).size, icBg: getComputedStyle(document.querySelector('.plv-mi .plv-ic')).backgroundImage.includes('gradient'), alerts: document.querySelectorAll('.plv-mi .plv-al').length, redAlert: !!document.querySelector('.plv-mi .plv-al.red') }; });
+    check(v.n === 9 && v.vertical && v.inView, `${name} Plans : menu vertical des 9 niveaux, dans l'écran`);
+    check(v.colors >= 8 && v.icBg, `${name} Plans : icônes de niveau colorées (${v.colors} teintes) en verre (dégradé)`);
+    check(v.alerts === 2 && v.redAlert, `${name} Plans : icône d'alerte par niveau concerné (${v.alerts}), rouge quand urgent`);
+    await p.screenshot({ path: path.join(out, `${name}-plans-niveaux.png`), clip: { x: 0, y: 0, width: w, height: 560 } });
+    await p.locator('.plv-cur').click();
+    await p.locator('.plv-fold').click();
+    check(await p.locator('#folders').isHidden() && await p.locator('.plv-cat .lot-tbox').isVisible(), `${name} Plans : replier le niveau masque ses plans, la catégorie reste accessible`);
+    await p.locator('.plv-fold').click();
+    check(await p.locator('#folders').isVisible(), `${name} Plans : déplier le niveau`);
     await p.evaluate(() => { document.getElementById('content').scrollTop = 400; });
     const top = await p.evaluate(() => Math.round(document.querySelector('.plv').getBoundingClientRect().top));
     check(top <= 1, `${name} Plans : la barre reste fixée en haut au défilement (top ${top})`);
-    await p.screenshot({ path: path.join(out, `${name}-plans-niveaux.png`), clip: { x: 0, y: 0, width: w, height: 300 } });
+    await context.close();
+  }
+}
+
+// ---------- 4e. Page d'un service dans l'app (barre fixe + cadre) : pas de débordement horizontal, rangée unique, dock sous la barre ----------
+{
+  const ic = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>';
+  const tool = (k, l) => `<button class="st-tool" data-tool="${k}" style="--c:#4ade80"><i class="st-ico">${ic}</i><span>${l}</span></button>`;
+  const tiles = ['Plans', 'Suivi technique', 'Maquette 3D', 'Modèles 3D', 'Avancement', 'Planning', 'Bibliothèque', 'Photos en masse', 'Autre'].map((l, k) => `<button class="st-qa-b" data-a="q${k}" style="--c:${['#6366f1', '#e11d48', '#2563eb', '#16a34a', '#6366f1', '#16a34a', '#16a34a', '#f59e0b', '#0ea5e9'][k]}"><i>${ic}</i><span>${l}</span></button>`).join('');
+  for (const [name, w, h] of [['mobile-360', 360, 780], ['mobile-412', 412, 892], ['tablette-820', 820, 1180], ['mobile-court-390', 390, 600]]) {
+    const context = await browser.newContext(ctxOptions(w, h));
+    const p = await context.newPage();
+    const errors3 = []; p.on('pageerror', e => errors3.push(String(e)));
+    const html = path.join(out, `harnais-page-service-${name}.html`);
+    fs.writeFileSync(html, `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+${['styles.css', 'css/quality360.css', 'css/quality360-integration.css', 'css/premium-glass.css', 'css/quality-project.css', 'css/quantum-glass.css', 'css/service-dock.css'].map(f => `<link rel="stylesheet" href="file://${www}/${f}">`).join('')}</head>
+<body style="margin:0"><div id="app" class="q-premium-shell q-service-brand"><div class="topbar dark"><div class="tb-title"><b class="q-brand-title">SITE<em>TEAM</em></b><div class="tb-crumb">Sgtm › Grande stade Casablanca › Service Qualité</div></div><div id="tbActions"></div></div>
+<div class="content" id="content"><div class="st-ptools-p" id="panel"><div class="st-hd"><b>Projet</b></div><div class="st-qa qa-m" style="--n:9">${tiles}</div><p class="st-thint2">Appui long sur la barre</p>
+<div class="pt-bar"><button class="pt-sq" data-x="data">🔔 <b>7</b></button></div>
+<section class="st-service-focus" data-service-focus="qual" id="wrap"><details class="st-tcat st-svc-node st-sub qv-service" data-sg="qual" open style="--c:#38d8d3"><summary class="st-tcat-h"><span class="st-node-icon">I</span><span class="st-node-copy"><b>Service Qualité</b><small>3 volets accessibles</small></span></summary>
+<div class="st-volets"><div class="st-tree-connector"></div>
+<details class="st-qs" data-qs="a" open><summary><i class="st-qs-ic">${ic}</i><span><b>Administratif</b></span></summary><div class="st-tgrid">${tool('r', 'RFI')}${tool('v', 'Visas')}</div></details>
+<details class="st-qs" data-qs="t" open><summary><i class="st-qs-ic">${ic}</i><span><b>Terrain</b></span></summary><div class="st-tgrid">${tool('b', 'Béton')}${tool('c', 'Calculs')}</div></details>
+<button class="st-qs-set" data-a="qsset">⚙️ Répartition</button></div></details></section></div></div></div>
+<script src="file://${www}/js/ui.js"></script><script src="file://${www}/js/quantum-nav.js"></script><script src="file://${www}/js/service-dock.js"></script></body></html>`);
+    await p.goto('file://' + html);
+    await p.waitForFunction(() => typeof ServiceHub !== 'undefined' && typeof icon !== 'undefined');
+    await p.evaluate(() => {
+      ServiceHub.mount(document.getElementById('wrap'), document.querySelector('.st-svc-node'), icon);
+      const hh = document.createElement('div'); document.getElementById('panel').prepend(hh);
+      CompactGlassServiceDock.mount(hh, { items: [['qual', 'Service Qualité'], ['travaux', 'Service Travaux'], ['hse', 'Service HSE']].map(([key, label]) => ({ id: 'i' + key, key, label, available: true })), active: 'iqual', onSelect() {}, onInactive() {} });
+      CompactGlassServiceDock.adopt();
+    });
+    await p.waitForTimeout(500);
+    const m = await p.evaluate(() => { const c = document.getElementById('content'), de = document.documentElement, qg = document.querySelector('.qg'), head = qg.querySelector('.qg-head'),
+        parts = ['.qg-home', '.qg-find-toggle', '.qg-add', '.sgd-cur', '.qg-bell', '.qg-back'].map(sel => head.querySelector(sel)).filter(Boolean), r = parts.map(e => e.getBoundingClientRect());
+      return { sw: Math.max(de.scrollWidth - de.clientWidth, c.scrollWidth - c.clientWidth), parts: parts.length, oneRow: r.every(b => Math.abs(b.top + b.height / 2 - (r[0].top + r[0].height / 2)) < 8), inFrame: r.every(b => b.left >= 0 && b.right <= innerWidth), small: r.every(b => b.height <= 48), sticky: getComputedStyle(document.querySelector('.st-qa')).position, dockZ: parseInt(getComputedStyle(document.querySelector('.sgd')).zIndex, 10) || 0, barZ: parseInt(getComputedStyle(document.querySelector('.st-qa')).zIndex, 10) || 0, fitV: c.scrollHeight - c.clientHeight, tile: document.querySelector('.st-qa-b').getBoundingClientRect().width }; });
+    check(m.sw <= 0, `${name} page service : aucun défilement horizontal de la page (${m.sw}px)`);
+    check(m.parts === 6 && m.oneRow && m.inFrame && m.small, `${name} page service : accueil · recherche · + · service · 🔔 · retour dans une seule rangée (${m.parts} éléments)`);
+    check(m.sticky === 'sticky' && m.dockZ < m.barZ && m.tile <= 62, `${name} page service : accès rapide fixe (tuile ${Math.round(m.tile)} px), le dock passe sous la barre (z ${m.dockZ} < ${m.barZ})`);
+    if (h >= 840) check(m.fitV <= 8, `${name} page service : tout tient à l'écran sans défilement vertical (${m.fitV}px de trop)`);
+    else {
+      await p.evaluate(() => { document.getElementById('content').scrollTop = 120; });
+      const topEl = await p.evaluate(() => { const bar = document.querySelector('.st-qa').getBoundingClientRect(), e = document.elementFromPoint(bar.left + bar.width / 2 + 20, bar.top + bar.height / 2); return !!e && !!e.closest('.st-qa'); });
+      check(topEl, `${name} page service : au défilement, la barre fixe reste au-dessus du cadre et du dock`);
+    }
+    await p.screenshot({ path: path.join(out, `${name}-page-service.png`) });
+    check(errors3.length === 0, `${name} page service : aucune erreur JavaScript${errors3.length ? ' : ' + errors3[0] : ''}`);
     await context.close();
   }
 }

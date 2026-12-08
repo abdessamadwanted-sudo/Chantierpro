@@ -80,12 +80,12 @@ const QuantumNav = (() => {
     const head = el(root, 'div', 'qg-head');
     const home = el(head, 'button', 'qg-pill qg-home'); home.type = 'button'; home.setAttribute('aria-label', 'Accueil du service');
     home.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6 10v10h12V10M10 20v-6h4v6"/></svg>';
+    const tools = el(head, 'div', 'qg-tools');   // 1.0.366 : recherche et « + » dans la même rangée que accueil / retour
     const titleBox = el(head, 'div', 'qg-title');
     const heading = el(titleBox, 'strong');
     const crumb = el(titleBox, 'nav', 'qg-crumb'); crumb.setAttribute('aria-label', 'Fil d’Ariane');
     const back = el(head, 'button', 'qg-pill qg-back'); back.type = 'button'; back.setAttribute('aria-label', 'Retour');
     back.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l-6 6 6 6M4 12h16"/></svg>';
-    const tools = el(root, 'div', 'qg-tools');
     const findToggle = el(tools, 'button', 'qg-pill qg-find-toggle'); findToggle.type = 'button';
     findToggle.setAttribute('aria-label', 'Rechercher ou aller à un module'); findToggle.setAttribute('aria-expanded', 'false');
     findToggle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>';
