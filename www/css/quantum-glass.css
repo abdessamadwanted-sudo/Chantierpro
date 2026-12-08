@@ -256,8 +256,8 @@ body:has(#app.q-premium-shell) .st-mc3d .mcview { border-color: #333951; box-sha
 
 /* Barre de raccourcis historique : tuiles de verre sombre, pictogrammes fins (maquette) */
 .q-premium-shell .st-ptools-p .st-qa .st-qa-b, .q-crystal-fixed-tools .st-qa .st-qa-b {
-  background: linear-gradient(160deg, #ffffff14, #ffffff08) !important;
-  border: 1px solid #ffffff1f !important;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--c, #bd8cff) 24%, #ffffff10), #ffffff08) !important;
+  border: 1px solid color-mix(in srgb, var(--c, #bd8cff) 30%, #ffffff1f) !important;
   box-shadow: inset 0 1px #ffffff1a !important;
   color: #cfd5ee !important;
   min-height: 72px !important;

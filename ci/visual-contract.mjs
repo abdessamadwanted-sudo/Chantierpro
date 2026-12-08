@@ -121,7 +121,7 @@ for (const [name, [w, h]] of Object.entries(viewports)) {
     check(protocol.themeText === 'Quantum // Design Protocol' && JSON.stringify(protocol.options) === JSON.stringify(['Quantum // Design Protocol', 'Amethyst // Design Protocol', 'Sapphire // Design Protocol', 'Matrix // Design Protocol']), `${name} : thèmes en liste déroulante « X // Design Protocol »`);
     check(JSON.stringify(protocol.tabs) === JSON.stringify(['Liste', 'Icônes 3D', 'Radial*']), `${name} : onglets Liste · Icônes 3D · Radial (${protocol.tabs})`);
     check(protocol.hud === '[ CATEGORY_NAVIGATION.EXE ] 360°' && protocol.count === '8 catégories' && protocol.explorer === '[ MODULE_EXPLORER ]' && /QUANTUM_ENGINE \/ READY/.test(protocol.status), `${name} : textes HUD de la maquette (${protocol.hud} | ${protocol.count})`);
-    check(/rgba\(255, 255, 255, 0\.\d+\)/.test(protocol.tileImage) && !/rgb\((3\d|[0-9]), /.test(protocol.tileImage) && protocol.tileHeight >= 44 && near(rgb(protocol.tileLabel), [207, 213, 238], 3), `${name} : barre de raccourcis en tuiles de verre sombre (${protocol.tileLabel})`);
+    check(/^linear-gradient\(/.test(protocol.tileImage) && /rgba\(255, 255, 255, 0\.\d+\)\)$/.test(protocol.tileImage) && protocol.tileHeight >= 44 && near(rgb(protocol.tileLabel), [207, 213, 238], 3), `${name} : barre de raccourcis en tuiles de verre sombre (${protocol.tileLabel})`);
     await p.screenshot({ path: path.join(out, `${name}-barre-et-entete.png`), clip: { x: 0, y: 0, width: w, height: Math.min(h, 560) } });
     // chevauchements et cibles tactiles
     const geometry = await p.locator('.qg-node').evaluateAll(list => list.map(n => {
