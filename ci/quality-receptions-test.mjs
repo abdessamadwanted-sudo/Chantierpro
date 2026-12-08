@@ -196,7 +196,7 @@ try {
   const q360 = actualUI.locator('[data-quality360-inline] > .q360');
   await q360.locator('.q-frame:empty').waitFor();
   // Demande du propriétaire : sur téléphone/tablette, bandeau « Service Qualité », raccourcis doublons et carte d'avancement sont retirés ; le hub Quantum porte le titre.
-  await q360.locator('.qg-title strong').filter({ hasText: 'Service Qualité' }).waitFor();
+  await q360.locator('.qg-title strong').filter({ hasText: 'Service Qualité' }).waitFor({ state: 'attached' });
   const wideHome = (actualUI.viewportSize()?.width || 0) >= 1000;
   assert.equal(await q360.locator('.q-project-hero').isVisible(), wideHome);
   assert.equal(await q360.locator('.q-project-quick').isVisible(), wideHome);
@@ -214,7 +214,7 @@ try {
   const routeIds = await actualUI.evaluate(() => Quality360Route.menu().map(entry => entry[0]).filter(key => key !== 'home'));
   assert.ok(hubIds.length > 0 && hubIds.length <= 8, 'le radar affiche au plus huit nœuds');
   assert.ok(hubIds.every(id => id === 'more' || routeIds.includes(id)), 'chaque nœud du radar correspond à une route existante : ' + hubIds + ' / ' + routeIds);
-  assert.equal(await hub.locator('.qg-seg[aria-label="Affichage"] button').count(), 3, 'trois modes : Radial, Liste, Icônes 3D');
+  assert.equal(await hub.locator('.qg-seg[aria-label="Affichage"] button').count(), 2, 'deux modes : Radial, Liste (Icônes 3D retiré)');
   assert.equal(await hub.locator('.qg-theme').count(), 0, 'thème Quantum unique : plus de sélecteur de thème');
   assert.match(await actualUI.locator('.q-premium-shell > .topbar').evaluate(node => getComputedStyle(node).backgroundImage), /radial-gradient/);
   await actualUI.locator('.topbar .q-service-mark[aria-label="Service Qualité"] svg').waitFor();

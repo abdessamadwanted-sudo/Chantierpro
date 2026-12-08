@@ -6,7 +6,7 @@ const QuantumNav = (() => {
   'use strict';
   const NS = 'http://www.w3.org/2000/svg';
   const THEMES = ['Quantum', 'Amethyst', 'Sapphire', 'Matrix'];
-  const VIEWS = [['list', 'Liste'], ['grid', 'Icônes 3D'], ['radial', 'Radial']];
+  const VIEWS = [['list', 'Liste'], ['radial', 'Radial']];   // 1.0.365 : « Icônes 3D » retiré de l'interface
   const PALETTE = ['#bd8cff', '#42e4ff', '#64f2b0', '#ffb45e', '#709aff', '#f58bc7'];
   const RING = 8;                       // au-delà, le radial se pagine par groupes (la liste complète reste disponible)
   const CX = 190, CY = 203;
@@ -32,7 +32,7 @@ const QuantumNav = (() => {
 
   /** nodes : [{ id, label, short?, picture, children?: nodes }] ; options.open(id) pour une destination finale. */
   function mount(host, options) {
-    const { title = 'SiteTeam', nodes, open, icon, signal, accent } = options;
+    const { title = 'SiteTeam', nodes, open, icon, signal, accent, customKey } = options;
     // Un nœud peut fournir son pictogramme tel quel (node.svg) : utilisé par les services dont les outils portent déjà leur icône.
     const pic = node => node.svg || icon(node.picture);
     const id = ++uid;
@@ -89,6 +89,75 @@ const QuantumNav = (() => {
     const findToggle = el(tools, 'button', 'qg-pill qg-find-toggle'); findToggle.type = 'button';
     findToggle.setAttribute('aria-label', 'Rechercher ou aller à un module'); findToggle.setAttribute('aria-expanded', 'false');
     findToggle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>';
+    // 1.0.365 : « + » = ajouter une catégorie n'importe où (au niveau affiché), vide ou liée à une page/outil/catégorie existants.
+    const custom = { key: customKey ? 'st.qg.cat.' + customKey : null };
+    const loadCustom = () => { if (!custom.key) return []; try { const v = JSON.parse(store.get(custom.key, '[]')); return Array.isArray(v) ? v.filter(c => c && c.id && c.label) : []; } catch { return []; } };
+    const saveCustom = list => store.set(custom.key, JSON.stringify(list));
+    const stripCustom = list => { for (let i = list.length - 1; i >= 0; i--) { const n = list[i]; if (n.custom) list.splice(i, 1); else if (n.children) stripCustom(n.children); } };
+    function applyCustom() {
+      if (!custom.key) return;
+      stripCustom(nodes);
+      for (const c of loadCustom()) {
+        const parent = c.parent ? find(nodes, c.parent)?.at(-1) : null;
+        const list = parent && parent.children ? parent.children : nodes;
+        const target = c.link ? find(nodes, c.link)?.at(-1) : null;
+        if (c.link && !target) continue;
+        const node = { id: c.id, label: c.label, custom: true, picture: target ? target.picture : 'folder', svg: target ? target.svg : undefined, link: target ? c.link : undefined };
+        if (!c.link) node.children = [];
+        list.push(node);
+      }
+    }
+    applyCustom();
+    if (custom.key) {
+      const add = el(tools, 'button', 'qg-pill qg-add'); add.type = 'button';
+      add.setAttribute('aria-label', 'Ajouter une catégorie'); add.title = 'Ajouter une catégorie';
+      add.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+      add.addEventListener('click', () => manager());
+    }
+    function manager() {
+      const where = current();
+      const sheet = el(root, 'div', 'qg-sheet'); sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true'); sheet.setAttribute('aria-label', 'Catégories personnalisées');
+      const box = el(sheet, 'div', 'qg-sheet-box');
+      const close = () => sheet.remove();
+      sheet.addEventListener('click', e => { if (e.target === sheet) close(); });
+      sheet.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+      el(box, 'strong', '', 'Ajouter une catégorie');
+      el(box, 'p', 'qg-sheet-in', 'Dans : ' + (where && where.children ? where.label : title));
+      const name = el(box, 'input', 'qg-sheet-input'); name.type = 'text'; name.maxLength = 40; name.placeholder = 'Nom de la catégorie'; name.setAttribute('aria-label', 'Nom de la catégorie');
+      const link = el(box, 'select', 'qg-sheet-input'); link.setAttribute('aria-label', 'Lier à');
+      link.add(new Option('Aucun lien (catégorie à remplir)', ''));
+      (function walk(list, trail) { for (const n of list) { if (n.custom) continue; link.add(new Option([...trail, n.label].join(' › '), n.id)); if (n.children) walk(n.children, [...trail, n.label]); } })(nodes, []);
+      const actions = el(box, 'div', 'qg-sheet-actions');
+      const ok = el(actions, 'button', 'qg-sheet-ok', 'Ajouter'); ok.type = 'button';
+      const cancel = el(actions, 'button', 'qg-sheet-cancel', 'Fermer'); cancel.type = 'button';
+      cancel.addEventListener('click', close);
+      ok.addEventListener('click', () => {
+        const label = name.value.trim().replace(/\s+/g, ' ');
+        if (!label) { name.focus(); return; }
+        const list = loadCustom();
+        const parent = where && where.children && !where.link ? where.id : null;
+        list.push({ id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), label, parent, link: link.value || null });
+        saveCustom(list); applyCustom(); sync(); draw(); live.textContent = 'Catégorie ajoutée : ' + label; close();
+      });
+      const mine = loadCustom();
+      if (mine.length) {
+        el(box, 'p', 'qg-sheet-in', 'Mes catégories');
+        const ul = el(box, 'ul', 'qg-sheet-list');
+        for (const c of mine) {
+          const li = el(ul, 'li'); el(li, 'span', '', c.label + (c.link ? ' (lié)' : ''));
+          const del = el(li, 'button', '', 'Supprimer'); del.type = 'button';
+          del.addEventListener('click', () => {
+            const drop = new Set([c.id]); let grew = true;
+            const all = loadCustom();
+            while (grew) { grew = false; for (const x of all) if (x.parent && drop.has(x.parent) && !drop.has(x.id)) { drop.add(x.id); grew = true; } }
+            saveCustom(all.filter(x => !drop.has(x.id)));
+            if (state.path.some(id => drop.has(id))) state.path = state.path.filter(id => !drop.has(id));
+            applyCustom(); sync(); draw(); close();
+          });
+        }
+      }
+      name.focus();
+    }
     const eco = document.createElement('button'); eco.className = 'qg-eco'; eco.textContent = 'Éco'; eco.type = 'button';
     eco.title = 'Réduit les animations pour économiser la batterie';
     eco.addEventListener('click', () => { state.eco = !state.eco; store.set('st.qg.eco', state.eco ? '1' : '0'); sync(); draw(); });
@@ -116,6 +185,13 @@ const QuantumNav = (() => {
 
     function openNode(node) {
       if (signal?.aborted) return;
+      if (node.link) {   // catégorie personnalisée liée à une page/outil/catégorie existants
+        const trail = find(nodes, node.link);
+        const target = trail && trail.at(-1);
+        if (!target || target.custom) return;
+        if (target.children) { flow = 'in'; state.path = trail.map(n => n.id); state.page = 0; state.query = ''; search.value = ''; sync(); draw(); live.textContent = target.label; return; }
+        open(target.id); return;
+      }
       if (node.children) { flow = 'in'; state.path.push(node.id); state.page = 0; state.query = ''; search.value = ''; sync(); draw(); live.textContent = node.label; return; }
       open(node.id);
     }
@@ -138,6 +214,7 @@ const QuantumNav = (() => {
     function sync() {
       root.dataset.theme = state.theme;
       root.classList.toggle('qg-eco', state.eco);
+      root.classList.toggle('qg-deep', state.path.length > 0);
       eco.setAttribute('aria-pressed', String(state.eco));
       viewButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === state.view)));
       back.disabled = !state.path.length;
@@ -289,6 +366,7 @@ const QuantumNav = (() => {
     let flow = '';
     function draw() {
       drawNow();
+      if (!siblings().length && !state.query) { const m = document.createElement('p'); m.className = 'qg-empty'; m.textContent = custom.key ? 'Catégorie vide : touchez « + » pour y ajouter une catégorie, liée à une page ou à un outil.' : 'Aucun élément.'; content.append(m); }
       const svg = flow && content.querySelector('.qg-radial');
       if (svg) { svg.classList.add('qg-flow-' + flow); svg.addEventListener('animationend', () => svg.classList.remove('qg-flow-in', 'qg-flow-out'), { once: true }); }
       flow = '';

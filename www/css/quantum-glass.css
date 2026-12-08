@@ -286,7 +286,7 @@ body:has(#app.q-premium-shell) .st-mc3d .mcview { border-color: #333951; box-sha
 .qg-stage { border: 1px solid var(--qg-line, #42435d); border-radius: 22px; padding: 10px 10px 12px; background: radial-gradient(ellipse at 50% 38%, color-mix(in srgb, var(--accent) 10%, #0c0f1c), #060811 78%); min-width: 0; }
 .qg-stage > .qg-views { display: flex; justify-content: center; margin: 0 0 6px; }
 .qg-stage .qg-panel { border: 0; background: transparent; box-shadow: none; padding: 0; }
-.qg-stage .qg-radial { display: block; margin-inline: auto; width: 100%; height: auto; max-height: calc(100dvh - 250px); }
+.qg-stage .qg-radial { display: block; margin-inline: auto; width: 100%; height: auto; max-height: max(280px, calc(100dvh - 470px)); }
 .qg-foot-row { justify-content: flex-start; }
 /* 1.0.364 : le cadre du graphique ne colle plus en haut (il restait sous la barre) ; il garde une hauteur stable d'un niveau à l'autre */
 .qg-stage .qg-content { display: flex; flex-direction: column; justify-content: center; }
@@ -368,3 +368,28 @@ body:has(#app.q-premium-shell) .st-mc3d .mcview { border-color: #333951; box-sha
 .plv-more svg { width: 20px; height: 20px; }
 .fcard.lvl-only > .folder-head { display: none; }
 .fcard.lvl-only { border: 0; background: none; box-shadow: none; padding: 0; margin: 0; }
+
+/* 1.0.365 — dock des services et 🔔 DANS le cadre ; « + » pour ajouter une catégorie ; barre « Répartition » retirée de l'écran (demande du propriétaire) */
+.st-service-focus:is(:has(.qg), .st-hub-on) .st-qs-set { display: none !important; }
+.qg-has-slot .qg-title { display: flex; align-items: center; justify-content: center; text-align: center; }
+.qg-has-slot .qg-title strong { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.qg-has-slot .qg-title .qg-crumb { display: none; }
+.qg .sgd { margin: 0; position: relative; }
+.qg .sgd-cur { max-width: 100%; }
+.qg .qg-tools > .qg-bell { order: 6; width: auto; min-width: 44px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; color: #fff; font: 700 14px var(--font-ui, system-ui, sans-serif); border: 1px solid #ff6b7a66; background: #3a1220; cursor: pointer; }
+.qg .qg-tools > .qg-bell { margin-inline-start: auto; }
+.qg .qg-bell b { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 99px; background: #e11d2e; color: #fff; font-size: 13px; }
+.qg .qg-add svg { stroke: var(--accent); }
+.qg-sheet { position: fixed; inset: 0; z-index: 80; display: grid; place-items: end center; background: #000b; padding: 12px; }
+.qg-sheet-box { width: min(440px, 100%); max-height: 86dvh; overflow: auto; display: grid; gap: 10px; padding: 16px; border: 1px solid var(--accent); border-radius: 20px; background: #0b0e1b; color: #e6e9f7; box-shadow: 0 -10px 30px #000a; }
+.qg-sheet-box strong { font: 700 17px var(--font-title, system-ui, sans-serif); color: var(--accent); }
+.qg-sheet-in { margin: 0; font-size: 13px; color: #9aa4c7; }
+.qg-sheet-input { min-height: 46px; padding: 0 12px; border: 1px solid #3a3f5e; border-radius: 12px; background: #121628; color: #fff; font: 15px var(--font-ui, system-ui, sans-serif); width: 100%; box-sizing: border-box; }
+.qg-sheet-actions { display: flex; gap: 8px; }
+.qg-sheet-actions button { flex: 1; min-height: 46px; border-radius: 12px; border: 1px solid #3a3f5e; background: #121628; color: #fff; font: 700 15px var(--font-ui, system-ui, sans-serif); cursor: pointer; }
+.qg-sheet-actions .qg-sheet-ok { background: var(--accent); color: #0b0e1b; border-color: var(--accent); }
+.qg-sheet-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.qg-sheet-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border: 1px solid #2c3150; border-radius: 12px; }
+.qg-sheet-list button { min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid #ff6b7a66; background: transparent; color: #ff9aa5; font: 600 13px var(--font-ui, system-ui, sans-serif); cursor: pointer; }
+
+.qg-empty { margin: 0; padding: 28px 16px; text-align: center; color: #9aa4c7; font: 14px/1.5 var(--font-ui, system-ui, sans-serif); }

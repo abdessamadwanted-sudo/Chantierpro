@@ -1494,7 +1494,7 @@
       if (!nodes.length) return;
       const box = add(host, 'div', 'q-home-cats');
       QuantumNav.mount(box, {
-        title: 'Service Qualité', nodes, icon, signal,
+        title: 'Service Qualité', nodes, icon, signal, customKey: 'qual:' + (project && project.id ? project.id : 'p'),
         open: key => { if (live()) Quality360Route.navigate(key); },
       });
     }

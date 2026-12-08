@@ -123,7 +123,7 @@ for (const [name, [w, h]] of Object.entries(viewports)) {
     const bar = await p.evaluate(() => { const qa = document.querySelector('.st-qa'), b = document.querySelector('.st-qa-b'), r = b.getBoundingClientRect(), sp = b.querySelector('span'); return { sticky: getComputedStyle(qa).position, w: r.width, h: r.height, icon: b.querySelector('i').getBoundingClientRect().width, wraps: sp.scrollWidth <= sp.clientWidth + 1 }; });
     check(bar.sticky === 'sticky' && bar.w <= 72 && bar.h <= 90 && bar.icon <= 30, `${name} : barre d'accès rapide fixe (sticky), tuiles ${Math.round(bar.w)}×${Math.round(bar.h)} px, icône ${Math.round(bar.icon)} px (${bar.sticky})`);
     check(protocol.themeSelect === false, `${name} : plus de sélecteur « Design Protocol » (thème Quantum unique)`);
-    check(JSON.stringify(protocol.tabs) === JSON.stringify(['Liste', 'Icônes 3D', 'Radial*']), `${name} : onglets Liste · Icônes 3D · Radial (${protocol.tabs})`);
+    check(JSON.stringify(protocol.tabs) === JSON.stringify(['Liste', 'Radial*']), `${name} : onglets Liste · Radial, plus d'Icônes 3D (${protocol.tabs})`);
     check(protocol.hud === 'absent' && protocol.viewsInStage && protocol.count === '8 catégories' && /QUANTUM_ENGINE \/ READY/.test(protocol.status), `${name} : textes HUD de la maquette (${protocol.hud} | ${protocol.count})`);
     check(/^linear-gradient\(/.test(protocol.tileImage) && protocol.tileHeight >= 44 && protocol.tileDistinct, `${name} : barre de raccourcis d'origine conservée, une teinte de verre distincte par tuile`);
     await p.screenshot({ path: path.join(out, `${name}-barre-et-entete.png`), clip: { x: 0, y: 0, width: w, height: Math.min(h, 560) } });
@@ -238,14 +238,7 @@ for (const [name, [w, h]] of Object.entries(viewports)) {
     check(near(rgb(mc), [73, 255, 130], 2), 'liste Matrix : accents verts');
     await setTheme(p, 'Quantum');
   }
-  // Icônes 3D
-  await setView(p, 'grid');
-  const tiles = await p.locator('.qg-tile').count();
-  check(tiles === 8, `${name} grille 3D : 8 tuiles`);
-  const crystal = await p.locator('.qg-tile').first().evaluate(t => ({ gradients: t.querySelectorAll('linearGradient').length, paths: t.querySelectorAll('path').length, shadow: getComputedStyle(t.querySelector('.qg-folder')).filter, size: t.getBoundingClientRect().height }));
-  check(crystal.gradients === 2 && crystal.paths >= 5 && crystal.shadow !== 'none', `${name} grille 3D : dossier en relief (dégradés, reflet, ombre)`);
-  await p.screenshot({ path: path.join(out, `${name}-icones3d-quantum.png`) });
-  if (name === 'mobile-360') { await setTheme(p, 'Matrix'); await p.screenshot({ path: path.join(out, `${name}-icones3d-matrix.png`) }); await setTheme(p, 'Quantum'); }
+  // Mode « Icônes 3D » retiré de l'interface (1.0.365, demande du propriétaire) : Liste et Radial uniquement.
   await context.close();
 }
 
@@ -254,7 +247,7 @@ for (const [name, [w, h]] of Object.entries(viewports)) {
   const context = await browser.newContext(ctxOptions(w, h));
   const p = await open(context, FULL, 'police-large-' + name);
   await p.addStyleTag({ content: WIDE }); await p.waitForTimeout(300);
-  for (const view of ['radial', 'list', 'grid']) {
+  for (const view of ['radial', 'list']) {
     await setView(p, view);
     const extra = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     check(extra <= 0, `${name} (police large, ${view}) : aucun débordement horizontal (${extra}px)`);
@@ -343,22 +336,53 @@ ${volet('travaux.ter', 'Terrain', [['avancement', 'Avancement'], ['beton', 'Bét
 <script src="file://${www}/js/ui.js"></script><script src="file://${www}/js/quantum-nav.js"></script><script src="file://${www}/js/service-dock.js"></script></body></html>`);
     await p.goto('file://' + hubHtml);
     await p.waitForFunction(() => typeof ServiceHub !== 'undefined' && typeof QuantumNav !== 'undefined' && typeof icon !== 'undefined');
-    await p.evaluate(() => { window.__tools = []; document.querySelectorAll('.st-tool').forEach(b => b.onclick = () => window.__tools.push(b.dataset.tool)); });
+    await p.evaluate(() => { window.__tools = []; window.__set = 0; document.querySelectorAll('.st-tool').forEach(b => b.onclick = () => window.__tools.push(b.dataset.tool)); const o = document.querySelector('.st-qs-set'); if (o) o.onclick = () => { window.__set++; }; });
     const mounted = await p.evaluate(() => ServiceHub.mount(document.getElementById('wrap'), document.querySelector('.st-svc-node'), icon));
     await p.waitForTimeout(400);
+    await p.evaluate(() => CompactGlassServiceDock.adopt());
     const st = await p.evaluate(() => {
       const vis = sel => { const e = document.querySelector(sel); return !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height > 0; };
       return { hub: !!document.querySelector('.st-qg-hub .qg'), title: document.querySelector('.qg-title strong').textContent, color: getComputedStyle(document.querySelector('.qg-title strong')).color,
-        originals: document.querySelectorAll('.st-tool').length, originalsVisible: vis('.st-tool') || vis('details.st-qs'), card: vis('.st-svc-node > summary'), back: vis('.st-focus-back'), ctx: vis('.st-focus-context'), set: vis('.st-qs-set'),
+        originals: document.querySelectorAll('.st-tool').length, originalsVisible: vis('.st-tool') || vis('details.st-qs'), card: vis('.st-svc-node > summary'), back: vis('.st-focus-back'), ctx: vis('.st-focus-context'), set: vis('.st-qs-set'), gear: !!document.querySelector('.qg-gear'),
         overflow: document.documentElement.scrollWidth <= document.documentElement.clientWidth };
     });
     check(mounted && st.hub && st.title === 'Service Travaux' && near(rgb(st.color), [255, 180, 94], 3), `${name} hub service : Quantum monté sur les volets réels, titre aux couleurs du service (${st.color})`);
-    check(st.originals === 7 && !st.originalsVisible && !st.card && !st.back && !st.ctx && st.set, `${name} hub service : 7 outils d'origine conservés (masqués), carte du service / retour / contexte retirés, répartition accessible`);
+    check(st.originals === 7 && !st.originalsVisible && !st.card && !st.back && !st.ctx && !st.set && !st.gear, `${name} hub service : 7 outils d'origine conservés (masqués), carte du service / retour / contexte et barre Répartition retirés de l'écran`);
     check(st.overflow, `${name} hub service : aucun débordement horizontal`);
     await p.locator('.qg-views button[data-view="list"]').click();
     await p.locator('.qg-card', { hasText: 'Terrain' }).click();
     await p.locator('.qg-card', { hasText: 'Béton' }).click();
     check(JSON.stringify(await p.evaluate(() => window.__tools)) === '["beton"]', `${name} hub service : un clic sur « Béton » déclenche le vrai bouton d'origine`);
+    // Dock des services dans le cadre (à la place du titre) + 🔔 dans la rangée d'outils
+    await p.evaluate(() => {
+      const h = document.createElement('div'); h.id = 'dockhost'; document.getElementById('panel').prepend(h);
+      CompactGlassServiceDock.mount(h, { items: [['travaux', 'Service Travaux'], ['qual', 'Service Qualité'], ['hse', 'Service HSE']].map(([key, label]) => ({ id: 'id-' + key, key, label, available: true })), active: 'id-travaux', onSelect() {}, onInactive() {} });
+      const bar = document.createElement('div'); bar.className = 'pt-bar'; bar.innerHTML = '<button class="pt-sq" data-x="data">🔔 <b>7</b></button>'; document.getElementById('panel').prepend(bar);
+      CompactGlassServiceDock.adopt();
+    });
+    const slot = await p.evaluate(() => { const qg = document.querySelector('.qg'), d = qg.querySelector('.qg-title .sgd'), bell = qg.querySelector('.qg-tools .qg-bell'), r = d && d.getBoundingClientRect(), br = bell && bell.getBoundingClientRect();
+      return { dock: !!d, bell: !!bell, outside: document.querySelectorAll('.sgd').length === 1 && !document.querySelector('.pt-bar .pt-sq'), titleHidden: getComputedStyle(qg.querySelector('.qg-title strong')).position === 'absolute', inFrame: !!r && !!br && r.right <= innerWidth && br.right <= innerWidth && r.height >= 44 }; });
+    check(slot.dock && slot.bell && slot.outside && slot.titleHidden && slot.inFrame, `${name} hub service : dock des services et 🔔 rangés dans le cadre du graphique, titre redondant masqué`);
+    await p.locator('.qg-title .sgd-cur').click();
+    check(await p.evaluate(() => { const m = document.querySelector('.qg-title .sgd-menu').getBoundingClientRect(); return m.left >= 0 && m.right <= innerWidth && m.height > 100; }), `${name} hub service : menu vertical des services visible dans l'écran depuis le cadre`);
+    await p.locator('.qg-title .sgd-cur').click();
+    // Catégories personnalisées : « + » ajoute une catégorie (vide ou liée), visible aussitôt ; liée → ouvre le vrai outil
+    check(await p.locator('.qg-add').isVisible(), `${name} hub service : bouton « + » pour ajouter une catégorie dans le cadre`);
+    await p.locator('.qg-add').click();
+    await p.locator('.qg-sheet-input[type="text"]').fill('Ma catégorie');
+    await p.locator('.qg-sheet-ok').click();
+    check(await p.locator('.qg-card', { hasText: 'Ma catégorie' }).count() === 1 && await p.locator('.qg-sheet').count() === 0, `${name} hub service : catégorie « Ma catégorie » ajoutée au niveau affiché`);
+    await p.locator('.qg-add').click();
+    await p.locator('.qg-sheet-input[type="text"]').fill('Raccourci béton');
+    await p.locator('.qg-sheet select').selectOption({ label: 'Terrain › Béton' }).catch(async () => { await p.locator('.qg-sheet select').selectOption({ index: 1 }); });
+    await p.locator('.qg-sheet-ok').click();
+    await p.locator('.qg-card', { hasText: 'Raccourci béton' }).click();
+    const linked = await p.evaluate(() => window.__tools);
+    check(linked.length === 2 && linked[1] === linked[0], `${name} hub service : catégorie liée → ouvre le même outil (${linked})`);
+    await p.locator('.qg-card', { hasText: 'Ma catégorie' }).click();
+    check(await p.locator('.qg-title strong').textContent() === 'Ma catégorie', `${name} hub service : une catégorie personnalisée vide s'ouvre sans erreur (centre = « Ma catégorie »)`);
+    await p.waitForTimeout(300);
+    await p.screenshot({ path: path.join(out, `${name}-hub-service-categorie-vide.png`) });
     await p.screenshot({ path: path.join(out, `${name}-hub-service-travaux.png`) });
     check(errors2.length === 0, `${name} hub service : aucune erreur JavaScript${errors2.length ? ' : ' + errors2[0] : ''}`);
     await context.close();
@@ -399,7 +423,6 @@ ${['styles.css', 'css/quantum-glass.css'].map(f => `<link rel="stylesheet" href=
   await p.locator('.qg-node[data-n="more"]').click(); await p.waitForTimeout(800);
   await p.locator('.qg-back').click(); await p.waitForTimeout(500);
   await setView(p, 'list'); await p.waitForTimeout(600);
-  await setView(p, 'grid'); await p.waitForTimeout(600);
   await setTheme(p, 'Matrix'); await p.waitForTimeout(600);
   await setView(p, 'radial'); await p.waitForTimeout(2500);
   await context.close();

@@ -102,6 +102,26 @@
     return nav;
   }
 
+  // 1.0.365 : le dock des services, l'icône 🔔 et l'accès « Répartition » entrent DANS le cadre du graphique (à la place du titre, qui devient redondant).
+  function adopt() {
+    const qg = document.querySelector('.qg');
+    if (!qg) return;
+    const title = qg.querySelector(':scope > .qg-head > .qg-title'), tools = qg.querySelector(':scope > .qg-tools');
+    if (!title || !tools) return;
+    const dock = [...document.querySelectorAll('.sgd')].find(d => !d.closest('.qg'));
+    if (dock) { title.prepend(dock); qg.classList.add('qg-has-slot'); }
+    const bell = document.querySelector('.pt-bar .pt-sq');
+    if (bell && !bell.closest('.qg')) { const bar = bell.closest('.pt-bar'); bell.classList.add('qg-pill', 'qg-bell'); tools.append(bell); if (bar && !bar.children.length) bar.remove(); }
+  }
+  let watching = false;
+  function watch() {
+    if (watching || !root.MutationObserver) return;
+    watching = true; let queued = false;
+    new MutationObserver(() => { if (queued) return; queued = true; (root.requestAnimationFrame || setTimeout)(() => { queued = false; try { adopt(); } catch (e) { /* mise en page seulement */ } }); })
+      .observe(document.body, { childList: true, subtree: true });
+    adopt();
+  }
+
   // Design Quantum Glass généralisé à tous les services (1.0.363) : le hub (Radial · Liste · Icônes 3D) est construit sur les volets et outils RÉELS
   // du service (mêmes boutons, mêmes droits) ; un clic sur une destination déclenche le bouton d'origine, qui reste dans le DOM mais masqué.
   function mountHub(wrap, selected, icon) {
@@ -119,12 +139,12 @@
     const name = (selected.querySelector('.st-node-copy b') || {}).textContent || 'Service';
     const box = document.createElement('div'); box.className = 'st-qg-hub';
     host.prepend(box);
-    QuantumNav.mount(box, { title: name, nodes, icon, accent: def ? def.color : undefined, open: id => { const n = byId.get(id); if (n && n.el) n.el.click(); } });
+    QuantumNav.mount(box, { title: name, nodes, icon, accent: def ? def.color : undefined, customKey: 'svc:' + key + ':' + (typeof App !== 'undefined' && App.project ? App.project.id : 'p'), open: id => { const n = byId.get(id); if (n && n.el) n.el.click(); } });
     wrap.classList.add('st-hub-on'); selected.classList.add('st-qg-on');
     return true;
   }
 
   root.ServiceHub = { mount: mountHub };
   root.ServiceRegistry = { register, resolve, meta, all: () => REGISTRY.slice() };
-  root.CompactGlassServiceDock = { mount };
+  root.CompactGlassServiceDock = { mount, adopt, watch };
 })(typeof window !== 'undefined' ? window : globalThis);
