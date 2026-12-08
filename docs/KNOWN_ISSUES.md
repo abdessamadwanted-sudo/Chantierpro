@@ -1,3 +1,10 @@
+## Limites de la 1.0.365
+
+- Catégories personnalisées enregistrées sur l'appareil uniquement (pas de synchronisation entre appareils ni utilisateurs).
+- La répartition Administratif / Terrain / Commun n'a plus d'accès visible dans l'interface (elle reste dans le code masqué).
+- Erreur « Délai dépassé (connexion lente ?) [projets …] » vue sur capture : non investiguée (timeout réseau Firestore).
+- Rendu sur appareil réel non vérifié ; gate #354 ouvert.
+
 ## Limites de la 1.0.364
 
 - Barres sticky (accès rapide, niveaux des Plans) vérifiées en harnais navigateur ; comportement sur appareil réel non vérifié (dépend du conteneur de défilement de l'app).

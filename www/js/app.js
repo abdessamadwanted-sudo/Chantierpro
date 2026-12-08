@@ -559,6 +559,7 @@ async function renderPointAlerts(c) {
     if (!c.isConnected || App.section !== 'ptools' || App.project?.id !== pid) return;
     const dockKeep = c.querySelector('.pt-bar > .sgd');
     c.querySelector('.pt-bar')?.remove();
+    c.querySelectorAll('.qg-bell').forEach(b => b.remove());   // 1.0.365 : la 🔔 recréée ci-dessous sera de nouveau rangée dans le cadre
     const indicator = $('#tbActions .q-alerts b');
     if (indicator) {
       indicator.textContent = items.length;
@@ -568,8 +569,9 @@ async function renderPointAlerts(c) {
     const bar = document.createElement('div'); bar.className = 'pt-bar';
     bar.innerHTML = `<button class="pt-sq" data-x="data" title="Data : alertes, points, photos">🔔 <b>${items.length}</b></button>`;
     c.prepend(bar);
-    { const dk = c.querySelector('.sgd') || dockKeep; if (dk) bar.append(dk); }
+    { const dk = [...c.querySelectorAll('.sgd')].find(d => !d.closest('.qg')) || dockKeep; if (dk) bar.append(dk); }
     bar.querySelector('[data-x=data]').onclick = () => openDataFolder();
+    if (typeof CompactGlassServiceDock !== 'undefined' && CompactGlassServiceDock.adopt) CompactGlassServiceDock.adopt();
   } catch (e) {}
 }
 // tous les points d'intérêt du chantier (ou d'un plan) avec leur état

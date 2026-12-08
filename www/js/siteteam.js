@@ -707,7 +707,8 @@ const ST = (() => {
         wrap.innerHTML = `<button class="st-focus-back" type="button" data-a="svcback">${icon('back')}<span>${singleShell?'Retour aux projets':'Retour aux services'}</span></button><div class="st-focus-context">${esc(p.name)} · ${esc(plan().l)} · ${esc(serviceName)}</div>`;
         selected.open = true; wrap.appendChild(selected);
         mountServiceHub(wrap, selected);
-        panel.replaceChildren(...(selected.querySelector('[data-quality360-inline]') ? historicalProjectBar : []), wrap);
+        const qaKeep = panel.querySelector(':scope > .st-qa');   // 1.0.365 : la barre d'accès rapide reste visible quand un service est choisi
+        panel.replaceChildren(...(qaKeep ? [qaKeep] : []), ...(selected.querySelector('[data-quality360-inline]') ? historicalProjectBar : []), wrap);
         panel.classList.remove('st-service-directory');
         wrap.querySelector('[data-a=svcback]').onclick = () => { svcFocus = null; serviceFocusByRoot.delete(root); publishContext(''); if(singleShell) return renderHome(); renderProjectTools(root); };
         // Le titre du service est un en-tête, pas un accordéon dans cet espace.
@@ -721,6 +722,7 @@ const ST = (() => {
         });
       }
       if (dockItems.length) {
+        if (typeof CompactGlassServiceDock !== 'undefined' && CompactGlassServiceDock.watch) CompactGlassServiceDock.watch();
         const holder = document.createElement('div');
         CompactGlassServiceDock.mount(holder, { items: dockItems, active: svcFocus ? svcFocus.key : null,
           onInactive: async item => {

@@ -1,3 +1,10 @@
+## Interface 1.0.365
+
+- Hub : mode « Icônes 3D » retiré de l'interface (Liste et Radial restent). Bouton « + » dans le cadre : ajoute une catégorie au niveau affiché, vide (à remplir en y ajoutant d'autres catégories) ou liée à une page/outil/catégorie existants ; suppression dans la même fenêtre. Stockage sur l'appareil (localStorage), par service et projet.
+- Le dock des services et l'icône 🔔 entrent dans le cadre du graphique (le titre « Service … » devient redondant) ; cercle à taille stable sans défilement de page.
+- La barre « Répartition Administratif / Terrain / Commun » n'est plus affichée (demande du propriétaire) ; le code d'origine reste dans le DOM masqué.
+- La barre d'accès rapide reste visible quand un service est choisi.
+
 ## Interface 1.0.364
 
 - Hub Quantum : thème unique (plus de sélecteur « Design Protocol »), cadre/carte du service retirés (le dashboard remonte), cadre du graphique à hauteur stable et non collant.
