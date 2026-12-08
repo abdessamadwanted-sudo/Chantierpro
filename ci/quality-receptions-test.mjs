@@ -994,7 +994,7 @@ try {
   const directorPanel = directorV6.locator('[data-quality360-inline] > .qv6');
   await directorPanel.locator('.q-frame:empty').waitFor();
   await directorPanel.getByRole('heading', { name: 'Indicateurs de supervision', exact: true }).waitFor();
-  await directorPanel.getByRole('heading', { name: 'Avancement par lot', exact: true }).waitFor();
+  assert.equal(await directorPanel.getByRole('heading', { name: 'Avancement par lot', exact: true }).count(), 0);
   assert.equal(await directorV6.locator('.st-qa').count(), 1);
   for (const name of ['Principale', 'Plans', 'Suivi technique'])
     await directorV6.locator('.st-qa').getByRole('button', { name, exact: true }).waitFor();
@@ -1145,6 +1145,19 @@ try {
     .collection('members').doc(accounts[3].uid).update({ 'perms.files': 4, 'perms.finance': 1, 'perms.materiel': 1 }));
   const administratorV6 = await authorizeV6(accounts[3]);
   const administratorPanel = administratorV6.locator('[data-quality360-inline] > .qv6');
+  await env.withSecurityRulesDisabled(ctx => ctx.firestore().doc(`companies/${companyId}/projects/${projectId}/m/projet/r/projects__${projectId}`)
+    .update({ data: JSON.stringify({ ...project, lots: [{ id: 'lot-recette', name: 'Lot fictif' }], avNiveaux: [{ id: 'av-recette', name: 'RDC' }] }) }));
+  await administratorV6.evaluate(() => DB.putRaw('links', { id: 'av-local-recette', projectId: App.project.id,
+    kind: 'local', nivId: 'av-recette', lots: { 'lot-recette': { state: 'progress', pct: 42 } } }));
+  await navigateQuality(administratorV6, 'home');
+  await administratorPanel.getByRole('heading', { name: 'Avancement par lot', exact: true }).waitFor();
+  const measuredProgress = administratorPanel.getByRole('progressbar', { name: 'Lot fictif' });
+  await measuredProgress.waitFor();
+  assert.equal(await measuredProgress.evaluate(element => element.value), 42);
+  await administratorV6.setViewportSize({ width: 1280, height: 900 });
+  await administratorPanel.getByRole('heading', { name: 'Tableau de bord', exact: true }).waitFor();
+  await administratorV6.screenshot({ path: screenshots + '/qualite-tableau-de-bord-1280.png' });
+  await administratorV6.setViewportSize({ width: 390, height: 844 });
   await navigateQuality(administratorV6, 'memberships');
   const memberships = administratorV6.locator('.crystal-memberships');
   await memberships.getByRole('heading', { name: 'Memberships', exact: true }).waitFor();
