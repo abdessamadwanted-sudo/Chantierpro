@@ -33,7 +33,7 @@ Les références Wanted AI ne servent qu'à la qualité graphique et au mouvemen
 - Thème choisi dans une liste déroulante « Quantum // Design Protocol » (Quantum, Amethyst, Sapphire, Matrix). Onglets Liste · Icônes 3D · Radial.
 - HUD : `[ CATEGORY_NAVIGATION.EXE ]` et `360°`, `// ACTIVE_MODULE`, `N NODES`, `[ SELECT CATEGORY ]`, `QUANTUM_ENGINE / READY`, puis « N catégories » et `[ MODULE_EXPLORER ]`.
 - Barre de raccourcis historique (Maquette 3D, Suivi technique, Plans, Bibliothèque…) en tuiles de verre sombre avec pictogrammes fins, mêmes routes qu'avant.
-- Sur téléphone, le hub affiche le radar dès l'ouverture (le titre et les accès directs redondants sont portés par le hub).
+- Sur téléphone, le titre du projet et les accès directs existants restent visibles mais sur une seule ligne compacte, afin que le radar soit visible dès l'ouverture.
 
 ## 3. Visual Acceptance Gate (obligatoire avant toute publication)
 Une CI fonctionnelle verte ne vaut pas validation graphique.

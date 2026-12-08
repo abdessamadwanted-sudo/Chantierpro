@@ -269,7 +269,13 @@ body:has(#app.q-premium-shell) .st-mc3d .mcview { border-color: #333951; box-sha
 .q-premium-shell .st-ptools-p .st-qa .st-qa-b span, .q-crystal-fixed-tools .st-qa .st-qa-b span { color: #cfd5ee !important; font-weight: 500; }
 /* Téléphone : le hub porte déjà le titre et les accès directs (mêmes routes) ; le radar s'affiche dès l'ouverture comme dans la maquette */
 @media (max-width: 999px) {
-  .q-project-content:has(.qg) > .q-project-hero, .q-project-content:has(.qg) > .q-project-quick { display: none; }
+  .q-project-content:has(.qg) { gap: 8px; }
+  .q-project-content:has(.qg) > .q-project-hero { padding: 8px 12px; gap: 10px; border-radius: 14px; }
+  .q-project-content:has(.qg) > .q-project-hero .i { width: 18px; height: 18px; padding: 6px; border-radius: 10px; }
+  .q-project-content:has(.qg) > .q-project-hero h2 { font-size: 17px; }
+  .q-project-content:has(.qg) > .q-project-hero p { display: none; }
+  .q-project-content:has(.qg) > .q-project-quick { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .q-project-content:has(.qg) > .q-project-quick .q-project-action { flex: 0 0 auto; min-height: 40px; padding: 6px 12px; white-space: nowrap; }
 }
 .qg-tools { gap: 6px; }
 .qg .qg-views { gap: 2px; min-width: 0; }

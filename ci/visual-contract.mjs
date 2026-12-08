@@ -100,6 +100,7 @@ for (const [name, [w, h]] of Object.entries(viewports)) {
   await p.screenshot({ path: path.join(out, `${name}-radial-quantum.png`), fullPage: false });
 
   if (name === 'mobile-360') {
+    check(await p.getByRole('heading', { name: 'Service Qualité', exact: true }).isVisible() && await p.getByRole('navigation', { name: 'Actions Qualité' }).isVisible(), `${name} : titre « Service Qualité » et accès directs « Actions Qualité » restent visibles`);
     const radarBox = await p.locator('.qg-radial').boundingBox();
     check(radarBox.y + radarBox.height * 0.6 < h, `${name} : le radar est visible dès l'ouverture (y=${Math.round(radarBox.y)})`);
     // maquette « Design Protocol » : en-tête, thème en liste, onglets, HUD, barre historique en verre sombre
