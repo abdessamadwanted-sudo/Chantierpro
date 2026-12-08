@@ -290,7 +290,7 @@ body:has(#app.q-premium-shell) .st-mc3d .mcview { border-color: #333951; box-sha
 .qg-foot-row { justify-content: flex-start; }
 /* 1.0.364 : le cadre du graphique ne colle plus en haut (il restait sous la barre) ; il garde une hauteur stable d'un niveau à l'autre */
 .qg-stage .qg-content { display: flex; flex-direction: column; justify-content: center; }
-.qg-stage .qg-panel:has(.qg-radial) { display: grid; align-content: center; min-height: min(calc(100vw - 20px), 440px); }
+.qg-stage .qg-panel:has(.qg-radial) { display: grid; align-content: center; min-height: min(calc(100vw - 20px), clamp(280px, calc(100dvh - 540px), 440px)); }
 
 /* Lisibilité des nœuds radiaux (demande du propriétaire) : disque sombre, texte et pictogramme blancs comme au centre ; seule la bordure et la lueur gardent la couleur */
 .qg-disc { fill: color-mix(in srgb, var(--c) 10%, #090c18); stroke-width: 1.8; }
@@ -353,19 +353,40 @@ body:has(#app.q-premium-shell) .st-mc3d .mcview { border-color: #333951; box-sha
 .st-qa .st-qa-b i svg { width: 18px !important; height: 18px !important; }
 .st-qa .st-qa-b span, .q-premium-shell .st-ptools-p .st-qa .st-qa-b span, .q-crystal-fixed-tools .st-qa .st-qa-b span { font-size: 10px !important; line-height: 1.12 !important; overflow-wrap: normal !important; word-break: normal !important; }
 
-/* 1.0.364 — Plans : barre horizontale des niveaux (même esprit que la barre des services) ; la carte du niveau n'affiche plus son bandeau */
-.plv { position: sticky; top: 0; z-index: 17; display: flex; gap: 6px; overflow-x: auto; padding: 6px 4px 8px; margin: 0 0 8px; scrollbar-width: none; scroll-snap-type: x proximity; background: linear-gradient(#080b15f5, #080b15e8); border-radius: 0 0 16px 16px; box-shadow: 0 8px 14px -8px #000c; }
-.plv::-webkit-scrollbar { display: none; }
-.plv-b { flex: 0 0 auto; min-width: 74px; max-width: 120px; min-height: 58px; padding: 6px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; scroll-snap-align: center; cursor: pointer; -webkit-tap-highlight-color: transparent;
-  border: 1px solid color-mix(in srgb, var(--fc) 30%, #ffffff12); border-radius: 14px; color: #dfe4f7; font: 700 12px/1.1 var(--font-ui, system-ui, sans-serif);
-  background: linear-gradient(165deg, color-mix(in srgb, var(--fc) 14%, #141829), #0c1020); }
-.plv-b i { display: grid; place-items: center; width: 24px; height: 24px; color: var(--fc); }
-.plv-b i svg { width: 22px; height: 22px; }
-.plv-b b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
-.plv-b small { font-size: 10px; color: #9aa4c7; font-weight: 600; }
-.plv-b.on { color: #fff; border-color: color-mix(in srgb, var(--fc) 80%, #ffffff30); box-shadow: 0 0 10px color-mix(in srgb, var(--fc) 38%, transparent), inset 0 1px #ffffff1f; background: linear-gradient(165deg, color-mix(in srgb, var(--fc) 30%, #141829), color-mix(in srgb, var(--fc) 10%, #0c1020)); }
-.plv-more { flex: 0 0 44px; min-height: 44px; align-self: center; display: grid; place-items: center; border: 1px solid #ffffff1f; border-radius: 14px; background: #0d1120; color: #cfd5ee; cursor: pointer; }
-.plv-more svg { width: 20px; height: 20px; }
+/* 1.0.366 — Plans : un bouton déroulant pour les niveaux (icône verre colorée, alertes), catégorie (type) à côté, repli du niveau */
+.plv { position: sticky; top: 0; z-index: 17; padding: 6px 4px 8px; margin: 0 0 8px; background: linear-gradient(#080b15f5, #080b15e8); border-radius: 0 0 16px 16px; box-shadow: 0 8px 14px -8px #000c; }
+.plv-row { display: flex; align-items: stretch; gap: 6px; min-width: 0; }
+.plv-sel { position: relative; flex: 0 1 46%; min-width: 0; }
+.plv-cat { flex: 1 1 0; min-width: 0; position: relative; }
+.plv-cat:empty { display: none; }
+.plv-cur { width: 100%; min-height: 52px; display: flex; align-items: center; gap: 8px; padding: 5px 8px; cursor: pointer; text-align: start; -webkit-tap-highlight-color: transparent;
+  border: 1px solid color-mix(in srgb, var(--fc) 60%, #ffffff30); border-radius: 14px; color: #fff;
+  background: linear-gradient(165deg, color-mix(in srgb, var(--fc) 22%, #151a2c), color-mix(in srgb, var(--fc) 8%, #0d1120)); box-shadow: 0 0 10px color-mix(in srgb, var(--fc) 26%, transparent), inset 0 1px #ffffff1f; }
+.plv-ic { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; color: color-mix(in srgb, var(--fc) 70%, #fff);
+  border: 1px solid color-mix(in srgb, var(--fc) 55%, #ffffff30); background: linear-gradient(150deg, color-mix(in srgb, var(--fc) 46%, #1b2036), color-mix(in srgb, var(--fc) 12%, #0b0f1d)); box-shadow: 0 2px 8px color-mix(in srgb, var(--fc) 34%, transparent), inset 0 1px #ffffff38; }
+.plv-ic svg { width: 20px; height: 20px; fill: color-mix(in srgb, var(--fc) 35%, transparent); stroke: currentColor; }
+.plv-cur > span, .plv-mi > span { display: grid; min-width: 0; flex: 1; line-height: 1.15; }
+.plv-cur b, .plv-mi b { font: 800 14px var(--font-ui, system-ui, sans-serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plv-cur small, .plv-mi small { font: 600 10.5px var(--font-ui, system-ui, sans-serif); color: #a9b3d6; }
+.plv-chev { flex: none; display: grid; place-items: center; width: 18px; height: 18px; color: #cfd5ee; text-decoration: none; }
+.plv-chev svg, .plv-fold u svg { width: 18px; height: 18px; transition: transform .25s; transform: none !important; }
+.plv-cur[aria-expanded="true"] .plv-chev svg { transform: rotate(180deg) !important; }
+.plv-al { flex: none; display: inline-flex; align-items: center; gap: 2px; padding: 2px 6px; border-radius: 99px; font-style: normal; color: #1b1300; background: #fbbf24; font: 800 11px var(--font-ui, system-ui, sans-serif); }
+.plv-al.red { background: #f43f5e; color: #fff; }
+.plv-al svg { width: 12px; height: 12px; stroke: currentColor; fill: none; }
+.plv-menu { position: absolute; inset-inline-start: 0; top: calc(100% + 6px); z-index: 30; width: min(280px, calc(100vw - 24px)); max-height: 62dvh; overflow: auto; display: flex; flex-direction: column; gap: 5px; padding: 8px;
+  border: 1px solid #ffffff26; border-radius: 16px; background: #0b0e1b; box-shadow: 0 14px 30px #000a; }
+.plv-menu[hidden] { display: none; }
+.plv-mi { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 5px 8px; cursor: pointer; text-align: start; border: 1px solid color-mix(in srgb, var(--fc) 24%, #ffffff10); border-radius: 12px; color: #e6e9f7; background: color-mix(in srgb, var(--fc) 8%, #121628); }
+.plv-mi.on { border-color: var(--fc); box-shadow: 0 0 8px color-mix(in srgb, var(--fc) 30%, transparent); color: #fff; }
+.plv-fold { flex: none; width: 44px; display: grid; place-items: center; border: 1px solid #ffffff1f; border-radius: 14px; background: #0d1120; color: #cfd5ee; cursor: pointer; }
+.plv-fold u { display: grid; text-decoration: none; }
+.plv-fold:not(.on) u svg { transform: rotate(180deg) !important; }
+.plv-cat .lot-tacc { margin: 0; }
+.plv-cat .lot-tbox { min-height: 52px; padding: 6px 8px; border-radius: 14px; font-size: 12.5px; }
+.plv-cat .lot-tbox > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.plv-cat .lot-pick { position: absolute; inset-inline-end: 0; top: calc(100% + 6px); z-index: 30; width: min(320px, calc(100vw - 24px)); max-height: 62dvh; overflow: auto; padding: 8px; border-radius: 16px; background: #0b0e1b; border: 1px solid #ffffff26; box-shadow: 0 14px 30px #000a; }
+#folders.plv-folded { display: none; }
 .fcard.lvl-only > .folder-head { display: none; }
 .fcard.lvl-only { border: 0; background: none; box-shadow: none; padding: 0; margin: 0; }
 
@@ -393,3 +414,28 @@ body:has(#app.q-premium-shell) .st-mc3d .mcview { border-color: #333951; box-sha
 .qg-sheet-list button { min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid #ff6b7a66; background: transparent; color: #ff9aa5; font: 600 13px var(--font-ui, system-ui, sans-serif); cursor: pointer; }
 
 .qg-empty { margin: 0; padding: 28px 16px; text-align: center; color: #9aa4c7; font: 14px/1.5 var(--font-ui, system-ui, sans-serif); }
+
+/* 1.0.366 — rangée unique en tête du cadre : accueil · recherche · + · service · 🔔 · retour ; cadre plus grand ; plus de débordement horizontal ; dock sous la barre fixe */
+.qg-head { gap: 6px; padding: 2px 0 8px; align-items: center; }
+.qg-head .qg-tools { display: flex; gap: 6px; padding: 0; flex: none; }
+.qg .qg-head .qg-pill { width: 40px; min-width: 40px; height: 40px; border-radius: 13px; }
+.qg .qg-head .qg-pill svg { width: 20px; height: 20px; }
+.qg-head .qg-title { min-width: 0; }
+.qg .qg-head .qg-bell { width: auto; min-width: 40px; padding: 0 7px; gap: 4px; display: inline-flex; align-items: center; margin: 0; order: 0; font-size: 13px; }
+.qg .qg-head .qg-bell b { min-width: 20px; height: 20px; font-size: 12px; padding: 0 5px; }
+.qg .sgd { z-index: 1; min-width: 0; max-width: 100%; }
+.qg .sgd-cur { min-height: 40px; padding: 4px 8px 4px 10px; gap: 6px; font-size: 12.5px; }
+.qg .sgd-cur i, .qg .sgd-cur i svg { width: 20px; height: 20px; }
+.qg-has-slot .qg-title { flex: 1 1 0; justify-content: center; }
+.qg-stage .qg-radial { max-height: max(280px, calc(100dvh - 540px)); }
+#content:has(.qg), .st-ptools-p { overflow-x: hidden; overflow-x: clip; max-width: 100%; }
+.st-ptools-p > * { min-width: 0; max-width: 100%; }
+
+/* barre d'accès rapide : tuiles encore plus petites (mêmes teintes verre) */
+.st-qa .st-qa-b, .q-premium-shell .st-ptools-p .st-qa .st-qa-b, .q-crystal-fixed-tools .st-qa .st-qa-b { flex: 0 0 60px !important; min-width: 60px !important; width: 60px !important; min-height: 54px !important; padding: 5px 2px !important; border-radius: 12px !important; gap: 2px !important; }
+.st-qa .st-qa-b i, .q-premium-shell .st-ptools-p .st-qa .st-qa-b i, .q-crystal-fixed-tools .st-qa .st-qa-b i { width: 24px !important; height: 24px !important; border-radius: 8px !important; }
+.st-qa .st-qa-b i svg { width: 15px !important; height: 15px !important; }
+.st-qa .st-qa-b span, .q-premium-shell .st-ptools-p .st-qa .st-qa-b span, .q-crystal-fixed-tools .st-qa .st-qa-b span { font-size: 9.5px !important; }
+.st-ptools-p:has(.qg) { padding-bottom: calc(56px + var(--safe-bottom, 0px)) !important; }
+.st-ptools-p:has(.qg) { gap: 6px !important; padding-bottom: calc(14px + var(--safe-bottom, 0px)) !important; }
+.st-ptools-p:has(.qg) > .st-hd, .st-ptools-p:has(.qg) > .st-thint2 { display: none !important; }
