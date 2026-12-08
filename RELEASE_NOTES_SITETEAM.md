@@ -1,3 +1,11 @@
+## SiteTeam : v1.0.361
+
+- Accueil Qualité : nouveau hub « Quantum Glass 360° » (Design Protocol, thème Obsidian) avec trois modes : Radial (radar animé, anneaux, particules), Liste et Icônes 3D ; chaque catégorie ouvre directement les vrais modules et tableaux existants.
+- Barre du haut et barre de raccourcis refaites en verre sombre, une teinte par raccourci ; 4 thèmes, mode Éco, prefers-reduced-motion, RTL.
+- Contrat visuel permanent (docs/SITETEAM_DESIGN_CONTRACT_V1.md) + garde CI de conformité visuelle ; correctifs de #404 (passTap, watchdog OTA) intégrés.
+- Aucune fonctionnalité retirée. Pas de hub Quantum pour Travaux (non fait).
+- Non vérifié : rendu sur appareil réel. Gate #354 reste ouvert.
+
 ## SiteTeam : v1.0.360
 
 - Accueil Qualité : les entrées du menu rangées en catégories repliables sous la barre (Espaces & équipe, Terrain & contrôles, Documents, Autres), même style que « Outils du projet ».
