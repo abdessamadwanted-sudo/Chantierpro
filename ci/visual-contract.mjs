@@ -300,26 +300,22 @@ for (const [name, [w, h]] of Object.entries(viewports)) {
     await p.evaluate(items => { window.__sel = []; window.__off = []; CompactGlassServiceDock.mount(document.getElementById('h'), { items: items.map(([key, label]) => ({ id: 'id-' + key, key, label, available: key !== 'methodes' })), active: 'id-hse', onSelect: it => window.__sel.push(it.key), onInactive: it => window.__off.push(it.key) }); }, ids);
     await p.waitForTimeout(500);
     const m = await p.evaluate(() => {
-      const b = document.querySelector('.sgd-b'), r = b.getBoundingClientRect(), ic = b.querySelector('i svg').getBoundingClientRect(), t = parseFloat(getComputedStyle(b.querySelector('span')).fontSize);
-      const track = document.querySelector('.sgd-track'), act = document.querySelector('.sgd-b.on');
-      return { w: r.width, h: r.height, icon: ic.width, text: t, gap: parseFloat(getComputedStyle(track).columnGap), scroll: track.scrollWidth > track.clientWidth, active: act && act.dataset.svc, ind: act && act.querySelector('.sgd-ind').getBoundingClientRect().width,
-        colors: [...document.querySelectorAll('.sgd-b i')].map(i => getComputedStyle(i).color), more: document.querySelector('.sgd-more').getBoundingClientRect().height,
-        page: document.documentElement.scrollWidth <= document.documentElement.clientWidth, count: document.querySelectorAll('.sgd-b').length };
+      const cur = document.querySelector('.sgd-cur'), r = cur.getBoundingClientRect(), host = document.getElementById('h').getBoundingClientRect();
+      return { h: r.height, w: r.width, right: Math.abs(host.right - r.right) < 14, label: cur.querySelector('span').textContent, color: getComputedStyle(cur.querySelector('i')).color,
+        tabs: document.querySelectorAll('.sgd-b').length, menuHidden: document.querySelector('.sgd-menu').hidden, page: document.documentElement.scrollWidth <= document.documentElement.clientWidth };
     });
-    check(m.w >= 55 && m.w <= 80 && m.h >= 54 && m.h <= 64 && m.icon >= 20 && m.icon <= 24 && m.text >= 10 && m.text <= 12 && m.gap >= 4 && m.gap <= 6, `${name} dock : boutons ${Math.round(m.w)}×${Math.round(m.h)} px, icône ${Math.round(m.icon)} px, texte ${m.text} px, espacement ${m.gap} px`);
-    check(m.h >= 44 && m.more >= 44 && new Set(m.colors).size === m.count, `${name} dock : zones tactiles ≥ 44 px, une couleur d'icône par service`);
-    check(m.active === 'hse' && m.ind > 10, `${name} dock : indicateur lumineux sous le service actif`);
-    check(m.page && (w >= 1000 || m.scroll), `${name} dock : défilement horizontal interne, aucun débordement de page`);
-    await p.locator('.sgd-more').click();
-    check(await p.locator('.sgd-mi').count() === ids.length && await p.locator('.sgd-menu').isVisible(), `${name} dock : menu déroulant avec les ${ids.length} services`);
+    check(m.h >= 44 && m.w <= 230 && m.right && m.tabs === 0, `${name} dock : un seul bouton compact (${Math.round(m.w)}×${Math.round(m.h)} px) aligné à droite, plus de barre de services`);
+    check(m.label === 'HSE' && m.menuHidden && m.page, `${name} dock : seul le service actif est visible, menu fermé, aucun débordement`);
+    await p.locator('.sgd-cur').click();
+    const v = await p.evaluate(() => { const it = [...document.querySelectorAll('.sgd-mi')].map(i => i.getBoundingClientRect()); return { n: it.length, vertical: it.every((r, k) => k === 0 || r.top > it[k - 1].top + 20), colors: new Set([...document.querySelectorAll('.sgd-mi i')].map(i => getComputedStyle(i).color)).size, inView: it.every(r => r.left >= 0 && r.right <= innerWidth) }; });
+    check(v.n === ids.length && v.vertical && v.inView && await p.locator('.sgd-menu').isVisible(), `${name} dock : menu vertical avec les ${ids.length} services, dans l'écran`);
+    check(v.colors === ids.length, `${name} dock : une couleur d'icône par service`);
     await p.locator('.sgd-mi', { hasText: 'Service Finance' }).click();
     check(JSON.stringify(await p.evaluate(() => window.__sel)) === '["fin"]' && await p.locator('.sgd-menu').isHidden(), `${name} dock : sélection depuis le menu, menu refermé`);
-    await p.locator('.sgd-b[data-svc="topo"]').click();
-    check(JSON.stringify(await p.evaluate(() => window.__sel)) === '["fin","topo"]', `${name} dock : sélection d'un service dans la barre`);
-    await p.locator('.sgd-more').click(); await p.locator('.sgd-mi', { hasText: 'Méthodes' }).click();
-    const labelOk = await p.evaluate(() => [...document.querySelectorAll('.sgd-b:not(.on) span')].every(sp => { const b = sp.closest('.sgd-b'); return getComputedStyle(sp).color === getComputedStyle(b.querySelector('i')).color; }));
-    check(JSON.stringify(await p.evaluate(() => [window.__sel, window.__off])) === '[["fin","topo"],["methodes"]]' && labelOk, `${name} dock : libellés dans la couleur du service ; service à activer → onInactive, jamais onSelect`);
-    await p.screenshot({ path: path.join(out, `${name}-service-dock.png`), clip: { x: 0, y: 0, width: w, height: 190 } });
+    await p.locator('.sgd-cur').click(); await p.locator('.sgd-mi', { hasText: 'Méthodes' }).click();
+    check(JSON.stringify(await p.evaluate(() => [window.__sel, window.__off])) === '[["fin"],["methodes"]]', `${name} dock : service à activer → onInactive, jamais onSelect`);
+    await p.locator('.sgd-cur').click(); await p.waitForTimeout(400);
+    await p.screenshot({ path: path.join(out, `${name}-service-dock.png`), clip: { x: 0, y: 0, width: w, height: 520 } });
     await context.close();
   }
 }

@@ -730,7 +730,9 @@ const ST = (() => {
           },
           onSelect: item => { svcFocus = { scope: focusScope, key: item.id, label: item.label, service: item.service }; serviceFocusByRoot.set(root, svcFocus); publishContext(item.label); renderProjectTools(root); } });
         const anchor = panel.querySelector('.st-service-focus, details.st-svc-node, .st-org-node');
-        if (anchor && anchor.parentElement === panel) anchor.before(holder.firstChild); else panel.prepend(holder.firstChild);
+        const dockBar = root.querySelector(':scope > .pt-bar');
+        if (dockBar) { dockBar.querySelector('.sgd')?.remove(); dockBar.append(holder.firstChild); }
+        else if (anchor && anchor.parentElement === panel) anchor.before(holder.firstChild); else panel.prepend(holder.firstChild);
       }
     }
     const quality = root.querySelector('[data-quality360-inline]');

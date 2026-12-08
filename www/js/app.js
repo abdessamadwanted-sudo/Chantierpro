@@ -557,6 +557,7 @@ async function renderPointAlerts(c) {
     if (!c || !App.project || App.section !== 'ptools') return;
     const pid = App.project.id, items = await pointAlertItems();
     if (!c.isConnected || App.section !== 'ptools' || App.project?.id !== pid) return;
+    const dockKeep = c.querySelector('.pt-bar > .sgd');
     c.querySelector('.pt-bar')?.remove();
     const indicator = $('#tbActions .q-alerts b');
     if (indicator) {
@@ -567,6 +568,7 @@ async function renderPointAlerts(c) {
     const bar = document.createElement('div'); bar.className = 'pt-bar';
     bar.innerHTML = `<button class="pt-sq" data-x="data" title="Data : alertes, points, photos">🔔 <b>${items.length}</b></button>`;
     c.prepend(bar);
+    { const dk = c.querySelector('.sgd') || dockKeep; if (dk) bar.append(dk); }
     bar.querySelector('[data-x=data]').onclick = () => openDataFolder();
   } catch (e) {}
 }
