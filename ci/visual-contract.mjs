@@ -100,7 +100,8 @@ for (const [name, [w, h]] of Object.entries(viewports)) {
   await p.screenshot({ path: path.join(out, `${name}-radial-quantum.png`), fullPage: false });
 
   if (name === 'mobile-360') {
-    check(await p.getByRole('heading', { name: 'Service Qualité', exact: true }).isVisible() && await p.getByRole('navigation', { name: 'Actions Qualité' }).isVisible(), `${name} : titre « Service Qualité » et accès directs « Actions Qualité » restent visibles`);
+    const wide = w >= 1000, dup = await p.getByRole('heading', { name: 'Service Qualité', exact: true }).isVisible() && await p.getByRole('navigation', { name: 'Actions Qualité' }).isVisible();
+    check(dup === wide && await p.locator('.qg-title strong').isVisible(), `${name} : bandeau et accès doublons ${wide ? 'visibles sur PC' : 'retirés sur téléphone/tablette'} ; le titre du hub reste visible`);
     const radarBox = await p.locator('.qg-radial').boundingBox();
     check(radarBox.y + radarBox.height * 0.6 < h, `${name} : le radar est visible dès l'ouverture (y=${Math.round(radarBox.y)})`);
     // maquette « Design Protocol » : en-tête, thème en liste, onglets, HUD, barre historique en verre sombre
@@ -111,8 +112,8 @@ for (const [name, [w, h]] of Object.entries(viewports)) {
         title: q('.qg-title strong').textContent, titleColor: getComputedStyle(q('.qg-title strong')).color, crumb: q('.qg-crumb').innerText.replace(/\s+/g, ' '),
         home: !!q('.qg-home'), backDisabled: q('.qg-back').disabled, themeText: q('.qg-theme').selectedOptions[0].textContent, options: [...q('.qg-theme').options].map(o => o.textContent),
         tabs: [...document.querySelectorAll('.qg-views button')].map(b => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')),
-        hud: q('.qg-hud-row').innerText.replace(/\s+/g, ' '), count: q('.qg-count').textContent, explorer: q('.qg-explorer').textContent, status: q('.qg-status').innerText.replace(/\s+/g, ' '), accent,
-        tileImage: cs.backgroundImage, tileHeight: tile.getBoundingClientRect().height, tileLabel: getComputedStyle(tile.querySelector('span')).color,
+        hud: document.querySelector('.qg-hud-row, .qg-explorer') ? 'present' : 'absent', viewsInStage: !!q('.qg-stage > .qg-views'), count: q('.qg-count').textContent, status: q('.qg-status').innerText.replace(/\s+/g, ' '), accent,
+        tileImage: cs.backgroundImage, tileDistinct: new Set([...document.querySelectorAll('.st-qa-b')].map(b => getComputedStyle(b).backgroundImage)).size === document.querySelectorAll('.st-qa-b').length, tileHeight: tile.getBoundingClientRect().height, tileLabel: getComputedStyle(tile.querySelector('span')).color,
       };
     });
     check(protocol.title === 'Service Qualité' && protocol.crumb === 'SiteTeam / Service Qualité', `${name} : en-tête « ${protocol.title} » et fil « ${protocol.crumb} »`);
@@ -120,8 +121,8 @@ for (const [name, [w, h]] of Object.entries(viewports)) {
     check(near(rgb(protocol.titleColor), [189, 140, 255], 2), `${name} : titre coloré par le thème Quantum (${protocol.titleColor})`);
     check(protocol.themeText === 'Quantum // Design Protocol' && JSON.stringify(protocol.options) === JSON.stringify(['Quantum // Design Protocol', 'Amethyst // Design Protocol', 'Sapphire // Design Protocol', 'Matrix // Design Protocol']), `${name} : thèmes en liste déroulante « X // Design Protocol »`);
     check(JSON.stringify(protocol.tabs) === JSON.stringify(['Liste', 'Icônes 3D', 'Radial*']), `${name} : onglets Liste · Icônes 3D · Radial (${protocol.tabs})`);
-    check(protocol.hud === '[ CATEGORY_NAVIGATION.EXE ] 360°' && protocol.count === '8 catégories' && protocol.explorer === '[ MODULE_EXPLORER ]' && /QUANTUM_ENGINE \/ READY/.test(protocol.status), `${name} : textes HUD de la maquette (${protocol.hud} | ${protocol.count})`);
-    check(/^linear-gradient\(/.test(protocol.tileImage) && /rgba\(255, 255, 255, 0\.\d+\)\)$/.test(protocol.tileImage) && protocol.tileHeight >= 44 && near(rgb(protocol.tileLabel), [207, 213, 238], 3), `${name} : barre de raccourcis en tuiles de verre sombre (${protocol.tileLabel})`);
+    check(protocol.hud === 'absent' && protocol.viewsInStage && protocol.count === '8 catégories' && /QUANTUM_ENGINE \/ READY/.test(protocol.status), `${name} : textes HUD de la maquette (${protocol.hud} | ${protocol.count})`);
+    check(/^linear-gradient\(/.test(protocol.tileImage) && protocol.tileHeight >= 44 && protocol.tileDistinct, `${name} : barre de raccourcis d'origine conservée, une teinte de verre distincte par tuile`);
     await p.screenshot({ path: path.join(out, `${name}-barre-et-entete.png`), clip: { x: 0, y: 0, width: w, height: Math.min(h, 560) } });
     // chevauchements et cibles tactiles
     const geometry = await p.locator('.qg-node').evaluateAll(list => list.map(n => {
@@ -214,8 +215,8 @@ for (const [name, [w, h]] of Object.entries(viewports)) {
       glyphColor: getComputedStyle(c.querySelector('.qg-glyph svg')).stroke, chevColor: getComputedStyle(c.querySelector('.qg-chev')).color, parent: c.parentElement.getBoundingClientRect().width };
   });
   check(near(rgb(card.bg), [22, 25, 43], 2) && near(rgb(card.bg), sample.card, 12), `${name} liste : carte #16192b conforme à la référence mesurée (${card.bg} ~ ${sample.card})`);
-  check(card.radius === '16px' && card.height >= 76, `${name} liste : rayon 16 px, hauteur ≥ 76 px`);
-  check(card.glyph[0] === 48 && card.glyph[1] === 48, `${name} liste : icône dans un carré teinté de 48 px`);
+  check(card.radius === '14px' && card.height >= 54 && card.height <= 70, `${name} liste : rayon 14 px, hauteur compacte 54–70 px`);
+  check(card.glyph[0] === 38 && card.glyph[1] === 38, `${name} liste : icône dans un carré teinté de 38 px`);
   check(card.glyphColor === card.chevColor, `${name} liste : chevron de même couleur que l'icône`);
   check(card.glyphLeft < card.chevLeft, `${name} liste (LTR) : icône à gauche, chevron à droite`);
   if (w < 800) check(card.width >= card.parent * 0.95, `${name} liste : cartes pleine largeur`);
@@ -282,6 +283,42 @@ for (const [name, [w, h]] of Object.entries(viewports)) {
   const ecoState = await q.evaluate(() => ({ radar: getComputedStyle(document.querySelector('.qg-radar')).animationName, particles: document.querySelectorAll('animateMotion').length }));
   check(ecoState.radar === 'none' && ecoState.particles === 0, 'option Éco : animations coupées');
   await eco.close();
+}
+
+// ---------- 4b. Compact Glass Service Dock : dimensions du contrat, défilement, menu, sélection ----------
+{
+  const ids = [['qual', 'Service Qualité'], ['travaux', 'Service Travaux'], ['hse', 'Service HSE'], ['etu', 'Service Études'], ['topo', 'Service Topographique'], ['labo', 'Service Laboratoire'], ['fin', 'Service Finance'], ['methodes', 'Méthodes']];
+  for (const [name, w, h] of [['mobile-360', 360, 800], ['mobile-412', 412, 860], ['pc-1440', 1440, 900]]) {
+    const context = await browser.newContext(ctxOptions(w, h));
+    const p = await context.newPage();
+    const dockHtml = path.join(out, `harnais-dock-${name}.html`);
+    fs.writeFileSync(dockHtml, `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+      <link rel="stylesheet" href="file://${www}/styles.css"><link rel="stylesheet" href="file://${www}/css/service-dock.css"></head><body style="margin:0;background:#080b15;padding:10px"><div id="h" style="position:relative"></div>
+      <script src="file://${www}/js/service-dock.js"></script></body></html>`);
+    await p.goto('file://' + dockHtml);
+    await p.waitForFunction(() => window.CompactGlassServiceDock);
+    await p.evaluate(items => { window.__sel = []; CompactGlassServiceDock.mount(document.getElementById('h'), { items: items.map(([key, label]) => ({ id: 'id-' + key, key, label })), active: 'id-hse', onSelect: it => window.__sel.push(it.key) }); }, ids);
+    await p.waitForTimeout(500);
+    const m = await p.evaluate(() => {
+      const b = document.querySelector('.sgd-b'), r = b.getBoundingClientRect(), ic = b.querySelector('i svg').getBoundingClientRect(), t = parseFloat(getComputedStyle(b.querySelector('span')).fontSize);
+      const track = document.querySelector('.sgd-track'), act = document.querySelector('.sgd-b.on');
+      return { w: r.width, h: r.height, icon: ic.width, text: t, gap: parseFloat(getComputedStyle(track).columnGap), scroll: track.scrollWidth > track.clientWidth, active: act && act.dataset.svc, ind: act && act.querySelector('.sgd-ind').getBoundingClientRect().width,
+        colors: [...document.querySelectorAll('.sgd-b i')].map(i => getComputedStyle(i).color), more: document.querySelector('.sgd-more').getBoundingClientRect().height,
+        page: document.documentElement.scrollWidth <= document.documentElement.clientWidth, count: document.querySelectorAll('.sgd-b').length };
+    });
+    check(m.w >= 55 && m.w <= 80 && m.h >= 54 && m.h <= 64 && m.icon >= 20 && m.icon <= 24 && m.text >= 10 && m.text <= 12 && m.gap >= 4 && m.gap <= 6, `${name} dock : boutons ${Math.round(m.w)}×${Math.round(m.h)} px, icône ${Math.round(m.icon)} px, texte ${m.text} px, espacement ${m.gap} px`);
+    check(m.h >= 44 && m.more >= 44 && new Set(m.colors).size === m.count, `${name} dock : zones tactiles ≥ 44 px, une couleur d'icône par service`);
+    check(m.active === 'hse' && m.ind > 10, `${name} dock : indicateur lumineux sous le service actif`);
+    check(m.page && (w >= 1000 || m.scroll), `${name} dock : défilement horizontal interne, aucun débordement de page`);
+    await p.locator('.sgd-more').click();
+    check(await p.locator('.sgd-mi').count() === ids.length && await p.locator('.sgd-menu').isVisible(), `${name} dock : menu déroulant avec les ${ids.length} services`);
+    await p.locator('.sgd-mi', { hasText: 'Service Finance' }).click();
+    check(JSON.stringify(await p.evaluate(() => window.__sel)) === '["fin"]' && await p.locator('.sgd-menu').isHidden(), `${name} dock : sélection depuis le menu, menu refermé`);
+    await p.locator('.sgd-b[data-svc="topo"]').click();
+    check(JSON.stringify(await p.evaluate(() => window.__sel)) === '["fin","topo"]', `${name} dock : sélection d'un service dans la barre`);
+    await p.screenshot({ path: path.join(out, `${name}-service-dock.png`), clip: { x: 0, y: 0, width: w, height: 190 } });
+    await context.close();
+  }
 }
 
 // ---------- 5. Vidéo de recette du mouvement ----------

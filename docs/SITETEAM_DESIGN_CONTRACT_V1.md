@@ -22,7 +22,7 @@ Les références Wanted AI ne servent qu'à la qualité graphique et au mouvemen
 4. Icônes de dossiers Crystal 3D en relief (dégradés, reflet, ombre), pictogramme dédié à chaque métier.
 5. Radar animé : balayage 16–20 s (18 s), anneau segmenté 18–24 s (22 s), particules 2–4 s le long des rayons, nœuds immobiles, transitions 160–280 ms. Seuls `transform` et `opacity` sont animés. Les animations sont suspendues hors écran, coupées par `prefers-reduced-motion` et par l'option « Éco ».
 6. Trois modes de navigation conservés : **Radial**, **Liste**, **Icônes 3D**, plus fil d'Ariane, retour, recherche et menu déroulant. Le graphe n'est jamais obligatoire.
-7. Liste : cartes pleine largeur `#16192b`, rayon 16 px, hauteur ≥ 76 px, icône dans un carré teinté de 48 px, chevron de la même couleur. Miroir en RTL (icône à droite, chevron à gauche).
+7. Liste : cartes pleine largeur `#16192b`, rayon 14 px, hauteur compacte 54–70 px, icône dans un carré teinté de 38 px, chevron de la même couleur (décision du propriétaire 1.0.362 : plus compact). Miroir en RTL (icône à droite, chevron à gauche).
 8. Arborescence réelle : identifiants stables = routes existantes, déjà filtrées par les droits. Une catégorie ne contient que ses enfants. Une destination finale ouvre immédiatement le vrai module (Suivi technique ouvre le vrai tableau, jamais un écran graphique vide). Au-delà de huit enfants, le radar se pagine et la liste complète reste disponible.
 9. Aucune fonctionnalité historique supprimée. Le header et la barre de raccourcis historiques sont conservés.
 10. Cibles tactiles ≥ 44 px, libellés sans troncature, corps 14–16 px, contraste lisible, navigation au clavier. Les couleurs décoratives ne remplacent jamais un statut métier (texte et icône).
@@ -31,7 +31,7 @@ Les références Wanted AI ne servent qu'à la qualité graphique et au mouvemen
 ### Maquette « Design Protocol » (vidéo du propriétaire, 08/12/2026)
 - En-tête du hub : bouton accueil à gauche, titre du module coloré par le thème avec fil d'Ariane « SiteTeam / Service Qualité », bouton retour à droite.
 - Thème choisi dans une liste déroulante « Quantum // Design Protocol » (Quantum, Amethyst, Sapphire, Matrix). Onglets Liste · Icônes 3D · Radial.
-- HUD : `[ CATEGORY_NAVIGATION.EXE ]` et `360°`, `// ACTIVE_MODULE`, `N NODES`, `[ SELECT CATEGORY ]`, `QUANTUM_ENGINE / READY`, puis « N catégories » et `[ MODULE_EXPLORER ]`.
+- HUD : `// ACTIVE_MODULE`, `N NODES`, `[ SELECT CATEGORY ]`, `QUANTUM_ENGINE / READY`, puis « N catégories ». Décision du propriétaire (1.0.362) : `[ CATEGORY_NAVIGATION.EXE ]`, `360°` et `[ MODULE_EXPLORER ]` sont retirés ; le sélecteur Liste · Icônes 3D · Radial se place dans le cadre du graphique, en haut ; le radar est centré et fixe (sticky) sur téléphone.
 - Barre de raccourcis historique (Maquette 3D, Suivi technique, Plans, Bibliothèque…) en tuiles de verre sombre avec pictogrammes fins, mêmes routes qu'avant.
 - Sur téléphone, le titre du projet et les accès directs existants restent visibles mais sur une seule ligne compacte, afin que le radar soit visible dès l'ouverture.
 

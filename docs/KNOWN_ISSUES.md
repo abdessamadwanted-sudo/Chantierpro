@@ -1,5 +1,10 @@
 # KNOWN_ISSUES — SiteTeam
 
+## Compact Glass Service Dock · limites de la 1.0.362
+
+- Seul le service Qualité affiche le hub Quantum : choisir un autre service dans le dock ouvre son panneau historique, sans hub ni radar aux couleurs du service (aucun faux écran). Les services non configurés (Méthodes, Matériel, Achats, RH, Administration, Bibliothèque, BIM) sont déclarés dans le registre mais n'apparaissent que s'ils existent réellement dans le projet.
+- Le dock n'apparaît qu'avec au moins deux services accessibles. Contrôle visuel sur appareil réel à consigner dans [#354](https://github.com/abdessamadwanted-sudo/Chantierpro/issues/354).
+
 ## Quantum Glass 360° · limites de la 1.0.361
 
 - Le hub Quantum est branché sur le service Qualité. Le service Travaux (DCE, marchés, métrés, planning, attachements, décomptes, DOE) n'a pas de hub Quantum : le composant `QuantumNav` est générique, mais un registre Travaux fondé sur ses routes réelles reste à construire et à tester. Aucun écran fictif n'est présenté.

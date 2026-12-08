@@ -195,8 +195,12 @@ try {
   await enter();
   const q360 = actualUI.locator('[data-quality360-inline] > .q360');
   await q360.locator('.q-frame:empty').waitFor();
-  await q360.getByRole('heading', { name: 'Service Qualité', exact: true }).waitFor();
-  await q360.getByRole('navigation', { name: 'Actions Qualité' }).getByRole('button', { name: 'Bibliothèque générale' }).waitFor();
+  // Demande du propriétaire : sur téléphone/tablette, bandeau « Service Qualité », raccourcis doublons et carte d'avancement sont retirés ; le hub Quantum porte le titre.
+  await q360.locator('.qg-title strong').filter({ hasText: 'Service Qualité' }).waitFor();
+  const wideHome = (actualUI.viewportSize()?.width || 0) >= 1000;
+  assert.equal(await q360.locator('.q-project-hero').isVisible(), wideHome);
+  assert.equal(await q360.locator('.q-project-quick').isVisible(), wideHome);
+  assert.equal(await q360.getByRole('navigation', { name: 'Actions Qualité' }).count(), 1);
   assert.equal(await actualUI.locator('.topbar .tb-title b').innerText(), 'SITETEAM');
   const referencePalette = await q360.evaluate(node => {
     const style = getComputedStyle(node);
@@ -1159,9 +1163,9 @@ try {
   await administratorV6.evaluate(() => DB.putRaw('links', { id: 'av-local-recette', projectId: App.project.id,
     kind: 'local', nivId: 'av-recette', lots: { 'lot-recette': { state: 'progress', pct: 42 } } }));
   await navigateQuality(administratorV6, 'home');
-  await administratorPanel.getByRole('heading', { name: 'Avancement par lot', exact: true }).waitFor();
-  const measuredProgress = administratorPanel.getByRole('progressbar', { name: 'Lot fictif' });
-  await measuredProgress.waitFor();
+  await administratorPanel.getByRole('heading', { name: 'Avancement par lot', exact: true, includeHidden: true }).waitFor({ state: 'attached' });
+  const measuredProgress = administratorPanel.getByRole('progressbar', { name: 'Lot fictif', includeHidden: true });
+  await measuredProgress.waitFor({ state: 'attached' });
   assert.equal(await measuredProgress.evaluate(element => element.value), 42);
   await administratorV6.setViewportSize({ width: 1280, height: 900 });
   await administratorPanel.getByRole('heading', { name: 'Tableau de bord', exact: true }).waitFor();

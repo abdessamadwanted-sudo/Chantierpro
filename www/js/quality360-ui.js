@@ -1581,7 +1581,7 @@
         });
       }
       if (caps.director && links('drawings').includes('avancement')) {
-        const panel = add(host, 'section', 'q-project-panel');
+        const panel = add(host, 'section', 'q-project-panel q-project-progress-panel');
         add(panel, 'h3', '', 'Avancement par lot');
         const load = () => read(panel, 'readProjectProgress', lots => {
           for (const lot of lots) {
