@@ -1,0 +1,473 @@
+/* SiteTeam AI : adaptateur applicatif (hôte du moteur ai-core.js) + panneau Crystal Cyan + voix.
+ *
+ * - createAppHost(env) : relie le moteur aux services EXISTANTS (Team pour les droits, App/openProject/renderSection pour la
+ *   navigation officielle, DB pour la lecture locale). Aucun second système de navigation, aucune nouvelle collection.
+ * - mount() : bouton flottant + panneau (plein écran sur téléphone, tiroir sur grand écran). Le header historique n'est pas touché.
+ * - Voix : plugin natif Capacitor si présent (APK dédié), sinon Web Speech si le navigateur l'offre, sinon micro du clavier.
+ *   SiteTeam n'enregistre ni ne stocke aucun audio.
+ */
+(function (root, factory) {
+  const api = factory(root);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.SiteTeamAIUI = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
+  'use strict';
+
+  const L = (fr, ar, en) => ({ fr, ar, en });
+  const LABELS = {
+    plans: L('Plans', 'Plans', 'Plans'), tracking: L('Suivi technique', 'Suivi technique', 'Technical follow-up'), pouring: L('Bétonnage', 'Bétonnage', 'Concrete pouring'),
+    bim: L('Maquette 3D', 'Maquette 3D', '3D model'), models3d: L('Modèles 3D', 'Modèles 3D', '3D models'), quality: L('Service Qualité', 'Service Qualité', 'Quality service'),
+    planning: L('Planning', 'Planning', 'Schedule'), tasks: L('Réserves / Tâches', 'Réserves / Tâches', 'Tasks'), photos: L('Photos', 'Photos', 'Photos'),
+    reports: L('Rapports journaliers', 'Rapports journaliers', 'Daily reports'), forms: L('PV & contrôles', 'PV & contrôles', 'Forms'), labo: L('Laboratoire', 'Laboratoire', 'Laboratory'),
+    hse: L('HSE', 'HSE', 'HSE'), rfi: L('RFI', 'RFI', 'RFI'), visa: L('Visas', 'Visas', 'Visas'), finance: L('Financier', 'Financier', 'Finance'),
+    calc: L('Calculs & Topo', 'Calculs & Topo', 'Calculations'), meetings: L('Réunions', 'Réunions', 'Meetings'), attendance: L('Pointage', 'Pointage', 'Attendance'),
+    tce: L('TCE', 'TCE', 'TCE'), progress: L('Avancement', 'Avancement', 'Progress'), dashboard: L('Tableau de bord', 'Tableau de bord', 'Dashboard'),
+    clauses: L('Clauses techniques', 'Clauses techniques', 'Technical clauses'), library: L('Bibliothèque / Fichiers', 'Bibliothèque / Fichiers', 'Library / Files'),
+    docs: L('Documentation & archives', 'Documentation & archives', 'Documentation'), alerts: L('Alertes', 'Alertes', 'Alerts'), due: L('Échéances', 'Échéances', 'Deadlines'),
+    anomalies: L('Anomalies', 'Anomalies', 'Anomalies'), tools: L('Outils du projet', 'Outils du projet', 'Project tools'), home: L('Accueil (mes projets)', 'Accueil (mes projets)', 'Home (my projects)'),
+  };
+  const OTHER_LABELS = {
+    open_project: L('Ouvrir un projet', 'فتح مشروع', 'Open a project'), summary: L('Résumé du projet', 'ملخص المشروع', 'Project summary'),
+    count_tasks: L('Réserves', 'Réserves', 'Tasks'), count_plans: L('Plans', 'Plans', 'Plans'), search_docs: L('Recherche', 'بحث', 'Search'),
+    isolate_bim: L('Isolation 3D', 'عزل فـ 3D', '3D isolation'), get_responsible: L('Responsable', 'المسؤول', 'Responsible'), prepare_change: L('Modification', 'تعديل', 'Change'),
+    open_result: L('Résultat', 'نتيجة', 'Result'),
+  };
+  const labelOf = (def, lang) => { const t = def && (LABELS[def.target] || OTHER_LABELS[def.id]); return t ? (t[lang] || t.fr) : (def ? def.id : ''); };
+  const RESULT_SECTION = { plan: 'plans', folder: 'plans', task: 'tasks', form: 'forms', report: 'reports' };
+  const RESULT_LABEL = { plan: L('Plan', 'Plan', 'Plan'), folder: L('Dossier', 'Dossier', 'Folder'), task: L('Réserve', 'Réserve', 'Task'), form: L('PV / contrôle', 'PV / contrôle', 'Form'), report: L('Rapport', 'Rapport', 'Report') };
+  const QUALITY_FALLBACK = { quality360: ['quality360', 'ptools'] };
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Hôte applicatif
+  // ---------------------------------------------------------------------------------------------------------------
+  function createAppHost(env) {
+    const E = env || {};
+    const g = name => (E[name] !== undefined ? E[name] : root[name]);   // les globaux de l'application (const de script) sont lus à l'appel
+    const fold = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+    const team = () => g('Team'), app = () => g('App'), db = () => g('DB');
+    const sections = () => g('SECTIONS') || {};
+    const sectionAllowed = (section) => {
+      const S = sections()[section], on = g('sectionOn');
+      if (!S) return false;
+      try { if (typeof on === 'function' && !on(section)) return false; } catch (e) { return false; }
+      try { if (!team().canSection(section)) return false; } catch (e) { return false; }
+      try { if (S.available && S.available() === false) return false; } catch (e) { return false; }
+      return true;
+    };
+    const firstAllowed = (section) => (QUALITY_FALLBACK[section] || [section]).find(sectionAllowed) || null;
+
+    async function projectOf(id) {
+      if (!id) return null;
+      const p = await db().get('projects', id);
+      if (!p || p.deleted) return null;
+      try { if (!team().canProject(p.id)) return null; } catch (e) { return null; }
+      return p;
+    }
+    async function topFolderId(pid, folderId) {
+      const all = await db().byProject('folders', pid), by = new Map(all.map(f => [f.id, f]));
+      let cur = by.get(folderId), guard = 0;
+      while (cur && cur.parentId && by.has(cur.parentId) && guard++ < 20) cur = by.get(cur.parentId);
+      return cur ? cur.id : null;
+    }
+    const visible = () => { try { const d = root.document; return !d || !d.querySelector('.tm-login, .st-onb, .st-gate, .lock-page'); } catch (e) { return true; } };
+
+    const host = {
+      label: labelOf,
+
+      context() {
+        const T = team(), A = app();
+        let ready = false, cid = null, uid = null, role = null;
+        try { ready = !!T.ready(); cid = T.cid(); uid = T.uid(); role = (T.me() || {}).role || null; } catch (e) { ready = false; }
+        return { ready: ready && !!uid && visible(), cid, uid, role, projectId: A && A.project ? A.project.id : null, projectName: A && A.project ? A.project.name : null, section: A ? A.section : null };
+      },
+
+      async listProjects() {
+        const T = team(), all = (await db().all('projects')) || [];
+        return all.filter(p => p && !p.deleted && (() => { try { return T.canProject(p.id); } catch (e) { return false; } })())
+          .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).map(p => ({ id: p.id, name: p.name || '—' }));
+      },
+
+      async listLevels(pid) {
+        if (!pid || !(await projectOf(pid))) return [];
+        return ((await db().byProject('folders', pid)) || []).filter(f => !f.deleted).map(f => ({ id: f.id, name: f.name || '', parentId: f.parentId || null }));
+      },
+
+      suggest(def, ctx) { return host.authorizeSync(def, ctx); },
+      authorizeSync(def, ctx) {
+        if (!ctx || !ctx.ready) return false;
+        if (def.section === undefined || def.section === null) return true;
+        return !!firstAllowed(def.section);
+      },
+
+      async authorize(def, args, ctx) {
+        if (!ctx || !ctx.ready || !ctx.uid) return { ok: false, reason: 'session' };
+        const T = team();
+        if (def.id === 'open_project') return (await projectOf(args.projectId)) ? { ok: true } : { ok: false, reason: 'project' };
+        if (def.id === 'open_result') {
+          const pid = args.projectId || ctx.projectId;
+          if (!(await projectOf(pid))) return { ok: false, reason: 'project' };
+          const sec = RESULT_SECTION[args.resultType];
+          return sec && sectionAllowed(sec) ? { ok: true } : { ok: false, reason: 'section' };
+        }
+        if (def.needsProject || def.kind === 'read' || def.kind === 'search') {
+          const pid = args.projectId || ctx.projectId;
+          if (!pid) return { ok: false, reason: 'project' };
+          if (!(await projectOf(pid))) return { ok: false, reason: 'project' };
+        }
+        if (def.section) {
+          if (!firstAllowed(def.section)) return { ok: false, reason: 'section' };
+        } else if (def.target === 'home') { try { if (!T.ready()) return { ok: false, reason: 'session' }; } catch (e) { return { ok: false, reason: 'session' }; } }
+        if (def.id === 'search_docs' || def.id === 'summary') { /* filtré par section dans run */ }
+        return { ok: true };
+      },
+
+      async run(def, args, ctx, lang) {
+        const A = app();
+        const pid = args.projectId || ctx.projectId;
+        const homeShown = () => { try { return !!root.document.querySelector('.home2'); } catch (e) { return true; } };
+
+        async function go(section, setup) {
+          const target = firstAllowed(section);
+          if (!target) return { status: 'denied' };
+          const P = await projectOf(pid);
+          if (!P) return { status: 'denied', reason: 'project' };
+          if (setup) await setup(target);
+          A.search = '';
+          if (!A.project || A.project.id !== P.id) await g('openProject')(P, target);
+          else { A.section = target; await g('renderSection')(); }
+          // succès annoncé seulement si l'application est vraiment sur la page demandée
+          if (A.project && A.project.id === P.id && A.section === target) return { status: 'success', destination: target, entityIds: [P.id], source: 'app' };
+          return { status: 'unsupported', reason: 'navigation_failed' };
+        }
+        const done = (r, text) => ({ ...r, text: r.status === 'success' ? text : '' });
+        const projLabel = async () => { const P = await projectOf(pid); return P ? P.name : ''; };
+
+        // ----- navigation vers une page existante
+        if (def.kind === 'navigation' && def.target === 'home') {
+          await g('renderHome')();
+          return homeShown() ? { status: 'success', destination: 'home', text: T_(lang, 'opened', labelOf(def, lang)), source: 'app' } : { status: 'unsupported', reason: 'navigation_failed' };
+        }
+        if (def.id === 'open_project') {
+          const P = await projectOf(args.projectId);
+          if (!P) return { status: 'not_found' };
+          await g('openProject')(P, 'ptools');
+          return A.project && A.project.id === P.id ? { status: 'success', destination: 'ptools', entityIds: [P.id], text: T_(lang, 'opened', P.name), source: 'app' } : { status: 'unsupported', reason: 'navigation_failed' };
+        }
+        if (def.id === 'open_result') {
+          const section = RESULT_SECTION[args.resultType];
+          const res = await go(section, async () => {
+            if (args.resultType === 'plan') { const pl = await db().get('plans', args.resultId); if (pl && pl.projectId === pid && pl.folderId) { const top = await topFolderId(pid, pl.folderId); if (top) A.planLevel = top; } }
+            if (args.resultType === 'folder') { const top = await topFolderId(pid, args.resultId); if (top) A.planLevel = top; }
+            if (args.resultType === 'task') { const t = await db().get('tasks', args.resultId); if (t && t.projectId === pid) A.search = ''; A.taskFilter = 'all'; }
+          });
+          return done(res, T_(lang, 'opened', (RESULT_LABEL[args.resultType] || LABELS.plans)[lang] || ''));
+        }
+        if (def.kind === 'navigation' && def.section) {
+          const filterable = def.section === 'tasks' && (args.status === 'late' || args.status === 'open' || args.status === 'all');
+          let top = null;
+          if (def.target === 'plans' && args.folderId) {           // le dossier doit appartenir au projet visé (jamais d'identifiant pris tel quel)
+            top = await topFolderId(pid, args.folderId);
+            if (!top) return { status: 'not_found', text: T_(lang, 'notFound', 'niveau') };
+          }
+          const res = await go(def.section, async () => {
+            if (def.section === 'tasks') A.taskFilter = filterable ? args.status : 'all';
+            if (top) A.planLevel = top;
+          });
+          const filtersApplied = !args.status || filterable;
+          const label = labelOf(def, lang);
+          if (res.status !== 'success') return res;
+          return { ...res, filtersApplied, text: !filtersApplied ? T_(lang, 'openedFiltered', label) : T_(lang, 'opened', label, await projLabel()) };
+        }
+
+        // ----- lecture : chiffres réels du cache local, filtrés par les droits du poste
+        if (def.id === 'count_tasks') {
+          const tasks = ((await db().byProject('tasks', pid)) || []).filter(t => !t.deleted);
+          const late = g('isLate'), st = args.status;
+          const n = st === 'late' ? tasks.filter(t => late(t)).length : st === 'open' ? tasks.filter(t => t.status === 'open' || t.status === 'progress').length : tasks.length;
+          const l = st === 'late' ? { fr: 'réserve(s) en retard', ar: 'reserves متأخرة', en: 'late task(s)' } : st === 'open' ? { fr: 'réserve(s) ouverte(s)', ar: 'reserves مفتوحة', en: 'open task(s)' } : { fr: 'réserve(s) au total', ar: 'reserves فالمجموع', en: 'task(s) in total' };
+          return { status: 'success', source: 'local-cache', destination: 'tasks', entityIds: [pid], text: `${n} ${l[lang] || l.fr}\n${T_(lang, 'dataNote')}`, data: { count: n, status: st || 'all' },
+            actions: [{ label: LABELS.tasks[lang] || LABELS.tasks.fr, command: { action: 'open_tasks', args: st ? { status: st } : {} } }] };
+        }
+        if (def.id === 'count_plans') {
+          const n = ((await db().byProject('plans', pid)) || []).filter(p => !p.deleted).length;
+          return { status: 'success', source: 'local-cache', destination: 'plans', entityIds: [pid], text: `${n} plan(s)\n${T_(lang, 'dataNote')}`, data: { count: n }, actions: [{ label: LABELS.plans[lang] || 'Plans', command: { action: 'open_plans', args: {} } }] };
+        }
+        if (def.id === 'summary') {
+          const P = await projectOf(pid), parts = [], data = {};
+          const can = s => sectionAllowed(s);
+          if (can('tasks')) { const t = ((await db().byProject('tasks', pid)) || []).filter(x => !x.deleted), late = g('isLate'); data.tasksOpen = t.filter(x => x.status === 'open' || x.status === 'progress').length; data.tasksLate = t.filter(x => late(x)).length; parts.push(`${data.tasksOpen} réserves ouvertes (${data.tasksLate} en retard)`); }
+          if (can('plans')) { data.plans = ((await db().byProject('plans', pid)) || []).filter(x => !x.deleted).length; parts.push(`${data.plans} plans`); }
+          if (can('reports')) { data.reports = ((await db().byProject('reports', pid)) || []).filter(x => !x.deleted).length; parts.push(`${data.reports} rapports`); }
+          if (can('forms')) { data.forms = ((await db().byProject('forms', pid)) || []).filter(x => !x.deleted).length; parts.push(`${data.forms} PV/contrôles`); }
+          if (!parts.length) return { status: 'denied', reason: 'section' };
+          return { status: 'success', source: 'local-cache', entityIds: [pid], text: `${T_(lang, 'summary', P ? P.name : '', parts.join(' · '))}\n${T_(lang, 'dataNote')}`, data };
+        }
+
+        // ----- recherche : plans, dossiers, réserves, PV, rapports (métadonnées seulement, jamais les blobs ni les fichiers)
+        if (def.id === 'search_docs') {
+          const q = fold(args.query || ''), words = q.split(/\s+/).filter(w => w.length >= 2);
+          if (!words.length) return { status: 'not_found', text: T_(lang, 'noResults', args.query || '') };
+          const specs = [['plans', 'plan', ['name', 'title']], ['folders', 'folder', ['name']], ['tasks', 'task', ['title', 'category', 'assignee']], ['forms', 'form', ['title', 'name', 'type']], ['reports', 'report', ['title', 'name', 'date']]];
+          const out = [];
+          for (const [store, type, fields] of specs) {
+            if (!sectionAllowed(RESULT_SECTION[type])) continue;
+            const rows = ((await db().byProject(store, pid)) || []).filter(r => !r.deleted);
+            for (const r of rows) {
+              const hay = fold(fields.map(f => r[f]).concat([r.num]).join(' '));
+              if (words.every(w => hay.includes(w))) out.push({ type, id: r.id, title: String(r.name || r.title || r.type || r.date || '—').slice(0, 90), date: r.date || r.createdAt || r.updatedAt || null, num: r.num || null });
+              if (out.length >= 40) break;
+            }
+          }
+          const shown = out.slice(0, 6), P = await projectOf(pid);
+          const results = shown.map(r => ({ type: r.type, id: r.id, title: r.title, source: `${(RESULT_LABEL[r.type] || {})[lang] || r.type}${r.num ? ' #' + r.num : ''} · ${P ? P.name : ''}`, date: typeof r.date === 'number' ? new Date(r.date).toISOString().slice(0, 10) : (r.date ? String(r.date).slice(0, 10) : null) }));
+          if (!results.length) return { status: 'not_found', source: 'local-cache', text: T_(lang, 'noResults', args.query) };
+          return { status: 'success', source: 'local-cache', entityIds: [pid], results, text: `${T_(lang, 'results', out.length, args.query)}\n${T_(lang, 'dataNote')}`,
+            actions: results.map(r => ({ label: r.title, command: { action: 'open_result', args: { projectId: pid, resultType: r.type, resultId: r.id } } })) };
+        }
+        return { status: 'unsupported' };
+      },
+    };
+    return host;
+  }
+  let nodeCore = null;
+  try { if (typeof module === 'object' && typeof require === 'function') nodeCore = require('./ai-core.js'); } catch (e) { nodeCore = null; }
+  const TXTAPI = () => (nodeCore && nodeCore.T) || (root.SiteTeamAI && root.SiteTeamAI.T) || null;
+  function T_(lang, k, ...a) { const t = TXTAPI(); return t ? t(lang, k, ...a) : k; }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Réglages et historique (cloisonnés par utilisateur et organisation, effaçables)
+  // ---------------------------------------------------------------------------------------------------------------
+  const store = {
+    get(k, d) { try { const v = root.localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { root.localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* stockage indisponible : l'assistant reste utilisable sans historique */ } },
+    del(k) { try { root.localStorage.removeItem(k); } catch (e) { } },
+  };
+  const SETTINGS_KEY = 'st.ai.settings';
+  const DEFAULTS = { speak: false, voiceLang: 'ar-MA', autoSend: false, retentionDays: 7 };
+  const settings = () => ({ ...DEFAULTS, ...(store.get(SETTINGS_KEY, {}) || {}) });
+  const histKey = ctx => `st.ai.h.${ctx.cid || '-'}.${ctx.uid || '-'}`;
+  function loadHistory(ctx) {
+    const days = settings().retentionDays, lim = days > 0 ? Date.now() - days * 864e5 : Infinity;
+    const arr = (store.get(histKey(ctx), []) || []).filter(m => m && typeof m.x === 'string' && (days === 0 ? false : (m.ts || 0) >= lim));
+    return arr.slice(-40);
+  }
+  function saveHistory(ctx, arr) { if (settings().retentionDays === 0) return store.del(histKey(ctx)); store.set(histKey(ctx), arr.slice(-40)); }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Voix : natif (APK) → Web Speech → micro du clavier ; aucune capture ni conservation audio par SiteTeam
+  // ---------------------------------------------------------------------------------------------------------------
+  function voiceEngine() {
+    try {
+      const P = root.Capacitor && root.Capacitor.Plugins && root.Capacitor.Plugins.SpeechRecognition;
+      if (P && typeof P.start === 'function') return { kind: 'native', plugin: P };
+    } catch (e) { }
+    const R = root.SpeechRecognition || root.webkitSpeechRecognition;
+    if (R) return { kind: 'web', Recognition: R };
+    return null;
+  }
+  const VOICE_ERRORS = {
+    'not-allowed': { fr: 'Micro refusé. Autorisez le micro dans les réglages du téléphone, ou utilisez le micro du clavier.', ar: 'الميكرو مرفوض. فعّلو من إعدادات التيليفون، ولا استعمل ميكرو الكلافيي.', en: 'Microphone denied. Allow it in phone settings, or use the keyboard microphone.' },
+    'service-not-allowed': { fr: 'Reconnaissance vocale non autorisée sur ce téléphone. Utilisez le micro du clavier.', ar: 'التعرف على الصوت ما مسموحش فهاد التيليفون. استعمل ميكرو الكلافيي.', en: 'Speech recognition is not allowed on this phone. Use the keyboard microphone.' },
+    'network': { fr: 'La reconnaissance vocale du système a besoin du réseau. Réessayez en ligne ou écrivez.', ar: 'التعرف على الصوت كيحتاج الانترنيت. عاود فـ أونلاين ولا كتب.', en: 'System speech recognition needs the network. Retry online or type.' },
+    'no-speech': { fr: 'Je n\'ai rien entendu. Réessayez plus près du micro.', ar: 'ما سمعت والو. قرب من الميكرو وعاود.', en: 'I heard nothing. Try again closer to the microphone.' },
+    'language-not-supported': { fr: 'Cette langue n\'est pas prise en charge par la reconnaissance vocale du téléphone.', ar: 'هاد اللغة ما مدعومةش فالتعرف الصوتي ديال التيليفون.', en: 'This language is not supported by the phone\'s speech recognition.' },
+    'aborted': { fr: '', ar: '', en: '' },
+    'unavailable': { fr: 'Reconnaissance vocale indisponible dans cette version. Utilisez le micro du clavier (🎤 sur le clavier Android).', ar: 'التعرف على الصوت ما متوفرش فهاد النسخة. استعمل ميكرو الكلافيي (🎤 فـ كلافيي Android).', en: 'Voice recognition is unavailable in this build. Use the keyboard microphone.' },
+  };
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Interface
+  // ---------------------------------------------------------------------------------------------------------------
+  function mount(opts = {}) {
+    const doc = root.document;
+    if (!doc || !doc.body || doc.getElementById('st-ai-fab')) return null;
+    const AI = root.SiteTeamAI;
+    if (!AI || !AI.createAssistant) return null;
+    const host = opts.host || createAppHost(), assistant = AI.createAssistant(host);
+    const el = (tag, cls, txt) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+    const svg = '<svg viewBox="0 0 128 128" aria-hidden="true" focusable="false"><defs><linearGradient id="aig" x2="1" y2="1"><stop stop-color="#163d53"/><stop offset="1" stop-color="#071d2b"/></linearGradient><linearGradient id="aic" x2="1" y2="1"><stop stop-color="#b5f7ff"/><stop offset="1" stop-color="#16a9df"/></linearGradient></defs><rect x="4" y="4" width="120" height="120" rx="30" fill="url(#aig)" stroke="#55d9f5" stroke-width="2"/><circle cx="64" cy="60" r="40" fill="none" stroke="#48d6ed" opacity=".4"/><rect x="53" y="32" width="22" height="46" rx="11" fill="url(#aic)"/><path d="M43 59v8a21 21 0 0 0 42 0v-8M64 88v12m-14 0h28" fill="none" stroke="#a5f3fc" stroke-width="5" stroke-linecap="round"/><path d="M23 49v20m9-28v36m64-28v20m9-12v5" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/></svg>';
+
+    const fab = el('button', 'ai-fab'); fab.id = 'st-ai-fab'; fab.type = 'button'; fab.hidden = true; fab.setAttribute('aria-label', 'Assistant SiteTeam'); fab.innerHTML = svg;
+    const panel = el('section', 'ai-panel'); panel.id = 'st-ai-panel'; panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-label', 'Assistant SiteTeam');
+    const head = el('header', 'ai-head'), mark = el('span', 'ai-mark'); mark.innerHTML = svg;
+    const titleBox = el('div', 'ai-title'); titleBox.append(el('strong', '', 'Assistant SiteTeam'), el('small', '', ''));
+    const gear = el('button', 'ai-ib', '⚙'); gear.type = 'button'; gear.setAttribute('aria-label', 'Réglages');
+    const closeB = el('button', 'ai-ib', '✕'); closeB.type = 'button'; closeB.setAttribute('aria-label', 'Fermer');
+    head.append(mark, titleBox, gear, closeB);
+    const status = el('div', 'ai-status'); status.setAttribute('role', 'status');
+    const list = el('div', 'ai-list'); list.setAttribute('aria-live', 'polite');
+    const chips = el('div', 'ai-chips');
+    const form = el('form', 'ai-form'); form.setAttribute('autocomplete', 'off');
+    const input = el('input', 'ai-in'); input.type = 'text'; input.dir = 'auto'; input.enterKeyHint = 'send'; input.maxLength = 300; input.placeholder = 'Écrivez ou parlez… / كتب ولا هضر'; input.setAttribute('aria-label', 'Message');
+    const mic = el('button', 'ai-ib ai-mic', '🎤'); mic.type = 'button'; mic.setAttribute('aria-label', 'Parler');
+    const send = el('button', 'ai-ib ai-send', '➤'); send.type = 'submit'; send.setAttribute('aria-label', 'Envoyer');
+    form.append(mic, input, send);
+    const sheet = el('div', 'ai-sheet'); sheet.hidden = true;
+    panel.append(head, status, list, chips, form, sheet);
+    doc.body.append(fab, panel);
+
+    let history = [], histCtx = null, unBack = null, listening = null, busy = false;
+
+    const ctxNow = () => host.context();
+    function setStatus() {
+      const v = voiceEngine(), s = settings();
+      const eng = v ? (v.kind === 'native' ? 'Voix : reconnaissance du système (natif)' : 'Voix : navigateur (le réseau peut être utilisé)') : 'Voix : micro du clavier uniquement';
+      status.textContent = `Moteur : règles locales, sans cloud · ${eng}${s.speak ? ' · réponses vocales' : ''}${root.navigator && root.navigator.onLine === false ? ' · hors ligne' : ''}`;
+      titleBox.lastChild.textContent = (host.context().projectName || 'Tous les projets');
+    }
+    function persist() { if (histCtx) saveHistory(histCtx, history); }
+    function addMsg(role, text, extra = {}) {
+      const m = { r: role, x: String(text || '').slice(0, 1500), ts: Date.now(), st: extra.status || null, src: extra.source || null };
+      history.push(m); if (history.length > 40) history.shift();
+      draw(m, extra); persist(); list.scrollTop = list.scrollHeight; return m;
+    }
+    function draw(m, extra = {}) {
+      const b = el('div', 'ai-msg ' + (m.r === 'u' ? 'me' : 'bot') + (m.st && m.st !== 'success' ? ' st-' + m.st : ''));
+      b.dir = 'auto';
+      (m.x || '').split('\n').forEach((line, i) => { if (i) b.append(doc.createElement('br')); b.append(doc.createTextNode(line)); });   // texte seul : jamais de HTML interprété
+      if (extra.results && extra.results.length) {
+        const ul = el('ul', 'ai-res');
+        for (const r of extra.results) {
+          const li = el('li'), btn = el('button', 'ai-r'); btn.type = 'button';
+          btn.append(el('b', '', r.title), el('small', '', `${r.source}${r.date ? ' · ' + r.date : ''}`));
+          btn.onclick = () => runCommand({ action: 'open_result', args: { resultType: r.type, resultId: r.id } });
+          li.append(btn); ul.append(li);
+        }
+        b.append(ul);
+      }
+      if (m.src && m.r === 'a') b.append(el('small', 'ai-src', m.src === 'local-cache' ? 'Source : données locales du téléphone' : ''));
+      list.append(b);
+    }
+    function showChips(actions, lang) {
+      chips.textContent = '';
+      for (const a of (actions || []).slice(0, 8)) {
+        const c = el('button', 'ai-chip', a.label); c.type = 'button';
+        c.onclick = () => { if (a.command) runCommand(a.command, lang); };
+        chips.append(c);
+      }
+      chips.hidden = !chips.childElementCount;
+    }
+    async function handle(promise, lang) {
+      busy = true; panel.classList.add('busy');
+      try {
+        const r = await promise;
+        if (!r || r.status === 'cancelled') return;
+        addMsg('a', r.text, { status: r.status, source: r.source, results: r.results });
+        showChips(r.results && r.results.length ? [] : r.actions, r.lang || lang);
+        if (settings().speak && r.text) speak(r.text, r.lang || lang);
+        if (r.status === 'success' && r.destination && r.source === 'app') setTimeout(() => close(), 450);   // la page demandée apparaît ; le fil reste disponible au prochain clic
+      } catch (e) { addMsg('a', 'Erreur inattendue. Réessayez.', { status: 'unsupported' }); }
+      finally { busy = false; panel.classList.remove('busy'); }
+    }
+    function runCommand(command, lang) { return handle(assistant.run(command, { lang: lang || 'fr' }), lang); }
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const t = input.value.trim(); if (!t || busy) return;
+      input.value = ''; addMsg('u', t); chips.textContent = ''; chips.hidden = true;
+      handle(assistant.ask(t), null);
+    };
+
+    // ---------- voix
+    function speak(text, lang) {
+      try {
+        if (!root.speechSynthesis || !root.SpeechSynthesisUtterance) return;
+        const u = new root.SpeechSynthesisUtterance(String(text).split('\n')[0].slice(0, 220)); u.lang = { ar: 'ar-SA', fr: 'fr-FR', en: 'en-US' }[lang] || 'fr-FR';
+        root.speechSynthesis.cancel(); root.speechSynthesis.speak(u);
+      } catch (e) { }
+    }
+    function voiceMsg(code) { const m = VOICE_ERRORS[code] || VOICE_ERRORS.unavailable, l = settings().voiceLang.startsWith('ar') ? 'ar' : settings().voiceLang.startsWith('en') ? 'en' : 'fr'; return m[l]; }
+    function stopListening() { try { if (listening && listening.stop) listening.stop(); } catch (e) { } listening = null; mic.classList.remove('on'); mic.textContent = '🎤'; }
+    function fill(text) {
+      input.value = String(text || '').slice(0, 300); input.focus();
+      if (settings().autoSend && input.value.trim()) form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new root.Event('submit', { cancelable: true }));
+    }
+    async function startListening() {
+      if (listening) return stopListening();
+      const v = voiceEngine(), lang = settings().voiceLang;
+      if (!v) { const m = voiceMsg('unavailable'); if (m) addMsg('a', m, { status: 'unsupported' }); input.focus(); return; }
+      if (root.navigator && root.navigator.onLine === false && v.kind === 'web') { addMsg('a', voiceMsg('network'), { status: 'offline' }); return; }
+      mic.classList.add('on'); mic.textContent = '■';
+      try {
+        if (v.kind === 'native') {
+          const P = v.plugin;
+          try { const av = await P.available(); if (av && av.available === false) throw { error: 'service-not-allowed' }; } catch (e) { if (e && e.error) throw e; }
+          const perm = await P.requestPermissions().catch(() => null);
+          if (perm && perm.speechRecognition && perm.speechRecognition !== 'granted') throw { error: 'not-allowed' };
+          listening = { stop: () => P.stop && P.stop() };
+          const res = await P.start({ language: lang, maxResults: 3, prompt: 'SiteTeam', partialResults: false, popup: false });
+          stopListening();
+          const t = res && res.matches && res.matches[0]; if (t) fill(t); else addMsg('a', voiceMsg('no-speech'), { status: 'clarify' });
+        } else {
+          const r = new v.Recognition(); r.lang = lang; r.continuous = false; r.interimResults = false; r.maxAlternatives = 1;
+          listening = r;
+          r.onresult = e => { const t = e.results && e.results[0] && e.results[0][0] && e.results[0][0].transcript; if (t) fill(t); };
+          r.onerror = e => { const m = voiceMsg(e.error); if (m) addMsg('a', m, { status: e.error === 'network' ? 'offline' : 'unsupported' }); };
+          r.onend = () => stopListening();
+          r.start();
+        }
+      } catch (e) {
+        stopListening(); const m = voiceMsg(e && (e.error || e.message)); if (m) addMsg('a', m, { status: 'unsupported' });
+      }
+    }
+    mic.onclick = startListening;
+
+    // ---------- réglages
+    function openSheet() {
+      const s = settings(); sheet.textContent = '';
+      const row = (label, control) => { const r = el('label', 'ai-row'); r.append(el('span', '', label), control); return r; };
+      const sel = (opts, val, on) => { const x = el('select'); opts.forEach(([v, t]) => { const o = el('option', '', t); o.value = v; if (String(v) === String(val)) o.selected = true; x.append(o); }); x.onchange = () => on(x.value); return x; };
+      const chk = (val, on) => { const x = el('input'); x.type = 'checkbox'; x.checked = !!val; x.onchange = () => on(x.checked); return x; };
+      const save = patch => { store.set(SETTINGS_KEY, { ...settings(), ...patch }); setStatus(); };
+      sheet.append(el('h3', '', 'Réglages de l\'assistant'),
+        row('Langue de la voix', sel([['ar-MA', 'Darija (ar-MA)'], ['fr-FR', 'Français'], ['ar-SA', 'Arabe'], ['en-US', 'English']], s.voiceLang, v => save({ voiceLang: v }))),
+        row('Réponses vocales', chk(s.speak, v => save({ speak: v }))),
+        row('Envoyer dès la fin de la dictée', chk(s.autoSend, v => save({ autoSend: v }))),
+        row('Conserver l\'historique', sel([[0, 'Ne pas conserver'], [1, '1 jour'], [7, '7 jours'], [30, '30 jours']], s.retentionDays, v => { save({ retentionDays: +v }); if (+v === 0) { history = []; list.textContent = ''; const c = ctxNow(); if (c) store.del(histKey(c)); } else persist(); })));
+      const clear = el('button', 'ai-btn', 'Effacer mon historique'); clear.type = 'button'; clear.onclick = () => { history = []; list.textContent = ''; const c = ctxNow(); if (c) store.del(histKey(c)); assistant.reset(); showChips([]); sheet.hidden = true; };
+      const done = el('button', 'ai-btn pri', 'Fermer'); done.type = 'button'; done.onclick = () => { sheet.hidden = true; };
+      sheet.append(clear, done, el('p', 'ai-note', 'SiteTeam n\'enregistre aucun audio. La reconnaissance vocale du téléphone (Google) peut envoyer le son à son service ; sans réseau, écrivez ou utilisez le micro du clavier. Les droits de votre compte s\'appliquent à chaque commande ; l\'assistant lit et ouvre, il ne modifie jamais vos données.'));
+      sheet.hidden = false;
+    }
+    gear.onclick = openSheet;
+
+    // ---------- ouverture / fermeture / contexte
+    function syncContext() {
+      const c = ctxNow();
+      if (!c.ready) { if (!panel.hidden) close(); fab.hidden = true; return; }
+      fab.hidden = false;
+      const key = histKey(c);
+      if (!histCtx || histKey(histCtx) !== key) {    // changement de compte / d'espace : on repart d'une conversation vide du bon utilisateur
+        histCtx = { cid: c.cid, uid: c.uid }; assistant.reset(); history = loadHistory(histCtx); list.textContent = ''; history.forEach(m => draw(m, {})); chips.textContent = ''; chips.hidden = true;
+        if (!panel.hidden) close();
+      }
+      setStatus();
+    }
+    function open() {
+      syncContext(); if (fab.hidden) return;
+      panel.hidden = false; panel.classList.add('open'); fab.classList.add('on'); sheet.hidden = true; setStatus();
+      if (!history.length) { addMsg('a', 'السلام! كتب ولا هضر: «فتح plans» · «شحال reserves متأخرة» · «قلب على rapport labo».', { status: 'success' }); showChips([{ label: 'Plans', command: { action: 'open_plans', args: {} } }, { label: 'Suivi technique', command: { action: 'open_tracking', args: {} } }, { label: 'Réserves', command: { action: 'open_tasks', args: {} } }, { label: 'Résumé', command: { action: 'summary', args: {} } }], 'ar'); }
+      list.scrollTop = list.scrollHeight;
+      try { if (typeof root.pushBack === 'function') unBack = root.pushBack(() => close(true)); } catch (e) { }
+      setTimeout(() => { try { input.focus({ preventScroll: true }); } catch (e) { } }, 60);
+    }
+    function close(fromBack) {
+      stopListening(); try { root.speechSynthesis && root.speechSynthesis.cancel(); } catch (e) { }
+      panel.hidden = true; panel.classList.remove('open'); fab.classList.remove('on');
+      if (unBack && !fromBack) { try { unBack(); } catch (e) { } } unBack = null;
+    }
+    fab.onclick = () => (panel.hidden ? open() : close());
+    closeB.onclick = () => close();
+    doc.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) close(); });
+    root.addEventListener && root.addEventListener('online', setStatus), root.addEventListener && root.addEventListener('offline', setStatus);
+    const timer = root.setInterval(syncContext, 1000); syncContext();
+    return { open, close, assistant, host, destroy() { root.clearInterval(timer); fab.remove(); panel.remove(); } };
+  }
+
+  const api = { createAppHost, mount, labelOf, LABELS, VOICE_ERRORS, voiceEngine, loadHistory, saveHistory, settings };
+  if (root.document && !root.__AI_NO_AUTOMOUNT) {
+    const start = () => { try { mount(); } catch (e) { try { console.error('[ai]', e); } catch (e2) { } } };
+    if (root.document.readyState === 'loading') root.document.addEventListener('DOMContentLoaded', start); else setTimeout(start, 0);
+  }
+  return api;
+});

@@ -198,3 +198,8 @@ Le ZIP de préparation peut être conservé par son destinataire. Ses empreintes
 - Plans : testé en DOM simulé uniquement ; « catégorie » = sélecteur de type existant (STR · Structure…).
 - Bandeaux rouges « Quota Firestore dépassé » : quota gratuit Firebase, non traité.
 - Cause réelle du décalage horizontal sur appareil non reproduite ; protection défensive overflow-x ajoutée.
+
+## SiteTeam AI Core
+- Corpus d'évaluation synthétique : holdout à la première exécution 83,3 % ; aucune mesure sur de vrais locuteurs ni sur Android 10 réel.
+- Voix native non livrée (PR séparée, nouvel APK requis). Web Speech peut utiliser le réseau.
+- Les actions de modification sont désactivées ; l'ouverture d'autres applications du téléphone n'est pas prise en charge.

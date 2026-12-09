@@ -423,3 +423,6 @@ Le récolement du bureau individuel permet d'exporter les pièces sélectionnée
 ## 1.0.366
 - Page d'un service : une seule rangée dans le cadre (accueil · recherche · + · dock service · 🔔 · retour), cadre agrandi, barre d'accès rapide réduite (tuiles 60 px), plus de défilement horizontal, page ajustée à l'écran (≥ 840 px de haut).
 - Plans : niveaux dans un seul bouton déroulant, sélecteur de catégorie à côté, repli du niveau, icône d'alerte par niveau, icônes de niveau colorées en verre.
+
+## SiteTeam AI Core (non publié)
+- Assistant conversationnel local (écrit + voix) FR / EN / darija : ouverture de pages, filtres, lecture de chiffres, recherche. Aucune mutation. Fichiers : `www/js/ai-core.js`, `www/js/ai-ui.js`, `www/css/ai-core.css` ; détails, tests et limites dans `docs/AI_CORE.md`.
