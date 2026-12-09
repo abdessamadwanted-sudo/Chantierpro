@@ -18,7 +18,7 @@ public final class Vad {
     private State state = State.WAITING;
 
     public Vad(int frameMs, int silenceMs, int noSpeechMs, int maxMs) {
-        this(frameMs, silenceMs, noSpeechMs, maxMs, 3, 9.0, -48.0);
+        this(frameMs, silenceMs, noSpeechMs, maxMs, 3, 8.0, -58.0);   // micros faibles (Huawei) : parole à -45 dBFS possible
     }
 
     public Vad(int frameMs, int silenceMs, int noSpeechMs, int maxMs, int startFrames, double marginDb, double minThresholdDb) {
@@ -40,7 +40,7 @@ public final class Vad {
         frames++;
         if (frames <= CALIB) {                    // calibration : plancher = niveau le plus bas observé (la parole commence rarement dans les 240 premières ms)
             floorDb = frames == 1 ? Math.max(db, -80) : Math.min(floorDb, Math.max(db, -80));
-            if (frames == CALIB) floorDb = Math.min(floorDb, -38);   // un niveau « bruit » plus fort que -38 dBFS est plus probablement de la parole déjà commencée
+            if (frames == CALIB) floorDb = Math.min(floorDb, -42);   // un niveau « bruit » plus fort que -38 dBFS est plus probablement de la parole déjà commencée
             return state;
         }
         double threshold = Math.max(floorDb + marginDb, minThresholdDb);

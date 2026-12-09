@@ -19,24 +19,26 @@ public final class AudioCapture {
 
     public interface Level { void onLevel(float v01, Vad.State state); }
     public static final class Result {
-        public float[] pcm; public String reason; public int audioMs; public double floorDb;
+        public float[] pcm; public String reason; public int audioMs; public double floorDb, maxDb = -120; public int source;
     }
 
     private volatile boolean stop = false;
     public void stop() { stop = true; }
 
-    public Result record(int silenceMs, int noSpeechMs, int maxMs, Level cb) {
-        Result res = new Result();
+    public Result record(int audioSource, boolean effects, int silenceMs, int noSpeechMs, int maxMs, Level cb) {
+        Result res = new Result(); res.source = audioSource;
         int min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
         if (min <= 0) { res.reason = "unsupported_format"; return res; }
         AudioRecord rec = null; NoiseSuppressor ns = null; AutomaticGainControl agc = null; AcousticEchoCanceler aec = null;
         try {
-            rec = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, RATE * 2));
+            rec = new AudioRecord(audioSource, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, RATE * 2));
             if (rec.getState() != AudioRecord.STATE_INITIALIZED) { res.reason = "mic_unavailable"; return res; }
             int sid = rec.getAudioSessionId();
+            if (effects) {
             try { if (NoiseSuppressor.isAvailable()) { ns = NoiseSuppressor.create(sid); if (ns != null) ns.setEnabled(true); } } catch (Throwable t) { }
             try { if (AutomaticGainControl.isAvailable()) { agc = AutomaticGainControl.create(sid); if (agc != null) agc.setEnabled(true); } } catch (Throwable t) { }
             try { if (AcousticEchoCanceler.isAvailable()) { aec = AcousticEchoCanceler.create(sid); if (aec != null) aec.setEnabled(true); } } catch (Throwable t) { }
+            }
 
             rec.startRecording();
             if (rec.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) { res.reason = "mic_busy"; return res; }
@@ -50,14 +52,17 @@ public final class AudioCapture {
                 int got = rec.read(frame, 0, FRAME);
                 if (got <= 0) { res.reason = "read_error"; return res; }
                 for (int i = 0; i < got; i++) { double x = frame[i]; double y = a * (hpY + x - hpX); hpX = x; hpY = y; frame[i] = (short) Math.max(-32768, Math.min(32767, y)); }
-                double db = Vad.levelDb(frame, got);
+                double db = Vad.levelDb(frame, got); if (db > res.maxDb) res.maxDb = db;
                 Vad.State st = vad.feed(db);
                 if (n + got <= all.length) { System.arraycopy(frame, 0, all, n, got); n += got; }
                 if (cb != null) cb.onLevel((float) Math.max(0, Math.min(1, (db + 60) / 45)), st);
             }
             res.floorDb = vad.floorDb();
-            if (vad.state() == Vad.State.NO_SPEECH || vad.firstSpeechFrame() < 0) { res.reason = "no_speech"; return res; }
-            int from = Math.max(0, (vad.firstSpeechFrame() - 10) * FRAME);     // 300 ms avant le début de la parole
+            boolean weak = false; int from;
+            if (vad.state() == Vad.State.NO_SPEECH || vad.firstSpeechFrame() < 0) {
+                // le VAD n'a rien détecté mais le micro a capté un signal : on laisse whisper juger plutôt que d'abandonner (micros faibles)
+                if (res.maxDb > -60 && n > RATE / 2) { weak = true; from = 0; } else { res.reason = "no_speech"; return res; }
+            } else from = Math.max(0, (vad.firstSpeechFrame() - 10) * FRAME);     // 300 ms avant le début de la parole
             if (from >= n) { res.reason = "no_speech"; return res; }
             short[] seg = Arrays.copyOfRange(all, from, n);
             float peak = 1;
@@ -68,7 +73,7 @@ public final class AudioCapture {
             res.pcm = f; res.audioMs = seg.length * 1000 / RATE;
             // efface le tampon brut
             Arrays.fill(all, (short) 0);
-            res.reason = vad.state() == Vad.State.MAX_LENGTH ? "max_length" : (stop ? "stopped" : "ok");
+            res.reason = weak ? "weak_signal" : vad.state() == Vad.State.MAX_LENGTH ? "max_length" : (stop ? "stopped" : "ok");
             return res;
         } catch (SecurityException e) { res.reason = "permission"; return res; }
         catch (Throwable t) { res.reason = "error: " + t.getClass().getSimpleName(); return res; }

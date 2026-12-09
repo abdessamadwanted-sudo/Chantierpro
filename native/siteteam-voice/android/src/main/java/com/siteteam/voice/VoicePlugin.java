@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.media.MediaRecorder;
 import android.os.Build;
 import android.speech.RecognitionService;
 import android.speech.SpeechRecognizer;
@@ -136,11 +137,18 @@ public class VoicePlugin extends Plugin {
                 capture = new AudioCapture();
                 notifyListeners("state", ev("state", "listening"));
                 long[] lastEmit = { 0 };
-                AudioCapture.Result r = capture.record(silenceMs, noSpeechMs, maxMs, (v, st) -> {
+                AudioCapture.Level lv = (v, st) -> {
                     long now = System.currentTimeMillis();
                     if (now - lastEmit[0] > 60) { lastEmit[0] = now; JSObject o = new JSObject(); o.put("v", v); o.put("speaking", st == Vad.State.SPEAKING); notifyListeners("level", o); }
-                });
-                JSObject out = new JSObject(); out.put("reason", r.reason); out.put("audioMs", r.audioMs); out.put("noiseFloorDb", r.floorDb);
+                };
+                AudioCapture.Result r = capture.record(MediaRecorder.AudioSource.VOICE_RECOGNITION, true, silenceMs, noSpeechMs, maxMs, lv);
+                // silence numérique (certains téléphones coupent la source « reconnaissance vocale » ou ses effets) : nouvel essai sur la source MIC brute
+                if (r.pcm == null && r.maxDb < -75 && !"permission".equals(r.reason) && !"stopped".equals(r.reason)) {
+                    capture = new AudioCapture();
+                    AudioCapture.Result r2 = capture.record(MediaRecorder.AudioSource.MIC, false, silenceMs, noSpeechMs, maxMs, lv);
+                    if (r2.maxDb > r.maxDb) r = r2;
+                }
+                JSObject out = new JSObject(); out.put("reason", r.reason); out.put("audioMs", r.audioMs); out.put("noiseFloorDb", r.floorDb); out.put("maxDb", r.maxDb); out.put("source", r.source == MediaRecorder.AudioSource.MIC ? "MIC" : "VOICE_RECOGNITION");
                 if (r.pcm == null) { out.put("text", ""); call.resolve(out); return; }
                 if (captureOnly) { out.put("text", ""); call.resolve(out); return; }
                 notifyListeners("state", ev("state", "transcribing"));
