@@ -206,3 +206,9 @@ Le ZIP de préparation peut être conservé par son destinataire. Ses empreintes
 - SiteTeam Voice (whisper.cpp) : compilé en CI mais jamais exécuté sur Android 10 / Huawei ; vitesse et précision en darija inconnues ; « Hey SiteTeam » non implémenté ; la synthèse vocale arabe peut manquer sans services Google.
 - Assistant v2 : corpus d'évaluation rédigé par le développeur (pas de vrais utilisateurs, pas d'Android réel) ; pas de LLM local natif ; modifier/supprimer non connecté ; voir docs/AI_AGENT_V2.md.
 - Message vocal / vitesse : gain de `audio_ctx` mesuré seulement relativement en CI (x86) ; durée réelle sur Huawei VOG-L29 inconnue (affichée dans la bulle du message vocal). Le correctif natif exige un nouvel APK.
+
+## AI v3 — découverte dynamique + moteur de requêtes (limites connues)
+- Pas de LLM local natif (llama.cpp/GGUF) : non livré, statut « indisponible ». Compréhension = NLU hybride + moteur de requêtes.
+- Adapters `datasets` réels (avancement, zones, alertes) testés avec faux hôte seulement ; non validés sur Android/Huawei.
+- « زيد catégorie topographie » : pas de création de catégorie de réserve (texte libre) → clarification honnête, pas d'action.
+- Corpus d'évaluation écrit par le développeur : ce n'est pas une précision de production.

@@ -126,7 +126,7 @@
     {
       id: 'resource.open', risk: 'read', section: null,
       title: L('Ouvrir un élément', 'فتح عنصر'),
-      params: { kind: { type: 'enum', enum: KINDS, required: true }, rid: { type: 'id', required: true }, projectId: { type: 'id' } },
+      params: { kind: { type: 'string', max: 31, pattern: /^[a-z][a-z0-9_]{1,30}$/, required: true }, rid: { type: 'id', required: true }, projectId: { type: 'id' } },
       interpret(an, env) {
         if (writeVerb(an) || blockedVerb(an) || an.verbs.has('count')) return null;
         const specific = an.entities.level || an.entities.zone || an.entities.date || an.unknown.length || an.entities.ouvrages.length;
@@ -159,9 +159,9 @@
       async run(args, ctx, host, op) {
         const ent = extractEntities(args.query, { now: op.now, tz: op.tz });
         const r = op.index.search(args.query, { entities: ent, projectId: args.projectId || ctx.projectId || undefined, limit: 6, boost: op.boost });
-        const results = r.hits.map(h => ({ kind: h.kind, rid: h.rid, projectId: h.projectId, title: h.title, subtitle: h.subtitle, score: h.score, why: h.why, id: h.id }));
+        const results = r.hits.map(h => ({ kind: h.kind, rid: h.rid, projectId: h.projectId, title: h.title, subtitle: h.subtitle, path: h.path, score: h.score, why: h.why, id: h.id }));
         let ui = null;
-        if (GENUI && results.length) { const sp = GENUI.validateSpec({ v: 1, title: '', blocks: [{ type: 'table', title: op.lang === 'ar' ? 'نتائج البحث' : 'Résultats', columns: [{ key: 'title', label: op.lang === 'ar' ? 'العنوان' : 'Titre' }, { key: 'kind', label: 'Type' }, { key: 'subtitle', label: op.lang === 'ar' ? 'تفاصيل' : 'Détail' }], rows: results.filter(x => KINDS.includes(x.kind)).map(x => ({ title: x.title, kind: x.kind, subtitle: x.subtitle || '', _open: { kind: x.kind, rid: String(x.rid), projectId: x.projectId || undefined } })), select: false }] }, { actions: new Set() }); ui = sp.spec; }
+        if (GENUI && results.length) { const sp = GENUI.validateSpec({ v: 1, title: '', blocks: [{ type: 'cards', title: op.lang === 'ar' ? 'نتائج البحث' : 'Résultats', items: results.map(x => ({ title: x.title, kind: x.kind, path: x.path || '', subtitle: x.subtitle || '', open: { kind: x.kind, rid: String(x.rid), projectId: x.projectId || undefined } })) }] }, { actions: new Set() }); ui = sp.spec; }
         return { ok: r.hits.length > 0, message: r.hits.length ? L(r.hits.length + ' résultat(s)', r.hits.length + ' نتيجة') : L('Aucun résultat', 'ما لقيت والو'), results, ui, data: { total: r.total }, undo: null };
       },
       async verify() { return true; },

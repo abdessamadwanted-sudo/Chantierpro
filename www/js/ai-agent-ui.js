@@ -39,11 +39,7 @@
     const lastLang = t => (/[؀-ۿ]/.test(t) ? 'ar' : 'fr');
 
     // ---- routage : l'agent d'abord pour les demandes de présentation / création, sinon l'assistant historique puis l'agent en repli
-    function agentFirst(text) {
-      if (GenUI && GenUI.detectView(text)) return true;
-      for (const tk of NLU.tokenize(text)) if (NLU.verbsOf(tk).includes('create')) return true;
-      return false;
-    }
+    function agentFirst(text) { return true; }   // l'agent comprend d'abord ; l'assistant historique ne reprend que si l'agent ne reconnaît rien (aucune redirection arbitraire)
     async function route(text, assistant) {
       if (pendingFree) { const p = pendingFree; pendingFree = null; return fromResult(await agent.proposeStructured(p.action, Object.assign({}, p.args, { [p.ask]: String(text).trim().slice(0, 60) }), { lang: lastLang(text) }), text); }
       if (agentFirst(text)) { const r = await agent.propose(text, { lang: lastLang(text) }); if (r.status !== 'none') return fromResult(r, text); }

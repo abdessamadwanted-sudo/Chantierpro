@@ -91,3 +91,10 @@ button.gu-kpi { cursor: pointer; touch-action: manipulation; }
 @media (prefers-reduced-motion: reduce) { .gu-btn:active { transform: none; } }
 
 .ai-plan-del{color:#ff8a8a;font-weight:600}
+
+/* cartes de ressources (découverte universelle) */
+.gu-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.gu-card{display:flex;flex-direction:column;gap:3px;text-align:start;min-height:64px;padding:10px 12px;border-radius:14px;border:1px solid rgba(120,220,240,.28);background:rgba(20,60,80,.35);color:inherit;font:inherit}
+button.gu-card{cursor:pointer}
+.gu-ctop{display:flex}.gu-cbadge{font-size:11px;padding:1px 8px;border-radius:999px;background:rgba(80,220,240,.18);color:#7fe6f5}
+.gu-ctitle{font-size:14px;line-height:1.25}.gu-cpath,.gu-csub{font-size:12px;opacity:.72;line-height:1.25}.gu-copen{font-size:12px;color:#7fe6f5;margin-top:auto}

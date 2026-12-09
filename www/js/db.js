@@ -133,6 +133,7 @@ const DB = (() => {
 
   return {
     name: () => NAME,
+    stores: () => STORES.slice(),   // lecture seule : permet à l'assistant de découvrir tout magasin ajouté plus tard
     uid,
     async get(store, id) { return run(store, 'readonly', (os) => os.get(id)); },
     async all(store) { return run(store, 'readonly', (os) => os.getAll()); },
