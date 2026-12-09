@@ -110,3 +110,14 @@ Plugin Capacitor local `native/siteteam-voice` (même mécanisme que `gdrive-aut
 **Repli** : moteur local → micro du système (plugin communautaire) → Web Speech → micro du clavier. Un téléphone 32 bits ou sans moteur local retombe automatiquement sur les suivants.
 
 **Livraison** : modification native → `NID` change → **nouvel APK obligatoire** (une OTA JavaScript seule ne livre pas le moteur). Voir §9. Procédure de test sur le téléphone : installer l'APK, ouvrir l'assistant ▸ ⚙ ▸ Voix, télécharger `base` (Wi-Fi), « Tester le micro », « Tester la transcription », puis dire « ouvre les plans ».
+
+### 13.x Correctif 1.0.372 — chaîne audio (cause racine du « ما سمعت والو »)
+- **Cause** : avec la langue `auto` (darija ar-MA), le pont JNI activait `detect_language = true`. Dans whisper.cpp ce mode **détecte la langue puis s'arrête sans transcrire** : texte toujours vide, donc le message « rien entendu ». Correction : `detect_language = false` (la langue `auto` détecte puis transcrit), dans `stv_core.cpp`.
+- **Garde-fous ajoutés** : entrée complétée par du silence jusqu'à 1,1 s ; seuil `no_speech_thold` 0,85 ; si le texte reste vide en `auto`, nouveaux essais en arabe puis en français ; code de retour de `whisper_full` et erreurs JNI remontés (jamais avalés).
+- **Test de bout en bout en CI** : `stv_host_test` charge le vrai modèle `tiny` (SHA-1 vérifié) et transcrit un vrai enregistrement de parole (`jfk.wav` de whisper.cpp) avec les paramètres de production, en `auto` et en `en`. Il aurait échoué avec l'ancien bug.
+- **Diagnostic réel de la capture** (affiché à chaque échec et dans Réglages ▸ Voix) : durée, octets PCM, format PCM 16 bits mono 16 kHz, source (VOICE_RECOGNITION / MIC), RMS, pic, bruit de fond, saturation, erreurs de lecture, effets matériels, modèle, langue, durée de décodage, essais, code whisper.
+- **Contrôle du modèle** : taille attendue + en-tête ggml avant chargement (`MODEL_CORRUPT`), chargement chronométré, bouton **Vérifier le moteur (sans parler)** (décodage d'un silence, `rc = 0` attendu).
+- **Sélecteur de moteur** (Réglages) : Automatique · Whisper local d'abord · Android natif d'abord. **Secours automatique** vers l'autre moteur (annoncé) si le moteur choisi est absent, en erreur, muet ou renvoie un texte vide malgré un signal ; pas de repli quand l'utilisateur n'a simplement pas parlé.
+- **Modes du micro** : Appui (arrêt au silence) ou **Push-to-Talk** (maintenir pour parler) ; conversation vocale continue inchangée.
+- **TTS** : initialisé dès le démarrage ; repli de langue (arabe → français → anglais → langue du téléphone) ; bouton **Tester la voix**.
+- **Statut** : testé par la CI (JS, JVM, compilation hôte, transcription réelle `tiny`, UI Playwright). **Non validé sur le Huawei** tant que le propriétaire n'a pas confirmé.

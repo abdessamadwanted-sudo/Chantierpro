@@ -106,9 +106,11 @@ const SECTIONS = { plans: { available: () => true } };
     requestMic: async () => ({ granted: true }),
     addListener: async (n, cb) => { (H[n] = H[n] || []).push(cb); return { remove: () => { H[n] = H[n].filter(x => x !== cb); } }; },
     listen: async (o) => { window.__listens++; emit('state', { state: 'listening' }); for (let i = 1; i <= 4; i++) { emit('level', { v: i / 4, speaking: true }); await new Promise(r => setTimeout(r, 120)); }
-      emit('state', { state: 'transcribing' }); await new Promise(r => setTimeout(r, 300)); return { text: window.__cfg.text, reason: 'ok', language: 'ar', audioMs: 1800, decodeMs: 700 }; },
+      emit('state', { state: 'transcribing' }); await new Promise(r => setTimeout(r, 300)); return Object.assign({ text: window.__cfg.text, reason: 'ok', language: 'ar', audioMs: 1800, decodeMs: 700, bytes: 57600, capturedMs: 1800, rmsDb: -38, peakDb: -12, maxDb: -20, noiseFloorDb: -52, source: 'MIC', model: 'base', segments: 1 }, window.__cfg.result || {}); },
+    whisperTest: async () => ({ ok: true, model: 'base', sizeMB: 142, loadMs: 900, decodeMs: 400, rc: 0, system: 'NEON = 1' }),
     stop: async () => {}, speak: async () => ({ spoken: true }), stopSpeak: async () => {}, downloadModel: async () => ({ installed: true }), deleteModel: async () => ({}), cancelDownload: async () => {},
   };
+  if (window.__cfg.noWeb) { delete window.SpeechRecognition; delete window.webkitSpeechRecognition; }
   window.Capacitor = { isPluginAvailable: n => n === 'SiteTeamVoice', Plugins: { SiteTeamVoice: P } };
 })();
 </script>`;
@@ -133,11 +135,43 @@ const SECTIONS = { plans: { available: () => true } };
     check((await page.locator('#st-ai-panel .ai-msg.me').allInnerTexts()).some(t => t.includes('ouvre les plans')), 'voix locale : le texte transcrit est envoyé automatiquement');
     check((await page.evaluate(() => window.__listens)) === 1, 'voix locale : une seule écoute (pas de conversation continue par défaut)');
   });
-  await scenario({ lib: true, model: false, text: '' }, async page => {
+  await scenario({ lib: true, model: false, text: '', noWeb: true }, async page => {
     await page.click('#st-ai-panel .ai-mic'); await page.waitForTimeout(600);
     check(await page.locator('#st-ai-panel .ai-sheet .ai-model button').first().isVisible(), 'voix locale : modèle absent → réglages Voix avec bouton Télécharger');
     check((await page.locator('#st-ai-panel .ai-msg.bot').allInnerTexts()).some(t => t.includes('téléchargez')), 'voix locale : message clair demandant le téléchargement');
     await page.screenshot({ path: path.join(out, 'ai-voice-model.png') });
+  });
+  // secours : modèle absent mais un autre moteur existe (navigateur) → repli automatique annoncé, sans bloquer l'utilisateur
+  await scenario({ lib: true, model: false, text: '' }, async page => {
+    await page.evaluate(() => { const F = function () { this.start = () => { window.__webStarted = true; }; this.stop = () => { }; }; window.webkitSpeechRecognition = F; window.SpeechRecognition = F; });
+    await page.click('#st-ai-panel .ai-mic'); await page.waitForTimeout(600);
+    const t = (await page.locator('#st-ai-panel .ai-msg.bot').allInnerTexts()).join(' ');
+    check(/Repli automatique/.test(t) && await page.evaluate(() => window.__webStarted === true), 'voix : modèle absent + autre moteur → repli automatique (annoncé) vers la reconnaissance du navigateur');
+  });
+  // texte vide malgré un signal : message technique détaillé (octets, RMS, whisper) et repli, jamais le message générique
+  await scenario({ lib: true, model: true, text: '', noWeb: true, result: { reason: 'ok', rmsDb: -33, peakDb: -9, bytes: 76800, capturedMs: 2400, segments: 0, attempts: ['auto:0 car.', 'ar:0 car.', 'fr:0 car.'] } }, async page => {
+    await page.click('#st-ai-panel .ai-mic'); await page.waitForTimeout(1500);
+    const t = (await page.locator('#st-ai-panel .ai-msg.bot').allInnerTexts()).join(' ');
+    check(/76800 octets/.test(t) && /RMS -33 dB/.test(t) && /Whisper : modèle base/.test(t), 'voix : échec de transcription → détails mesurés (octets PCM, RMS, durée, whisper) : ' + t.slice(0, 120));
+    check(!/^Je n'ai rien entendu\.?$/.test(t.trim()) && /Whisper n.a reconnu aucun texte|ما فهم/.test(t), 'voix : plus de message générique quand la transcription échoue');
+  });
+  // silence numérique du micro : cause nommée
+  await scenario({ lib: true, model: true, text: '', noWeb: true, result: { reason: 'no_speech', maxDb: -120, rmsDb: -120, peakDb: -120, bytes: 0, capturedMs: 0 } }, async page => {
+    await page.click('#st-ai-panel .ai-mic'); await page.waitForTimeout(1500);
+    const t = (await page.locator('#st-ai-panel .ai-msg.bot').allInnerTexts()).join(' ');
+    check(/silence|signal|إشارة/.test(t), 'voix : micro muet (silence numérique) → cause explicite');
+  });
+  // sélecteur de moteur + mode Push-to-Talk dans les réglages
+  await scenario({ lib: true, model: true, text: 'ouvre les plans', noWeb: true }, async page => {
+    await page.click('#st-ai-panel .ai-gear, #st-ai-panel [aria-label="Réglages"]'); await page.waitForTimeout(300);
+    const txt = await page.locator('#st-ai-panel .ai-sheet').innerText();
+    check(/Moteur de reconnaissance/.test(txt) && /Mode du micro/.test(txt) && /Vérifier le moteur/.test(txt) && /Tester la voix/.test(txt), 'voix : réglages = moteur (auto/Whisper/Android), mode (appui / Push-to-Talk), vérification du moteur, test de la voix');
+    await page.selectOption('#st-ai-panel .ai-sheet select >> nth=2', 'ptt'); await page.click('#st-ai-panel .ai-sheet .ai-btn.pri:has-text("Fermer")'); await page.waitForTimeout(200);
+    const box = await page.locator('#st-ai-panel .ai-mic').boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.waitForTimeout(400);
+    const during = await page.evaluate(() => window.__listens);
+    await page.mouse.up(); await page.waitForTimeout(1400);
+    check(during === 1 && (await page.locator('#st-ai-panel .ai-msg.me').allInnerTexts()).some(t => t.includes('ouvre les plans')), 'voix : Push-to-Talk — maintenir démarre l\'écoute, relâcher termine et envoie');
   });
   await scenario({ lib: false, model: false, text: '' }, async page => {
     await page.click('#st-ai-panel .ai-mic'); await page.waitForTimeout(600);

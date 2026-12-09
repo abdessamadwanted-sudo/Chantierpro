@@ -36,6 +36,20 @@ public final class ModelManager {
     public boolean installed(String id) { Model m = find(id); File f = file(id); return m != null && f.isFile() && f.length() > m.sizeBytes * 0.9; }
     public void cancel() { cancel = true; }
 
+    /** Contrôle rapide avant chargement : taille attendue et nombre magique ggml (« lmgg »). Renvoie null si le fichier est sain, sinon la raison lisible. */
+    public String inspect(String id) {
+        Model m = find(id); File f = file(id);
+        if (m == null) return "modèle inconnu";
+        if (!f.isFile()) return "fichier absent";
+        if (f.length() < m.sizeBytes * 0.9) return "fichier tronqué (" + (f.length() / 1024 / 1024) + " Mo sur ~" + (m.sizeBytes / 1024 / 1024) + " Mo)";
+        try (InputStream in = new FileInputStream(f)) {
+            byte[] h = new byte[4]; if (in.read(h) != 4) return "en-tête illisible";
+            // ggml : 0x67676d6c stocké en petit-boutiste = 6c 6d 67 67
+            if (!(h[0] == 0x6c && h[1] == 0x6d && h[2] == 0x67 && h[3] == 0x67)) return "en-tête ggml invalide (fichier corrompu)";
+        } catch (Exception e) { return "lecture impossible : " + e.getMessage(); }
+        return null;
+    }
+
     public boolean delete(String id) { File f = file(id); return !f.exists() || f.delete(); }
 
     public static String sha1(File f) throws Exception {
