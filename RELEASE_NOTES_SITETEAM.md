@@ -1,3 +1,9 @@
+## SiteTeam : v1.0.369
+
+- SiteTeam AI : la dictée n'annonce plus « reconnaissance du système (natif) » quand le plugin n'est pas installé ; repli sur la dictée du navigateur, puis sur le micro du clavier.
+- Mise à jour automatique (OTA) suffisante. La dictée native exige l'APK 1.0.367.
+- Limites : non testé sur Android 10 réel pour la dictée ; l'assistant ne comprend pas encore les commandes composées (préparer une réception datée).
+
 ## SiteTeam : v1.0.368
 
 - Correctif SiteTeam AI : l'icône de l'assistant n'apparaissait pas (l'application ne trouvait pas la session). Elle s'affiche maintenant au-dessus du bouton « + », sans recouvrir la barre d'onglets.
