@@ -84,3 +84,29 @@ Cette PR livre le **socle (phase 1)**. Le reste est de la feuille de route, pas 
 
 ## 12. Voix native (PR séparée)
 Ajoute `@capacitor-community/speech-recognition@6.0.1` (MIT) : `ai-ui.js` l'utilise déjà dès que `Capacitor.Plugins.SpeechRecognition` existe. Le `NID` change : **l'OTA est refusée tant que le nouvel APK n'est pas installé**. Procédure : fusionner → build APK → installer par-dessus (mêmes clés de signature) → vérifier le micro (accepter la permission) → dicter « ouvre les plans ». Retour arrière : réinstaller l'APK précédent. **Non testé sur appareil réel** tant que l'APK n'est pas construit.
+
+## 13. SiteTeam Voice — moteur vocal natif (whisper.cpp)
+Plugin Capacitor local `native/siteteam-voice` (même mécanisme que `gdrive-auth`), pilote JS `www/js/ai-voice.js`, interface dans `ai-ui.js`.
+
+| Capacité demandée | État |
+|---|---|
+| Plugin natif Android (API 22+, arm64-v8a), permission micro | **implémenté, compilé en CI, NON testé sur appareil** |
+| Détection des services de reconnaissance et de Google / Huawei (écran Réglages ▸ Voix ▸ diagnostic) | **implémenté, non testé sur appareil** |
+| whisper.cpp v1.7.2 (MIT, commit épinglé) — moteur local, indépendant de Google | **implémenté, compilé (hôte + NDK en CI), non exécuté sur Android** |
+| Téléchargement sécurisé des modèles (HTTPS, SHA-1 publié par whisper.cpp, écriture atomique) tiny 75 Mo / base 142 Mo / small 466 Mo | **implémenté, non testé réseau réel** |
+| VAD adaptatif (plancher de bruit, début/fin de parole) | **implémenté, testé (7 tests JVM)** |
+| Réduction du bruit : suppresseur de bruit / CAG / annulation d'écho matériels si disponibles + passe-haut 100 Hz + normalisation | **implémenté, non mesuré sur chantier** |
+| Amorce du vocabulaire BTP (initial_prompt) + corrections contextuelles | **implémenté (liste courte, à enrichir)** |
+| Push-to-talk (tap pour parler, arrêt automatique au silence) | **implémenté** |
+| Conversation vocale continue (application ouverte, panneau ouvert, attend la fin de la synthèse vocale) | **implémenté, désactivé par défaut, non testé sur appareil** |
+| TTS (moteur Android) avec détection de langue disponible (l'arabe peut manquer sur Huawei sans Google) | **implémenté, non testé sur appareil** |
+| Animation du micro (niveau en direct) et états écoute / transcription / compréhension / exécution / réponse | **implémenté, testé (Playwright, plugin simulé)** |
+| Connexion au moteur d'actions, au contexte et aux droits | **implémenté** (même `assistant.ask`) |
+| Activation « Hey SiteTeam » | **NON implémenté** : exige une écoute permanente (batterie, vie privée) et un détecteur dédié ; planifié |
+| Fonctionnement sans abonnement ni API payante | **oui** (le modèle est téléchargé une fois ; ensuite hors ligne) |
+
+**Qualité de la darija** : whisper multilingue comprend l'arabe standard et le français ; la darija mélangée au français est plus difficile, surtout avec `tiny`/`base`. `small` est nettement meilleur mais plus lent (quelques secondes sur Kirin 980, **non mesuré**). Le résultat réel doit être validé sur le Huawei VOG-L29 ; ne pas considérer la dictée comme opérationnelle avant ce test.
+
+**Repli** : moteur local → micro du système (plugin communautaire) → Web Speech → micro du clavier. Un téléphone 32 bits ou sans moteur local retombe automatiquement sur les suivants.
+
+**Livraison** : modification native → `NID` change → **nouvel APK obligatoire** (une OTA JavaScript seule ne livre pas le moteur). Voir §9. Procédure de test sur le téléphone : installer l'APK, ouvrir l'assistant ▸ ⚙ ▸ Voix, télécharger `base` (Wi-Fi), « Tester le micro », « Tester la transcription », puis dire « ouvre les plans ».

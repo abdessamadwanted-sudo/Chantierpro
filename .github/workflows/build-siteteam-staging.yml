@@ -10,6 +10,8 @@ on:
       - ci/prepare-staging.mjs
       - ci/fixtures/staging-firebase.json
       - www/js/quality-360-adapters.js
+      - native/**
+      - package.json
 
 permissions:
   contents: read

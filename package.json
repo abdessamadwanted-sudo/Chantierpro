@@ -21,6 +21,7 @@
     "send-intent": "6.0.3",
     "@capgo/capacitor-native-biometric": "6.0.4",
     "siteteam-gdrive-auth": "file:native/gdrive-auth",
+    "siteteam-voice": "file:native/siteteam-voice",
     "web-ifc": "0.0.77"
   },
   "devDependencies": {

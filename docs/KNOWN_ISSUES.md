@@ -203,3 +203,5 @@ Le ZIP de préparation peut être conservé par son destinataire. Ses empreintes
 - Corpus d'évaluation synthétique : holdout à la première exécution 83,3 % ; aucune mesure sur de vrais locuteurs ni sur Android 10 réel.
 - Voix native non livrée (PR séparée, nouvel APK requis). Web Speech peut utiliser le réseau.
 - Les actions de modification sont désactivées ; l'ouverture d'autres applications du téléphone n'est pas prise en charge.
+- SiteTeam Voice (whisper.cpp) : compilé en CI mais jamais exécuté sur Android 10 / Huawei ; vitesse et précision en darija inconnues ; « Hey SiteTeam » non implémenté ; la synthèse vocale arabe peut manquer sans services Google.
+
