@@ -41,7 +41,7 @@
 {"f":"present","t":"synthèse du projet","a":"ui.present","args":{"topic":"overview"}}
 {"f":"present","t":"ورني organigramme ديال الفريق","a":"ui.present","args":{"topic":"team"}}
 {"f":"present","t":"tableau des réceptions","a":"ui.present","args":{"topic":"receptions","view":"table"}}
-{"f":"present","t":"bilan du chantier","a":"ui.present","args":{"topic":"overview"}}
+{"f":"present","t":"bilan du chantier","a":"data.query","args":{"op":"dashboard"}}
 {"f":"present","t":"statistiques des réserves","a":"ui.present","args":{"topic":"tasks","view":"chart"}}
 {"f":"write","t":"فتح 10/12 ودير plancher R+6 axe d3*D10","s":"preview","a":"reception.add_row","args":{"date":"2026-12-10","row0":{"niv":"R+6","element":"Plancher axe D3×D10"}}}
 {"f":"write","t":"ajoute poteaux R+3 zone 2 demain","s":"preview","a":"reception.add_row","args":{"date":"2026-12-10","row0":{"niv":"R+3","element":"Poteaux","zone":"2"}}}

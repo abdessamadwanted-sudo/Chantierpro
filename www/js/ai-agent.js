@@ -14,10 +14,12 @@
   if (!nlu && typeof module === 'object' && module.exports) { try { nlu = require('./ai-agent-nlu.js'); } catch (e) { nlu = null; } }
   let genui = root && root.SiteTeamGenUI;
   if (!genui && typeof module === 'object' && module.exports) { try { genui = require('./ai-genui.js'); } catch (e) { genui = null; } }
-  const api = factory(root, nlu, genui);
+  let query = root && root.SiteTeamAgentQuery;
+  if (!query && typeof module === 'object' && module.exports) { try { query = require('./ai-agent-query.js'); } catch (e) { query = null; } }
+  const api = factory(root, nlu, genui, query);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.SiteTeamAgent = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (root, N, GENUI) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (root, N, GENUI, Q) {
   'use strict';
   if (!N) throw new Error('ai-agent-nlu.js requis');
   const { fold, tokenize, conceptsOf, verbsOf, extractEntities, ResourceIndex, ConversationContext, Passages, STOP, NIVEAUX } = N;
@@ -82,7 +84,7 @@
     const verbs = new Set(), concepts = new Set(), unknown = [];
     for (const t of all) { verbsOf(t).forEach(v => verbs.add(v)); conceptsOf(t).forEach(c => concepts.add(c)); }
     for (const t of tokens) { if (STOP.has(t) || /^\d+$/.test(t)) continue; if (verbsOf(t).length || conceptsOf(t).length) continue; if (/^[a-z]{1,2}-?\d{1,3}$/.test(t)) continue; unknown.push(t); }
-    return { text: raw, lang: env.lang || (hasAr(raw) ? 'ar' : 'fr'), tokens, verbs, concepts, unknown, entities, ctx: env.ctx, focus: env.focus, refs: env.refs, search: env.search };
+    return { text: raw, lang: env.lang || (hasAr(raw) ? 'ar' : 'fr'), tokens, verbs, concepts, unknown, entities, ctx: env.ctx, focus: env.focus, refs: env.refs, search: env.search, datasets: env.datasets || [] };
   }
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -210,6 +212,68 @@
         const out = GENUI.compose(args.topic, args.view, Object.assign({ projectId: pid }, b.data), lang, { actions: new Set(CAPS.map(c => c.id)) });
         if (!out.spec) return { ok: false, message: L('Spécification refusée', 'المواصفة تراففضات'), data: { errors: out.errors }, undo: null };
         return { ok: true, message: L('Affichage prêt', 'العرض واجد'), ui: out.spec, data: { topic: args.topic, view: GENUI.chooseView(args.topic, args.view), blocks: out.spec.blocks.length, dropped: out.errors.length }, undo: null };
+      },
+      async verify(args, r) { return !!(r.ui && r.ui.blocks && r.ui.blocks.length) || !!r.notFound; },
+    },
+
+    {
+      id: 'data.query', risk: 'read', section: null,
+      title: L('Interroger les données (compter, filtrer, comparer, avancement, responsables, alertes, dashboard)', 'استعلام على المعطيات (عدّ، تصفية، مقارنة، تقدم، مسؤولين، تنبيهات، dashboard)'),
+      params: { projectId: { type: 'id', required: true }, dataset: { type: 'string', max: 40 }, op: { type: 'enum', enum: ['count', 'list', 'group', 'compare', 'progress', 'who', 'dashboard'], required: true }, groupBy: { type: 'string', max: 30 }, topic: { type: 'string', max: 40 }, filters: { type: 'array', maxItems: 6, items: { type: 'object', fields: { key: { type: 'string', max: 30, required: true }, value: { type: 'string', max: 60, required: true } } } } },
+      interpret(an) {
+        if (!Q || !an.datasets || !an.datasets.length || writeVerb(an) || blockedVerb(an)) return null;
+        if (an.verbs.has('close') || /\b(rouvre|rouvrir|reouvre|reopen)\b|عاود (فتح|حل|افتح)/.test(fold(an.text))) return null;   // modification, pas une requête
+        const folded = fold(an.text), wantsDash = /dashboard|tableau de bord|لوحه القياده|لوحه|bilan/.test(folded);
+        if (wantsDash && (an.verbs.has('navigate') && !an.verbs.has('summary') && !/(عطيني|ورني|وريني|montre|donne|affiche)/.test(folded))) return null;   // « ouvre le dashboard » = la page
+        const e = an.entities, args = {}, filters = [];
+        let op = wantsDash ? 'dashboard' : Q.detectOp(an.text);
+        if (op === 'list' && /(شنو كاين|qu'?est[- ]ce qu|quelles?|what)/.test(folded) && /alert|تنبيه|انذار/.test(folded)) op = 'list';
+        let ds = null;
+        if (op !== 'dashboard') { ds = Q.pickDataset(an.text, an.datasets, op); if (!ds) return null; args.dataset = ds.id; }
+        else { const d1 = Q.pickDataset(an.text, an.datasets, null); if (d1 && (d1.id === 'tasks' || d1.id === 'receptions')) return null; if (d1 && d1.id !== 'zone_owners') args.dataset = d1.id; }   // dashboard réserves / réceptions : composer existant (ui.present)
+        if (ds && (ds.id === 'tasks' || ds.id === 'receptions') && (op === 'count' || (GENUI && GENUI.detectView(an.text)))) return null;   // déjà couvert par data.count / ui.present
+        if (op === 'list' && ds && ds.id === 'receptions' && an.entities.date) return null;       // réception d'un jour = reception.open_day
+        if (op === 'list' && isWhere(an)) return null;                                           // « où est X » = localiser/ouvrir
+        if (op === 'list' && !ds) return null;
+        if (op === 'list' && an.unknown.length && an.verbs.has('search')) return null;          // « cherche <mots> » = recherche plein texte
+        if (op === 'list' && ds && (an.verbs.has('open') || an.verbs.has('navigate')) && !/(جدول|tableau|liste|لائحه|lister)/.test(folded) && !an.concepts.has('late')) return null;   // ouvrir ≠ interroger
+        const fields = ds ? (ds.fields || []).map(f => f.key) : [];
+        if (ds) {
+          if (e.zone && fields.includes('zone')) filters.push({ key: 'zone', value: 'Zone ' + e.zone });
+          if (e.level && fields.includes('niv')) filters.push({ key: 'niv', value: e.level });
+          if (e.date && fields.includes('date')) filters.push({ key: 'date', value: e.date.iso });
+          if (an.concepts.has('late') && ds.id === 'tasks') filters.push({ key: 'late', value: 'true' });
+          const cat = /(?:categorie|catégorie|فءه|الفئه)\s+([a-z؀-ۿ]{3,30})/i.exec(folded); if (cat && fields.includes('category')) filters.push({ key: 'category', value: cat[1] });
+          const gb = Q.groupFieldOf(an.text, ds); if ((op === 'group' || op === 'compare' || op === 'progress') && gb && fields.includes(gb)) args.groupBy = gb;
+          if (op === 'progress' && !filters.length && !args.groupBy) args.groupBy = ds.group;          // « avancement » sans périmètre : par zone
+          if (op === 'compare' && !args.groupBy) args.groupBy = ds.group;
+          if (op === 'who' && !args.groupBy) args.groupBy = null;
+        } else { const t = /(?:dashboard|tableau de bord|لوحه)\s*(?:de|d'|du|ديال|dial)?\s*([a-z؀-ۿ]{3,30})/i.exec(folded); if (t) args.topic = t[1]; }
+        if (filters.length) args.filters = filters;
+        args.op = op; const miss = needProject(an, args);
+        const score = op === 'dashboard' ? 0.97 : (op === 'list' ? (an.verbs.has('open') ? 0.62 : 0.86) : 0.91);
+        return { score, args, missing: miss ? [miss] : undefined };
+      },
+      async authorize(args, ctx, host) { return host.can(ctx, { projectId: args.projectId }); },
+      describe: (a, lang) => pick(L('Interroger : ' + (a.dataset || 'dashboard') + ' (' + a.op + ')', 'استعلام : ' + (a.dataset || 'dashboard') + ' (' + a.op + ')'), lang),
+      async run(args, ctx, host, op) {
+        if (!Q || !GENUI || !host.datasets) return { ok: false, message: L('Moteur de requêtes indisponible', 'محرك الاستعلام ماشي متوفر'), data: {}, undo: null };
+        const lang = op.lang || 'fr', all = await host.datasets.list(ctx) || [];
+        const filt = {}; for (const f of args.filters || []) filt[f.key] = f.value === 'true' ? true : f.value;
+        const run1 = async ds => { const rows = await host.datasets.rows(ds.id, ctx, { projectId: args.projectId }) || []; const spec = { op: args.op === 'dashboard' ? 'group' : args.op, filters: ds.id === args.dataset || args.op !== 'dashboard' ? filt : {}, groupBy: args.groupBy }; return { ds, spec: Object.assign(spec, { filtersLabel: Q.filtersLabel(spec.filters, lang) }), res: Q.execute(rows, spec, ds) }; };
+        let blocks = [], title = '', total = 0;
+        if (args.op === 'dashboard') {
+          const ds = all.filter(d => d.dash && (!args.dataset || d.id === args.dataset)); if (!ds.length) return { ok: false, notFound: true, message: L('Aucune donnée pour le dashboard', 'ما كاين حتى معطيات للـ dashboard'), data: {}, undo: null };
+          title = 'Dashboard' + (args.topic ? ' · ' + args.topic : '');
+          for (const d of ds) { const r = await run1(d); if (!r.res.total) continue; total += r.res.total; const c = Q.compose(d, { ...r.spec, op: 'group', groupBy: d.group }, r.res, lang); const tiles = c.blocks.find(b => b.type === 'kpis'), chart = c.blocks.find(b => b.type === 'chart'); if (tiles) blocks.push(Object.assign(tiles, { title: pick(d.label, lang) })); if (chart) blocks.push(chart); }
+          if (!blocks.length) return { ok: false, notFound: true, message: L('Aucune donnée pour le dashboard', 'ما كاين حتى معطيات للـ dashboard'), data: {}, undo: null };
+        } else {
+          const ds = all.find(d => d.id === args.dataset); if (!ds) return { ok: false, notFound: true, message: L('Données indisponibles ou non autorisées', 'المعطيات ماشي متوفرة ولا ما عندكش الحق'), data: {}, undo: null };
+          const r = await run1(ds); total = r.res.total; const c = Q.compose(ds, Object.assign(r.spec, { op: args.op }), r.res, lang); blocks = c.blocks; title = c.title;
+        }
+        const sp = GENUI.validateSpec({ v: 1, title, blocks }, { actions: new Set(CAPS.map(c => c.id)) });
+        if (!sp.spec) return { ok: false, message: L('Spécification refusée', 'المواصفة تراففضات'), data: { errors: sp.errors }, undo: null };
+        return { ok: true, message: L(total + ' résultat(s)', total + ' نتيجة'), ui: sp.spec, data: { total, op: args.op, dataset: args.dataset || null }, undo: null };
       },
       async verify(args, r) { return !!(r.ui && r.ui.blocks && r.ui.blocks.length) || !!r.notFound; },
     },
@@ -489,7 +553,8 @@
       const lang = o.lang || (hasAr(String(text)) ? 'ar' : 'fr');
       if (!ctx) return { status: 'denied', reason: 'no_session', lang };
       const refs = conv.refs(text);
-      const env = { now: nowFn(), tz: tz(), today: today(), ctx, focus: conv.focus, refs, lang, index };
+      let datasets = []; try { if (host.datasets && host.datasets.list) datasets = (await host.datasets.list(ctx)) || []; } catch (e) { datasets = []; }
+      const env = { now: nowFn(), tz: tz(), today: today(), ctx, focus: conv.focus, refs, lang, index, datasets };
       const boost = memory ? memory.boost(text) : new Set();
       env.search = (so = {}) => index.search(text, Object.assign({ entities: an.entities, projectId: ctx.projectId || undefined, boost, now: env.now, tz: env.tz }, so));
       let an = analyze(text, env); an.search = env.search;

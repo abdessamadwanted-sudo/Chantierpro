@@ -207,6 +207,61 @@
         },
       },
 
+      // ---- datasets pour le moteur de requêtes : lignes RÉELLES du projet actif, jamais plus que ce que l'utilisateur a le droit de voir
+      datasets: {
+        async list(ctx) {
+          const out = [], F = (key, fr, ar, type) => ({ key, label: { fr, ar }, type: type || 'text' });
+          if (sectionOk('progress')) {
+            out.push({ id: 'locaux', section: 'progress', label: { fr: 'Avancement (locaux)', ar: 'التقدم (locaux)' }, words: ['avancement', 'progression', 'تقدم', 'locaux', 'local', 'zone', 'niveau', 'lot'], ops: ['progress', 'compare', 'group', 'count', 'list'], group: 'zone', metric: 'pct', dash: true,
+              fields: [F('zone', 'Zone', 'الزون'), F('niv', 'Niveau', 'المستوى'), F('name', 'Local', 'Local'), F('lot', 'Lot', 'Lot'), F('status', 'Statut', 'الحالة', 'status'), F('pct', 'Avancement %', 'التقدم %', 'number')] });
+            out.push({ id: 'zone_owners', section: 'progress', label: { fr: 'Responsables par zone', ar: 'المسؤولين على الزونات' }, words: ['responsable', 'مسؤول', 'المسؤول', 'شكون', 'qui', 'equipe', 'zone'], ops: ['who'], group: 'zone',
+              note: { fr: 'SiteTeam ne stocke pas de « responsable de zone » : les équipes affichées sont celles dont le lot est actif dans la zone (Avancement ▸ Équipes & responsables).', ar: 'SiteTeam ما كيخزنش « مسؤول زون » : الفرق المعروضة هي اللي الـ lot ديالها خدام فالزون (Avancement ▸ Équipes & responsables).' },
+              fields: [F('zone', 'Zone', 'الزون'), F('team', 'Équipe', 'الفريق'), F('resp', 'Responsable', 'المسؤول'), F('lot', 'Lot', 'Lot')] });
+          }
+          if (sectionOk('tasks')) {
+            out.push({ id: 'tasks', section: 'tasks', label: { fr: 'Réserves', ar: 'Réserves' }, words: ['reserve', 'reserves', 'ريزيرف', 'tache', 'taches', 'مهمه'], ops: ['list', 'count', 'group'], group: 'status', dash: true,
+              fields: [F('num', 'N°', 'رقم', 'number'), F('title', 'Titre', 'العنوان'), F('status', 'Statut', 'الحالة', 'status'), F('zone', 'Zone', 'الزون'), F('niv', 'Niveau', 'المستوى'), F('category', 'Catégorie', 'الفئة'), F('assignee', 'Assigné', 'المكلف'), F('due', 'Échéance', 'الأجل', 'date')] });
+            out.push({ id: 'alerts', section: 'tasks', label: { fr: 'Alertes', ar: 'التنبيهات' }, words: ['alerte', 'alertes', 'alert', 'تنبيه', 'تنبيهات', 'انذار', 'retard', 'تاخير'], ops: ['list', 'count', 'group'], group: 'source', dash: true,
+              fields: [F('source', 'Source', 'المصدر'), F('title', 'Objet', 'الموضوع'), F('zone', 'Zone', 'الزون'), F('niv', 'Niveau', 'المستوى'), F('due', 'Échéance', 'الأجل', 'date')] });
+          }
+          if (sectionOk('reception')) {
+            out.push({ id: 'receptions', section: 'reception', label: { fr: 'Réceptions', ar: 'الاستلامات' }, words: ['reception', 'receptions', 'استلام', 'ريسبسيون', 'controle', 'qualite', 'جوده', 'قاليتي'], ops: ['list', 'count', 'group'], group: 'status', dash: true,
+              fields: [F('date', 'Date', 'التاريخ', 'date'), F('zone', 'Zone', 'الزون'), F('niv', 'Niveau', 'المستوى'), F('element', 'Élément', 'العنصر'), F('status', 'Statut', 'الحالة', 'status')] });
+          }
+          return out;
+        },
+        async rows(id, ctx, o) {
+          const pid = (o && o.projectId) || ctx.projectId; if (!pid || !(await projectOk(pid))) return [];
+          const D = db(), live = async s => ((await D.byProject(s, pid)) || []).filter(x => !x.deleted), isLate = g('isLate');
+          const proj = base && base.projectOf ? await base.projectOf(pid) : null;
+          if (id === 'tasks' || id === 'alerts') {
+            if (!sectionOk('tasks')) return [];
+            const tasks = await live('tasks'); const rows = tasks.map(t => ({ id: t.id, num: t.num || '', title: t.title || (t.num ? 'Réserve #' + t.num : '—'), status: t.status || '', zone: t.zone || '', niv: t.niv || '', category: t.category || '', assignee: t.assignee || '', due: t.due || '', late: typeof isLate === 'function' ? !!isLate(t) : false, _open: { kind: 'task', rid: String(t.id), projectId: pid } }));
+            if (id === 'tasks') return rows;
+            const alerts = rows.filter(r => r.late).map(r => ({ source: 'Réserve en retard', title: r.title, zone: r.zone, niv: r.niv, due: r.due, _open: r._open }));
+            if (sectionOk('progress') && typeof g('avData') === 'function') { try { const { locaux } = await g('avData')(proj); for (const l of locaux) for (const [lotId, r] of Object.entries(l.lots || {})) if (g('avStatus')(r) === 'late') alerts.push({ source: 'Avancement en retard', title: l.name || l.id, zone: '', niv: '', due: r.due || '' }); } catch (e) { /* données d'avancement indisponibles */ } }
+            return alerts;
+          }
+          if (id === 'receptions') {
+            if (!sectionOk('reception')) return [];
+            const out = []; for (const d of await live('receptions')) for (const r of d.rows || []) out.push({ date: d.date, zone: r.zone || '', niv: r.niv || '', element: r.element || '', status: r.status || '', _open: { kind: 'reception', rid: String(d.id), projectId: pid } });
+            return out;
+          }
+          if ((id === 'locaux' || id === 'zone_owners') && sectionOk('progress') && proj && typeof g('avData') === 'function') {
+            const { locaux, nivs } = await g('avData')(proj), zoneOf = n => (typeof g('avZoneOf') === 'function' ? g('avZoneOf')(proj, n) : (n && n.zone) || ''), nivById = new Map(nivs.map(n => [n.id, n]));
+            const lots = typeof g('avLots') === 'function' ? g('avLots')(proj) : [], pct = g('avPct'), st = g('avStatus');
+            const rows = [];
+            for (const l of locaux) { const n = nivById.get(l.nivId) || {}; const zone = zoneOf(n); const perLot = Object.entries(l.lots || {}); const vals = perLot.map(([k, r]) => +pct(r)); rows.push({ id: l.id, name: l.name || '', zone, niv: n.name || '', lot: perLot.map(([k]) => (lots.find(x => x.id === k) || {}).name || k).join(', '), status: perLot.length ? st(perLot[0][1]) : '', pct: vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : 0, lotIds: perLot.map(([k]) => k) }); }
+            if (id === 'locaux') return rows.map(({ lotIds, ...r }) => r);
+            const teams = typeof g('avTeams') === 'function' ? g('avTeams')(proj) : [], out = [];
+            const zones = [...new Set(rows.map(r => r.zone))];
+            for (const z of zones) for (const t of teams) if (t.lot && rows.some(r => r.zone === z && r.lotIds.includes(t.lot))) out.push({ zone: z, team: t.name || '', resp: t.resp || '', lot: (lots.find(x => x.id === t.lot) || {}).name || '' });
+            return out;
+          }
+          return [];
+        },
+      },
+
       tasks: {
         async get(pid, id) { if (!sectionOk('tasks') || !(await projectOk(pid))) return null; const t = await db().get('tasks', id); return t && !t.deleted && t.projectId === pid ? { id: t.id, title: t.title || (t.num ? 'Réserve #' + t.num : '—'), status: t.status } : null; },
         async setStatus(pid, id, status) {
