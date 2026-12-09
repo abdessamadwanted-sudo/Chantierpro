@@ -279,10 +279,10 @@
     const R = {
       text: b => h('p', 'gu-text tone-' + b.tone, b.text),
       alert: b => { const s = h('div', 'gu-alert lv-' + b.level); s.setAttribute('role', b.level === 'danger' ? 'alert' : 'status'); s.append(h('span', 'gu-ico', { info: 'ℹ', ok: '✓', warn: '!', danger: '⚠', neutral: '•' }[b.level])); const bd = h('div', 'gu-abody'); bd.append(h('strong', null, b.title)); if (b.text) bd.append(h('div', 'gu-sub', b.text)); if (b.actions.length) { const r = h('div', 'gu-row'); b.actions.forEach(a => r.append(btn(a.label, 'gu-sm', () => act(a.action)))); bd.append(r); } s.append(bd); return s; },
-      kpis: b => wrap(b, '', s => { const g = h('div', 'gu-kpis'); b.tiles.forEach(k => { const t = h(k.action ? 'button' : 'div', 'gu-kpi tone-' + k.tone); if (k.action) { t.type = 'button'; t.addEventListener('click', () => act(k.action)); } t.append(h('span', 'gu-kv', k.value), h('span', 'gu-kl', k.label)); if (k.hint) t.append(h('span', 'gu-kh', k.hint)); g.append(t); }); s.append(g); }),
+      kpis: b => wrap(b, '', s => { const g = h('div', 'gu-kgrid'); b.tiles.forEach(k => { const t = h(k.action ? 'button' : 'div', 'gu-kpi tone-' + k.tone); if (k.action) { t.type = 'button'; t.addEventListener('click', () => act(k.action)); } t.append(h('span', 'gu-kv', k.value), h('span', 'gu-kl', k.label)); if (k.hint) t.append(h('span', 'gu-kh', k.hint)); g.append(t); }); s.append(g); }),
       actions: b => wrap(b, '', s => { const g = h('div', 'gu-cards'); b.items.forEach(i => { const c = h('button', 'gu-card'); c.type = 'button'; c.append(h('strong', null, i.label)); if (i.hint) c.append(h('span', 'gu-sub', i.hint)); c.addEventListener('click', () => act(i.action)); g.append(c); }); s.append(g); }),
       dashboard: b => wrap(b, '', s => { const g = h('div', 'gu-dash'); b.blocks.forEach(x => g.append(renderBlock(x))); s.append(g); }),
-      fiche: b => wrap(b, '', s => { const dl = h('dl', 'gu-fiche'); b.rows.forEach(r => { dl.append(h('dt', null, r.label), h('dd', null, r.value)); }); s.append(dl); if (b.actions.length || b.open) { const r = h('div', 'gu-row'); if (b.open) r.append(btn(I.open, 'gu-sm', () => openRes(b.open))); b.actions.forEach(a => r.append(btn(a.label, 'gu-sm', () => act(a.action)))); s.append(r); } }),
+      fiche: b => wrap(b, '', s => { const dl = h('dl', 'gu-dl'); b.rows.forEach(r => { dl.append(h('dt', null, r.label), h('dd', null, r.value)); }); s.append(dl); if (b.actions.length || b.open) { const r = h('div', 'gu-row'); if (b.open) r.append(btn(I.open, 'gu-sm', () => openRes(b.open))); b.actions.forEach(a => r.append(btn(a.label, 'gu-sm', () => act(a.action)))); s.append(r); } }),
       table: b => wrap(b, '', s => renderTable(b, s)),
       chart: b => wrap(b, '', s => renderChart(b, s)),
       tree: b => wrap(b, '', s => renderTree(b, s)),
@@ -301,7 +301,7 @@
       const bar = h('div', 'gu-bar'); let inp = null;
       if (b.filter) { inp = h('input', 'gu-input'); inp.type = 'search'; inp.placeholder = I.filter; inp.setAttribute('aria-label', I.filter); inp.addEventListener('input', () => { st.q = fold(inp.value); st.page = 25; draw(); }); bar.append(inp); }
       const info = h('span', 'gu-info'); bar.append(info); s.append(bar);
-      const sc = h('div', 'gu-scroll'); const tbl = h('table', 'gu-table'); sc.append(tbl); s.append(sc);
+      const sc = h('div', 'gu-scroll'); const tbl = h('table', 'gu-tbl'); sc.append(tbl); s.append(sc);
       const more = btn(I.more, 'gu-sm'); s.append(more);
       const exp = h('div', 'gu-row'); s.append(exp);
       const visible = () => { let r = b.rows.map((x, i) => ({ x, i })); if (st.q) r = r.filter(o => b.columns.some(c => fold(o.x[c.key]).includes(st.q))); if (st.sort) { const c = b.columns.find(k => k.key === st.sort); r.sort((p, q) => { const a = p.x[st.sort], z = q.x[st.sort]; return (c.type === 'number' || (typeof a === 'number' && typeof z === 'number') ? (+a - +z) : String(a == null ? '' : a).localeCompare(String(z == null ? '' : z), 'fr', { numeric: true })) * st.dir; }); } return r; };
@@ -337,7 +337,7 @@
     function renderChart(b, s) {
       const st = { off: new Set(), zoom: 1, start: 0 };
       const legend = h('div', 'gu-legend'); const read = h('div', 'gu-read', ''); read.setAttribute('aria-live', 'polite');
-      const box = h('div', 'gu-chart'); const ctl = h('div', 'gu-row');
+      const box = h('div', 'gu-plot'); const ctl = h('div', 'gu-row');
       s.append(legend, box, read, ctl);
       const pie = b.kind === 'pie' || b.kind === 'donut';
       const colorOf = i => PALETTE[i % PALETTE.length];
@@ -404,7 +404,7 @@
       const DAY = 864e5, toT = d => Date.parse(d + 'T00:00:00Z');
       const min = Math.min(...b.items.map(i => toT(i.start))) - 3 * DAY, max = Math.max(...b.items.map(i => toT(i.end)), b.today ? toT(b.today) : 0) + 4 * DAY;
       const days = Math.max(7, Math.round((max - min) / DAY)); const st = { w: days > 120 ? 6 : days > 60 ? 10 : 16 };
-      const ctl = h('div', 'gu-row'); const read = h('div', 'gu-read', ''); read.setAttribute('aria-live', 'polite'); const sc = h('div', 'gu-scroll gu-gantt'); s.append(ctl, sc, read);
+      const ctl = h('div', 'gu-row'); const read = h('div', 'gu-read', ''); read.setAttribute('aria-live', 'polite'); const sc = h('div', 'gu-scroll gu-gscroll'); s.append(ctl, sc, read);
       const groups = [...new Set(b.items.map(i => i.group || ''))]; const items = []; groups.forEach(g => b.items.filter(i => (i.group || '') === g).sort((a, c) => a.start.localeCompare(c.start)).forEach(i => items.push(i)));
       const COL = { todo: '#5fa8ff', doing: '#35d3f0', done: '#6ee7a8', late: '#ff7a8a' };
       function draw() {
@@ -426,7 +426,7 @@
 
     // ---- formulaire : la soumission devient une ACTION structurée (droits + aperçu + confirmation côté agent)
     function renderForm(b, s) {
-      const f = h('form', 'gu-form'); f.noValidate = true; const els = {};
+      const f = h('form', 'gu-frm'); f.noValidate = true; const els = {};
       b.fields.forEach(fd => { const lab = h('label', 'gu-field'); lab.append(h('span', 'gu-fl', fd.label + (fd.required ? ' *' : '')));
         let el; if (fd.type === 'select') { el = h('select', 'gu-input'); (fd.options || []).forEach(o => { const op = h('option', null, o); op.value = o; el.append(op); }); if (fd.value != null) el.value = String(fd.value); }
         else if (fd.type === 'textarea') { el = h('textarea', 'gu-input'); el.rows = 3; el.value = fd.value == null ? '' : String(fd.value); }

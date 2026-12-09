@@ -2,7 +2,7 @@
 export function createFakeHost(o = {}) {
   const S = {
     ctx: { ready: true, tenantId: 'T1', userId: 'U1', role: 'admin', projectId: 'P1', projectName: 'Résidence Atlas', section: 'ptools' },
-    write: true, sections: new Set(['plans', 'tasks', 'reception', 'forms', 'reports', 'photos', 'tracking', 'ptools', 'planning', 'quality', 'dashboard', 'team']),
+    write: true, sections: new Set(['plans', 'tasks', 'reception', 'forms', 'reports', 'photos', 'tracking', 'ptools', 'planning', 'quality', 'dashboard', 'team', 'labo', 'hse', 'attendance', 'pouring', 'alerts', 'library']),
     projects: [{ id: 'P1', name: 'Résidence Atlas' }, { id: 'P2', name: 'Tour Océan' }],
     folders: [{ id: 'F3', projectId: 'P1', name: 'R+3' }, { id: 'F6', projectId: 'P1', name: 'R+6' }, { id: 'Z1', projectId: 'P1', name: 'Zone 1' }, { id: 'Z11', projectId: 'P1', name: 'Zone 11' }],
     plans: [{ id: 'PL1', projectId: 'P1', name: 'Plan coffrage plancher R+3 zone 1', folderId: 'F3' }, { id: 'PL2', projectId: 'P1', name: 'Plan coffrage plancher R+3 zone 11', folderId: 'F3' }, { id: 'PL3', projectId: 'P1', name: 'Plan ferraillage poteaux RDC', folderId: 'F3' }],
@@ -68,6 +68,9 @@ export function createFakeHost(o = {}) {
       },
     },
     audit: async r => { S.audit.push(r); },
+    onChange(fn) { S.hooks = S.hooks || []; S.hooks.push(fn); return () => {}; },
+    readAudit: () => S.audit.slice(),
   };
+  h.present.fileUrl = async res => ({ url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', mime: 'image/png', release() {} });
   return h;
 }

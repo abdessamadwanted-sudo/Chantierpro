@@ -246,6 +246,8 @@
     host.g = g; host.sectionAllowed = sectionAllowed; host.firstAllowed = firstAllowed; host.projectOf = projectOf; host.topFolderId = topFolderId;
     return host;
   }
+  let nodeAgentUI = null;
+  try { if (typeof module === 'object' && typeof require === 'function') nodeAgentUI = require('./ai-agent-ui.js'); } catch (e) { nodeAgentUI = null; }
   let nodeCore = null;
   try { if (typeof module === 'object' && typeof require === 'function') nodeCore = require('./ai-core.js'); } catch (e) { nodeCore = null; }
   const TXTAPI = () => (nodeCore && nodeCore.T) || (root.SiteTeamAI && root.SiteTeamAI.T) || null;
@@ -394,12 +396,12 @@
         const r = await promise;
         if (!r || r.status === 'cancelled') return;
         if (fromVoice) setVoice('executing');
-        addMsg('a', r.text, { status: r.status, source: r.source, results: r.results });
-        showChips(r.results && r.results.length ? [] : r.actions, r.lang || lang);
+        if (!r.agent) { addMsg('a', r.text, { status: r.status, source: r.source, results: r.results }); showChips(r.results && r.results.length ? [] : r.actions, r.lang || lang); }
+        else showChips([], r.lang || lang);
         const s0 = settings();
         if ((s0.speak || (fromVoice && s0.conversation)) && r.text) { if (fromVoice) setVoice('speaking'); await speakAndWait(r.text, r.lang || lang); }
         again = fromVoice && s0.conversation && !(r.status === 'success' && r.destination && r.source === 'app');
-        if (r.status === 'success' && r.destination && r.source === 'app') setTimeout(() => close(), 450);   // la page demandée apparaît ; le fil reste disponible au prochain clic
+        if ((r.status === 'success' && r.destination && r.source === 'app') || r.closeAfter) setTimeout(() => close(), 450);   // la page demandée apparaît ; le fil reste disponible au prochain clic
       } catch (e) { addMsg('a', 'Erreur inattendue. Réessayez.', { status: 'unsupported' }); }
       finally {
         busy = false; panel.classList.remove('busy'); if (!listening) setVoice(null);
@@ -407,11 +409,15 @@
       }
     }
     function runCommand(command, lang) { return handle(assistant.run(command, { lang: lang || 'fr' }), lang); }
+    // agent v2 (compréhension libre, aperçu/confirmation, affichage riche) : branché seulement si l'hôte applicatif est complet ; sinon comportement historique
+    let agentUI = null;
+    try { const AGU = root.SiteTeamAgentUI || (nodeAgentUI && nodeAgentUI); if (AGU && opts.agent !== false) agentUI = AGU.create({ host, doc, el, list, addMsg, close: () => close(), storage: opts.storage, env: opts.agentEnv }); } catch (e) { agentUI = null; }
+    const answer = (t) => agentUI ? agentUI.route(t, assistant).then(r => (r && r.assistant ? r.assistant : r)) : assistant.ask(t);
     form.onsubmit = (e) => {
       e.preventDefault();
       const t = input.value.trim(); if (!t || busy) return;
       input.value = ''; addMsg('u', t); chips.textContent = ''; chips.hidden = true;
-      handle(assistant.ask(t), null);
+      handle(answer(t), null);
     };
 
     // ---------- voix
@@ -545,9 +551,29 @@
       const done = el('button', 'ai-btn pri', 'Fermer'); done.type = 'button'; done.onclick = () => { sheet.hidden = true; };
       sheet.append(clear, done, el('p', 'ai-note', 'SiteTeam n\'enregistre aucun audio. La reconnaissance vocale du téléphone (Google) peut envoyer le son à son service ; sans réseau, écrivez ou utilisez le micro du clavier. Les droits de votre compte s\'appliquent à chaque commande ; l\'assistant lit et ouvre, il ne modifie jamais vos données.'));
       voiceSection(sheet, row, el, focusVoice === true);
+      agentSection(sheet, row);
       sheet.hidden = false;
     }
     gear.onclick = () => openSheet();
+
+    // ---------- réglages ▸ Agent v2 : état réel, mémoire consentie, modèle local, journal d'audit
+    function agentSection(box, row) {
+      if (!agentUI) return;
+      const h = el('h3', '', 'Agent intelligent (v2)'), out = el('div', 'ai-note', 'Chargement…');
+      const refresh = async () => {
+        try { const st = await agentUI.status(); const l = st.llm || {};
+          out.textContent = `Index : ${st.indexed} ressource(s) autorisées · ${st.executed} action(s) exécutée(s) · journal : ${st.audit} entrée(s)\nModèle local (LLM) : ${l.state === 'ready' ? 'prêt (' + (l.model || '?') + ')' : 'non disponible — ' + (l.reason || 'aucun pont natif llama.cpp dans cet APK') + ' ; les règles et la recherche sémantique restent actives.'}`; }
+        catch (e) { out.textContent = 'État indisponible.'; }
+      };
+      const chk = (val, on) => { const x = el('input'); x.type = 'checkbox'; x.checked = !!val; x.onchange = () => on(x.checked); return x; };
+      const mem = row('Mémoire personnalisée (alias appris, sur ce téléphone)', chk(agentUI.memory.enabled, v => { agentUI.memory.setEnabled(v); refresh(); }));
+      const llmc = row('Autoriser le modèle local à proposer des plans (jamais à agir seul)', chk(agentUI.llmConsent(), v => agentUI.setLlmConsent(v)));
+      const bx = el('button', 'ai-btn', 'Exporter ma mémoire'); bx.type = 'button'; bx.onclick = () => { out.textContent = agentUI.memory.export().slice(0, 1500); };
+      const bc = el('button', 'ai-btn', 'Effacer ma mémoire'); bc.type = 'button'; bc.onclick = () => { agentUI.memory.clear(); out.textContent = 'Mémoire effacée.'; };
+      const ba = el('button', 'ai-btn', 'Journal des actions'); ba.type = 'button'; ba.onclick = () => { out.textContent = agentUI.exportAudit().slice(0, 1800); };
+      const r2 = el('div', 'ai-btnrow'); r2.append(bx, bc, ba);
+      box.append(h, mem, llmc, r2, out); refresh();
+    }
 
     // ---------- réglages ▸ Voix : modèles locaux, test du micro, diagnostic
     function voiceSection(box, row, el0, focus) {
@@ -622,7 +648,7 @@
       fab.hidden = false;
       const key = histKey(c);
       if (!histCtx || histKey(histCtx) !== key) {    // changement de compte / d'espace : on repart d'une conversation vide du bon utilisateur
-        histCtx = { cid: c.cid, uid: c.uid }; assistant.reset(); history = loadHistory(histCtx); list.textContent = ''; history.forEach(m => draw(m, {})); chips.textContent = ''; chips.hidden = true;
+        histCtx = { cid: c.cid, uid: c.uid }; assistant.reset(); if (agentUI) { agentUI.reset(); agentUI.destroyLive(); } history = loadHistory(histCtx); list.textContent = ''; history.forEach(m => draw(m, {})); chips.textContent = ''; chips.hidden = true;
         if (!panel.hidden) close();
       }
       setStatus();

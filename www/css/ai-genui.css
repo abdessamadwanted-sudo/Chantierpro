@@ -1,0 +1,91 @@
+/* SiteTeam AI — Generative UI + aperçu d'actions : Crystal Cyan Glassmorphism (verre cyan, couleurs saturées, pas de blanc pur).
+   Mobile d'abord (Android 10 / WebView Chrome 74+ : pas de :has(), pas de inset sur éléments critiques hors panneau), cibles tactiles ≥ 44 px. */
+.ai-msg.ai-gu { align-self: stretch; max-width: 100%; width: 100%; padding: 10px; box-sizing: border-box; overflow: hidden; }
+.gu-root-block { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.gu-spec-title { margin: 0; font-size: 16px; color: #e9fbff; }
+.gu-block { background: linear-gradient(160deg, #ffffff17, #ffffff08); border: 1px solid #55d9f544; border-radius: 16px; padding: 10px 10px 12px; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); min-width: 0; box-shadow: inset 0 1px #ffffff1f, 0 6px 14px -10px #000c; }
+.gu-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.gu-title { margin: 0; font-size: 14px; font-weight: 700; color: #7fe3f7; letter-spacing: .2px; }
+.gu-dash { display: flex; flex-direction: column; gap: 10px; }
+.gu-text { margin: 0; line-height: 1.5; }
+.gu-sub { font-size: 12.5px; color: #8fd9ec; line-height: 1.4; }
+.gu-btn { min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 13px; border: 1px solid #55d9f566; background: #ffffff1c; color: #e9fbff; font: inherit; font-weight: 600; cursor: pointer; touch-action: manipulation; }
+.gu-btn:active { transform: translateY(1px); background: #35d3f033; }
+.gu-btn:focus-visible, .gu-input:focus-visible, .gu-card:focus-visible, .gu-kpi:focus-visible, .gu-seg:focus-visible, .gu-gbar:focus-visible, .gu-bar-r:focus-visible, .gu-pt:focus-visible { outline: 2px solid #7be3f7; outline-offset: 2px; }
+.gu-btn.gu-sm { min-height: 44px; padding: 0 12px; font-size: 13px; }
+.gu-btn.gu-ghost { background: transparent; }
+.gu-btn.gu-primary { background: linear-gradient(150deg, #1aa6d8, #0d6f95); border-color: #7be3f7; color: #fff; }
+.gu-btn[disabled] { opacity: .45; cursor: not-allowed; }
+.gu-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.gu-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.gu-info { font-size: 12px; color: #8fd9ec; margin-inline-start: auto; }
+.gu-input { min-height: 44px; flex: 1 1 140px; min-width: 0; padding: 0 12px; border-radius: 13px; border: 1px solid #55d9f55c; background: #04141d99; color: #e9fbff; font: inherit; font-size: 14px; box-sizing: border-box; }
+.gu-input.ro { opacity: .75; }
+textarea.gu-input { padding: 10px 12px; min-height: 80px; }
+/* alertes */
+.gu-alert { display: flex; gap: 10px; padding: 10px 12px; border-radius: 14px; border: 1px solid #55d9f544; background: #35d3f01f; }
+.gu-alert.lv-ok { background: #3ddc9726; border-color: #6ee7a899; } .gu-alert.lv-warn { background: #ffc85729; border-color: #ffc857aa; } .gu-alert.lv-danger { background: #ff5a6e2e; border-color: #ff7a8acc; }
+.gu-ico { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: #35d3f0; color: #06202c; }
+.lv-ok .gu-ico { background: #6ee7a8; } .lv-warn .gu-ico { background: #ffc857; } .lv-danger .gu-ico { background: #ff7a8a; }
+/* KPI */
+.gu-kgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; }
+.gu-kpi { display: flex; flex-direction: column; gap: 2px; padding: 10px; min-height: 64px; border-radius: 14px; border: 1px solid #55d9f544; background: #04141d88; color: #e9fbff; text-align: start; font: inherit; }
+button.gu-kpi { cursor: pointer; touch-action: manipulation; }
+.gu-kv { font-size: 24px; font-weight: 800; line-height: 1.1; } .gu-kl { font-size: 12px; color: #8fd9ec; } .gu-kh { font-size: 11px; color: #8fd9ec99; }
+.gu-kpi.tone-ok { border-color: #6ee7a8aa; } .gu-kpi.tone-ok .gu-kv { color: #6ee7a8; } .gu-kpi.tone-warn { border-color: #ffc857aa; } .gu-kpi.tone-warn .gu-kv { color: #ffc857; }
+.gu-kpi.tone-danger { border-color: #ff7a8acc; } .gu-kpi.tone-danger .gu-kv { color: #ff7a8a; } .gu-kpi.tone-info .gu-kv { color: #35d3f0; }
+/* cartes d'action */
+.gu-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.gu-card { display: flex; flex-direction: column; gap: 4px; min-height: 56px; padding: 10px 12px; text-align: start; border-radius: 14px; border: 1px solid #55d9f566; background: linear-gradient(150deg, #35d3f01f, #ffffff0a); color: #e9fbff; font: inherit; cursor: pointer; touch-action: manipulation; }
+/* tableau */
+.gu-scroll { overflow: auto; -webkit-overflow-scrolling: touch; max-width: 100%; border-radius: 12px; }
+.gu-tbl { border-collapse: collapse; width: 100%; font-size: 13px; }
+.gu-tbl th, .gu-tbl td { padding: 8px 10px; text-align: start; border-bottom: 1px solid #55d9f522; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.gu-tbl th { position: sticky; top: 0; background: #0b2a3af2; color: #7fe3f7; font-weight: 700; z-index: 1; }
+.gu-th { all: unset; cursor: pointer; min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; font-weight: 700; color: inherit; touch-action: manipulation; }
+.gu-tbl td.num { text-align: end; font-variant-numeric: tabular-nums; }
+.gu-tbl tr.gu-clickable { cursor: pointer; } .gu-tbl tr.gu-clickable:hover, .gu-tbl tr.gu-clickable:focus { background: #35d3f01a; outline: none; }
+.gu-selc { width: 40px; } .gu-selc input { width: 22px; height: 22px; }
+.gu-pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #35d3f033; color: #7fe3f7; }
+.gu-pill.st-late, .gu-pill.st-reserve { background: #ff5a6e33; color: #ff9aa6; } .gu-pill.st-open, .gu-pill.st-pending, .gu-pill.st-todo { background: #ffc85733; color: #ffd98a; }
+.gu-pill.st-done, .gu-pill.st-ok { background: #3ddc9733; color: #8ff0bf; }
+/* graphique */
+.gu-plot { width: 100%; } .gu-svg { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.gu-grid { stroke: #55d9f522; stroke-width: 1; } .gu-gridm { stroke: #55d9f555; stroke-width: 1; }
+.gu-ax { fill: #8fd9ec; font-size: 9.5px; } .gu-lbl { fill: #e9fbff; font-size: 10.5px; } .gu-ctr { fill: #e9fbff; font-size: 18px; font-weight: 800; }
+.gu-legend { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.gu-leg { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px; border-radius: 12px; border: 1px solid #55d9f544; background: #ffffff10; color: #e9fbff; font: inherit; font-size: 12.5px; cursor: pointer; touch-action: manipulation; }
+.gu-leg[aria-pressed="false"] { opacity: .4; text-decoration: line-through; }
+.gu-sw { width: 12px; height: 12px; border-radius: 4px; display: inline-block; }
+.gu-read { min-height: 20px; font-size: 13px; color: #7fe3f7; margin-top: 4px; }
+.gu-seg, .gu-bar-r, .gu-pt, .gu-gbar { cursor: pointer; }
+/* arbre / organigramme */
+.gu-treewrap { max-height: 60vh; }
+.gu-ul { list-style: none; margin: 0; padding: 0 0 0 calc(14px * var(--gz, 1)); font-size: calc(13.5px * var(--gz, 1)); border-inline-start: 1px dashed #55d9f544; }
+.gu-ul.gu-root { padding: 0; border: 0; }
+.gu-node { padding: 2px 0; } .gu-nrow { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 2px 6px; border-radius: 10px; flex-wrap: wrap; }
+.gu-nrow.hit { background: #ffc8571f; outline: 1px solid #ffc85766; } .gu-nlab { font-weight: 600; } .gu-nsub { font-size: .85em; color: #8fd9ec; }
+.gu-tog { all: unset; width: 44px; height: 44px; display: inline-grid; place-items: center; cursor: pointer; color: #7fe3f7; font-size: 16px; touch-action: manipulation; } .gu-leaf { width: 44px; text-align: center; color: #55d9f588; }
+.gu-badge { padding: 2px 8px; border-radius: 999px; font-size: .8em; background: #35d3f02b; color: #7fe3f7; border: 1px solid #55d9f544; }
+/* Gantt */
+.gu-gscroll { max-height: 60vh; } .gu-gsvg { width: auto; max-width: none; touch-action: pan-x pan-y; }
+.gu-today { stroke: #ff7a8a; stroke-width: 1.5; stroke-dasharray: 4 3; } .gu-today-t { fill: #ff9aa6; font-size: 9.5px; font-weight: 700; }
+/* formulaire / fiche */
+.gu-frm { display: flex; flex-direction: column; gap: 10px; } .gu-field { display: flex; flex-direction: column; gap: 4px; } .gu-fl { font-size: 12.5px; color: #8fd9ec; }
+.gu-err { color: #ff9aa6; font-size: 13px; min-height: 0; }
+.gu-dl { margin: 0; display: grid; grid-template-columns: minmax(90px, 36%) 1fr; gap: 6px 10px; font-size: 13.5px; } .gu-dl dt { color: #8fd9ec; } .gu-dl dd { margin: 0; overflow-wrap: anywhere; }
+/* document / viewers */
+.gu-doc { min-height: 60px; } .gu-imgwrap { max-height: 60vh; background: #04141d99; border: 1px solid #55d9f533; } .gu-img { display: block; width: 100%; height: auto; } .gu-canvas { display: block; max-width: none; }
+.gu-launch { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px; text-align: center; } .gu-ico3d { font-size: 34px; color: #35d3f0; }
+/* aperçu de plan (confirmation explicite) */
+.ai-plan { align-self: stretch; max-width: 100%; border-color: #ffc857aa; background: linear-gradient(160deg, #ffc85724, #ffffff0a); }
+.ai-plan.done { opacity: .6; }
+.ai-plan-h { font-weight: 800; color: #ffd98a; margin-bottom: 6px; } .ai-plan-step { padding: 6px 0; border-top: 1px solid #55d9f522; } .ai-plan-step:first-of-type { border-top: 0; }
+.ai-plan-t { font-size: 13px; color: #cfeffa; } .ai-plan-b { font-size: 12.5px; color: #8fd9ec; margin-top: 4px; }
+.ai-plan-add { font-size: 13px; color: #8ff0bf; font-weight: 600; margin-top: 3px; } .ai-plan-skip { font-size: 13px; color: #ffd98a; margin-top: 3px; } .ai-plan-n { font-size: 12px; color: #8fd9ec; margin-top: 4px; }
+.ai-agrow { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 2px; align-self: stretch; }
+.ai-agchoices { display: flex; flex-wrap: wrap; gap: 8px; align-self: stretch; margin: 2px 0 6px; }
+.ai-btn.ai-ok { background: linear-gradient(150deg, #19b97d, #0d7f56); border-color: #6ee7a8; color: #fff; min-height: 44px; }
+.ai-btn.ai-undo { min-height: 44px; }
+@media (min-width: 700px) { .gu-kgrid { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); } .gu-tbl th, .gu-tbl td { max-width: 280px; } }
+@media (prefers-reduced-motion: reduce) { .gu-btn:active { transform: none; } }

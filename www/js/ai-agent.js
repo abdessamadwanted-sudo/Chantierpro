@@ -73,6 +73,7 @@
   // ---------------------------------------------------------------------------------------------------------------
   // Analyse d'une phrase
   // ---------------------------------------------------------------------------------------------------------------
+  const isWhere = an => /(^|\s)(فين كاين|فين|وين|where is|ou est|où est)(\s|$)/i.test(an.text);   // « où est X » = localiser/ouvrir X
   function analyze(text, env) {
     const raw = String(text == null ? '' : text).slice(0, 500);
     const entities = extractEntities(raw, { now: env.now, tz: env.tz });
@@ -100,7 +101,8 @@
       title: L('Ouvrir une page', 'فتح صفحة'),
       params: { target: { type: 'enum', enum: SECTION_TARGETS, required: true }, projectId: { type: 'id' }, status: { type: 'enum', enum: ['late', 'open', 'all'] } },
       interpret(an) {
-        if (writeVerb(an) || blockedVerb(an) || an.verbs.has('count') || an.verbs.has('search')) return null;
+        if (writeVerb(an) || blockedVerb(an) || an.verbs.has('count')) return null;
+        if (an.verbs.has('search') && (an.unknown.length || an.entities.level || an.entities.zone || an.entities.date)) return null;   // « فين كاين <page> » = ouvrir la page ; avec détail = recherche
         if (an.concepts.has('reception') && an.entities.date) return null;                 // → reception.open_day
         const targets = SECTION_TARGETS.filter(t => an.concepts.has(t === 'reception' ? 'reception' : t === 'pouring' ? 'betonnage' : t));
         if (an.concepts.has('betonnage') && !targets.includes('pouring')) targets.push('pouring');
@@ -108,7 +110,7 @@
         const specific = an.entities.level || an.entities.zone || an.entities.date || an.unknown.length > 1;
         if (specific && targets.includes('plans')) return null;                           // → resource.open (dossier de niveau)
         const t = targets.length === 1 ? targets[0] : null;
-        let score = 0.62 + (an.verbs.has('open') ? 0.22 : 0) - (an.unknown.length ? 0.08 * an.unknown.length : 0);
+        let score = 0.62 + (an.verbs.has('open') ? 0.22 : isWhere(an) ? 0.22 : 0) - (an.unknown.length ? 0.08 * an.unknown.length : 0);
         if (!t) return { score: Math.min(score, 0.8), args: {}, missing: [{ param: 'target', question: L('Laquelle ouvrir ?', 'أي وحدة نفتح؟'), choices: targets.slice(0, 5).map(x => ({ label: x, args: { target: x } })) }] };
         const args = { target: t };
         if (t === 'tasks') { if (an.concepts.has('late')) args.status = 'late'; else if (an.concepts.has('open_state')) args.status = 'open'; }
@@ -131,7 +133,7 @@
         if (an.concepts.has('reception') && an.entities.date && !an.entities.level && !an.entities.zone) return null;   // → reception.open_day
         const r = an.search({ limit: 5 });
         if (!r.hits.length || r.hits[0].score < 1.2) return null;
-        if (r.confident) { const h = r.hits[0]; return { score: 0.62 + (an.verbs.has('open') ? 0.2 : an.verbs.has('search') ? 0 : 0.06) + Math.min(0.12, h.score / 60), args: { kind: h.kind, rid: String(h.rid), projectId: h.projectId || undefined }, hit: h }; }
+        if (r.confident) { const h = r.hits[0]; return { score: 0.62 + (an.verbs.has('open') ? 0.2 : isWhere(an) ? 0.2 : an.verbs.has('search') ? 0 : 0.06) + Math.min(0.12, h.score / 60), args: { kind: h.kind, rid: String(h.rid), projectId: h.projectId || undefined }, hit: h }; }
         return { score: 0.58, args: {}, missing: [{ param: 'rid', question: L('Lequel ?', 'أي واحد؟'), choices: r.hits.slice(0, 5).map(h => ({ label: h.title + (h.subtitle ? ' · ' + h.subtitle : ''), args: { kind: h.kind, rid: String(h.rid), projectId: h.projectId || undefined }, learn: an.text, resourceId: h.id })) }] };
       },
       async authorize(args, ctx, host, env) { const d = env && env.index && env.index.docs.find(x => x.kind === args.kind && String(x.rid) === String(args.rid)); return d ? host.can(ctx, { section: d.section, projectId: d.projectId }) : { ok: false, reason: 'unknown_resource' }; },
@@ -186,6 +188,8 @@
         const view = GENUI.detectView(an.text), tp = GENUI.detectTopic(an.text);
         const folded = fold(an.text);
         const wantsDoc = /\b(pdf|apercu|preview|viewer|visionneuse)\b|معاينه|معاينة/.test(folded);
+        if (view === 'dashboard' && an.verbs.has('navigate') && !tp.tasks && !tp.receptions && !tp.plans && !tp.team && !tp.timeline) return null;   // « ouvre le dashboard » = la page
+        if (view === 'gantt' && (an.verbs.has('navigate') || an.verbs.has('open') || isWhere(an)) && !/gantt|diagramme|chrono|timeline|graphique|schema|رسم/.test(folded)) return null;   // « ouvre le planning » = la page
         let topic = view === 'gantt' ? 'timeline' : tp.team ? 'team' : tp.receptions ? 'receptions' : tp.tasks ? 'tasks' : tp.plans ? 'plans' : tp.timeline ? 'timeline' : (view === 'dashboard' || tp.overview) ? 'overview' : null;
         if (wantsDoc) { const r = an.search({ limit: 5, kinds: ['plan', 'form', 'report'] }); if (r.confident) { const h = r.hits[0]; return { score: 0.9, args: { topic: 'document', view: 'auto', kind: h.kind, rid: String(h.rid), projectId: h.projectId || undefined }, hit: h }; } }
         const summaryAsk = an.verbs.has('summary');
@@ -284,7 +288,7 @@
       params: { projectId: { type: 'id', required: true }, name: { type: 'string', required: true, max: 60 } },
       interpret(an) {
         if (!writeVerb(an) || !an.concepts.has('folder') || an.entities.ouvrages.length) return null;
-        let name = an.entities.levels.length === 1 && !an.unknown.length ? an.entities.levels[0] : an.unknown.join(' ').slice(0, 60);
+        let name = an.entities.levels.length === 1 && !an.unknown.length ? an.entities.levels[0] : an.unknown.join(' ').slice(0, 60); if (name) name = name.charAt(0).toUpperCase() + name.slice(1);
         const args = {}; if (name) args.name = name;
         const miss = []; const mp = needProject(an, args); if (mp) miss.push(mp);
         if (!name) miss.push({ param: 'name', question: L('Quel nom pour le niveau ?', 'شنو السمية ديال niveau؟'), choices: null, free: true });

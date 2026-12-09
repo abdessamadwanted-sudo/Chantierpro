@@ -434,3 +434,4 @@ Le récolement du bureau individuel permet d'exporter les pièces sélectionnée
 - Moins d'éclat blanc sur les pictogrammes et textes, couleurs plus saturées.
 - Bouton assistant : se range tout seul à l'endroit libre le plus bas (jamais sur un bouton, la barre du bas ou le « + »).
 - Statut : testé par la porte visuelle (ci/visual-contract.mjs) et ci/ai-ui-test.mjs ; non validé sur appareil réel.
+- Assistant v2 (agent à plan confirmé + Generative UI : tableaux, graphiques, organigramme, Gantt, formulaires, visionneuse, exports CSV/XLSX/PDF) — testé en Node/Playwright, non validé sur appareil réel ; voir docs/AI_AGENT_V2.md.

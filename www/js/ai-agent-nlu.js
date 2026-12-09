@@ -67,11 +67,11 @@
     betonnage: 'betonnage bétonnage coulage coule beton béton صب بيطون',
     // sections de l'application (cibles des actions open_*)
     plans: 'plan plans بلان مخطط مخططات dessin dessins',
-    tracking: 'suivi tracking تتبع متابعه',
+    tracking: 'suivi tracking technique تتبع متابعه',
     pouring: 'betonnage bétonnage coulage صب بيطون programme',
     bim: 'bim maquette',
     models3d: 'modele modeles 3d model',
-    quality: 'qualite qualité quality جوده',
+    quality: 'qualite qualité quality service جوده',
     planning: 'planning calendrier جدول',
     tasks: 'reserve reserves réserve réserves tache taches tâche tâches task tasks ملاحظه ملاحظات مهمه مهام',
     photos: 'photo photos صوره صور تصويره image images',
@@ -121,6 +121,7 @@
     modify: "modifie modifier change changer renomme renommer rename update بدل غير عدل سمي",
     remove: "supprime supprimer efface effacer delete remove حيد مسح امسح حذف طيح",
     summary: "resume résumé resumé summary overview ملخص",
+    navigate: "ouvre ouvrir ouvrez open goto go aller va فتح افتح حل حلل روح سير امشي ادخل دخلني نمشي نمشيو",
   };
   const VERB_OF = new Map();
   for (const [vid, words] of Object.entries(RAW_VERBS)) for (const w of words.split(/\s+/)) { const f = fold(w.replace(/-/g, ' ')); if (!f) continue; if (!f.includes(' ')) { if (!VERB_OF.has(f)) VERB_OF.set(f, []); VERB_OF.get(f).push(vid); } }
@@ -129,7 +130,7 @@
     for (const v of variants(tok)) { const c = VERB_OF.get(v); if (c) c.forEach(x => out.add(x)); }
     return [...out];
   }
-  const STOP = new Set(fold('le la les un une des de du d l et ou a au aux en dans sur pour par avec sans ce cet cette ces ca mon ma mes the of to in on at for and or is are me moi lui وي هاد هادي هادا ذاك ذيك لي فيه فيها في من على الى الي مع ثم او و يا ليا ليك لي ديال ديالي ديالو ديالها ودير ولا كاين كاينه ياك واش شنو اش شي شيء حاجه غادي بغيت نبغي بغينا بغي').split(' '));
+  const STOP = new Set(fold('le la les un une des de du d l et ou a au aux en dans sur pour par avec sans ce cet cette ces ca mon ma mes the of to in on at for and or is are me moi lui وي هاد هادي هادا ذاك ذيك لي فيه فيها في من على الى الي مع ثم او و يا ل ليا ليك لي ديال ديالي ديالو ديالها ودير ولا كاين كاينه ياك واش شنو اش شي شيء حاجه غادي بغيت نبغي بغينا بغي').split(' '));
 
   // ---------------------------------------------------------------------------------------------------------------
   // Dates (fuseau du projet) et entités BTP
@@ -279,7 +280,7 @@
       const out = [];
       for (const d of this.docs) {
         if (kinds && !kinds.has(d.kind)) continue;
-        if (o.projectId && d.projectId && d.projectId !== o.projectId) continue;
+        if (o.projectId && d.projectId && d.projectId !== o.projectId && d.kind !== 'project') continue;
         let s = 0; const why = [];
         for (const t of terms) {
           let hit = false;
@@ -289,12 +290,13 @@
           for (const c of t.c) { const x = d.tf.get('#' + c); if (x) { s += this._bm(x, d, '#' + c) * 0.6; hit = true; why.push('concept:' + c); } }
           if (!hit && t.w.length >= 4) { const tri = trigrams(t.w); let best = 0; for (const dw of d.words) { if (dw.length >= 4) { const v = dice(tri, trigrams(dw)); if (v > best) best = v; } } if (best >= 0.62) { s += best * 0.8 * this.idf([...d.words][0] || t.w); why.push('flou:' + t.w); } }
         }
-        if (s <= 0 && !(ent.level && d.fields.niv === ent.level) && !(ent.date && d.fields.date === ent.date.iso)) continue;
+        if (s <= 0 && !(ent.level && d.fields.niv === ent.level) && !(ent.date && d.fields.date === ent.date.iso) && !(ent.zone && d.fields.zone && String(d.fields.zone).toLowerCase() === ent.zone)) continue;
         // entités : valeurs exactes (zone 1 ≠ zone 11 ; niveau R+6 ≠ R+16)
         if (ent.level) { if (d.fields.niv) { if (sameLevel(d.fields.niv, ent.level)) { s += 2; why.push('niveau'); } else s *= 0.25; } }
         if (ent.zone) { if (d.fields.zone) { if (String(d.fields.zone).toLowerCase() === ent.zone) { s += 2; why.push('zone'); } else s *= 0.15; } }
         if (ent.date && d.fields.date) { if (d.fields.date === ent.date.iso) { s += 2.5; why.push('date'); } else s *= 0.4; }
         if (ent.axis && d.fields.axe) { if (fold(d.fields.axe).includes(ent.axis.a.toLowerCase())) { s += 1; why.push('axe'); } }
+        if (d.kind === 'folder' && terms.some(t => t.c.includes('folder'))) { s += 1.2; why.push('dossier'); }
         if (qNorm && d.folded && qNorm === d.folded) { s += 3; why.push('titre exact'); }
         else if (d.folded && qNorm && (qNorm.includes(d.folded) && d.folded.length >= 4)) { s += 1.5; why.push('titre inclus'); }
         if (o.projectId && d.projectId === o.projectId) s += 0.4;
@@ -303,7 +305,7 @@
       }
       out.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
       const top = out.slice(0, limit);
-      const confident = top.length > 0 && top[0].score >= 2 && (top.length === 1 || top[0].score >= top[1].score * 1.35);
+      const confident = top.length > 0 && top[0].score >= 2 && (top.length === 1 || top[0].score >= top[1].score * 1.3);
       return { hits: top, confident, ambiguous: top.length > 1 && !confident && top[0].score >= 2, total: out.length };
     }
     _bm(tf, d, k) { const k1 = 1.2, b = 0.75; return this.idf(k) * (tf * (k1 + 1)) / (tf + k1 * (1 - b + b * d.len / this.avg)); }

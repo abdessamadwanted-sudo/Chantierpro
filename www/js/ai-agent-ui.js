@@ -24,9 +24,9 @@
   function create(o) {
     const M = o.mods || {};
     const Agent = M.Agent || root.SiteTeamAgent, Host = M.Host || root.SiteTeamAgentHost, NLU = M.NLU || root.SiteTeamAgentNLU, GenUI = M.GenUI || root.SiteTeamGenUI;
-    if (!Agent || !Host || !NLU || !o.host || typeof o.host.g !== 'function') return null;
+    if (!Agent || !Host || !NLU || (!o.agentHost && (!o.host || typeof o.host.g !== 'function'))) return null;
     const doc = o.doc || root.document, el = o.el;
-    const agentHost = Host.createAgentHost(o.host, o.env);
+    const agentHost = o.agentHost || Host.createAgentHost(o.host, o.env);
     const storage = o.storage || (() => { try { return root.localStorage; } catch (e) { return null; } })();
     const scope = () => { const c = agentHost.context(); return `${c.tenantId || 'x'}.${c.userId || 'x'}`; };
     const memory = new NLU.Memory(storage, scope);
@@ -160,7 +160,7 @@
     }
 
     return {
-      route, agent, memory, agentHost, llm, destroyLive() { live.splice(0).forEach(x => x.destroy()); },
+      route, agent, memory, agentHost, llm, exportSpec, richBlock, render, destroyLive() { live.splice(0).forEach(x => x.destroy()); },
       reset() { pendingFree = null; agent.context.reset(); },
       llmConsent, setLlmConsent(v) { try { storage.setItem('siteteam.ai.llm.consent.' + scope(), v ? '1' : '0'); } catch (e) { /* ignore */ } },
       async status() { const s = agent.stats(), l = await agent.llmStatus(); return { indexed: s.indexed, proposals: s.proposals, executed: s.executed, llm: l, memory: memory.enabled, audit: agentHost.readAudit(agentHost.context().userId).length }; },
