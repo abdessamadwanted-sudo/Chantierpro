@@ -13,4 +13,4 @@ struct StvResult {
 };
 
 // language : "auto" (détection puis transcription), "fr", "ar", "en"… Jamais detect_language : ce mode s'arrête après la détection, sans texte.
-StvResult stv_transcribe(whisper_context *ctx, const float *pcm, int n, int threads, const std::string &language, const std::string &prompt);
+StvResult stv_transcribe(whisper_context *ctx, const float *pcm, int n, int threads, const std::string &language, const std::string &prompt, bool fast = true);

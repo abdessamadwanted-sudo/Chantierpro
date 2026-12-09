@@ -89,3 +89,5 @@ button.gu-kpi { cursor: pointer; touch-action: manipulation; }
 .ai-btn.ai-undo { min-height: 44px; }
 @media (min-width: 700px) { .gu-kgrid { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); } .gu-tbl th, .gu-tbl td { max-width: 280px; } }
 @media (prefers-reduced-motion: reduce) { .gu-btn:active { transform: none; } }
+
+.ai-plan-del{color:#ff8a8a;font-weight:600}

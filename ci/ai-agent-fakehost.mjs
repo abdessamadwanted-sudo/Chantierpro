@@ -46,7 +46,21 @@ export function createFakeHost(o = {}) {
       },
       hasRow: async (dayId, rowId) => !!S.receptions.find(d => d.id === dayId)?.rows.some(r => r.id === rowId),
       rowStatus: async (dayId, rowId) => S.receptions.find(d => d.id === dayId)?.rows.find(r => r.id === rowId)?.status || null,
+      findRows: async (pid, date, rows) => {
+        const d = S.receptions.find(x => x.projectId === pid && x.date === date), out = { total: d ? d.rows.length : 0, found: [], blocked: [], missing: [] };
+        const same = (a, b) => `${a.niv || ''}|${a.element || ''}|${a.zone || ''}`.toLowerCase() === `${b.niv || ''}|${b.element || ''}|${b.zone || ''}`.toLowerCase();
+        for (const q of rows) { const r = d && d.rows.find(x => same(x, q)); if (!r) out.missing.push(q); else if (r.status !== 'pending' || (r.photoIds || []).length || r.pvRecu) out.blocked.push({ niv: r.niv, element: r.element, why: 'validée ou documentée' }); else out.found.push({ dayId: d.id, rowId: r.id, niv: r.niv, element: r.element, zone: r.zone, status: r.status, snapshot: JSON.parse(JSON.stringify(r)) }); }
+        return out;
+      },
+      deleteRows: async (pid, list) => { for (const a of list) { const d = S.receptions.find(x => x.id === a.dayId); if (d) d.rows = d.rows.filter(r => r.id !== a.rowId); } S.writes++; S.version++; return { ok: true }; },
+      restoreRows: async (pid, snaps) => { for (const x of snaps) { const d = S.receptions.find(y => y.id === x.dayId); if (!d) return { ok: false }; if (!d.rows.some(r => r.id === x.row.id)) d.rows.push(x.row); } S.version++; return { ok: true }; },
+      hasRowById: async (pid, date, id) => !!S.receptions.find(x => x.projectId === pid && x.date === date)?.rows.some(r => r.id === id),
       removeRows: async (pid, added, o) => { for (const a of added) { const d = S.receptions.find(x => x.id === a.dayId); if (d) d.rows = d.rows.filter(r => r.id !== a.rowId); } if (o.removeDayIfCreatedAndEmpty) { const i = S.receptions.findIndex(x => x.id === o.dayId && !x.rows.length); if (i >= 0) S.receptions.splice(i, 1); } return { ok: true }; },
+    },
+    tasks: {
+      get: async (pid, id) => { const t = S.tasks.find(x => x.id === id && x.projectId === pid); return t ? { id: t.id, title: t.title, status: t.status } : null; },
+      setStatus: async (pid, id, status) => { const t = S.tasks.find(x => x.id === id && x.projectId === pid); if (!t) return { ok: false, notFound: true }; if (!S.write) return { ok: false }; if (t.status === status) return { ok: true, unchanged: true }; const previous = { status: t.status, liftedAt: t.liftedAt || null }; t.status = status; t.liftedAt = status === 'done' ? '2026-12-09' : null; S.writes++; S.version++; return { ok: true, previous }; },
+      restore: async (pid, id, previous) => { const t = S.tasks.find(x => x.id === id); if (!t) return { ok: false }; t.status = previous.status; t.liftedAt = previous.liftedAt; S.version++; return { ok: true }; },
     },
     plans: {
       findFolder: async (pid, name) => S.folders.find(f => f.projectId === pid && f.name.toLowerCase() === name.toLowerCase()) || null,

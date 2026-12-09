@@ -81,7 +81,9 @@
           const pick = x => (x && (x[lang] || x.fr)) || '';
           if (d.before) st.append(el('div', 'ai-plan-b', pick(d.before)));
           (d.add || []).forEach(a => st.append(el('div', 'ai-plan-add', '+ ' + [a.niv, a.element || a.name, a.zone ? '(zone ' + a.zone + ')' : '', a.status ? '· ' + a.status : ''].filter(Boolean).join(' '))));
-          (d.skip || []).forEach(a => st.append(el('div', 'ai-plan-skip', '= ' + L(lang, 'déjà présent : ', 'كاين ديجا : ') + [a.niv, a.element || a.name].filter(Boolean).join(' '))));
+          (d.remove || []).forEach(a => st.append(el('div', 'ai-plan-del', '− ' + [a.niv, a.element || a.name, a.zone ? '(zone ' + a.zone + ')' : '', a.status ? '· ' + a.status : ''].filter(Boolean).join(' '))));
+          if (d.after) st.append(el('div', 'ai-plan-add', '→ ' + pick(d.after)));
+          (d.skip || []).forEach(a => st.append(el('div', 'ai-plan-skip', '= ' + (a.why ? L(lang, 'non retiré (' + a.why + ') : ', 'ما تحيدش (' + a.why + ') : ') : L(lang, 'déjà présent / introuvable : ', 'كاين ديجا / ما تلقاش : ')) + [a.niv, a.element || a.name].filter(Boolean).join(' '))));
           if (d.note) st.append(el('div', 'ai-plan-n', pick(d.note)));
         }
         card.append(st);

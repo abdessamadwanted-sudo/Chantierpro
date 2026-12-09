@@ -10,7 +10,7 @@ function fake({ lib = true, models = [], text = 'حل ليا ريسبسيون', 
     status: async () => ({ sdk: 29, release: '10', manufacturer: 'HUAWEI', model: 'VOG-L29', abi: 'arm64-v8a', cores: 8, micPermission: mic, gms: false, hms: true, systemRecognizer: false, recognitionServices: [], whisperLib: lib, whisperError: lib ? undefined : 'UnsatisfiedLinkError', models, ttsReady: true }),
     requestMic: async () => ({ granted: true }),
     addListener: async (n, cb) => { (handlers[n] ||= []).push(cb); return { remove: () => { handlers[n] = handlers[n].filter(x => x !== cb); } }; },
-    listen: async (o) => { calls.push(o); (handlers.state || []).forEach(h => h({ state: 'listening' })); (handlers.level || []).forEach(h => h({ v: 0.5, speaking: true })); (handlers.state || []).forEach(h => h({ state: 'transcribing' })); return { text, reason: 'ok', language: 'ar', audioMs: 2000, decodeMs: 900 }; },
+    listen: async (o) => { calls.push(o); (handlers.state || []).forEach(h => h({ state: 'listening' })); (handlers.level || []).forEach(h => h({ v: 0.5, speaking: true })); (handlers.state || []).forEach(h => h({ state: 'transcribing', audioMs: 2000 })); return { text, reason: 'ok', language: 'ar', audioMs: 2000, decodeMs: 900 }; },
     downloadModel: async ({ id }) => { (handlers.modelProgress || []).forEach(h => h({ id, done: 5, total: 10 })); return { installed: true }; },
     stop: async () => { }, speak: async () => ({ spoken: true }),
   };
@@ -29,8 +29,8 @@ test('modelState : modèle absent / lib absente / prêt', async () => {
 });
 test('listen : états, niveaux, correction BTP, amorce du vocabulaire', async () => {
   const env = fake({ text: 'فتح ريسبسيون بلانشي R+6' }), v = V.create(env), seen = [], lv = [];
-  const r = await v.listen({ language: 'auto', onState: s => seen.push(s), onLevel: x => lv.push(x) });
-  assert.deepEqual(seen, ['listening', 'transcribing']); assert.deepEqual(lv, [0.5]);
+  const r = await v.listen({ language: 'auto', onState: (s, e) => { seen.push(s); if (s === 'transcribing') seen.push(e && e.audioMs); }, onLevel: x => lv.push(x) });
+  assert.deepEqual(seen, ['listening', 'transcribing', 2000]); assert.deepEqual(lv, [0.5]);
   assert.match(r.text, /reception plancher R\+6/);
   assert.match(env.calls[0].prompt, /plancher R\+6/); assert.equal(env.calls[0].language, 'auto');
   assert.equal(env.handlers.state.length, 0, 'écouteurs retirés après l\'écoute');

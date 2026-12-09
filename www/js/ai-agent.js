@@ -93,7 +93,7 @@
     return { param: 'projectId', question: L('Sur quel projet ?', 'فأي مشروع؟'), choices: 'projects' };
   };
   const writeVerb = an => an.verbs.has('create');
-  const blockedVerb = an => an.verbs.has('remove') || an.verbs.has('modify');
+  const blockedVerb = an => an.verbs.has('remove') || an.verbs.has('modify') || an.verbs.has('close');
 
   const CAPS = [
     {
@@ -306,6 +306,70 @@
       },
       async verify(args, r, ctx, host) { const id = r.data && r.data.id; return !!id && !!(await host.plans.getFolder(id, ctx)); },
       async undo(r, ctx, host) { const u = r.undo; if (!u) return { ok: true, nothing: true }; return host.plans.deleteFolderIfEmpty(u.id, ctx); },
+    },
+
+    {
+      id: 'task.set_status', risk: 'write', section: 'tasks',
+      title: L('Clôturer / rouvrir une réserve', 'سد / فتح من جديد réserve'),
+      params: { projectId: { type: 'id', required: true }, taskId: { type: 'id', required: true }, status: { type: 'enum', enum: ['done', 'open'], required: true } },
+      interpret(an) {
+        const t = fold(an.text), reopen = /\b(rouvre|rouvrir|reouvre|reouvrir|reopen)\b|عاود (فتح|حل|افتح)/.test(t);
+        if (!reopen && !an.verbs.has('close')) return null;
+        if (an.verbs.has('remove') || writeVerb(an)) return null;
+        const r = an.search({ limit: 5, kinds: ['task'] });
+        if (!r.hits.length || r.hits[0].score < 1.2) return null;
+        const status = reopen ? 'open' : 'done';
+        const mk = h => ({ taskId: String(h.rid), status, projectId: h.projectId || undefined });
+        if (r.confident) { const h = r.hits[0]; return { score: 0.86, args: mk(h), hit: h }; }
+        return { score: 0.6, args: { status }, missing: [{ param: 'taskId', question: L('Quelle réserve ?', 'أنا réserve؟'), choices: r.hits.slice(0, 5).map(h => ({ label: h.title, args: mk(h), learn: an.text, resourceId: h.id })) }] };
+      },
+      async authorize(args, ctx, host) { return host.can(ctx, { section: 'tasks', write: true, projectId: args.projectId }); },
+      describe: (a, lang) => pick(a.status === 'done' ? L('Clôturer la réserve', 'سد réserve') : L('Rouvrir la réserve', 'فتح réserve من جديد'), lang),
+      async preview(args, ctx, host) {
+        const t = await host.tasks.get(args.projectId, args.taskId, ctx);
+        if (!t) return { before: L('Réserve introuvable', 'réserve ما تلقاتش'), notFound: true, add: [], note: '' };
+        const same = t.status === args.status;
+        return { before: L('« ' + t.title + ' » — statut actuel : ' + t.status, '« ' + t.title + ' » — الحالة دابا : ' + t.status), after: same ? L('Déjà dans cet état (rien à faire)', 'ديجا فهاد الحالة (ما غادي يتبدل والو)') : L('Nouveau statut : ' + args.status, 'الحالة الجديدة : ' + args.status), add: [], note: L('Annulable pendant 15 minutes.', 'تقدر ترجع فيها 15 دقيقة.') };
+      },
+      async run(args, ctx, host) {
+        const r = await host.tasks.setStatus(args.projectId, args.taskId, args.status, ctx);
+        if (!r || !r.ok) return { ok: false, message: L('Modification refusée', 'التعديل تراففض'), data: {}, undo: null, notFound: !!(r && r.notFound) };
+        return { ok: true, message: r.unchanged ? L('Déjà dans cet état', 'ديجا فهاد الحالة') : (args.status === 'done' ? L('Réserve clôturée', 'réserve تسدات') : L('Réserve rouverte', 'réserve تفتحات')), data: { taskId: args.taskId, status: args.status }, undo: r.unchanged ? null : { projectId: args.projectId, taskId: args.taskId, previous: r.previous } };
+      },
+      async verify(args, r, ctx, host) { const t = await host.tasks.get(args.projectId, args.taskId, ctx); return !!t && t.status === args.status; },
+      async undo(r, ctx, host) { const u = r.undo; if (!u) return { ok: true, nothing: true }; return host.tasks.restore(u.projectId, u.taskId, u.previous, ctx); },
+    },
+    {
+      id: 'reception.remove_row', risk: 'write', section: 'reception',
+      title: L('Retirer des lignes de réception « en attente »', 'حيد سطور استلام « en attente »'),
+      params: {
+        projectId: { type: 'id', required: true }, date: { type: 'date', required: true },
+        rows: { type: 'array', maxItems: 5, items: { type: 'object', fields: { niv: { type: 'string', max: 40 }, element: { type: 'string', required: true, max: 120 }, zone: { type: 'string', max: 12 } } } },
+      },
+      interpret(an, env) {
+        if (!an.verbs.has('remove') || !an.entities.ouvrages.length) return null;
+        const e = an.entities, levels = e.levels.length ? e.levels : [''], zones = e.zones.length ? e.zones : [''], rows = [];
+        for (const o of e.ouvrages) for (const lv of levels) for (const z of zones) { if (rows.length >= 5) break; rows.push({ ...(lv ? { niv: lv } : {}), element: o.label + (e.axis ? ' axe ' + e.axis.label : ''), ...(z ? { zone: z } : {}) }); }
+        const args = { date: (e.date && e.date.iso) || env.today, rows }; const miss = needProject(an, args);
+        return { score: 0.8 + (an.concepts.has('reception') ? 0.06 : 0) + (e.date ? 0.04 : 0), args, missing: miss ? [miss] : undefined };
+      },
+      async authorize(args, ctx, host) { return host.can(ctx, { section: 'reception', write: true, projectId: args.projectId }); },
+      describe: (a, lang) => pick(L('Retirer ' + a.rows.length + ' ligne(s) en attente le ' + dmy(a.date), 'حيد ' + a.rows.length + ' سطر en attente فـ ' + dmy(a.date)), lang),
+      async preview(args, ctx, host) {
+        const f = await host.reception.findRows(args.projectId, args.date, args.rows, ctx);
+        return { before: L('Tableau du ' + dmy(args.date) + ' : ' + (f.total || 0) + ' ligne(s)', 'جدول ' + dmy(args.date) + ' : ' + (f.total || 0) + ' سطر'),
+          remove: f.found.map(x => ({ niv: x.niv || '', element: x.element, zone: x.zone || '', status: x.status })), skip: f.blocked.concat(f.missing), notFound: !f.found.length,
+          note: L('Seules les lignes « en attente » sans photo ni PV peuvent être retirées ; une ligne validée ou documentée n’est jamais touchée.', 'غير السطور « en attente » بلا صور ولا PV كيتحيدو ؛ السطر المصادق عليه أو اللي فيه وثائق ما كيتلمسش.') };
+      },
+      async run(args, ctx, host) {
+        const f = await host.reception.findRows(args.projectId, args.date, args.rows, ctx);
+        if (!f.found.length) return { ok: false, message: L('Aucune ligne « en attente » correspondante', 'ما كاين حتى سطر « en attente » مطابق'), data: {}, undo: null, notFound: true };
+        const r = await host.reception.deleteRows(args.projectId, f.found.map(x => ({ dayId: x.dayId, rowId: x.rowId })), ctx);
+        if (!r || !r.ok) return { ok: false, message: L('Suppression refusée', 'الحذف تراففض'), data: {}, undo: null };
+        return { ok: true, message: L(f.found.length + ' ligne(s) retirée(s)', f.found.length + ' سطر تحيدو'), data: { removed: f.found.map(x => x.rowId) }, undo: { projectId: args.projectId, snapshots: f.found.map(x => ({ dayId: x.dayId, row: x.snapshot })) } };
+      },
+      async verify(args, r, ctx, host) { for (const id of (r.data && r.data.removed) || []) { if (await host.reception.hasRowById(args.projectId, args.date, id)) return false; } return true; },
+      async undo(r, ctx, host) { const u = r.undo; if (!u) return { ok: true, nothing: true }; return host.reception.restoreRows(u.projectId, u.snapshots, ctx); },
     },
   ];
   const CAP = new Map(CAPS.map(c => [c.id, c]));

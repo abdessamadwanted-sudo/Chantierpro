@@ -174,7 +174,7 @@ public class VoicePlugin extends Plugin {
                 out.put("pushToTalk", ptt); if (!use.isEmpty()) out.put("model", use);
                 if (r.pcm == null) { out.put("text", ""); call.resolve(out); return; }
                 if (captureOnly) { out.put("text", ""); call.resolve(out); return; }
-                notifyListeners("state", ev("state", "transcribing"));
+                { JSObject te = ev("state", "transcribing"); te.put("audioMs", r.audioMs); notifyListeners("state", te); }
                 long t0 = System.currentTimeMillis();
                 int threads = Math.max(2, Math.min(4, Runtime.getRuntime().availableProcessors() / 2));
                 out.put("threads", threads);

@@ -172,6 +172,30 @@
           await D.put('receptions', day);
           return { ok: true, dayId: day.id, rowId: id, createdDay };
         },
+        /** Lignes retirables : « en attente », sans photo, sans retour, sans PV. Jamais une ligne validée ou documentée. */
+        async findRows(pid, date, rows) {
+          const day = (await host.reception._days(pid)).find(x => x.date === date), out = { total: day ? (day.rows || []).length : 0, found: [], blocked: [], missing: [] };
+          if (!day) { out.missing = rows.slice(); return out; }
+          const full = await db().get('receptions', day.id);
+          for (const q of rows) {
+            const row = (full.rows || []).find(r => sameRow(r, q));
+            if (!row) out.missing.push(q);
+            else if (row.status !== 'pending' || (row.photoIds || []).length || (row.retourIds || []).length || row.pvRecu) out.blocked.push({ niv: row.niv, element: row.element, zone: row.zone, why: 'validée ou documentée' });
+            else out.found.push({ dayId: day.id, rowId: row.id, niv: row.niv, element: row.element, zone: row.zone, status: row.status, snapshot: JSON.parse(JSON.stringify(row)) });
+          }
+          return out;
+        },
+        async deleteRows(pid, list) {
+          if (!(await projectOk(pid))) return { ok: false };
+          const D = db(); for (const a of list) { const d = await D.get('receptions', a.dayId); if (!d) continue; d.rows = (d.rows || []).filter(r => r.id !== a.rowId); await D.put('receptions', d); }
+          return { ok: true };
+        },
+        async restoreRows(pid, snaps) {
+          if (!(await projectOk(pid))) return { ok: false };
+          const D = db(); for (const x of snaps) { const d = await D.get('receptions', x.dayId); if (!d) return { ok: false }; d.rows = d.rows || []; if (!d.rows.some(r => r.id === x.row.id)) d.rows.push(x.row); await D.put('receptions', d); }
+          return { ok: true };
+        },
+        async hasRowById(pid, date, rowId) { const day = (await host.reception._days(pid)).find(x => x.date === date); return !!(day && (day.rows || []).some(r => r.id === rowId)); },
         async hasRow(dayId, rowId) { const d = await db().get('receptions', dayId); return !!(d && (d.rows || []).some(r => r.id === rowId)); },
         async rowStatus(dayId, rowId) { const d = await db().get('receptions', dayId); const r = d && (d.rows || []).find(x => x.id === rowId); return r ? r.status : null; },
         async removeRows(pid, added, o, ctx) {
@@ -180,6 +204,23 @@
           const id = (o && o.dayId) || (added && added[0] && added[0].dayId);
           if (o && o.removeDayIfCreatedAndEmpty && id) { const d = await D.get('receptions', id); if (d && !(d.rows || []).length) await D.del('receptions', id); }
           return { ok: true };
+        },
+      },
+
+      tasks: {
+        async get(pid, id) { if (!sectionOk('tasks') || !(await projectOk(pid))) return null; const t = await db().get('tasks', id); return t && !t.deleted && t.projectId === pid ? { id: t.id, title: t.title || (t.num ? 'Réserve #' + t.num : '—'), status: t.status } : null; },
+        async setStatus(pid, id, status) {
+          if (!sectionOk('tasks') || !(await projectOk(pid))) return { ok: false };
+          const D = db(), t = await D.get('tasks', id); if (!t || t.deleted || t.projectId !== pid) return { ok: false, notFound: true };
+          if (t.status === status) return { ok: true, unchanged: true };
+          const previous = { status: t.status, liftedAt: t.liftedAt == null ? null : t.liftedAt };
+          t.status = status; t.liftedAt = status === 'done' ? new Date().toISOString().slice(0, 10) : null;   // même effet que « Levée » / « Rouvrir » dans Anomalies
+          await D.put('tasks', t); return { ok: true, previous };
+        },
+        async restore(pid, id, previous) {
+          if (!(await projectOk(pid))) return { ok: false };
+          const D = db(), t = await D.get('tasks', id); if (!t || t.deleted) return { ok: false };
+          t.status = previous.status; t.liftedAt = previous.liftedAt; await D.put('tasks', t); return { ok: true };
         },
       },
 
