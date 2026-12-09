@@ -1,3 +1,10 @@
+## SiteTeam : v1.0.372
+
+- **Assistant v2** : l'assistant comprend davantage de formulations (darija / français / anglais) et peut ouvrir des pages, des niveaux, des zones et des plans, compter, rechercher, préparer une ligne de réception ou créer un niveau. Toute écriture passe par un aperçu, une confirmation explicite et une annulation possible pendant 15 minutes ; un journal d'audit est disponible dans Réglages.
+- **Réponses visuelles dans la conversation** : tableaux (filtre, tri, sélection), graphiques, organigramme, Gantt des échéances, formulaires, visionneuse de documents, exports CSV / Excel / PDF.
+- Mise à jour automatique (OTA) suffisante : pas de nouvel APK pour cette version (l'APK 1.0.371 reste requis pour la voix).
+- Limites : mesures faites en test automatique, jamais sur un téléphone réel ; modification / suppression par l'assistant non connectées ; pas de modèle de langage local natif ; aperçu PDF intégré non vérifié en CI. Détails : docs/AI_AGENT_V2.md.
+
 ## SiteTeam : v1.0.371
 
 - **Voix (correctif de fond)** : la cause du message « ما سمعت والو » était un mode de whisper.cpp qui détectait la langue sans jamais transcrire (`detect_language`). Corrigé ; un test de transcription réelle (vrai modèle + vraie phrase) tourne désormais en CI. Réglages ▸ Voix : « Vérifier le moteur », niveaux RMS / durée / octets, sélecteur de moteur (automatique, Whisper local, Android natif) avec secours, Push-to-Talk, test de la synthèse vocale, messages d'erreur précis.
