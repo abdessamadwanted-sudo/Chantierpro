@@ -1,3 +1,10 @@
+## SiteTeam : v1.0.371
+
+- **Voix (correctif de fond)** : la cause du message « ما سمعت والو » était un mode de whisper.cpp qui détectait la langue sans jamais transcrire (`detect_language`). Corrigé ; un test de transcription réelle (vrai modèle + vraie phrase) tourne désormais en CI. Réglages ▸ Voix : « Vérifier le moteur », niveaux RMS / durée / octets, sélecteur de moteur (automatique, Whisper local, Android natif) avec secours, Push-to-Talk, test de la synthèse vocale, messages d'erreur précis.
+- **Interface** : Plans (niveaux et types lisibles, menus accordéon, ⋯ et « + niveau » rétablis) ; radial Suivi technique / Service Qualité (cadre plus grand et stable, accueil / recherche / retour / avant dans le cadre, alertes et nom du service en haut) ; bouton micro placé sans rien recouvrir ; tablette (lots complets, anneau plus lent, barre de raccourcis défilante) ; moins de halo blanc, icônes vectorielles, couleurs saturées.
+- **Nouvel APK obligatoire** pour la voix : installez SiteTeam.apk par-dessus l'ancien (sans désinstaller). L'interface seule se met à jour par OTA.
+- Limites : la voix n'est confirmée sur le Huawei VOG-L29 que lorsque vous l'avez testée ; la précision de la darija reste à mesurer (essayez le modèle base puis small).
+
 ## SiteTeam : v1.0.370
 
 - SiteTeam Voice : moteur vocal local (whisper.cpp) indépendant de Google, pour les téléphones sans services Google (Huawei). Micro + détection de la parole + transcription hors ligne, modèle téléchargé une fois (Réglages ▸ Voix : base 142 Mo conseillé, Wi-Fi), test du micro et diagnostic intégrés, animation du micro, conversation vocale continue (désactivée par défaut).
