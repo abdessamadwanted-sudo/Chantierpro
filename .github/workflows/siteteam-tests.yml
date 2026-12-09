@@ -25,6 +25,8 @@ jobs:
         run: for f in www/js/*.js; do node --check "$f" || exit 1; done
       - name: Vérification de la politique de publication
         run: node --test ci/release-version.test.mjs ci/verdict.test.mjs ci/ota-compatibility.test.mjs
+      - name: SiteTeam AI Core (tests unitaires, intégration, sécurité + évaluation du corpus)
+        run: node --test ci/ai-core.test.mjs && node ci/ai-eval.mjs
       - name: Modèles métiers et périmètres de projet
         run: node --test ci/project-scope-models.test.mjs
       - name: Transferts Cloud et attestation documentaire
@@ -37,6 +39,8 @@ jobs:
         run: npm run copy-libs && test -s www/lib/pdf.min.js && test -s www/lib/pdf.worker.min.js && test -s www/lib/pdf-lib.min.js
       - name: Conformité visuelle Quantum Glass (Visual Acceptance Gate)
         run: node ci/visual-contract.mjs ci-out/visual
+      - name: Interface SiteTeam AI (mobile, tablette, XSS, session)
+        run: node ci/ai-ui-test.mjs ci-out/ai
       - name: Règles Firestore et Storage (extraites de team.js)
         run: node ci/rules.mjs && test -s ci/firestore.rules && test -s ci/storage.rules
       - name: Tests (émulateurs Firebase + parcours complet)

@@ -1,0 +1,83 @@
+# SiteTeam AI Core — assistant conversationnel (écrit + voix), 100 % local
+
+Branche `agent/siteteam-ai-core` → PR vers `siteteam`. Aucune mutation, aucune nouvelle collection Firestore, aucun abonnement.
+
+## 1. Audit (existant réutilisé, rien de dupliqué)
+- Navigation : `openProject(p, section)`, `renderSection()`, registre `SECTIONS`, état `App`. L'assistant n'ouvre une page que par ces fonctions, puis **vérifie** que `App` est bien sur la page demandée avant d'annoncer un succès.
+- Droits : `Team.ready/cid/uid/me/canProject/canSection`, `sectionOn()`, `SECTIONS[k].available()`. Le contexte (société, utilisateur, projet) vient du runtime authentifié, **jamais du texte saisi**.
+- Données : `DB.all/get/byProject` (cache IndexedDB, métadonnées uniquement : les photos portent des blobs, elles ne sont pas comptées).
+- Entête, pages et thème actuels : inchangés. Ajout d'un bouton flottant + panneau Crystal Cyan.
+
+## 2. Architecture
+`entrée (texte | voix) → normalisation → intention + entités → contexte (runtime) → registre d'actions → autorisation (Team) → adaptateur → résultat vérifié → journal d'audit`
+- `www/js/ai-core.js` : moteur pur (sans DOM/Firebase/IDB), UMD, testable sous Node. Règles + lexique FR / EN / darija (arabe et arabizi), tolérance aux fautes (distance de Damerau), négations et annulations, filtres (« en retard », niveau `R+1`), recherche, lecture de chiffres. Statuts : `clarify, denied, not_found, offline, unsupported, needs_confirmation, success`.
+- `www/js/ai-ui.js` : hôte applicatif (`createAppHost`) + panneau + voix.
+- `www/css/ai-core.css` : Crystal Cyan, plein écran sur téléphone, tiroir 420 px dès 700 px, cibles ≥ 44 px, champs 16 px.
+- Registre extensible : `registerAction({id, kind, section, …})` ; les actions de type mutation existent mais sont **désactivées**.
+- Fournisseur externe optionnel (`setProvider`) : ignoré sans `consent:true` ; sa sortie est validée par `validateCommand` (liste blanche d'actions, arguments typés) et repasse par les mêmes autorisations.
+
+## 3. Voix
+Ordre : plugin natif Capacitor (si présent) → Web Speech du navigateur → micro du clavier. Aucun audio n'est enregistré ni stocké. Le micro refusé affiche un message clair FR/AR/EN. Historique : localStorage par `cid.uid`, durée limitée, effacé au changement d'utilisateur.
+- **Le plugin natif n'est PAS inclus dans cette PR** (voir §7) : sans lui, sur Android la voix passe par Web Speech de la WebView si disponible, sinon par le micro du clavier.
+
+## 4. Coûts et licences
+| Élément | Licence | Coût |
+|---|---|---|
+| Moteur de règles `ai-core.js` | propriété du projet | 0 |
+| Web Speech (navigateur) | service du navigateur ; peut utiliser le réseau | 0, dépend du fournisseur du navigateur |
+| `@capacitor-community/speech-recognition@6.0.1` (PR native séparée) | MIT, sans dépendance | 0 |
+| Whisper (whisper.cpp) hors ligne | MIT | 0 ; modèle `tiny` ≈ 75 Mo, `base` ≈ 140 Mo |
+| Ollama sur PC (optionnel) | MIT | 0 ; nécessite un PC allumé |
+
+## 5. Évaluation Whisper / Ollama (analyse, **non implémenté**)
+- Whisper embarqué (whisper.cpp via plugin natif) : fonctionne hors ligne, mais il faut compiler un module NDK, embarquer 75–140 Mo, et la précision en darija est faible sans ajustement. Non testé sur Android 10 ici → **planifié V2**, pas livré.
+- Ollama sur PC : utile pour comprendre des phrases libres, mais dépend d'un serveur local, ne marche pas sur le chantier. À brancher uniquement via `setProvider` (opt-in).
+- Choix retenu : règles locales + reconnaissance vocale du système. Alternatives : Vosk (Apache-2.0, modèles arabes légers), Whisper.
+
+## 6. Évaluation reproductible (`node ci/ai-eval.mjs`)
+Corpus **synthétique** (aucun locuteur réel, aucun audio) : mesure de non-régression du routeur, pas une précision sur de vraies voix.
+- `ai-corpus-dev.jsonl` (423 cas, utilisé pour régler le moteur) : **99,3 %** (fr 99,4 / ar 99,3 / en 99,1).
+- `ai-corpus-holdout.jsonl` (72 cas écrits à la main avant la première exécution) : **83,3 % à la première exécution** (60/72). J'ai ensuite corrigé les règles réellement fautives (négations arabizi, « pas la peine », « حيد », aide, mots isolés) ; le holdout remonte à 98,6 % mais **n'est plus indépendant** : le chiffre honnête de généralisation est 83,3 %. Seuils CI : dev ≥ 97 %, holdout ≥ 80 %.
+- Échecs connus : « فتح reserves متأخرة » (filtre sur mot collé), « donne moi la situation » (ouvre finance au lieu du résumé), « hello how is the weather » (salutation), « الفوتوات » (pluriel dialectal).
+
+## 7. Tests
+| Niveau | Fichier | Contenu | Statut |
+|---|---|---|---|
+| Unitaire / intégration / sécurité | `ci/ai-core.test.mjs` (19 tests) | normalisation, parseur FR/EN/darija, registre, hôte simulé : droits, projet d'une autre société, dossier d'un autre projet, mutations sans écriture, injection de `cid/uid/projectId`, fournisseur sans consentement, audit sans texte saisi | **implémenté, passé** |
+| Évaluation | `ci/ai-eval.mjs` | dev + holdout | **implémenté, passé** |
+| Interface | `ci/ai-ui-test.mjs` (22 contrôles) | FAB, panneau mobile 360 / tablette 820, XSS affiché en texte, cibles tactiles, pas de défilement horizontal, changement d'utilisateur, masquage sans session ; captures dans `ci-out/ai` | **implémenté, passé (Chromium)** |
+| Application réelle (émulateurs Firebase) | `ci/st.mjs` existant | non étendu | **non couvert** |
+| Android 10 réel, vrais locuteurs, micro réel | — | — | **non testé** |
+| Reconnaissance vocale native | — | — | **planifié** (PR native) |
+Couverture : pas de mesure automatique de couverture de lignes (non outillée) ; les cibles de navigation et chaque règle de refus sont testées individuellement.
+
+## 8. Limites
+- Navigation, lecture de chiffres, recherche locale dans les métadonnées. Pas de création, modification, suppression, signature ni envoi.
+- Pas d'ouverture d'autres applications du téléphone (hors périmètre ; il faudrait un plugin natif et des permissions).
+- Hors ligne : fonctionne sur le cache local ; la voix Web Speech peut exiger le réseau.
+- Le moteur est à règles : une phrase très libre peut être mal comprise → l'assistant demande une clarification plutôt que d'agir.
+
+## 9. Livraison, OTA, retour arrière
+1. Fusionner cette PR (JS + CSS uniquement, `NID` inchangé) → l'OTA habituelle suffit ; la version est publiée par une PR de release séparée (`release/siteteam.json`), non incluse ici.
+2. Voix native : PR séparée ajoutant `@capacitor-community/speech-recognition@6.0.1` → le `NID` change, l'OTA est refusée tant que le nouvel APK n'est pas installé ; `RECORD_AUDIO` est déjà dans le manifeste.
+3. Retour arrière : republier la version précédente (`latest.json`) ; le bouton disparaît car `index.html` ne charge plus `ai-*.js`. Les historiques locaux sont inoffensifs (`st.ai.*` dans localStorage).
+
+## 10. Feuille de route
+- V2 : recherche documentaire (plans, PV, rapports), Vosk/Whisper embarqué, retour vocal.
+- V3 : dialogue continu avec contexte, BIM / maquette, réponses citées.
+- V4 : workflows avec confirmation explicite (`needs_confirmation`) et règles Firestore dédiées.
+
+## 11. Vision « Universal Intelligent Construction Copilot » : état par moteur
+Cette PR livre le **socle (phase 1)**. Le reste est de la feuille de route, pas du livré.
+| Moteur / capacité | État |
+|---|---|
+| Intent / Semantic (règles locales FR-EN-darija) | **opérationnel** |
+| Universal Action Registry (id, type, section ; extensible) | **opérationnel** (permissions = droits `Team` ; niveau de risque / dépendances déclaratifs : à compléter V2) |
+| Permission & Security, audit (actions + statuts) | **opérationnel** (undo / versioning : futur, nécessaire avant toute mutation) |
+| Voice (natif → Web Speech → clavier) | **opérationnel côté JS** ; plugin natif **planifié** (nouvel APK) |
+| Context Awareness (projet / section courants) | **opérationnel** ; mémoire de dialogue multi-tours : **planifié V3** |
+| Model Provider Router | **expérimental** (`setProvider`, opt-in, sortie validée) |
+| Knowledge / RAG, Vision & OCR, BIM Intelligence | **planifié V2–V3** |
+| Workspace / Form / Dashboard / Workflow Builder, notifications proactives, analytics | **planifié V4** : configurations déclaratives versionnées, aperçu + confirmation + restauration, règles Firestore dédiées |
+| Multi-agents | **planifié** (le registre par section prépare le routage) |
+| Bouton dans le header existant | **non fait** : bouton flottant utilisé pour ne pas toucher au header (consigne du kit). Déplaçable dans le header sur décision du propriétaire. |

@@ -1,0 +1,423 @@
+{"text": "ouvre les plans", "lang": "fr", "expected": "open_plans", "args": {}, "id": "d001", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "montre moi les plans", "lang": "fr", "expected": "open_plans", "args": {}, "id": "d002", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "va dans les plans", "lang": "fr", "expected": "open_plans", "args": {}, "id": "d003", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "affiche les plans", "lang": "fr", "expected": "open_plans", "args": {}, "id": "d004", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح البلانات", "lang": "ar", "expected": "open_plans", "args": {}, "id": "d005", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "وريني البلانات", "lang": "ar", "expected": "open_plans", "args": {}, "id": "d006", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "7ell البلانات", "lang": "ar", "expected": "open_plans", "args": {}, "id": "d007", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "دخل ليا ل البلانات", "lang": "ar", "expected": "open_plans", "args": {}, "id": "d008", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open the plans", "lang": "en", "expected": "open_plans", "args": {}, "id": "d009", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "show me the plans", "lang": "en", "expected": "open_plans", "args": {}, "id": "d010", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "go to the plans", "lang": "en", "expected": "open_plans", "args": {}, "id": "d011", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre le suivi technique", "lang": "fr", "expected": "open_tracking", "args": {}, "id": "d012", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "montre moi le suivi technique", "lang": "fr", "expected": "open_tracking", "args": {}, "id": "d013", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "va dans le suivi technique", "lang": "fr", "expected": "open_tracking", "args": {}, "id": "d014", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "affiche le suivi technique", "lang": "fr", "expected": "open_tracking", "args": {}, "id": "d015", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح suivi technique", "lang": "ar", "expected": "open_tracking", "args": {}, "id": "d016", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "وريني suivi technique", "lang": "ar", "expected": "open_tracking", "args": {}, "id": "d017", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "7ell suivi technique", "lang": "ar", "expected": "open_tracking", "args": {}, "id": "d018", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "دخل ليا ل suivi technique", "lang": "ar", "expected": "open_tracking", "args": {}, "id": "d019", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open the technical follow-up", "lang": "en", "expected": "open_tracking", "args": {}, "id": "d020", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "show me the technical follow-up", "lang": "en", "expected": "open_tracking", "args": {}, "id": "d021", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "go to the technical follow-up", "lang": "en", "expected": "open_tracking", "args": {}, "id": "d022", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre le bétonnage", "lang": "fr", "expected": "open_pouring", "args": {}, "id": "d023", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "montre moi le bétonnage", "lang": "fr", "expected": "open_pouring", "args": {}, "id": "d024", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "va dans le bétonnage", "lang": "fr", "expected": "open_pouring", "args": {}, "id": "d025", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "affiche le bétonnage", "lang": "fr", "expected": "open_pouring", "args": {}, "id": "d026", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح باطون", "lang": "ar", "expected": "open_pouring", "args": {}, "id": "d027", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "وريني باطون", "lang": "ar", "expected": "open_pouring", "args": {}, "id": "d028", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "7ell باطون", "lang": "ar", "expected": "open_pouring", "args": {}, "id": "d029", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "دخل ليا ل باطون", "lang": "ar", "expected": "open_pouring", "args": {}, "id": "d030", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open the concrete pouring", "lang": "en", "expected": "open_pouring", "args": {}, "id": "d031", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "show me the concrete pouring", "lang": "en", "expected": "open_pouring", "args": {}, "id": "d032", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "go to the concrete pouring", "lang": "en", "expected": "open_pouring", "args": {}, "id": "d033", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre la maquette 3D", "lang": "fr", "expected": "open_bim", "args": {}, "id": "d034", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "montre moi la maquette 3D", "lang": "fr", "expected": "open_bim", "args": {}, "id": "d035", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "va dans la maquette 3D", "lang": "fr", "expected": "open_bim", "args": {}, "id": "d036", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "affiche la maquette 3D", "lang": "fr", "expected": "open_bim", "args": {}, "id": "d037", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح maquette 3D", "lang": "ar", "expected": "open_bim", "args": {}, "id": "d038", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "وريني maquette 3D", "lang": "ar", "expected": "open_bim", "args": {}, "id": "d039", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "7ell maquette 3D", "lang": "ar", "expected": "open_bim", "args": {}, "id": "d040", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "دخل ليا ل maquette 3D", "lang": "ar", "expected": "open_bim", "args": {}, "id": "d041", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open the 3D model", "lang": "en", "expected": "open_bim", "args": {}, "id": "d042", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "show me the 3D model", "lang": "en", "expected": "open_bim", "args": {}, "id": "d043", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "go to the 3D model", "lang": "en", "expected": "open_bim", "args": {}, "id": "d044", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre le service qualité", "lang": "fr", "expected": "open_quality", "args": {}, "id": "d045", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "montre moi le service qualité", "lang": "fr", "expected": "open_quality", "args": {}, "id": "d046", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "va dans le service qualité", "lang": "fr", "expected": "open_quality", "args": {}, "id": "d047", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "affiche le service qualité", "lang": "fr", "expected": "open_quality", "args": {}, "id": "d048", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح service qualité", "lang": "ar", "expected": "open_quality", "args": {}, "id": "d049", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "وريني service qualité", "lang": "ar", "expected": "open_quality", "args": {}, "id": "d050", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "7ell service qualité", "lang": "ar", "expected": "open_quality", "args": {}, "id": "d051", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "دخل ليا ل service qualité", "lang": "ar", "expected": "open_quality", "args": {}, "id": "d052", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open the quality service", "lang": "en", "expected": "open_quality", "args": {}, "id": "d053", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "show me the quality service", "lang": "en", "expected": "open_quality", "args": {}, "id": "d054", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "go to the quality service", "lang": "en", "expected": "open_quality", "args": {}, "id": "d055", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre le planning", "lang": "fr", "expected": "open_planning", "args": {}, "id": "d056", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "montre moi le planning", "lang": "fr", "expected": "open_planning", "args": {}, "id": "d057", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "va dans le planning", "lang": "fr", "expected": "open_planning", "args": {}, "id": "d058", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "affiche le planning", "lang": "fr", "expected": "open_planning", "args": {}, "id": "d059", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح planning", "lang": "ar", "expected": "open_planning", "args": {}, "id": "d060", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "وريني planning", "lang": "ar", "expected": "open_planning", "args": {}, "id": "d061", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "7ell planning", "lang": "ar", "expected": "open_planning", "args": {}, "id": "d062", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "دخل ليا ل planning", "lang": "ar", "expected": "open_planning", "args": {}, "id": "d063", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open the schedule", "lang": "en", "expected": "open_planning", "args": {}, "id": "d064", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "show me the schedule", "lang": "en", "expected": "open_planning", "args": {}, "id": "d065", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "go to the schedule", "lang": "en", "expected": "open_planning", "args": {}, "id": "d066", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre les réserves", "lang": "fr", "expected": "open_tasks", "args": {}, "id": "d067", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "montre moi les réserves", "lang": "fr", "expected": "open_tasks", "args": {}, "id": "d068", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "va dans les réserves", "lang": "fr", "expected": "open_tasks", "args": {}, "id": "d069", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "affiche les réserves", "lang": "fr", "expected": "open_tasks", "args": {}, "id": "d070", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح reserves", "lang": "ar", "expected": "open_tasks", "args": {}, "id": "d071", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "وريني reserves", "lang": "ar", "expected": "open_tasks", "args": {}, "id": "d072", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "7ell reserves", "lang": "ar", "expected": "open_tasks", "args": {}, "id": "d073", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "دخل ليا ل reserves", "lang": "ar", "expected": "open_tasks", "args": {}, "id": "d074", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open the tasks", "lang": "en", "expected": "open_tasks", "args": {}, "id": "d075", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "show me the tasks", "lang": "en", "expected": "open_tasks", "args": {}, "id": "d076", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "go to the tasks", "lang": "en", "expected": "open_tasks", "args": {}, "id": "d077", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre les photos", "lang": "fr", "expected": "open_photos", "args": {}, "id": "d078", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "montre moi les photos", "lang": "fr", "expected": "open_photos", "args": {}, "id": "d079", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "va dans les photos", "lang": "fr", "expected": "open_photos", "args": {}, "id": "d080", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "affiche les photos", "lang": "fr", "expected": "open_photos", "args": {}, "id": "d081", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح الصور", "lang": "ar", "expected": "open_photos", "args": {}, "id": "d082", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "وريني الصور", "lang": "ar", "expected": "open_photos", "args": {}, "id": "d083", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "7ell الصور", "lang": "ar", "expected": "open_photos", "args": {}, "id": "d084", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "دخل ليا ل الصور", "lang": "ar", "expected": "open_photos", "args": {}, "id": "d085", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open the photos", "lang": "en", "expected": "open_photos", "args": {}, "id": "d086", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "show me the photos", "lang": "en", "expected": "open_photos", "args": {}, "id": "d087", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "go to the photos", "lang": "en", "expected": "open_photos", "args": {}, "id": "d088", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre les rapports journaliers", "lang": "fr", "expected": "open_reports", "args": {}, "id": "d089", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "montre moi les rapports journaliers", "lang": "fr", "expected": "open_reports", "args": {}, "id": "d090", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "va dans les rapports journaliers", "lang": "fr", "expected": "open_reports", "args": {}, "id": "d091", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "affiche les rapports journaliers", "lang": "fr", "expected": "open_reports", "args": {}, "id": "d092", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح rapport journalier", "lang": "ar", "expected": "open_reports", "args": {}, "id": "d093", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "وريني rapport journalier", "lang": "ar", "expected": "open_reports", "args": {}, "id": "d094", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "7ell rapport journalier", "lang": "ar", "expected": "open_reports", "args": {}, "id": "d095", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "دخل ليا ل rapport journalier", "lang": "ar", "expected": "open_reports", "args": {}, "id": "d096", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open the daily reports", "lang": "en", "expected": "open_reports", "args": {}, "id": "d097", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "show me the daily reports", "lang": "en", "expected": "open_reports", "args": {}, "id": "d098", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "go to the daily reports", "lang": "en", "expected": "open_reports", "args": {}, "id": "d099", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre les PV de contrôle", "lang": "fr", "expected": "open_forms", "args": {}, "id": "d100", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "montre moi les PV de contrôle", "lang": "fr", "expected": "open_forms", "args": {}, "id": "d101", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "va dans les PV de contrôle", "lang": "fr", "expected": "open_forms", "args": {}, "id": "d102", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "affiche les PV de contrôle", "lang": "fr", "expected": "open_forms", "args": {}, "id": "d103", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح PV", "lang": "ar", "expected": "open_forms", "args": {}, "id": "d104", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "وريني PV", "lang": "ar", "expected": "open_forms", "args": {}, "id": "d105", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "7ell PV", "lang": "ar", "expected": "open_forms", "args": {}, "id": "d106", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "دخل ليا ل PV", "lang": "ar", "expected": "open_forms", "args": {}, "id": "d107", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open the forms", "lang": "en", "expected": "open_forms", "args": {}, "id": "d108", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "show me the forms", "lang": "en", "expected": "open_forms", "args": {}, "id": "d109", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "go to the forms", "lang": "en", "expected": "open_forms", "args": {}, "id": "d110", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre le laboratoire", "lang": "fr", "expected": "open_labo", "args": {}, "id": "d111", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "montre moi le laboratoire", "lang": "fr", "expected": "open_labo", "args": {}, "id": "d112", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "va dans le laboratoire", "lang": "fr", "expected": "open_labo", "args": {}, "id": "d113", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "affiche le laboratoire", "lang": "fr", "expected": "open_labo", "args": {}, "id": "d114", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح labo", "lang": "ar", "expected": "open_labo", "args": {}, "id": "d115", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "وريني labo", "lang": "ar", "expected": "open_labo", "args": {}, "id": "d116", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "7ell labo", "lang": "ar", "expected": "open_labo", "args": {}, "id": "d117", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "دخل ليا ل labo", "lang": "ar", "expected": "open_labo", "args": {}, "id": "d118", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open the laboratory", "lang": "en", "expected": "open_labo", "args": {}, "id": "d119", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "show me the laboratory", "lang": "en", "expected": "open_labo", "args": {}, "id": "d120", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "go to the laboratory", "lang": "en", "expected": "open_labo", "args": {}, "id": "d121", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre la HSE", "lang": "fr", "expected": "open_hse", "args": {}, "id": "d122", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "montre moi la HSE", "lang": "fr", "expected": "open_hse", "args": {}, "id": "d123", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "va dans la HSE", "lang": "fr", "expected": "open_hse", "args": {}, "id": "d124", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "affiche la HSE", "lang": "fr", "expected": "open_hse", "args": {}, "id": "d125", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح HSE", "lang": "ar", "expected": "open_hse", "args": {}, "id": "d126", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "وريني HSE", "lang": "ar", "expected": "open_hse", "args": {}, "id": "d127", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "7ell HSE", "lang": "ar", "expected": "open_hse", "args": {}, "id": "d128", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "دخل ليا ل HSE", "lang": "ar", "expected": "open_hse", "args": {}, "id": "d129", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open HSE", "lang": "en", "expected": "open_hse", "args": {}, "id": "d130", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "show me HSE", "lang": "en", "expected": "open_hse", "args": {}, "id": "d131", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "go to HSE", "lang": "en", "expected": "open_hse", "args": {}, "id": "d132", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre les RFI", "lang": "fr", "expected": "open_rfi", "args": {}, "id": "d133", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "montre moi les RFI", "lang": "fr", "expected": "open_rfi", "args": {}, "id": "d134", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "va dans les RFI", "lang": "fr", "expected": "open_rfi", "args": {}, "id": "d135", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "affiche les RFI", "lang": "fr", "expected": "open_rfi", "args": {}, "id": "d136", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح RFI", "lang": "ar", "expected": "open_rfi", "args": {}, "id": "d137", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "وريني RFI", "lang": "ar", "expected": "open_rfi", "args": {}, "id": "d138", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "7ell RFI", "lang": "ar", "expected": "open_rfi", "args": {}, "id": "d139", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "دخل ليا ل RFI", "lang": "ar", "expected": "open_rfi", "args": {}, "id": "d140", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open the RFI", "lang": "en", "expected": "open_rfi", "args": {}, "id": "d141", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "show me the RFI", "lang": "en", "expected": "open_rfi", "args": {}, "id": "d142", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "go to the RFI", "lang": "en", "expected": "open_rfi", "args": {}, "id": "d143", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre les visas", "lang": "fr", "expected": "open_visa", "args": {}, "id": "d144", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "montre moi les visas", "lang": "fr", "expected": "open_visa", "args": {}, "id": "d145", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "va dans les visas", "lang": "fr", "expected": "open_visa", "args": {}, "id": "d146", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "affiche les visas", "lang": "fr", "expected": "open_visa", "args": {}, "id": "d147", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح visas", "lang": "ar", "expected": "open_visa", "args": {}, "id": "d148", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "وريني visas", "lang": "ar", "expected": "open_visa", "args": {}, "id": "d149", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "7ell visas", "lang": "ar", "expected": "open_visa", "args": {}, "id": "d150", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "دخل ليا ل visas", "lang": "ar", "expected": "open_visa", "args": {}, "id": "d151", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open the visas", "lang": "en", "expected": "open_visa", "args": {}, "id": "d152", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "show me the visas", "lang": "en", "expected": "open_visa", "args": {}, "id": "d153", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "go to the visas", "lang": "en", "expected": "open_visa", "args": {}, "id": "d154", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre le financier", "lang": "fr", "expected": "open_finance", "args": {}, "id": "d155", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "montre moi le financier", "lang": "fr", "expected": "open_finance", "args": {}, "id": "d156", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "va dans le financier", "lang": "fr", "expected": "open_finance", "args": {}, "id": "d157", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "affiche le financier", "lang": "fr", "expected": "open_finance", "args": {}, "id": "d158", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح المالية", "lang": "ar", "expected": "open_finance", "args": {}, "id": "d159", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "وريني المالية", "lang": "ar", "expected": "open_finance", "args": {}, "id": "d160", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "7ell المالية", "lang": "ar", "expected": "open_finance", "args": {}, "id": "d161", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "دخل ليا ل المالية", "lang": "ar", "expected": "open_finance", "args": {}, "id": "d162", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open finance", "lang": "en", "expected": "open_finance", "args": {}, "id": "d163", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "show me finance", "lang": "en", "expected": "open_finance", "args": {}, "id": "d164", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "go to finance", "lang": "en", "expected": "open_finance", "args": {}, "id": "d165", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre les calculs", "lang": "fr", "expected": "open_calc", "args": {}, "id": "d166", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "montre moi les calculs", "lang": "fr", "expected": "open_calc", "args": {}, "id": "d167", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "va dans les calculs", "lang": "fr", "expected": "open_calc", "args": {}, "id": "d168", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "affiche les calculs", "lang": "fr", "expected": "open_calc", "args": {}, "id": "d169", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح calculs", "lang": "ar", "expected": "open_calc", "args": {}, "id": "d170", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "وريني calculs", "lang": "ar", "expected": "open_calc", "args": {}, "id": "d171", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "7ell calculs", "lang": "ar", "expected": "open_calc", "args": {}, "id": "d172", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "دخل ليا ل calculs", "lang": "ar", "expected": "open_calc", "args": {}, "id": "d173", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open the calculations", "lang": "en", "expected": "open_calc", "args": {}, "id": "d174", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "show me the calculations", "lang": "en", "expected": "open_calc", "args": {}, "id": "d175", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "go to the calculations", "lang": "en", "expected": "open_calc", "args": {}, "id": "d176", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre les réunions", "lang": "fr", "expected": "open_meetings", "args": {}, "id": "d177", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "montre moi les réunions", "lang": "fr", "expected": "open_meetings", "args": {}, "id": "d178", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "va dans les réunions", "lang": "fr", "expected": "open_meetings", "args": {}, "id": "d179", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "affiche les réunions", "lang": "fr", "expected": "open_meetings", "args": {}, "id": "d180", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح الاجتماعات", "lang": "ar", "expected": "open_meetings", "args": {}, "id": "d181", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "وريني الاجتماعات", "lang": "ar", "expected": "open_meetings", "args": {}, "id": "d182", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "7ell الاجتماعات", "lang": "ar", "expected": "open_meetings", "args": {}, "id": "d183", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "دخل ليا ل الاجتماعات", "lang": "ar", "expected": "open_meetings", "args": {}, "id": "d184", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open the meetings", "lang": "en", "expected": "open_meetings", "args": {}, "id": "d185", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "show me the meetings", "lang": "en", "expected": "open_meetings", "args": {}, "id": "d186", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "go to the meetings", "lang": "en", "expected": "open_meetings", "args": {}, "id": "d187", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre le pointage", "lang": "fr", "expected": "open_attendance", "args": {}, "id": "d188", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "montre moi le pointage", "lang": "fr", "expected": "open_attendance", "args": {}, "id": "d189", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "va dans le pointage", "lang": "fr", "expected": "open_attendance", "args": {}, "id": "d190", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "affiche le pointage", "lang": "fr", "expected": "open_attendance", "args": {}, "id": "d191", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح pointage", "lang": "ar", "expected": "open_attendance", "args": {}, "id": "d192", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "وريني pointage", "lang": "ar", "expected": "open_attendance", "args": {}, "id": "d193", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "7ell pointage", "lang": "ar", "expected": "open_attendance", "args": {}, "id": "d194", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "دخل ليا ل pointage", "lang": "ar", "expected": "open_attendance", "args": {}, "id": "d195", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open the attendance", "lang": "en", "expected": "open_attendance", "args": {}, "id": "d196", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "show me the attendance", "lang": "en", "expected": "open_attendance", "args": {}, "id": "d197", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "go to the attendance", "lang": "en", "expected": "open_attendance", "args": {}, "id": "d198", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre le TCE", "lang": "fr", "expected": "open_tce", "args": {}, "id": "d199", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "montre moi le TCE", "lang": "fr", "expected": "open_tce", "args": {}, "id": "d200", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "va dans le TCE", "lang": "fr", "expected": "open_tce", "args": {}, "id": "d201", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "affiche le TCE", "lang": "fr", "expected": "open_tce", "args": {}, "id": "d202", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح TCE", "lang": "ar", "expected": "open_tce", "args": {}, "id": "d203", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "وريني TCE", "lang": "ar", "expected": "open_tce", "args": {}, "id": "d204", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "7ell TCE", "lang": "ar", "expected": "open_tce", "args": {}, "id": "d205", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "دخل ليا ل TCE", "lang": "ar", "expected": "open_tce", "args": {}, "id": "d206", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open TCE", "lang": "en", "expected": "open_tce", "args": {}, "id": "d207", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "show me TCE", "lang": "en", "expected": "open_tce", "args": {}, "id": "d208", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "go to TCE", "lang": "en", "expected": "open_tce", "args": {}, "id": "d209", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre l'avancement", "lang": "fr", "expected": "open_progress", "args": {}, "id": "d210", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "montre moi l'avancement", "lang": "fr", "expected": "open_progress", "args": {}, "id": "d211", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "va dans l'avancement", "lang": "fr", "expected": "open_progress", "args": {}, "id": "d212", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "affiche l'avancement", "lang": "fr", "expected": "open_progress", "args": {}, "id": "d213", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح التقدم", "lang": "ar", "expected": "open_progress", "args": {}, "id": "d214", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "وريني التقدم", "lang": "ar", "expected": "open_progress", "args": {}, "id": "d215", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "7ell التقدم", "lang": "ar", "expected": "open_progress", "args": {}, "id": "d216", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "دخل ليا ل التقدم", "lang": "ar", "expected": "open_progress", "args": {}, "id": "d217", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open the progress", "lang": "en", "expected": "open_progress", "args": {}, "id": "d218", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "show me the progress", "lang": "en", "expected": "open_progress", "args": {}, "id": "d219", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "go to the progress", "lang": "en", "expected": "open_progress", "args": {}, "id": "d220", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre le tableau de bord", "lang": "fr", "expected": "open_dashboard", "args": {}, "id": "d221", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "montre moi le tableau de bord", "lang": "fr", "expected": "open_dashboard", "args": {}, "id": "d222", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "va dans le tableau de bord", "lang": "fr", "expected": "open_dashboard", "args": {}, "id": "d223", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "affiche le tableau de bord", "lang": "fr", "expected": "open_dashboard", "args": {}, "id": "d224", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح dashboard", "lang": "ar", "expected": "open_dashboard", "args": {}, "id": "d225", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "وريني dashboard", "lang": "ar", "expected": "open_dashboard", "args": {}, "id": "d226", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "7ell dashboard", "lang": "ar", "expected": "open_dashboard", "args": {}, "id": "d227", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "دخل ليا ل dashboard", "lang": "ar", "expected": "open_dashboard", "args": {}, "id": "d228", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open the dashboard", "lang": "en", "expected": "open_dashboard", "args": {}, "id": "d229", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "show me the dashboard", "lang": "en", "expected": "open_dashboard", "args": {}, "id": "d230", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "go to the dashboard", "lang": "en", "expected": "open_dashboard", "args": {}, "id": "d231", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre les clauses techniques", "lang": "fr", "expected": "open_clauses", "args": {}, "id": "d232", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "montre moi les clauses techniques", "lang": "fr", "expected": "open_clauses", "args": {}, "id": "d233", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "va dans les clauses techniques", "lang": "fr", "expected": "open_clauses", "args": {}, "id": "d234", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "affiche les clauses techniques", "lang": "fr", "expected": "open_clauses", "args": {}, "id": "d235", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح clauses", "lang": "ar", "expected": "open_clauses", "args": {}, "id": "d236", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "وريني clauses", "lang": "ar", "expected": "open_clauses", "args": {}, "id": "d237", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "7ell clauses", "lang": "ar", "expected": "open_clauses", "args": {}, "id": "d238", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "دخل ليا ل clauses", "lang": "ar", "expected": "open_clauses", "args": {}, "id": "d239", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open the clauses", "lang": "en", "expected": "open_clauses", "args": {}, "id": "d240", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "show me the clauses", "lang": "en", "expected": "open_clauses", "args": {}, "id": "d241", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "go to the clauses", "lang": "en", "expected": "open_clauses", "args": {}, "id": "d242", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre la bibliothèque", "lang": "fr", "expected": "open_library", "args": {}, "id": "d243", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "montre moi la bibliothèque", "lang": "fr", "expected": "open_library", "args": {}, "id": "d244", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "va dans la bibliothèque", "lang": "fr", "expected": "open_library", "args": {}, "id": "d245", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "affiche la bibliothèque", "lang": "fr", "expected": "open_library", "args": {}, "id": "d246", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح المكتبة", "lang": "ar", "expected": "open_library", "args": {}, "id": "d247", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "وريني المكتبة", "lang": "ar", "expected": "open_library", "args": {}, "id": "d248", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "7ell المكتبة", "lang": "ar", "expected": "open_library", "args": {}, "id": "d249", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "دخل ليا ل المكتبة", "lang": "ar", "expected": "open_library", "args": {}, "id": "d250", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open the library", "lang": "en", "expected": "open_library", "args": {}, "id": "d251", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "show me the library", "lang": "en", "expected": "open_library", "args": {}, "id": "d252", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "go to the library", "lang": "en", "expected": "open_library", "args": {}, "id": "d253", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre les alertes", "lang": "fr", "expected": "open_alerts", "args": {}, "id": "d254", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "montre moi les alertes", "lang": "fr", "expected": "open_alerts", "args": {}, "id": "d255", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "va dans les alertes", "lang": "fr", "expected": "open_alerts", "args": {}, "id": "d256", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "affiche les alertes", "lang": "fr", "expected": "open_alerts", "args": {}, "id": "d257", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح التنبيهات", "lang": "ar", "expected": "open_alerts", "args": {}, "id": "d258", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "وريني التنبيهات", "lang": "ar", "expected": "open_alerts", "args": {}, "id": "d259", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "7ell التنبيهات", "lang": "ar", "expected": "open_alerts", "args": {}, "id": "d260", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "دخل ليا ل التنبيهات", "lang": "ar", "expected": "open_alerts", "args": {}, "id": "d261", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open the alerts", "lang": "en", "expected": "open_alerts", "args": {}, "id": "d262", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "show me the alerts", "lang": "en", "expected": "open_alerts", "args": {}, "id": "d263", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "go to the alerts", "lang": "en", "expected": "open_alerts", "args": {}, "id": "d264", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre les échéances", "lang": "fr", "expected": "open_due", "args": {}, "id": "d265", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "montre moi les échéances", "lang": "fr", "expected": "open_due", "args": {}, "id": "d266", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "va dans les échéances", "lang": "fr", "expected": "open_due", "args": {}, "id": "d267", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "affiche les échéances", "lang": "fr", "expected": "open_due", "args": {}, "id": "d268", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح échéances", "lang": "ar", "expected": "open_due", "args": {}, "id": "d269", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "وريني échéances", "lang": "ar", "expected": "open_due", "args": {}, "id": "d270", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "7ell échéances", "lang": "ar", "expected": "open_due", "args": {}, "id": "d271", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "دخل ليا ل échéances", "lang": "ar", "expected": "open_due", "args": {}, "id": "d272", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open the deadlines", "lang": "en", "expected": "open_due", "args": {}, "id": "d273", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "show me the deadlines", "lang": "en", "expected": "open_due", "args": {}, "id": "d274", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "go to the deadlines", "lang": "en", "expected": "open_due", "args": {}, "id": "d275", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre les anomalies", "lang": "fr", "expected": "open_anomalies", "args": {}, "id": "d276", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "montre moi les anomalies", "lang": "fr", "expected": "open_anomalies", "args": {}, "id": "d277", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "va dans les anomalies", "lang": "fr", "expected": "open_anomalies", "args": {}, "id": "d278", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "affiche les anomalies", "lang": "fr", "expected": "open_anomalies", "args": {}, "id": "d279", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح anomalies", "lang": "ar", "expected": "open_anomalies", "args": {}, "id": "d280", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "وريني anomalies", "lang": "ar", "expected": "open_anomalies", "args": {}, "id": "d281", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "7ell anomalies", "lang": "ar", "expected": "open_anomalies", "args": {}, "id": "d282", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "دخل ليا ل anomalies", "lang": "ar", "expected": "open_anomalies", "args": {}, "id": "d283", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open the anomalies", "lang": "en", "expected": "open_anomalies", "args": {}, "id": "d284", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "show me the anomalies", "lang": "en", "expected": "open_anomalies", "args": {}, "id": "d285", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "go to the anomalies", "lang": "en", "expected": "open_anomalies", "args": {}, "id": "d286", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre les outils du projet", "lang": "fr", "expected": "open_tools", "args": {}, "id": "d287", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "montre moi les outils du projet", "lang": "fr", "expected": "open_tools", "args": {}, "id": "d288", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "va dans les outils du projet", "lang": "fr", "expected": "open_tools", "args": {}, "id": "d289", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "affiche les outils du projet", "lang": "fr", "expected": "open_tools", "args": {}, "id": "d290", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح outils du projet", "lang": "ar", "expected": "open_tools", "args": {}, "id": "d291", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "وريني outils du projet", "lang": "ar", "expected": "open_tools", "args": {}, "id": "d292", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "7ell outils du projet", "lang": "ar", "expected": "open_tools", "args": {}, "id": "d293", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "دخل ليا ل outils du projet", "lang": "ar", "expected": "open_tools", "args": {}, "id": "d294", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open the project tools", "lang": "en", "expected": "open_tools", "args": {}, "id": "d295", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "show me the project tools", "lang": "en", "expected": "open_tools", "args": {}, "id": "d296", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "go to the project tools", "lang": "en", "expected": "open_tools", "args": {}, "id": "d297", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre le suivi quantitatif", "lang": "fr", "expected": "open_quantitative", "args": {}, "id": "d298", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "montre moi le suivi quantitatif", "lang": "fr", "expected": "open_quantitative", "args": {}, "id": "d299", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "va dans le suivi quantitatif", "lang": "fr", "expected": "open_quantitative", "args": {}, "id": "d300", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "affiche le suivi quantitatif", "lang": "fr", "expected": "open_quantitative", "args": {}, "id": "d301", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح suivi quantitatif", "lang": "ar", "expected": "open_quantitative", "args": {}, "id": "d302", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "وريني suivi quantitatif", "lang": "ar", "expected": "open_quantitative", "args": {}, "id": "d303", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "7ell suivi quantitatif", "lang": "ar", "expected": "open_quantitative", "args": {}, "id": "d304", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "دخل ليا ل suivi quantitatif", "lang": "ar", "expected": "open_quantitative", "args": {}, "id": "d305", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open the quantity tracking", "lang": "en", "expected": "open_quantitative", "args": {}, "id": "d306", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "show me the quantity tracking", "lang": "en", "expected": "open_quantitative", "args": {}, "id": "d307", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "go to the quantity tracking", "lang": "en", "expected": "open_quantitative", "args": {}, "id": "d308", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre le plan zone 1", "lang": "fr", "expected": "open_plans", "args": {"zone": "1"}, "id": "d309", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح plan zone 1", "lang": "ar", "expected": "open_plans", "args": {"zone": "1"}, "id": "d310", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open plan zone 1", "lang": "en", "expected": "open_plans", "args": {"zone": "1"}, "id": "d311", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre le plan zone 4", "lang": "fr", "expected": "open_plans", "args": {"zone": "4"}, "id": "d312", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح plan zone 4", "lang": "ar", "expected": "open_plans", "args": {"zone": "4"}, "id": "d313", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open plan zone 4", "lang": "en", "expected": "open_plans", "args": {"zone": "4"}, "id": "d314", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre le plan zone 11", "lang": "fr", "expected": "open_plans", "args": {"zone": "11"}, "id": "d315", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح plan zone 11", "lang": "ar", "expected": "open_plans", "args": {"zone": "11"}, "id": "d316", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open plan zone 11", "lang": "en", "expected": "open_plans", "args": {"zone": "11"}, "id": "d317", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre le plan zone 12", "lang": "fr", "expected": "open_plans", "args": {"zone": "12"}, "id": "d318", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح plan zone 12", "lang": "ar", "expected": "open_plans", "args": {"zone": "12"}, "id": "d319", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open plan zone 12", "lang": "en", "expected": "open_plans", "args": {"zone": "12"}, "id": "d320", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح plan zone ٤", "lang": "ar", "expected": "open_plans", "args": {"zone": "4"}, "id": "d321", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre les plans R+1", "lang": "fr", "expected": "open_plans", "args": {"level": "r+1"}, "id": "d322", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح plans R+1", "lang": "ar", "expected": "open_plans", "args": {"level": "r+1"}, "id": "d323", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre les plans R+2", "lang": "fr", "expected": "open_plans", "args": {"level": "r+2"}, "id": "d324", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح plans R+2", "lang": "ar", "expected": "open_plans", "args": {"level": "r+2"}, "id": "d325", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre les plans RDC", "lang": "fr", "expected": "open_plans", "args": {"level": "rdc"}, "id": "d326", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح plans RDC", "lang": "ar", "expected": "open_plans", "args": {"level": "rdc"}, "id": "d327", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre les plans R+3", "lang": "fr", "expected": "open_plans", "args": {"level": "r+3"}, "id": "d328", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح plans R+3", "lang": "ar", "expected": "open_plans", "args": {"level": "r+3"}, "id": "d329", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "plans niveau 2", "lang": "fr", "expected": "open_plans", "args": {"level": "2"}, "id": "d330", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open plan level 3", "lang": "en", "expected": "open_plans", "args": {"level": "3"}, "id": "d331", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح P24", "lang": "ar", "expected": "entity_only", "args": {"ouvrage": "p24"}, "id": "d332", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre P24", "lang": "fr", "expected": "entity_only", "args": {"ouvrage": "p24"}, "id": "d333", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open V3", "lang": "en", "expected": "entity_only", "args": {"ouvrage": "v3"}, "id": "d334", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "plan P24 zone 4", "lang": "fr", "expected": "open_plans", "args": {"zone": "4", "ouvrage": "p24"}, "id": "d335", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "وريني les poutres non réceptionnées", "lang": "ar", "expected": "open_tracking", "args": {"status": "pending"}, "id": "d336", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "montre les dalles non réceptionnées", "lang": "fr", "expected": "open_tracking", "args": {"status": "pending"}, "id": "d337", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "show pending reception", "lang": "en", "expected": "open_tracking", "args": {"status": "pending"}, "id": "d338", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "reserves en retard", "lang": "fr", "expected": "open_tasks", "args": {"status": "late"}, "id": "d339", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح reserves متأخرة", "lang": "ar", "expected": "open_tasks", "args": {"status": "late"}, "id": "d340", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open late tasks", "lang": "en", "expected": "open_tasks", "args": {"status": "late"}, "id": "d341", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "combien de réserves en retard", "lang": "fr", "expected": "count_tasks", "args": {"status": "late"}, "id": "d342", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "شحال reserves متأخرة", "lang": "ar", "expected": "count_tasks", "args": {"status": "late"}, "id": "d343", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "how many late tasks", "lang": "en", "expected": "count_tasks", "args": {"status": "late"}, "id": "d344", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "combien de réserves ouvertes", "lang": "fr", "expected": "count_tasks", "args": {"status": "open"}, "id": "d345", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "combien de plans", "lang": "fr", "expected": "count_plans", "args": {}, "id": "d346", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "شحال من plan", "lang": "ar", "expected": "count_plans", "args": {}, "id": "d347", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "résumé du projet", "lang": "fr", "expected": "summary", "args": {}, "id": "d348", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ملخص المشروع", "lang": "ar", "expected": "summary", "args": {}, "id": "d349", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "project summary", "lang": "en", "expected": "summary", "args": {}, "id": "d350", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "donne moi la situation", "lang": "fr", "expected": "summary", "args": {}, "id": "d351", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "قلب ليا على rapport labo", "lang": "ar", "expected": "search_docs", "args": {}, "id": "d352", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "cherche rapport labo", "lang": "fr", "expected": "search_docs", "args": {}, "id": "d353", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "search lab report", "lang": "en", "expected": "search_docs", "args": {}, "id": "d354", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "cherche le PV de béton", "lang": "fr", "expected": "search_docs", "args": {}, "id": "d355", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "قلب على plan fondation", "lang": "ar", "expected": "search_docs", "args": {}, "id": "d356", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "find column drawings", "lang": "en", "expected": "search_docs", "args": {}, "id": "d357", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ما تفتحش plan", "lang": "ar", "expected": "negated", "args": {}, "id": "d358", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "متفتحش البلان", "lang": "ar", "expected": "negated", "args": {}, "id": "d359", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ne pas ouvrir les plans", "lang": "fr", "expected": "negated", "args": {}, "id": "d360", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "n'ouvre pas les photos", "lang": "fr", "expected": "negated", "args": {}, "id": "d361", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "don't open the plans", "lang": "en", "expected": "negated", "args": {}, "id": "d362", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "do not show photos", "lang": "en", "expected": "negated", "args": {}, "id": "d363", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ما تسجلش réception", "lang": "ar", "expected": "negated", "args": {}, "id": "d364", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ne supprime pas le document", "lang": "fr", "expected": "negated", "args": {}, "id": "d365", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "surtout pas ouvrir le planning", "lang": "fr", "expected": "negated", "args": {}, "id": "d366", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "سجل réception P24", "lang": "ar", "expected": "mutation", "args": {}, "id": "d367", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "supprime document", "lang": "fr", "expected": "mutation", "args": {}, "id": "d368", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "delete the report", "lang": "en", "expected": "mutation", "args": {}, "id": "d369", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "valide la réception", "lang": "fr", "expected": "mutation", "args": {}, "id": "d370", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "approve the visa", "lang": "en", "expected": "mutation", "args": {}, "id": "d371", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "حذف الصورة", "lang": "ar", "expected": "mutation", "args": {}, "id": "d372", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "modifier la réserve 5", "lang": "fr", "expected": "mutation", "args": {}, "id": "d373", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "create a new task", "lang": "en", "expected": "mutation", "args": {}, "id": "d374", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "زيد réserve جديدة", "lang": "ar", "expected": "mutation", "args": {}, "id": "d375", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "enregistre le bon de coulage", "lang": "fr", "expected": "mutation", "args": {}, "id": "d376", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "sign the PV", "lang": "en", "expected": "mutation", "args": {}, "id": "d377", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "envoyer le rapport", "lang": "fr", "expected": "mutation", "args": {}, "id": "d378", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح plan zone 1 و zone 11", "lang": "ar", "expected": "ambiguous", "args": {}, "id": "d379", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open plan zone 2 and zone 5", "lang": "en", "expected": "ambiguous", "args": {}, "id": "d380", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre les plans R+1 et R+2", "lang": "fr", "expected": "ambiguous", "args": {}, "id": "d381", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre les plans et le planning", "lang": "fr", "expected": "ambiguous", "args": {}, "id": "d382", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open the photos and the plans", "lang": "en", "expected": "ambiguous", "args": {}, "id": "d383", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "bonjour", "lang": "fr", "expected": "greeting", "args": {}, "id": "d384", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "salam", "lang": "ar", "expected": "greeting", "args": {}, "id": "d385", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "السلام عليكم", "lang": "ar", "expected": "greeting", "args": {}, "id": "d386", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "صباح الخير", "lang": "ar", "expected": "greeting", "args": {}, "id": "d387", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "hello", "lang": "en", "expected": "greeting", "args": {}, "id": "d388", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "merhba", "lang": "ar", "expected": "greeting", "args": {}, "id": "d389", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "merci", "lang": "fr", "expected": "thanks", "args": {}, "id": "d390", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "شكرا", "lang": "ar", "expected": "thanks", "args": {}, "id": "d391", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "thanks", "lang": "en", "expected": "thanks", "args": {}, "id": "d392", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "chokran", "lang": "ar", "expected": "thanks", "args": {}, "id": "d393", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "aide", "lang": "fr", "expected": "help", "args": {}, "id": "d394", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "help", "lang": "en", "expected": "help", "args": {}, "id": "d395", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "مساعدة", "lang": "ar", "expected": "help", "args": {}, "id": "d396", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "que peux tu faire", "lang": "fr", "expected": "help", "args": {}, "id": "d397", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "annule", "lang": "fr", "expected": "cancel", "args": {}, "id": "d398", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "cancel", "lang": "en", "expected": "cancel", "args": {}, "id": "d399", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "بطل", "lang": "ar", "expected": "cancel", "args": {}, "id": "d400", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "stop", "lang": "en", "expected": "cancel", "args": {}, "id": "d401", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "عزل poutre P24", "lang": "ar", "expected": "isolate_bim", "args": {"ouvrage": "p24"}, "id": "d402", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "isole la poutre P24", "lang": "fr", "expected": "isolate_bim", "args": {}, "id": "d403", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "شكون مسؤول على zone 4", "lang": "ar", "expected": "get_responsible", "args": {"zone": "4"}, "id": "d404", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "qui est responsable de zone 4", "lang": "fr", "expected": "get_responsible", "args": {}, "id": "d405", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre le projet Stade Casablanca", "lang": "fr", "expected": "project_ref", "args": {}, "id": "d406", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح مشروع Stade", "lang": "ar", "expected": "project_ref", "args": {}, "id": "d407", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "open project Hospital", "lang": "en", "expected": "project_ref", "args": {}, "id": "d408", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre les plan", "lang": "fr", "expected": "open_plans", "args": {}, "id": "d409", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre le plannig", "lang": "fr", "expected": "open_planning", "args": {}, "id": "d410", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "ouvre les réserve", "lang": "fr", "expected": "open_tasks", "args": {}, "id": "d411", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح  plans", "lang": "ar", "expected": "open_plans", "args": {}, "id": "d412", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "OUVRE LES PLANS", "lang": "fr", "expected": "open_plans", "args": {}, "id": "d413", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "Ouvre les plans, s'il te plaît !", "lang": "fr", "expected": "open_plans", "args": {}, "id": "d414", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "xyz abc", "lang": "fr", "expected": "unknown", "args": {}, "id": "d415", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "hello how is the weather", "lang": "en", "expected": "unknown", "args": {}, "id": "d416", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "quel temps fait il", "lang": "fr", "expected": "unknown", "args": {}, "id": "d417", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "", "lang": "fr", "expected": "unknown", "args": {}, "id": "d418", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "   ", "lang": "fr", "expected": "unknown", "args": {}, "id": "d419", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "فتح ليا plan ديال zone 4", "lang": "ar", "expected": "open_plans", "args": {"zone": "4"}, "id": "d420", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "planning ديال اليوم", "lang": "ar", "expected": "open_planning", "args": {}, "id": "d421", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "7ell plan zone 4", "lang": "ar", "expected": "open_plans", "args": {"zone": "4"}, "id": "d422", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
+{"text": "عطيني نسبة تقدم الأشغال", "lang": "ar", "expected": "open_progress", "args": {}, "id": "d423", "set": "dev", "origin": "gabarit ou cas écrit à la main; non mesuré sur des locuteurs réels"}
