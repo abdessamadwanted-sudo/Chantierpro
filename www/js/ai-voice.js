@@ -69,7 +69,7 @@
         try {
           const r = await plugin().listen({ language, prompt: BTP_PROMPT, maxMs, silenceMs, model });
           const text = correct(r.text);
-          return { text, raw: r.text || '', reason: r.reason, language: r.language || '', audioMs: r.audioMs || 0, decodeMs: r.decodeMs || 0 };
+          return { text, raw: r.text || '', reason: r.reason, language: r.language || '', audioMs: r.audioMs || 0, decodeMs: r.decodeMs || 0, maxDb: r.maxDb, noiseFloorDb: r.noiseFloorDb, source: r.source };
         } finally { offs.forEach(f => f()); }
       },
       stop: () => plugin().stop(),

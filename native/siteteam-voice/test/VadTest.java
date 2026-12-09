@@ -34,6 +34,14 @@ public class VadTest {
         // limite dure
         s = run(new Vad(30, 900, 6000, 1000), seq(-25, 100));
         check(s == Vad.State.MAX_LENGTH, "parole continue → MAX_LENGTH (" + s + ")");
+        // micro faible (Huawei) : bruit -75 dBFS, parole -48 dBFS → doit être détectée
+        Vad vw = new Vad(30, 900, 6000, 15000);
+        s = run(vw, seq(-75, 20, -48, 33, -75, 40));
+        check(s == Vad.State.ENDED, "micro faible (parole à -48 dBFS) détectée (" + s + ")");
+        // bruit de fond -75 avec petites variations (±6 dB) : pas de faux départ
+        Vad vq = new Vad(30, 900, 6000, 15000); Vad.State sq = Vad.State.WAITING;
+        for (int i = 0; i < 100; i++) sq = vq.feed(-75 + (i % 2 == 0 ? 6 : -6));
+        check(sq != Vad.State.SPEAKING && sq != Vad.State.ENDED, "variations de bruit silencieux ≠ parole (" + sq + ")");
         // niveau dBFS
         short[] full = new short[100]; java.util.Arrays.fill(full, (short) 32767);
         check(Math.abs(Vad.levelDb(full, 100)) < 0.1, "niveau pleine échelle ≈ 0 dBFS");

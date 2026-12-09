@@ -449,7 +449,13 @@
         addMsg('a', /PERMISSION/.test(code) ? voiceMsg('not-allowed') : /MODEL/.test(code) ? 'Modèle vocal absent ou illisible. Réglages ▸ Voix.' : 'La dictée locale a échoué (' + code.slice(0, 60) + '). Réessayez ou écrivez.', { status: 'unsupported' }); return;
       }
       stopListening();
-      if (!r.text) { if (!auto) addMsg('a', voiceMsg('no-speech'), { status: 'clarify' }); else setVoice(null); return; }
+      if (!r.text) {
+        if (!auto) {
+          const lvl = typeof r.maxDb === 'number' ? ` (niveau max ${Math.round(r.maxDb)} dB, bruit ${Math.round(r.noiseFloorDb)} dB${r.source ? ', ' + r.source : ''})` : '';
+          addMsg('a', (r.maxDb !== undefined && r.maxDb < -75 ? 'Le micro ne renvoie aucun signal' : voiceMsg('no-speech')) + lvl, { status: 'clarify' });
+        } else setVoice(null);
+        return;
+      }
       fill(r.text, true);
     }
     async function startListening(auto, skipLocal) {
