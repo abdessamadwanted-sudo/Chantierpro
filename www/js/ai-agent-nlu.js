@@ -254,11 +254,11 @@
         const fields = Object.assign({}, d.fields || {});
         if (!fields.niv && ents.level) fields.niv = ents.level;
         if (!fields.zone && ents.zone) fields.zone = ents.zone;
-        const text = [d.title, d.subtitle, ...(d.aliases || []), fields.niv, fields.zone && ('zone ' + fields.zone), fields.axe, fields.element].filter(Boolean).join(' ');
+        const text = [d.title, d.subtitle, d.path, ...(d.aliases || []), fields.niv, fields.zone && ('zone ' + fields.zone), fields.axe, fields.element].filter(Boolean).join(' ');
         const words = []; const concepts = [];
         for (const t of tokenize(text)) { if (STOP.has(t)) continue; words.push(t); for (const c of conceptsOf(t)) concepts.push('#' + c); }
         const tf = new Map(); for (const x of words.concat(concepts)) tf.set(x, (tf.get(x) || 0) + 1);
-        const doc = { id: ResourceIndex.stableId({ ...d, tenantId: d.tenantId || ctx.tenantId }), kind: d.kind, rid: d.rid, projectId: d.projectId || null, title: String(d.title || ''), subtitle: d.subtitle || '', section: d.section || null, fields, tf, len: words.length + concepts.length, tri: new Set(words.filter(x => x.length >= 4).flatMap(x => [...trigrams(x)])), words: new Set(words), folded: fold(d.title || ''), updatedAt: d.updatedAt || 0, text };
+        const doc = { id: ResourceIndex.stableId({ ...d, tenantId: d.tenantId || ctx.tenantId }), kind: d.kind, rid: d.rid, projectId: d.projectId || null, title: String(d.title || ''), subtitle: d.subtitle || '', path: d.path || '', section: d.section || null, fields, tf, len: words.length + concepts.length, tri: new Set(words.filter(x => x.length >= 4).flatMap(x => [...trigrams(x)])), words: new Set(words), folded: fold(d.title || ''), updatedAt: d.updatedAt || 0, text };
         this.docs.push(doc); total += doc.len;
         for (const k of tf.keys()) this.df.set(k, (this.df.get(k) || 0) + 1);
       }
@@ -302,11 +302,11 @@
         else if (d.folded && qNorm && (qNorm.includes(d.folded) && d.folded.length >= 4)) { s += 1.5; why.push('titre inclus'); }
         if (o.projectId && d.projectId === o.projectId) s += 0.4;
         if (o.boost && o.boost.has(d.id)) { s += 1.5; why.push('mémoire'); }
-        out.push({ id: d.id, kind: d.kind, rid: d.rid, projectId: d.projectId, title: d.title, subtitle: d.subtitle, section: d.section, fields: d.fields, score: +s.toFixed(4), why: [...new Set(why)].slice(0, 6), snippet: o.snippet ? d.text.slice(0, 120) : undefined });
+        out.push({ id: d.id, kind: d.kind, rid: d.rid, projectId: d.projectId, title: d.title, subtitle: d.subtitle, path: d.path, section: d.section, fields: d.fields, score: +s.toFixed(4), why: [...new Set(why)].slice(0, 6), snippet: o.snippet ? d.text.slice(0, 120) : undefined });
       }
       out.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
       const top = out.slice(0, limit);
-      const confident = top.length > 0 && top[0].score >= 2 && (top.length === 1 || top[0].score >= top[1].score * 1.3);
+      const confident = top.length > 0 && ((top[0].score >= 2 && (top.length === 1 || top[0].score >= top[1].score * 1.3)) || (top.length === 1 && top[0].score >= 1.2));
       return { hits: top, confident, ambiguous: top.length > 1 && !confident && top[0].score >= 2, total: out.length };
     }
     _bm(tf, d, k) { const k1 = 1.2, b = 0.75; return this.idf(k) * (tf * (k1 + 1)) / (tf + k1 * (1 - b + b * d.len / this.avg)); }

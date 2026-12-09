@@ -36,7 +36,7 @@
   const obj = (v) => { if (!v || typeof v !== 'object' || Array.isArray(v)) fail('objet invalide'); for (const k of Object.keys(v)) if (BAD_KEYS.has(k)) fail('clé interdite'); return v; };
   const known = (v, keys) => { obj(v); for (const k of Object.keys(v)) if (!keys.includes(k)) fail('propriété non autorisée : ' + String(k).slice(0, 24)); return v; };
   const date = v => { const s = str(v, 10, true); if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) fail('date invalide'); return s; };
-  const ref = v => { known(v, ['kind', 'rid', 'projectId']); const o = { kind: oneOf(v.kind, KINDS) }; const id = str(v.rid, 120, true); if (!/^[A-Za-z0-9_\-.:]{1,120}$/.test(id)) fail('identifiant invalide'); o.rid = id; if (v.projectId != null) { const p = str(v.projectId, 120); if (!/^[A-Za-z0-9_\-.:]{1,120}$/.test(p)) fail('identifiant invalide'); o.projectId = p; } return o; };
+  const ref = v => { known(v, ['kind', 'rid', 'projectId']); const o = { kind: (typeof v.kind === 'string' && /^[a-z][a-z0-9_]{1,30}$/.test(v.kind)) ? v.kind : fail('type de ressource invalide') }; const id = str(v.rid, 120, true); if (!/^[A-Za-z0-9_\-.:]{1,120}$/.test(id)) fail('identifiant invalide'); o.rid = id; if (v.projectId != null) { const p = str(v.projectId, 120); if (!/^[A-Za-z0-9_\-.:]{1,120}$/.test(p)) fail('identifiant invalide'); o.projectId = p; } return o; };
   function action(v, ctx) {
     known(v, ['id', 'args']); const id = str(v.id, 60, true);
     if (!ctx.actions || !ctx.actions.has(id)) fail('action non autorisée : ' + id);
@@ -50,6 +50,7 @@
   const SCHEMAS = {
     text: (b) => { known(b, ['type', 'id', 'text', 'tone']); return { type: 'text', text: str(b.text, 2000, true), tone: oneOf(b.tone, TONES, 'neutral') }; },
     alert: (b, c) => { known(b, ['type', 'id', 'level', 'title', 'text', 'actions']); return { type: 'alert', level: oneOf(b.level, TONES, 'info'), title: str(b.title, 120, true), text: str(b.text, 600), actions: b.actions ? arr(b.actions, 4, a => { known(a, ['label', 'action']); return { label: str(a.label, 40, true), action: action(a.action, c) }; }) : [] }; },
+    cards: (b, c) => { known(b, ['type', 'id', 'title', 'items']); return { type: 'cards', title: str(b.title, 100), items: arr(b.items, 24, it => { known(it, ['title', 'kind', 'path', 'subtitle', 'badge', 'open', 'exact']); const o = { title: str(it.title, 100, true), kind: str(it.kind, 30), path: str(it.path, 160), subtitle: str(it.subtitle, 100), badge: str(it.badge, 30), exact: it.exact !== false }; if (it.open) o.open = ref(it.open); return o; }, 1) }; },
     kpis: (b, c) => { known(b, ['type', 'id', 'title', 'tiles']); return { type: 'kpis', title: str(b.title, 100), tiles: arr(b.tiles, 8, t => { known(t, ['label', 'value', 'tone', 'hint', 'action']); return { label: str(t.label, 40, true), value: cell(t.value), tone: oneOf(t.tone, TONES, 'neutral'), hint: str(t.hint, 60), action: t.action ? action(t.action, c) : undefined }; }, 1) }; },
     table: (b, c) => {
       known(b, ['type', 'id', 'title', 'columns', 'rows', 'filter', 'sort', 'select', 'rowActions', 'export']);
@@ -118,6 +119,7 @@
       else if (b.type === 'chart') out.push({ name, columns: [''].concat(b.series.map(s => s.name)), rows: b.labels.map((l, i) => [l].concat(b.series.map(s => s.values[i]))) });
       else if (b.type === 'tree') out.push({ name, columns: ['Élément', 'Détail', 'Parent', 'Info'], rows: b.nodes.map(n => [n.label, n.sub || '', (b.nodes.find(p => p.id === n.parentId) || {}).label || '', n.badge || '']) });
       else if (b.type === 'gantt') out.push({ name, columns: ['Tâche', 'Groupe', 'Début', 'Fin', 'Avancement %', 'Statut'], rows: b.items.map(i => [i.label, i.group || '', i.start, i.end, i.progress == null ? '' : i.progress, i.status]) });
+      else if (b.type === 'cards') out.push({ name, columns: ['Titre', 'Type', 'Chemin', 'Détail'], rows: b.items.map(i => [i.title, i.kind || '', i.path || '', i.subtitle || '']) });
       else if (b.type === 'kpis') out.push({ name, columns: ['Indicateur', 'Valeur'], rows: b.tiles.map(t => [t.label, t.value]) });
       else if (b.type === 'fiche') out.push({ name, columns: ['Champ', 'Valeur'], rows: b.rows.map(r => [r.label, r.value]) });
       else if (b.type === 'dashboard') b.blocks.forEach(walk);
@@ -279,6 +281,7 @@
     const R = {
       text: b => h('p', 'gu-text tone-' + b.tone, b.text),
       alert: b => { const s = h('div', 'gu-alert lv-' + b.level); s.setAttribute('role', b.level === 'danger' ? 'alert' : 'status'); s.append(h('span', 'gu-ico', { info: 'ℹ', ok: '✓', warn: '!', danger: '⚠', neutral: '•' }[b.level])); const bd = h('div', 'gu-abody'); bd.append(h('strong', null, b.title)); if (b.text) bd.append(h('div', 'gu-sub', b.text)); if (b.actions.length) { const r = h('div', 'gu-row'); b.actions.forEach(a => r.append(btn(a.label, 'gu-sm', () => act(a.action)))); bd.append(r); } s.append(bd); return s; },
+      cards: b => wrap(b, '', s => { const g = h('div', 'gu-cards'); b.items.forEach(it => { const c = h(it.open ? 'button' : 'div', 'gu-card'); if (it.open) { c.type = 'button'; c.addEventListener('click', () => openRes(it.open)); } const top = h('span', 'gu-ctop'); if (it.badge || it.kind) top.append(h('span', 'gu-cbadge', it.badge || it.kind)); c.append(top, h('strong', 'gu-ctitle', it.title)); if (it.path) c.append(h('span', 'gu-cpath', it.path)); if (it.subtitle) c.append(h('span', 'gu-csub', it.subtitle)); if (it.open) c.append(h('span', 'gu-copen', it.exact === false ? '↗ Ouvrir la page' : '↗ Ouvrir')); g.append(c); }); s.append(g); }),
       kpis: b => wrap(b, '', s => { const g = h('div', 'gu-kgrid'); b.tiles.forEach(k => { const t = h(k.action ? 'button' : 'div', 'gu-kpi tone-' + k.tone); if (k.action) { t.type = 'button'; t.addEventListener('click', () => act(k.action)); } t.append(h('span', 'gu-kv', k.value), h('span', 'gu-kl', k.label)); if (k.hint) t.append(h('span', 'gu-kh', k.hint)); g.append(t); }); s.append(g); }),
       actions: b => wrap(b, '', s => { const g = h('div', 'gu-cards'); b.items.forEach(i => { const c = h('button', 'gu-card'); c.type = 'button'; c.append(h('strong', null, i.label)); if (i.hint) c.append(h('span', 'gu-sub', i.hint)); c.addEventListener('click', () => act(i.action)); g.append(c); }); s.append(g); }),
       dashboard: b => wrap(b, '', s => { const g = h('div', 'gu-dash'); b.blocks.forEach(x => g.append(renderBlock(x))); s.append(g); }),

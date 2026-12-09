@@ -436,3 +436,8 @@ Le récolement du bureau individuel permet d'exporter les pièces sélectionnée
 - Statut : testé par la porte visuelle (ci/visual-contract.mjs) et ci/ai-ui-test.mjs ; non validé sur appareil réel.
 - Assistant v2 (agent à plan confirmé + Generative UI : tableaux, graphiques, organigramme, Gantt, formulaires, visionneuse, exports CSV/XLSX/PDF) — testé en Node/Playwright, non validé sur appareil réel ; voir docs/AI_AGENT_V2.md.
 - Assistant v2 : clôturer/rouvrir une réserve, retirer une ligne de réception « en attente » (aperçu + confirmation + annulation) ; message vocal en bulle avec compteur — testé en Node/Playwright, non validé sur appareil réel.
+
+## AI v3
+- Moteur de requêtes (`ai-agent-query.js`) : count/list/group/compare/progress/who/dashboard sur datasets découverts dynamiquement.
+- Découverte universelle : dossiers/documents/catégories/membres/zones/lots + stores futurs (`DB.stores()`), `registerProvider`, cartes GenUI `cards` avec ouverture directe.
+- Routage agent-first : plus de redirection arbitraire vers Plans/Suivi technique.

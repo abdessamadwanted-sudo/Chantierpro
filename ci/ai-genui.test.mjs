@@ -46,7 +46,7 @@ test('agent de bout en bout : demandes libres → spec validée issue des donné
   ui = await ask('graphique des réceptions'); assert.equal(ui.blocks[0].kind, 'stacked');
   ui = await ask('synthèse du projet'); assert.equal(ui.blocks[0].type, 'dashboard');
   ui = await ask('affiche le pdf du plan coffrage zone 1'); assert.ok(['document', 'plan2d'].includes(ui.blocks[0].type)); assert.equal(ui.blocks[0].resource.rid, 'PL1');
-  ui = await ask('قلب على fissure'); assert.equal(ui.blocks[0].type, 'table'); assert.equal(ui.blocks[0].rows[0]._open.rid, 'T1');
+  ui = await ask('قلب على fissure'); assert.equal(ui.blocks[0].type, 'cards'); assert.equal(ui.blocks[0].items[0].open.rid, 'T1');
 });
 test('permissions : section non autorisée → aucune donnée affichée', async () => {
   const { host, agent } = mk(); host.S.sections.delete('tasks');

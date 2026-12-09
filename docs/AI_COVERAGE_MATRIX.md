@@ -11,6 +11,7 @@ Généré par `node ci/ai-coverage.mjs` (ne pas éditer à la main). « Testé �
 | `resource.search` | read | oui | lecture seule |
 | `data.count` | read | oui | lecture seule |
 | `ui.present` | read | oui | lecture seule |
+| `data.query` | read | oui | lecture seule |
 | `reception.open_day` | read | non | lecture seule |
 | `reception.add_row` | write | oui | aperçu + confirmation + annulation 15 min |
 | `plans.create_level` | write | oui | aperçu + confirmation + annulation 15 min |
