@@ -1,3 +1,9 @@
+## SiteTeam : v1.0.367
+
+- Nouveau : assistant SiteTeam AI (bouton flottant). Écrivez ou dictez en français, anglais ou darija : ouvre les plans, réserves en retard, combien de photos/plans, recherche. Fonctionne sans abonnement ni cloud ; ne modifie jamais vos données.
+- Voix : reconnaissance vocale du système (plugin natif). Cette version exige l'installation du nouvel APK (la mise à jour automatique seule ne suffit pas).
+- Limites : non testé sur Android 10 réel ni avec de vrais locuteurs ; évaluation sur corpus synthétique (83 % sur le jeu de contrôle indépendant) ; les actions de modification sont désactivées.
+
 ## SiteTeam : v1.0.366
 
 - Page d'un service : une seule rangée dans le cadre (accueil · recherche · + · service · 🔔 · retour), cadre du graphique agrandi, barre d'accès rapide réduite, plus de décalage horizontal, page ajustée à l'écran.
