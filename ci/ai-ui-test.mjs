@@ -41,6 +41,13 @@ for (const [name, vp] of [['mobile-360', [360, 740]], ['tablette-820', [820, 118
   check(await page.locator('#st-ai-fab').isVisible(), `${name} : bouton flottant visible quand la session est prête`);
   const fab = await page.locator('#st-ai-fab').boundingBox();
   check(fab.width >= 44 && fab.height >= 44, `${name} : cible tactile du bouton ≥ 44 px (${fab.width}×${fab.height})`);
+  // 1.0.371 : le bouton se range à l'endroit libre le plus bas — jamais sur un bouton de l'app (« + » flottant, barre du bas)
+  await page.evaluate(() => { const b = document.createElement('button'); b.className = 'fab'; b.id = 'test-fab'; b.textContent = '+'; b.style.cssText = 'position:fixed;right:20px;bottom:24px;width:64px;height:64px;z-index:50'; document.body.append(b); });
+  await page.waitForTimeout(1300);
+  const fab2 = await page.locator('#st-ai-fab').boundingBox(), app = await page.locator('#test-fab').boundingBox();
+  const hit = !(fab2.x + fab2.width <= app.x || app.x + app.width <= fab2.x || fab2.y + fab2.height <= app.y || app.y + app.height <= fab2.y);
+  check(!hit && fab2.y + fab2.height <= vp[1], `${name} : le bouton ne recouvre pas le « + » de l'app et reste dans l'écran`);
+  await page.evaluate(() => document.getElementById('test-fab').remove());
   await page.screenshot({ path: path.join(out, `ai-${name}-fab.png`) });
   await page.click('#st-ai-fab'); await page.waitForTimeout(300);
   check(await page.locator('#st-ai-panel').isVisible(), `${name} : panneau ouvert`);

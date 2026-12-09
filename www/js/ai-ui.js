@@ -590,7 +590,28 @@
     closeB.onclick = () => close();
     doc.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) close(); });
     root.addEventListener && root.addEventListener('online', setStatus), root.addEventListener && root.addEventListener('offline', setStatus);
-    const timer = root.setInterval(syncContext, 1000); syncContext();
+    // 1.0.371 : le bouton se range tout seul en bas, à l'endroit libre le plus bas (jamais sur un bouton, la barre du bas, le « + » de l'app ou le cadre du graphique)
+    const BLOCK = 'button, a, input, select, textarea, summary, [role="button"], [role="menuitem"], .fab, .st-bnav, .qg-stage, .qg-radial, .plv';
+    let placed = null;
+    function place() {
+      try {
+        if (fab.hidden || !panel.hidden) return;
+        const W = root.innerWidth || 360, H = root.innerHeight || 640, size = fab.offsetWidth || 48, side = 14;
+        const safe = parseFloat(root.getComputedStyle(doc.documentElement).getPropertyValue('--safe-bottom')) || 0;
+        const free = b => {
+          const x0 = W - side - size, y0 = H - safe - b - size;
+          for (const [dx, dy] of [[4, 4], [size - 4, 4], [4, size - 4], [size - 4, size - 4], [size / 2, size / 2]]) {
+            for (const e of doc.elementsFromPoint(x0 + dx, y0 + dy)) { if (e === fab || fab.contains(e) || e === panel || panel.contains(e)) continue; if (e.closest && e.closest(BLOCK)) return false; }
+          }
+          return true;
+        };
+        let b = 14; while (b < 360 && !free(b)) b += 10;
+        if (b >= 360) b = 14;
+        if (placed !== b) { placed = b; fab.style.setProperty('--ai-b', b + 'px'); }
+      } catch (e) { /* le bouton garde sa place par défaut */ }
+    }
+    root.addEventListener && root.addEventListener('resize', () => { placed = null; place(); });
+    const timer = root.setInterval(() => { syncContext(); place(); }, 1000); syncContext(); place();
     return { open, close, assistant, host, destroy() { root.clearInterval(timer); fab.remove(); panel.remove(); } };
   }
 

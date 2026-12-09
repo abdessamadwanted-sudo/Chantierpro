@@ -885,7 +885,7 @@ async function renderPlans(root) {
   let lastDk = null; const anyTyped = groups.some(g => g.f.disc);
   // 1.0.366 : niveaux = un seul bouton déroulant (comme le choix de service) + catégorie (type) à côté + repli ; alertes par niveau ; icônes colorées en verre
   const lvl = !q && groups.length ? (groups.find(g => g.f.id === App.planLevel) || groups[0]) : null;
-  let plvCat = null;
+  let plvCat = null, plvClose = null;
   if (lvl) {
     App.planLevel = lvl.f.id; App.planFold = App.planFold || {};
     const LV_COL = ['#38bdf8', '#a78bfa', '#34d399', '#fbbf24', '#fb7185', '#f472b6', '#60a5fa', '#fb923c', '#2dd4bf', '#c084fc'];
@@ -901,16 +901,22 @@ async function renderPlans(root) {
     const badge = g => { const o = alertBy[g.f.id]; return o ? `<em class="plv-al${o.red ? ' red' : ''}" title="${o.n} alerte${o.n > 1 ? 's' : ''}">${icon('alert')}<b>${o.n}</b></em>` : ''; };
     const idx = groups.indexOf(lvl), folded = !!App.planFold[lvl.f.id];
     const bar = document.createElement('nav'); bar.className = 'plv'; bar.setAttribute('aria-label', 'Niveaux');
-    bar.innerHTML = `<div class="plv-row"><div class="plv-sel"><button type="button" class="plv-cur" aria-haspopup="true" aria-expanded="false" style="--fc:${colOf(lvl, idx)}"><i class="plv-ic">${icon('folder')}</i><span><b>${esc(lvl.f.name)}</b><small>${nOf(lvl)} plan${nOf(lvl) > 1 ? 's' : ''}</small></span>${badge(lvl)}<u class="plv-chev">${icon('chevdown')}</u></button>`
-      + `<div class="plv-menu" role="menu" hidden>${groups.map((g, i) => `<button type="button" class="plv-mi${g === lvl ? ' on' : ''}" role="menuitem" data-fid="${esc(g.f.id)}" style="--fc:${colOf(g, i)}"><i class="plv-ic">${icon('folder')}</i><span><b>${esc(g.f.name)}</b><small>${nOf(g)} plan${nOf(g) > 1 ? 's' : ''}</small></span>${badge(g)}</button>`).join('')}</div></div>`
-      + `<div class="plv-cat"></div><button type="button" class="plv-fold" aria-label="${folded ? 'Déplier le niveau' : 'Replier le niveau'}" aria-expanded="${!folded}"><u>${icon('chevdown')}</u></button></div>`;
+    bar.innerHTML = `<div class="plv-row"><div class="plv-sel"><button type="button" class="plv-cur" aria-haspopup="true" aria-expanded="false" style="--fc:${colOf(lvl, idx)}"><i class="plv-ic">${icon('folder')}</i><span><b>${esc(lvl.f.name)}</b><small>${nOf(lvl)} plan${nOf(lvl) > 1 ? 's' : ''}</small></span>${badge(lvl)}<u class="plv-chev">${icon('chevdown')}</u></button></div>`
+      + (lvl.f.id !== '_none' ? `<button type="button" class="plv-act plv-more" aria-label="Options du niveau : renommer, ordre, supprimer" title="Renommer · ordre · supprimer">${icon('more')}</button>` : '')
+      + `<button type="button" class="plv-act plv-add" aria-label="Nouveau niveau" title="Nouveau niveau">${icon('plus')}</button>`
+      + `<button type="button" class="plv-fold" aria-label="${folded ? 'Déplier le niveau' : 'Replier le niveau'}" aria-expanded="${!folded}"><u>${icon('chevdown')}</u></button></div>`
+      + `<div class="plv-menu" role="menu" hidden>${groups.map((g, i) => `<button type="button" class="plv-mi${g === lvl ? ' on' : ''}" role="menuitem" data-fid="${esc(g.f.id)}" style="--fc:${colOf(g, i)}"><i class="plv-ic">${icon('folder')}</i><span><b>${esc(g.f.name)}</b><small>${nOf(g)} plan${nOf(g) > 1 ? 's' : ''}</small></span>${badge(g)}</button>`).join('')}</div>`
+      + `<div class="plv-cat"></div>`;
     box.before(bar);
     plvCat = bar.querySelector('.plv-cat');
     const cur = bar.querySelector('.plv-cur'), menu = bar.querySelector('.plv-menu');
     const closeMenu = () => { menu.hidden = true; cur.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', outside, true); };
-    const outside = e => { if (!bar.querySelector('.plv-sel').contains(e.target)) closeMenu(); };
-    cur.onclick = () => { const show = menu.hidden; menu.hidden = !show; cur.setAttribute('aria-expanded', String(show)); if (show) document.addEventListener('pointerdown', outside, true); else document.removeEventListener('pointerdown', outside, true); };
+    const outside = e => { if (!bar.querySelector('.plv-sel').contains(e.target) && !menu.contains(e.target)) closeMenu(); };
+    plvClose = closeMenu;   // 1.0.371 : accordéon — ouvrir « Types » referme « Niveau » (et inversement)
+    cur.onclick = () => { const show = menu.hidden; if (show) { const t = plvCat && plvCat.querySelector('.lot-tacc'); if (t) t.open = false; } menu.hidden = !show; cur.setAttribute('aria-expanded', String(show)); if (show) document.addEventListener('pointerdown', outside, true); else document.removeEventListener('pointerdown', outside, true); };
     bar.querySelectorAll('.plv-mi').forEach(b => { b.onclick = () => { document.removeEventListener('pointerdown', outside, true); App.planLevel = b.dataset.fid; renderPlans(root); }; });
+    bar.querySelector('.plv-add').onclick = () => newFolder(root, null);
+    { const mb = bar.querySelector('.plv-more'); if (mb) mb.onclick = () => folderMenu(lvl.f, root); }
     const fold = bar.querySelector('.plv-fold');
     box.classList.toggle('plv-folded', folded); fold.classList.toggle('on', folded);
     fold.onclick = () => { const now = !App.planFold[lvl.f.id]; App.planFold[lvl.f.id] = now; box.classList.toggle('plv-folded', now); fold.classList.toggle('on', now); fold.setAttribute('aria-expanded', String(!now)); fold.setAttribute('aria-label', now ? 'Déplier le niveau' : 'Replier le niveau'); };
@@ -941,7 +947,7 @@ async function renderPlans(root) {
     if (more) more.onclick = () => folderMenu(f, root);
     if (!open) continue;
     if (f.id !== '_none' && !q && typeof lotBarInto === 'function') lotBarInto(card, f, ps.concat(...subs.map(s => s.plans)), root);
-    if (plvCat) { const tacc = card.querySelector('.lot-tacc'); if (tacc) plvCat.append(tacc); }
+    if (plvCat) { const tacc = card.querySelector('.lot-tacc'); if (tacc) { plvCat.append(tacc); tacc.addEventListener('toggle', () => { if (tacc.open && plvClose) plvClose(); }); } }
     const lotF = f.id !== '_none' ? f : null;
     const grid = $('.fbody > .plan-grid, .fbody > .plan-rows', card);
     if (grid) fillPlans(grid, ps, f, lotF);
