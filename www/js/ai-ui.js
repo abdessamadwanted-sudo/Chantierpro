@@ -273,8 +273,10 @@
   // ---------------------------------------------------------------------------------------------------------------
   function voiceEngine() {
     try {
-      const P = root.Capacitor && root.Capacitor.Plugins && root.Capacitor.Plugins.SpeechRecognition;
-      if (P && typeof P.start === 'function') return { kind: 'native', plugin: P };
+      // Capacitor 6 renvoie un proxy pour N'IMPORTE quel nom de plugin : il faut demander s'il est réellement installé (APK).
+      const C = root.Capacitor, P = C && C.Plugins && C.Plugins.SpeechRecognition;
+      const installed = C && typeof C.isPluginAvailable === 'function' ? C.isPluginAvailable('SpeechRecognition') === true : false;
+      if (installed && P && typeof P.start === 'function') return { kind: 'native', plugin: P };
     } catch (e) { }
     const R = root.SpeechRecognition || root.webkitSpeechRecognition;
     if (R) return { kind: 'web', Recognition: R };

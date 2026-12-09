@@ -146,3 +146,14 @@ test('journal d’audit : actions et statuts seulement, jamais le texte saisi', 
   await ai.ask('ouvre les plans secret-12345');
   const log = JSON.stringify(ai.auditLog()); assert.ok(!log.includes('secret-12345'));
 });
+
+test('voix : un plugin Capacitor absent (proxy) n\'est pas pris pour le natif', () => {
+  const had = globalThis.Capacitor;
+  try {
+    const proxy = new Proxy({}, { get: () => () => {} });
+    globalThis.Capacitor = { Plugins: { SpeechRecognition: proxy }, isPluginAvailable: () => false };
+    assert.notEqual((UI.voiceEngine() || {}).kind, 'native');
+    globalThis.Capacitor = { Plugins: { SpeechRecognition: { start() {} } }, isPluginAvailable: n => n === 'SpeechRecognition' };
+    assert.equal(UI.voiceEngine().kind, 'native');
+  } finally { if (had === undefined) delete globalThis.Capacitor; else globalThis.Capacitor = had; }
+});
