@@ -1,3 +1,9 @@
+## SiteTeam : v1.0.368
+
+- Correctif SiteTeam AI : l'icône de l'assistant n'apparaissait pas (l'application ne trouvait pas la session). Elle s'affiche maintenant au-dessus du bouton « + », sans recouvrir la barre d'onglets.
+- Mise à jour automatique (OTA) suffisante : aucun nouvel APK requis. La dictée native exige l'APK 1.0.367 ; sans lui, écriture et dictée du navigateur.
+- Limites : rendu appareil réel non vérifié ; non testé sur Android 10 réel.
+
 ## SiteTeam : v1.0.367
 
 - Nouveau : assistant SiteTeam AI (bouton flottant). Écrivez ou dictez en français, anglais ou darija : ouvre les plans, réserves en retard, combien de photos/plans, recherche. Fonctionne sans abonnement ni cloud ; ne modifie jamais vos données.
