@@ -66,3 +66,18 @@ Couverture : pas de mesure automatique de couverture de lignes (non outillée) ;
 - V2 : recherche documentaire (plans, PV, rapports), Vosk/Whisper embarqué, retour vocal.
 - V3 : dialogue continu avec contexte, BIM / maquette, réponses citées.
 - V4 : workflows avec confirmation explicite (`needs_confirmation`) et règles Firestore dédiées.
+
+## 11. Vision « Universal Intelligent Construction Copilot » : état par moteur
+Cette PR livre le **socle (phase 1)**. Le reste est de la feuille de route, pas du livré.
+| Moteur / capacité | État |
+|---|---|
+| Intent / Semantic (règles locales FR-EN-darija) | **opérationnel** |
+| Universal Action Registry (id, type, section ; extensible) | **opérationnel** (permissions = droits `Team` ; niveau de risque / dépendances déclaratifs : à compléter V2) |
+| Permission & Security, audit (actions + statuts) | **opérationnel** (undo / versioning : futur, nécessaire avant toute mutation) |
+| Voice (natif → Web Speech → clavier) | **opérationnel côté JS** ; plugin natif **planifié** (nouvel APK) |
+| Context Awareness (projet / section courants) | **opérationnel** ; mémoire de dialogue multi-tours : **planifié V3** |
+| Model Provider Router | **expérimental** (`setProvider`, opt-in, sortie validée) |
+| Knowledge / RAG, Vision & OCR, BIM Intelligence | **planifié V2–V3** |
+| Workspace / Form / Dashboard / Workflow Builder, notifications proactives, analytics | **planifié V4** : configurations déclaratives versionnées, aperçu + confirmation + restauration, règles Firestore dédiées |
+| Multi-agents | **planifié** (le registre par section prépare le routage) |
+| Bouton dans le header existant | **non fait** : bouton flottant utilisé pour ne pas toucher au header (consigne du kit). Déplaçable dans le header sur décision du propriétaire. |
