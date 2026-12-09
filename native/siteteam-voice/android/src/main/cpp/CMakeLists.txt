@@ -31,6 +31,7 @@ target_compile_options(siteteamwhisper PRIVATE -O3 -DNDEBUG -fvisibility=hidden 
 target_link_options(siteteamwhisper PRIVATE -Wl,--gc-sections)
 
 if(STV_HOST_TEST)
+  target_compile_definitions(siteteamwhisper PRIVATE _GNU_SOURCE)   # glibc : affinité CPU utilisée par ggml (Android l'a nativement)
   find_package(JNI REQUIRED)
   target_include_directories(siteteamwhisper PRIVATE ${JNI_INCLUDE_DIRS})
   find_package(Threads REQUIRED)
