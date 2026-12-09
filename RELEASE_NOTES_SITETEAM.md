@@ -1,3 +1,9 @@
+## SiteTeam : v1.0.370
+
+- SiteTeam Voice : moteur vocal local (whisper.cpp) indépendant de Google, pour les téléphones sans services Google (Huawei). Micro + détection de la parole + transcription hors ligne, modèle téléchargé une fois (Réglages ▸ Voix : base 142 Mo conseillé, Wi-Fi), test du micro et diagnostic intégrés, animation du micro, conversation vocale continue (désactivée par défaut).
+- **Nouvel APK obligatoire** : installez SiteTeam.apk par-dessus l'ancien (sans désinstaller). La mise à jour automatique seule ne livre pas ce moteur.
+- Limites : non testé sur Android 10 / Huawei réel ; précision de la darija et vitesse inconnues (essayez base puis small) ; « Hey SiteTeam » non disponible ; la synthèse vocale en arabe peut manquer sans services Google.
+
 ## SiteTeam : v1.0.369
 
 - SiteTeam AI : la dictée n'annonce plus « reconnaissance du système (natif) » quand le plugin n'est pas installé ; repli sur la dictée du navigateur, puis sur le micro du clavier.
