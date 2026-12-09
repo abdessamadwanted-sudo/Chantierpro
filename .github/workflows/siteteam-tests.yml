@@ -52,6 +52,10 @@ jobs:
         run: node ci/visual-contract.mjs ci-out/visual
       - name: Interface SiteTeam AI (mobile, tablette, XSS, session)
         run: node ci/ai-ui-test.mjs ci-out/ai
+      - name: Assistant v2 (agent, Generative UI, évaluation mesurée, matrice)
+        run: node --test ci/ai-agent.test.mjs ci/ai-genui.test.mjs && node ci/ai-agent-eval.mjs && node ci/ai-coverage.mjs --check
+      - name: Generative UI dans le navigateur (mobile, tablette, XSS, exports)
+        run: node ci/ai-genui-ui-test.mjs ci-out/genui
       - name: Règles Firestore et Storage (extraites de team.js)
         run: node ci/rules.mjs && test -s ci/firestore.rules && test -s ci/storage.rules
       - name: Tests (émulateurs Firebase + parcours complet)

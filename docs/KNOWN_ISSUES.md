@@ -204,4 +204,4 @@ Le ZIP de préparation peut être conservé par son destinataire. Ses empreintes
 - Voix native non livrée (PR séparée, nouvel APK requis). Web Speech peut utiliser le réseau.
 - Les actions de modification sont désactivées ; l'ouverture d'autres applications du téléphone n'est pas prise en charge.
 - SiteTeam Voice (whisper.cpp) : compilé en CI mais jamais exécuté sur Android 10 / Huawei ; vitesse et précision en darija inconnues ; « Hey SiteTeam » non implémenté ; la synthèse vocale arabe peut manquer sans services Google.
-
+- Assistant v2 : corpus d'évaluation rédigé par le développeur (pas de vrais utilisateurs, pas d'Android réel) ; pas de LLM local natif ; modifier/supprimer non connecté ; voir docs/AI_AGENT_V2.md.

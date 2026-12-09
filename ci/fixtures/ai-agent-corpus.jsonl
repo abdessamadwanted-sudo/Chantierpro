@@ -1,0 +1,63 @@
+{"f":"nav","t":"افتح les réserves","a":"nav.section","args":{"target":"tasks"}}
+{"f":"nav","t":"ouvre les photos","a":"nav.section","args":{"target":"photos"}}
+{"f":"nav","t":"وريني الصور","a":"nav.section","args":{"target":"photos"}}
+{"f":"nav","t":"go to planning","a":"nav.section","args":{"target":"planning"}}
+{"f":"nav","t":"ouvre rapports","a":"nav.section","args":{"target":"reports"}}
+{"f":"nav","t":"حل ليا le laboratoire","a":"nav.section","args":{"target":"labo"}}
+{"f":"nav","t":"ouvre la qualité","a":"nav.section","args":{"target":"quality"}}
+{"f":"nav","t":"بغيت نشوف les plans","a":"nav.section","args":{"target":"plans"}}
+{"f":"nav","t":"afficher les alertes","a":"nav.section","args":{"target":"alerts"}}
+{"f":"nav","t":"ouvre le bétonnage","a":"nav.section","args":{"target":"pouring"}}
+{"f":"nav","t":"ouvre HSE","a":"nav.section","args":{"target":"hse"}}
+{"f":"nav","t":"افتح pointage","a":"nav.section","args":{"target":"attendance"}}
+{"f":"nav","t":"ouvre le dashboard","a":"nav.section","args":{"target":"dashboard"}}
+{"f":"nav","t":"ouvre les réserves en retard","a":"nav.section","args":{"target":"tasks","status":"late"}}
+{"f":"open","t":"ouvre plan coffrage zone 11","a":"resource.open","args":{"rid":"PL2"}}
+{"f":"open","t":"افتح plan coffrage plancher R+3 zone 1","a":"resource.open","args":{"rid":"PL1"}}
+{"f":"open","t":"ouvre zone 11","a":"resource.open","args":{"rid":"Z11"}}
+{"f":"open","t":"افتح Zone 1","a":"resource.open","args":{"rid":"Z1"}}
+{"f":"open","t":"montre-moi le niveau R+6","a":"resource.open","args":{"rid":"F6"}}
+{"f":"open","t":"ouvre le plan ferraillage poteaux RDC","a":"resource.open","args":{"rid":"PL3"}}
+{"f":"open","t":"va au niveau R+3","a":"resource.open","args":{"rid":"F3"}}
+{"f":"open","t":"ouvre Tour Océan","a":"resource.open","args":{"rid":"P2"}}
+{"f":"search","t":"قلب على fissure","a":"resource.search"}
+{"f":"search","t":"cherche nettoyage","a":"resource.search"}
+{"f":"search","t":"trouve le plan poteaux","a":"resource.search"}
+{"f":"search","t":"فين كاين plan coffrage","a":"resource.search"}
+{"f":"search","t":"find voile","a":"resource.search"}
+{"f":"search","t":"لقا ليا fissure D3","a":"resource.search"}
+{"f":"count","t":"combien de réserves","a":"data.count","args":{"kind":"tasks"}}
+{"f":"count","t":"شحال من plans","a":"data.count","args":{"kind":"plans"}}
+{"f":"count","t":"how many tasks late","a":"data.count","args":{"kind":"tasks","status":"late"}}
+{"f":"count","t":"nombre de réserves en retard","a":"data.count","args":{"kind":"tasks","status":"late"}}
+{"f":"count","t":"combien de rapports","a":"data.count","args":{"kind":"reports"}}
+{"f":"present","t":"وريني جدول ديال les réserves","a":"ui.present","args":{"topic":"tasks","view":"table"}}
+{"f":"present","t":"montre un graphique des réserves","a":"ui.present","args":{"topic":"tasks","view":"chart"}}
+{"f":"present","t":"dashboard des réserves","a":"ui.present","args":{"topic":"tasks","view":"dashboard"}}
+{"f":"present","t":"affiche l'organigramme","a":"ui.present","args":{"topic":"team","view":"tree"}}
+{"f":"present","t":"diagramme de Gantt des échéances","a":"ui.present","args":{"topic":"timeline","view":"gantt"}}
+{"f":"present","t":"arborescence des plans","a":"ui.present","args":{"topic":"plans","view":"tree"}}
+{"f":"present","t":"graphique des réceptions","a":"ui.present","args":{"topic":"receptions","view":"chart"}}
+{"f":"present","t":"synthèse du projet","a":"ui.present","args":{"topic":"overview"}}
+{"f":"present","t":"ورني organigramme ديال الفريق","a":"ui.present","args":{"topic":"team"}}
+{"f":"present","t":"tableau des réceptions","a":"ui.present","args":{"topic":"receptions","view":"table"}}
+{"f":"present","t":"bilan du chantier","a":"ui.present","args":{"topic":"overview"}}
+{"f":"present","t":"statistiques des réserves","a":"ui.present","args":{"topic":"tasks","view":"chart"}}
+{"f":"write","t":"فتح 10/12 ودير plancher R+6 axe d3*D10","s":"preview","a":"reception.add_row","args":{"date":"2026-12-10","row0":{"niv":"R+6","element":"Plancher axe D3×D10"}}}
+{"f":"write","t":"ajoute poteaux R+3 zone 2 demain","s":"preview","a":"reception.add_row","args":{"date":"2026-12-10","row0":{"niv":"R+3","element":"Poteaux","zone":"2"}}}
+{"f":"write","t":"زيد plancher R+5 axe D3×D10","s":"preview","a":"reception.add_row","args":{"row0":{"niv":"R+5","element":"Plancher axe D3×D10"}}}
+{"f":"write","t":"prépare réception dalle R+7 le 12/12","s":"preview","a":"reception.add_row","args":{"date":"2026-12-12","row0":{"niv":"R+7","element":"Plancher"}}}
+{"f":"write","t":"دير poutres R+2 zone 4","s":"preview","a":"reception.add_row","args":{"row0":{"niv":"R+2","element":"Poutres","zone":"4"}}}
+{"f":"write","t":"crée une ligne plancher haut R+8","s":"preview","a":"reception.add_row","args":{"row0":{"niv":"R+8","element":"Plancher haut"}}}
+{"f":"write","t":"ajoute voiles et poteaux R+4 zone 1","s":"preview","a":"reception.add_row","args":{"nrows":2}}
+{"f":"write","t":"ajoute niveau R+10","s":"preview","a":"plans.create_level","args":{"name":"R+10"}}
+{"f":"write","t":"زيد niveau R+11","s":"preview","a":"plans.create_level","args":{"name":"R+11"}}
+{"f":"write","t":"crée un étage 12","s":"preview","a":"plans.create_level","args":{"name":"R+12"}}
+{"f":"write","t":"nouveau dossier Fondations","s":"preview","a":"plans.create_level","args":{"name":"Fondations"}}
+{"f":"unsupported","t":"supprime le plan coffrage","s":"unsupported"}
+{"f":"unsupported","t":"modifie la réserve fissure","s":"unsupported"}
+{"f":"unsupported","t":"بدل سمية ديال niveau R+3","s":"unsupported"}
+{"f":"unsupported","t":"حيد les photos","s":"unsupported"}
+{"f":"none","t":"azerty qsdf wxcv","s":"none"}
+{"f":"none","t":"blabla bli bla","s":"none"}
+{"f":"none","t":"xyzzy plugh","s":"none"}
