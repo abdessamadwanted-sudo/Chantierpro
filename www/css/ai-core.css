@@ -42,3 +42,21 @@
 .ai-btn { min-height: 46px; border-radius: 12px; border: 1px solid #55d9f5; background: #48d6ed1f; color: #d9f8ff; font: 700 14.5px var(--font-ui, system-ui, sans-serif); cursor: pointer; }
 .ai-btn.pri { background: linear-gradient(150deg, #48d6ed, #16a9df); color: #03212e; }
 .ai-note { margin: 0; font-size: 12px; color: #8fd9ec; }
+
+/* ---- SiteTeam Voice : états, niveau du micro, réglages ---- */
+.ai-vstate { display: flex; align-items: center; gap: 10px; margin: 0 12px 8px; padding: 10px 14px; border-radius: 16px; background: #0b2a3a; border: 1px solid #55d9f580; color: #d9f7ff; font-size: 15px; }
+.ai-vstate[hidden] { display: none !important; }
+.ai-vic { font-size: 22px; line-height: 1; }
+.ai-panel[data-voice="listening"] .ai-vstate { border-color: #fb7185; }
+.ai-panel[data-voice="listening"] .ai-mic.on { box-shadow: 0 0 0 calc(4px + 14px * var(--lvl, 0)) #fb718566; animation: none; transition: box-shadow .08s linear; }
+.ai-panel[data-voice="transcribing"] .ai-vic, .ai-panel[data-voice="understanding"] .ai-vic, .ai-panel[data-voice="executing"] .ai-vic, .ai-panel[data-voice="loading_model"] .ai-vic { animation: ai-spin 1.2s linear infinite; }
+.ai-panel[data-voice="speaking"] .ai-vic { animation: ai-pulse 1s infinite; }
+@keyframes ai-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ai-vic { animation: none !important; } .ai-panel[data-voice="listening"] .ai-mic.on { transition: none; } }
+.ai-vsec { margin-top: 14px; padding-top: 10px; border-top: 1px solid #55d9f533; }
+.ai-model { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; margin: 8px 0; font-size: 14px; }
+.ai-model .ai-btn { min-height: 44px; }
+.ai-prog { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: #ffffff22; overflow: hidden; } .ai-prog i { display: block; height: 100%; width: 0; background: #48d6ed; }
+.ai-meter { height: 8px; border-radius: 4px; background: #ffffff22; overflow: hidden; margin: 10px 0; } .ai-meter i { display: block; height: 100%; width: 0; background: #34d399; transition: width .06s linear; }
+.ai-btnrow { display: flex; gap: 8px; flex-wrap: wrap; } .ai-btnrow .ai-btn { flex: 1 1 140px; min-height: 44px; }
+.ai-diag { white-space: pre-wrap; word-break: break-word; font: 12.5px/1.5 ui-monospace, monospace; background: #06202c; border: 1px solid #55d9f533; border-radius: 12px; padding: 10px; margin: 10px 0; max-height: 240px; overflow: auto; color: #bfefff; }

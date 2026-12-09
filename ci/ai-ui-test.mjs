@@ -12,7 +12,7 @@ const fails = [], check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FAIL ') + 
 const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="file://${www}/styles.css"><link rel="stylesheet" href="file://${www}/css/ai-core.css"><style>body{margin:0;background:#06202c;color:#e6f7ff;min-height:100vh}</style></head>
 <body><div id="app" style="padding:16px">Page de l'application</div>
-<script>window.__AI_NO_AUTOMOUNT = true;</script><script src="file://${www}/js/ai-core.js"></script><script src="file://${www}/js/ai-ui.js"></script>
+<script>window.__AI_NO_AUTOMOUNT = true;</script><script src="file://${www}/js/ai-core.js"></script><script src="file://${www}/js/ai-voice.js"></script><script src="file://${www}/js/ai-ui.js"></script>
 <script>
 window.__ready = true; window.__uid = 'u1';
 window.__host = {
@@ -86,6 +86,57 @@ const SECTIONS = { plans: { available: () => true } };
   check(await page.locator('#st-ai-panel').isVisible(), 'hôte par défaut : panneau ouvert');
   check(errs.length === 0, 'hôte par défaut : aucune erreur JavaScript ' + errs.join(' | '));
   await ctx.close(); fs.rmSync(f2, { force: true });
+}
+
+// ---- voix locale (plugin SiteTeamVoice simulé) : états, niveau du micro, envoi automatique, conversation continue, modèle absent, repli
+{
+  const stub = (cfg) => `<script>
+(function(){
+  const H = {}; window.__events = []; window.__listens = 0; window.__cfg = ${JSON.stringify(cfg)};
+  const emit = (n, d) => (H[n] || []).forEach(f => f(d));
+  const P = {
+    status: async () => ({ sdk: 29, release: '10', manufacturer: 'HUAWEI', model: 'VOG-L29', abi: 'arm64-v8a', cores: 8, micPermission: true, gms: false, hms: true, systemRecognizer: false, recognitionServices: [], whisperLib: window.__cfg.lib, models: [{ id: 'base', sizeMB: 142, label: 'Équilibré', installed: window.__cfg.model, loaded: false }], ttsReady: true }),
+    requestMic: async () => ({ granted: true }),
+    addListener: async (n, cb) => { (H[n] = H[n] || []).push(cb); return { remove: () => { H[n] = H[n].filter(x => x !== cb); } }; },
+    listen: async (o) => { window.__listens++; emit('state', { state: 'listening' }); for (let i = 1; i <= 4; i++) { emit('level', { v: i / 4, speaking: true }); await new Promise(r => setTimeout(r, 120)); }
+      emit('state', { state: 'transcribing' }); await new Promise(r => setTimeout(r, 300)); return { text: window.__cfg.text, reason: 'ok', language: 'ar', audioMs: 1800, decodeMs: 700 }; },
+    stop: async () => {}, speak: async () => ({ spoken: true }), stopSpeak: async () => {}, downloadModel: async () => ({ installed: true }), deleteModel: async () => ({}), cancelDownload: async () => {},
+  };
+  window.Capacitor = { isPluginAvailable: n => n === 'SiteTeamVoice', Plugins: { SiteTeamVoice: P } };
+})();
+</script>`;
+  async function scenario(cfg, fn) {
+    const h = html.replace('<script>window.__AI_NO_AUTOMOUNT', stub(cfg) + '<script>window.__AI_NO_AUTOMOUNT');
+    const f = path.join(out, 'harness-voice.html'); fs.writeFileSync(f, h);
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true });
+    const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(String(e)));
+    await page.goto('file://' + f); await page.evaluate(() => window.__mount()); await page.waitForTimeout(1300);
+    await page.click('#st-ai-fab'); await page.waitForTimeout(300);
+    await fn(page); check(errs.length === 0, 'voix locale : aucune erreur JavaScript ' + errs.join(' | '));
+    await ctx.close(); fs.rmSync(f, { force: true });
+  }
+  await scenario({ lib: true, model: true, text: 'ouvre les plans' }, async page => {
+    check((await page.locator('#st-ai-panel .ai-status, #st-ai-panel [role=status]').first().innerText()).includes('whisper'), 'voix locale : le moteur annoncé est whisper local');
+    const states = new Set(); await page.exposeFunction('__seen', s => states.add(s));
+    await page.evaluate(() => { new MutationObserver(() => { const d = document.querySelector('#st-ai-panel').dataset.voice; if (d) window.__seen(d); }).observe(document.querySelector('#st-ai-panel'), { attributes: true, attributeFilter: ['data-voice'] }); });
+    await page.click('#st-ai-panel .ai-mic'); await page.waitForTimeout(150);
+    await page.screenshot({ path: path.join(out, 'ai-voice-listening.png') });
+    await page.waitForTimeout(1500);
+    check(['listening', 'transcribing', 'understanding'].every(x => states.has(x)), 'voix locale : états écoute → transcription → compréhension (' + [...states].join(',') + ')');
+    check((await page.locator('#st-ai-panel .ai-msg.me').allInnerTexts()).some(t => t.includes('ouvre les plans')), 'voix locale : le texte transcrit est envoyé automatiquement');
+    check((await page.evaluate(() => window.__listens)) === 1, 'voix locale : une seule écoute (pas de conversation continue par défaut)');
+  });
+  await scenario({ lib: true, model: false, text: '' }, async page => {
+    await page.click('#st-ai-panel .ai-mic'); await page.waitForTimeout(600);
+    check(await page.locator('#st-ai-panel .ai-sheet .ai-model button').first().isVisible(), 'voix locale : modèle absent → réglages Voix avec bouton Télécharger');
+    check((await page.locator('#st-ai-panel .ai-msg.bot').allInnerTexts()).some(t => t.includes('téléchargez')), 'voix locale : message clair demandant le téléchargement');
+    await page.screenshot({ path: path.join(out, 'ai-voice-model.png') });
+  });
+  await scenario({ lib: false, model: false, text: '' }, async page => {
+    await page.click('#st-ai-panel .ai-mic'); await page.waitForTimeout(600);
+    const t = (await page.locator('#st-ai-panel .ai-msg.bot').allInnerTexts()).join(' ');
+    check(!/téléchargez/.test(t), 'voix locale : lib native absente → pas de demande de modèle (repli vers les autres moteurs)');
+  });
 }
 await browser.close();
 fs.rmSync(file, { force: true });
