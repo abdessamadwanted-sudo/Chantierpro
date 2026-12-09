@@ -14,6 +14,8 @@ Généré par `node ci/ai-coverage.mjs` (ne pas éditer à la main). « Testé �
 | `reception.open_day` | read | non | lecture seule |
 | `reception.add_row` | write | oui | aperçu + confirmation + annulation 15 min |
 | `plans.create_level` | write | oui | aperçu + confirmation + annulation 15 min |
+| `task.set_status` | write | oui | aperçu + confirmation + annulation 15 min |
+| `reception.remove_row` | write | oui | aperçu + confirmation + annulation 15 min |
 
 ## Pages ouvrables (nav.section)
 
@@ -53,6 +55,6 @@ Généré par `node ci/ai-coverage.mjs` (ne pas éditer à la main). « Testé �
 
 ## Non relié (volontairement)
 
-- Modifier / supprimer un élément par l’assistant : réponse honnête « non connecté », ouverture de la page proposée.
+- Modifier / supprimer en général : réponse honnête « non connecté », ouverture de la page proposée. Reliés seulement : clôturer / rouvrir une réserve (`task.set_status`) et retirer une ligne de réception « en attente » sans pièce (`reception.remove_row`), tous deux avec aperçu, confirmation et annulation.
 - `category.create` du kit V2 : aucune fonction d’application vérifiée correspondante.
 - Appels réseau, ouverture d’autres applications du téléphone, LLM local natif (llama.cpp/GGUF) : non livrés.

@@ -142,3 +142,36 @@ test('perf : indexation et recherche sur 5 000 ressources', async () => {
   console.log(`# perf: index ${agent.index.count()} docs en ${build.toFixed(0)} ms ; recherche moyenne ${q.toFixed(1)} ms`);
   assert.ok(build < 4000 && q < 250);
 });
+
+test('modifier : clôturer une réserve → aperçu, confirmation, vérification, annulation, jamais en lecture seule', async () => {
+  const { host, agent } = mk();
+  const p = await agent.propose('سكر la réserve fissure D3');
+  assert.equal(p.status, 'preview'); assert.equal(p.steps[0].action, 'task.set_status'); assert.equal(p.steps[0].args.status, 'done');
+  assert.equal(host.S.tasks.find(t => t.id === 'T1').status, 'open');                           // rien avant confirmation
+  assert.equal((await agent.execute(p.id, {})).status, 'confirmation_required');
+  const r = await agent.execute(p.id, { confirmed: true });
+  assert.equal(r.status, 'verified'); assert.equal(host.S.tasks.find(t => t.id === 'T1').status, 'done');
+  assert.equal((await agent.undo(p.id)).status, 'undone'); assert.equal(host.S.tasks.find(t => t.id === 'T1').status, 'open');
+  const ro = mk({ write: false }); const q = await ro.agent.propose('ferme la réserve fissure D3');
+  assert.notEqual(q.status, 'preview'); assert.equal(ro.host.S.tasks.find(t => t.id === 'T1').status, 'open');
+});
+test('modifier : rouvrir une réserve clôturée', async () => {
+  const { host, agent } = mk(); host.S.tasks.find(t => t.id === 'T1').status = 'done';
+  const p = await agent.propose('rouvre la réserve fissure D3');
+  assert.equal(p.steps[0].args.status, 'open'); assert.equal((await agent.execute(p.id, { confirmed: true })).status, 'verified');
+  assert.equal(host.S.tasks.find(t => t.id === 'T1').status, 'open');
+});
+test('supprimer : seule une ligne « en attente » sans pièce est retirée ; annulation la rétablit', async () => {
+  const { host, agent } = mk();
+  const p = await agent.propose('supprime poteaux R+5 zone 1 le 08/12');
+  assert.equal(p.status, 'preview'); assert.equal(p.steps[0].action, 'reception.remove_row'); assert.equal(p.steps[0].diff.remove.length, 1);
+  assert.equal(host.S.receptions[0].rows.length, 1);
+  assert.equal((await agent.execute(p.id, { confirmed: true })).status, 'verified'); assert.equal(host.S.receptions[0].rows.length, 0);
+  assert.equal((await agent.undo(p.id)).status, 'undone'); assert.equal(host.S.receptions[0].rows.length, 1); assert.equal(host.S.receptions[0].rows[0].status, 'pending');
+});
+test('supprimer : une ligne validée n’est jamais retirée', async () => {
+  const { host, agent } = mk(); host.S.receptions[0].rows[0].status = 'ok';
+  const p = await agent.propose('supprime poteaux R+5 zone 1 le 08/12');
+  assert.equal(p.steps[0].diff.remove.length, 0); assert.equal(p.steps[0].diff.skip.length, 1);
+  await agent.execute(p.id, { confirmed: true }); assert.equal(host.S.receptions[0].rows.length, 1);
+});

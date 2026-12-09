@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 #include <algorithm>
+#include <chrono>
 #include "whisper.h"
 #include "stv_core.h"
 
@@ -42,6 +43,14 @@ int main(int argc, char **argv) {
         std::string t = lower(r.text);
         bool ok = r.rc == 0 && r.segments > 0 && t.find("country") != std::string::npos;
         printf("[%s] rc=%d langue=%s segments=%d texte=«%s» → %s\n", lang, r.rc, r.lang.c_str(), r.segments, r.text.c_str(), ok ? "OK" : "ÉCHEC");
+        if (!ok) bad++;
+    }
+    // Vitesse (mesure relative sur la machine de CI, pas sur un téléphone) : mode rapide (audio_ctx réduit) contre fenêtre complète. Le texte doit rester correct.
+    {
+        auto run = [&](bool fast, StvResult &out) { auto t0 = std::chrono::steady_clock::now(); out = stv_transcribe(ctx, pcm.data(), (int) pcm.size(), 4, "en", "", fast); return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(); };
+        StvResult a, b; double full = run(false, a), fast = run(true, b);
+        bool ok = b.rc == 0 && lower(b.text).find("country") != std::string::npos;
+        printf("[vitesse] fenêtre complète %.0f ms · mode rapide %.0f ms (x%.2f) · texte rapide «%s» → %s\n", full, fast, full / (fast > 0 ? fast : 1), b.text.c_str(), ok ? "OK" : "ÉCHEC");
         if (!ok) bad++;
     }
     // entrée très courte (0,3 s) : doit être complétée par du silence et ne pas échouer

@@ -24,10 +24,14 @@ Voir `docs/AI_COVERAGE_MATRIX.md` (généré).
 - Visionneuse PDF intégrée : dépend de pdf.js chargé à l'exécution, non vérifiée en CI (image et repli vérifiés).
 - plan2d / bim3d : cartes qui ouvrent la visionneuse existante, pas de rendu DWG/DXF/IFC en ligne.
 - Organigramme issu de `project.team` ; Gantt construit à partir des réserves avec échéance.
-- Modification / suppression par l'assistant : non connectées (réponse honnête).
+- Modification / suppression : seulement clôturer/rouvrir une réserve et retirer une ligne de réception « en attente » sans photo ni PV (aperçu + confirmation + annulation 15 min). Suppression de plans, dossiers, photos, formulaires : non connectée (réponse honnête).
 - Rien n'a été validé sur le Huawei réel ; la voix reste à confirmer par le propriétaire.
 
 ## Logs, APK / OTA, retour arrière
 - Journal d'audit : Réglages ▸ Assistant ▸ Journal (export). 
 - Changements JS uniquement → OTA suffit ; un changement natif exige un nouvel APK.
 - Retour arrière : publier une version de release précédente (PR de release séparée) ; l'agent peut être coupé en passant `opts.agent=false` à `ai-ui.mount`.
+
+## Message vocal (style WhatsApp) et vitesse de transcription
+- Dès la fin de l'enregistrement, une bulle « 🎤 0:07 · transcription… N s » reste dans le fil ; le texte compris la remplace et la commande est envoyée à l'agent. La transcription continue si le panneau est fermé. La durée de transcription réelle s'affiche dans la bulle (à rapporter après essai sur le téléphone).
+- Natif (nouvel APK requis) : `audio_ctx` ramené à la durée réelle + 30 % (la fenêtre de 30 s n'est plus traitée en entier) et horodatages désactivés. Le test hôte de CI vérifie que le texte reste correct et affiche le rapport de durée mode rapide / fenêtre complète **sur la machine de CI, pas sur le téléphone**. Le gain réel sur le Huawei n'est pas mesuré.

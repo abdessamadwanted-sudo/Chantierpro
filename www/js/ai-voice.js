@@ -87,7 +87,7 @@
       /** Une écoute complète : micro → VAD → transcription. onState(état) et onLevel(0..1) pour l'animation. */
       async listen({ language = 'auto', onState, onLevel, maxMs, silenceMs, model, pushToTalk = false } = {}) {
         const offs = [];
-        if (onState) offs.push(await on('state', e => onState(e.state)));
+        if (onState) offs.push(await on('state', e => onState(e.state, e)));
         if (onLevel) offs.push(await on('level', e => onLevel(e.v, !!e.speaking)));
         try {
           const r = await plugin().listen({ language, prompt: BTP_PROMPT, maxMs, silenceMs, model, pushToTalk: !!pushToTalk });

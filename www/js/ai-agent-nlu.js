@@ -120,6 +120,7 @@
     count: "combien nombre count combien-de شحال كم كاين-شحال",
     modify: "modifie modifier change changer renomme renommer rename update بدل غير عدل سمي",
     remove: "supprime supprimer efface effacer delete remove حيد مسح امسح حذف طيح",
+    close: "ferme fermer cloture clôture cloturer clôturer termine terminer solde solder resolu résolu leve lever close done resolve سد سكر سكّر كمل كمّل سالي سوّل تسوات",
     summary: "resume résumé resumé summary overview ملخص",
     navigate: "ouvre ouvrir ouvrez open goto go aller va فتح افتح حل حلل روح سير امشي ادخل دخلني نمشي نمشيو",
   };

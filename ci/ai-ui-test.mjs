@@ -106,7 +106,7 @@ const SECTIONS = { plans: { available: () => true } };
     requestMic: async () => ({ granted: true }),
     addListener: async (n, cb) => { (H[n] = H[n] || []).push(cb); return { remove: () => { H[n] = H[n].filter(x => x !== cb); } }; },
     listen: async (o) => { window.__listens++; emit('state', { state: 'listening' }); for (let i = 1; i <= 4; i++) { emit('level', { v: i / 4, speaking: true }); await new Promise(r => setTimeout(r, 120)); }
-      emit('state', { state: 'transcribing' }); await new Promise(r => setTimeout(r, 300)); return Object.assign({ text: window.__cfg.text, reason: 'ok', language: 'ar', audioMs: 1800, decodeMs: 700, bytes: 57600, capturedMs: 1800, rmsDb: -38, peakDb: -12, maxDb: -20, noiseFloorDb: -52, source: 'MIC', model: 'base', segments: 1 }, window.__cfg.result || {}); },
+      emit('state', { state: 'transcribing', audioMs: 7000 }); await new Promise(r => setTimeout(r, 300)); return Object.assign({ text: window.__cfg.text, reason: 'ok', language: 'ar', audioMs: 1800, decodeMs: 700, bytes: 57600, capturedMs: 1800, rmsDb: -38, peakDb: -12, maxDb: -20, noiseFloorDb: -52, source: 'MIC', model: 'base', segments: 1 }, window.__cfg.result || {}); },
     whisperTest: async () => ({ ok: true, model: 'base', sizeMB: 142, loadMs: 900, decodeMs: 400, rc: 0, system: 'NEON = 1' }),
     stop: async () => {}, speak: async () => ({ spoken: true }), stopSpeak: async () => {}, downloadModel: async () => ({ installed: true }), deleteModel: async () => ({}), cancelDownload: async () => {},
   };
@@ -130,7 +130,12 @@ const SECTIONS = { plans: { available: () => true } };
     await page.evaluate(() => { new MutationObserver(() => { const d = document.querySelector('#st-ai-panel').dataset.voice; if (d) window.__seen(d); }).observe(document.querySelector('#st-ai-panel'), { attributes: true, attributeFilter: ['data-voice'] }); });
     await page.click('#st-ai-panel .ai-mic'); await page.waitForTimeout(150);
     await page.screenshot({ path: path.join(out, 'ai-voice-listening.png') });
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(450);
+    check(await page.locator('#st-ai-panel .ai-note').count() === 1 && (await page.locator('#st-ai-panel .ai-note').innerText()).includes('0:07'), 'message vocal : bulle « 🎤 0:07 » visible pendant la transcription');
+    await page.screenshot({ path: path.join(out, 'ai-voice-note.png') });
+    await page.waitForTimeout(1100);
+    check((await page.locator('#st-ai-panel .ai-note').innerText()).includes('ouvre les plans'), 'message vocal : la bulle porte le texte compris');
+    check(await page.locator('#st-ai-panel .ai-msg.me').filter({ hasText: 'ouvre les plans' }).count() === 1, 'message vocal : le message n\'est pas dupliqué');
     check(['listening', 'transcribing', 'understanding'].every(x => states.has(x)), 'voix locale : états écoute → transcription → compréhension (' + [...states].join(',') + ')');
     check((await page.locator('#st-ai-panel .ai-msg.me').allInnerTexts()).some(t => t.includes('ouvre les plans')), 'voix locale : le texte transcrit est envoyé automatiquement');
     check((await page.evaluate(() => window.__listens)) === 1, 'voix locale : une seule écoute (pas de conversation continue par défaut)');

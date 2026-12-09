@@ -456,10 +456,35 @@
       addMsg('a', `${why}\n↪ Repli automatique : ${ENGINE_LABEL[next.kind]}.`, { status: 'clarify' });
       await startListening(auto, tried, ptt); return true;
     }
+    /** Message vocal façon WhatsApp : dès la fin de l'enregistrement, une bulle « 🎤 0:07 » avec un compteur reste dans le fil pendant la
+     *  transcription (qui continue même si le panneau est fermé), puis le texte compris la remplace et la commande est exécutée. */
+    const mmss = ms => { const s = Math.max(0, Math.round((ms || 0) / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+    function startNote(audioMs) {
+      const b = el('div', 'ai-msg me ai-note'); b.dir = 'auto';
+      const head = el('span', 'ai-note-h', '🎤 ' + mmss(audioMs)), st = el('small', 'ai-note-st', '…'); b.append(head, doc.createTextNode(' '), st);
+      list.append(b); list.scrollTop = list.scrollHeight;
+      const t0 = Date.now(), tick = () => { st.textContent = (voiceLangKey() === 'ar' ? 'كنحول… ' : 'transcription… ') + Math.round((Date.now() - t0) / 1000) + ' s'; };
+      tick(); const iv = setInterval(tick, 500);
+      return {
+        el: b,
+        fail() { clearInterval(iv); if (b.parentNode) b.parentNode.removeChild(b); },
+        /** true = la bulle porte le message et la commande part directement ; false = l'appelant remplit le champ de saisie. */
+        done(text, decodeMs) {
+          clearInterval(iv);
+          if (!settings().autoSend || !text || busy) return false;
+          b.textContent = ''; b.append(el('span', 'ai-note-h', '🎤 '), doc.createTextNode(text));
+          if (decodeMs) b.append(doc.createElement('br'), el('small', 'ai-note-st', (voiceLangKey() === 'ar' ? 'تحول فـ ' : 'transcrit en ') + (decodeMs / 1000).toFixed(1).replace('.', ',') + ' s'));
+          history.push({ r: 'u', x: String(text).slice(0, 300), ts: Date.now(), st: null, src: null }); if (history.length > 40) history.shift(); persist();
+          chips.textContent = ''; chips.hidden = true; voiceTurn = true;
+          handle(answer(String(text).slice(0, 300)), null);
+          return true;
+        },
+      };
+    }
     async function listenLocal(V, auto, tried, ptt) {
       tried = [...tried, 'local'];
       mic.classList.add('on'); mic.textContent = '■';
-      let r;
+      let r, note = null;
       try {
         if (!(await V.ensureMic())) { stopListening(); addMsg('a', voiceMsg('not-allowed'), { status: 'unsupported' }); return; }
         const ms = await V.modelState();
@@ -472,9 +497,9 @@
         setVoice('listening');
         listening = { stop: () => { V.stop().catch(() => { }); } };
         if (ptt && !pttHeld) V.stop().catch(() => { });          // bouton relâché pendant l'initialisation
-        r = await V.listen({ language: WHISPER_LANG[settings().voiceLang] || 'auto', model: ms.model, pushToTalk: !!ptt, onState: st => setVoice(st), onLevel: lv => mic.style.setProperty('--lvl', String(lv)) });
+        r = await V.listen({ language: WHISPER_LANG[settings().voiceLang] || 'auto', model: ms.model, pushToTalk: !!ptt, onState: (st, e) => { setVoice(st); if (st === 'transcribing') note = startNote(e && e.audioMs); }, onLevel: lv => mic.style.setProperty('--lvl', String(lv)) });
       } catch (e) {
-        stopListening(); const code = String(e && (e.message || e.code || e));
+        if (note) note.fail(); stopListening(); const code = String(e && (e.message || e.code || e));
         if (/PERMISSION/.test(code)) { addMsg('a', voiceMsg('not-allowed'), { status: 'unsupported' }); return; }
         if (/NO_NATIVE_LIB/.test(code)) { if (await fallbackTo(auto, tried, ptt, 'Moteur Whisper indisponible : ' + code.slice(0, 120))) return; }
         const why = /MODEL_CORRUPT/.test(code) ? 'Modèle Whisper corrompu : ' + code.replace(/^.*MODEL_CORRUPT:?\s*/, '').slice(0, 160) : /MODEL_LOAD/.test(code) ? 'Chargement du modèle Whisper impossible : ' + code.replace(/^.*MODEL_LOAD_FAILED:?\s*/, '').slice(0, 160) : /MODEL/.test(code) ? 'Modèle Whisper absent. Réglages ▸ Voix.' : 'Erreur native de la dictée : ' + code.slice(0, 160);
@@ -482,7 +507,8 @@
         addMsg('a', why, { status: 'unsupported' }); return;
       }
       stopListening();
-      if (r.text) { fill(r.text, true); return; }
+      if (r.text) { if (note && note.done(r.text, r.decodeMs)) return; if (note) note.fail(); fill(r.text, true); return; }
+      if (note) note.fail();
       const ex = V.explain(r);
       if (ex.kind === 'no_speech') { if (!auto) addMsg('a', techMsg(ex), { status: 'clarify' }); else setVoice(null); return; }   // l'utilisateur n'a pas parlé : pas de repli
       if (ex.kind === 'mic_permission') { addMsg('a', voiceMsg('not-allowed'), { status: 'unsupported' }); return; }

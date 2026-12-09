@@ -61,3 +61,8 @@
 {"f":"none","t":"azerty qsdf wxcv","s":"none"}
 {"f":"none","t":"blabla bli bla","s":"none"}
 {"f":"none","t":"xyzzy plugh","s":"none"}
+{"f":"write","t":"سكر la réserve fissure D3","s":"preview","a":"task.set_status","args":{"status":"done","taskId":"T1"}}
+{"f":"write","t":"clôture la réserve fissure voile","s":"preview","a":"task.set_status","args":{"status":"done","taskId":"T1"}}
+{"f":"write","t":"rouvre la réserve fissure D3","s":"preview","a":"task.set_status","args":{"status":"open","taskId":"T1"}}
+{"f":"write","t":"supprime poteaux R+5 zone 1 le 08/12","s":"preview","a":"reception.remove_row","args":{"date":"2026-12-08"}}
+{"f":"write","t":"حيد poteaux R+5 zone 1 فـ 08/12","s":"preview","a":"reception.remove_row","args":{"date":"2026-12-08"}}

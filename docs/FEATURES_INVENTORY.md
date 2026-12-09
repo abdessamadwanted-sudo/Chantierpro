@@ -435,3 +435,4 @@ Le récolement du bureau individuel permet d'exporter les pièces sélectionnée
 - Bouton assistant : se range tout seul à l'endroit libre le plus bas (jamais sur un bouton, la barre du bas ou le « + »).
 - Statut : testé par la porte visuelle (ci/visual-contract.mjs) et ci/ai-ui-test.mjs ; non validé sur appareil réel.
 - Assistant v2 (agent à plan confirmé + Generative UI : tableaux, graphiques, organigramme, Gantt, formulaires, visionneuse, exports CSV/XLSX/PDF) — testé en Node/Playwright, non validé sur appareil réel ; voir docs/AI_AGENT_V2.md.
+- Assistant v2 : clôturer/rouvrir une réserve, retirer une ligne de réception « en attente » (aperçu + confirmation + annulation) ; message vocal en bulle avec compteur — testé en Node/Playwright, non validé sur appareil réel.

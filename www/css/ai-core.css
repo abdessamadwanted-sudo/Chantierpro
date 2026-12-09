@@ -61,3 +61,8 @@
 .ai-btnrow { display: flex; gap: 8px; flex-wrap: wrap; } .ai-btnrow .ai-btn { flex: 1 1 140px; min-height: 44px; }
 .ai-diag { white-space: pre-wrap; word-break: break-word; font: 12.5px/1.5 ui-monospace, monospace; background: #06202c; border: 1px solid #55d9f533; border-radius: 12px; padding: 10px; margin: 10px 0; max-height: 240px; overflow: auto; color: #bfefff; }
 .ai-fab svg { filter: none; }
+
+/* message vocal (bulle « 🎤 0:07 · transcription… ») */
+.ai-msg.ai-note{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.ai-note-h{font-weight:700}
+.ai-note-st{opacity:.75;font-size:12px}
