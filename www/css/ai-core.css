@@ -1,5 +1,5 @@
 /* SiteTeam AI : bouton flottant + panneau Crystal Cyan (verre cyan, jamais de blanc pur ni de bleu nuit dominant) */
-.ai-fab { position: fixed; left: 14px; bottom: calc(24px + var(--safe-bottom, 0px)); z-index: 9000; width: 52px; height: 52px; padding: 0; border: 1px solid #55d9f5; border-radius: 17px; background: #0b2a3a; box-shadow: 0 10px 26px -8px #16a9df, inset 0 1px #ffffff2e; cursor: pointer; display: grid; place-items: center; -webkit-tap-highlight-color: transparent; }
+.ai-fab { position: fixed; right: 22px; bottom: calc(152px + var(--safe-bottom, 0px)); z-index: 9000; width: 52px; height: 52px; padding: 0; border: 1px solid #55d9f5; border-radius: 17px; background: #0b2a3a; box-shadow: 0 10px 26px -8px #16a9df, inset 0 1px #ffffff2e; cursor: pointer; display: grid; place-items: center; -webkit-tap-highlight-color: transparent; }
 .ai-fab[hidden], .ai-panel[hidden], .ai-sheet[hidden], .ai-chips[hidden] { display: none !important; }
 .ai-fab svg { width: 44px; height: 44px; display: block; }
 .ai-fab.on { box-shadow: 0 0 0 3px #48d6ed66, 0 10px 26px -8px #16a9df; }
