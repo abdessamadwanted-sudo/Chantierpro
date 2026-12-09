@@ -45,3 +45,24 @@ test('diagnostics : lignes lisibles pour le Huawei sans Google', async () => {
 test('corrections : graphies arabes des termes BTP', () => {
   assert.equal(V.correct('ريسبسيون ف بلانشي أكس دي 3'), 'reception ف plancher axe D3');
 });
+
+test('explain : chaque panne a un type précis et des mesures (jamais un message générique)', () => {
+  const base = { bytes: 76800, capturedMs: 2400, rmsDb: -33, peakDb: -9, noiseFloorDb: -52, format: 'PCM_16BIT mono 16000 Hz', source: 'MIC', model: 'base', decodeMs: 900, segments: 0 };
+  const empty = V.explain({ ...base, text: '', reason: 'ok', maxDb: -20, attempts: ['auto:0 car.', 'ar:0 car.'] });
+  assert.equal(empty.kind, 'empty_text'); assert.match(empty.lines.join('\n'), /76800 octets/); assert.match(empty.lines.join('\n'), /RMS -33 dB/); assert.match(empty.lines.join('\n'), /essais : auto:0 car\., ar:0 car\./);
+  assert.equal(V.explain({ ...base, text: '', reason: 'no_speech', maxDb: -120 }).kind, 'mic_silent');
+  assert.equal(V.explain({ text: '', reason: 'no_speech', maxDb: -50 }).kind, 'no_speech');
+  assert.equal(V.explain({ ...base, text: '', reason: 'ok', maxDb: -20, whisperRc: -6, whisperError: 'whisper_full a échoué (code -6)' }).kind, 'engine_error');
+  assert.equal(V.explain({ text: '', reason: 'mic_unavailable' }).kind, 'mic_error');
+  assert.equal(V.explain({ text: '', reason: 'permission' }).kind, 'mic_permission');
+  assert.equal(V.explain({ text: 'ouvre les plans', reason: 'ok', maxDb: -20 }).kind, 'ok');
+});
+test('listen : Push-to-Talk transmis au plugin et mesures conservées', async () => {
+  const env = fake({ models: [{ id: 'base', installed: true }] }), v = V.create(env);
+  const r = await v.listen({ language: 'auto', pushToTalk: true });
+  assert.equal(env.calls[0].pushToTalk, true); assert.ok('reason' in r);
+});
+test('whisperTest : appelle la vérification native du moteur', async () => {
+  const env = fake(); env.Capacitor.Plugins.SiteTeamVoice.whisperTest = async ({ model }) => ({ ok: true, model: model || 'base', rc: 0 });
+  assert.deepEqual(await V.create(env).whisperTest(), { ok: true, model: 'base', rc: 0 });
+});

@@ -20,10 +20,18 @@ public final class AudioCapture {
     public interface Level { void onLevel(float v01, Vad.State state); }
     public static final class Result {
         public float[] pcm; public String reason; public int audioMs; public double floorDb, maxDb = -120; public int source;
+        // diagnostic de la capture : ce qui a réellement été lu depuis AudioRecord
+        public int capturedMs, samples, frames, clipped, effectsOn, bufferBytes, readErrors; public double rmsDb = -120, peakDb = -120; public float gain = 1f; public String format = "PCM_16BIT mono 16000 Hz";
     }
 
     private volatile boolean stop = false;
     public void stop() { stop = true; }
+
+    private static void fillStats(Result r, int n, double sumSq, long cnt, int peakAbs) {
+        r.samples = n; r.capturedMs = n * 1000 / RATE;
+        r.rmsDb = cnt > 0 ? 20 * Math.log10(Math.max(1e-9, Math.sqrt(sumSq / cnt) / 32768.0)) : -120;
+        r.peakDb = peakAbs > 0 ? 20 * Math.log10(peakAbs / 32768.0) : -120;
+    }
 
     public Result record(int audioSource, boolean effects, int silenceMs, int noSpeechMs, int maxMs, Level cb) {
         Result res = new Result(); res.source = audioSource;
@@ -45,19 +53,22 @@ public final class AudioCapture {
 
             Vad vad = new Vad(FRAME_MS, silenceMs, noSpeechMs, maxMs);
             int cap = RATE * (maxMs / 1000 + 2);
-            short[] all = new short[cap]; int n = 0;
+            short[] all = new short[cap]; int n = 0; double sumSq = 0; long cnt = 0; int peakAbs = 0;
+            res.bufferBytes = Math.max(min, RATE * 2); res.effectsOn = (ns != null ? 1 : 0) + (agc != null ? 2 : 0) + (aec != null ? 4 : 0);
             short[] frame = new short[FRAME];
             double hpX = 0, hpY = 0; final double a = 0.96;     // passe-haut 1er ordre ≈ 100 Hz à 16 kHz
             while (!stop && vad.state() != Vad.State.ENDED && vad.state() != Vad.State.NO_SPEECH && vad.state() != Vad.State.MAX_LENGTH) {
                 int got = rec.read(frame, 0, FRAME);
-                if (got <= 0) { res.reason = "read_error"; return res; }
+                if (got <= 0) { res.reason = "read_error"; res.readErrors++; fillStats(res, n, sumSq, cnt, peakAbs); return res; }
+                res.frames++;
                 for (int i = 0; i < got; i++) { double x = frame[i]; double y = a * (hpY + x - hpX); hpX = x; hpY = y; frame[i] = (short) Math.max(-32768, Math.min(32767, y)); }
+                for (int i = 0; i < got; i++) { int ab = Math.abs(frame[i]); sumSq += (double) frame[i] * frame[i]; if (ab > peakAbs) peakAbs = ab; if (ab >= 32700) res.clipped++; } cnt += got;
                 double db = Vad.levelDb(frame, got); if (db > res.maxDb) res.maxDb = db;
                 Vad.State st = vad.feed(db);
                 if (n + got <= all.length) { System.arraycopy(frame, 0, all, n, got); n += got; }
                 if (cb != null) cb.onLevel((float) Math.max(0, Math.min(1, (db + 60) / 45)), st);
             }
-            res.floorDb = vad.floorDb();
+            res.floorDb = vad.floorDb(); fillStats(res, n, sumSq, cnt, peakAbs);
             boolean weak = false; int from;
             if (vad.state() == Vad.State.NO_SPEECH || vad.firstSpeechFrame() < 0) {
                 // le VAD n'a rien détecté mais le micro a capté un signal : on laisse whisper juger plutôt que d'abandonner (micros faibles)
@@ -70,7 +81,7 @@ public final class AudioCapture {
             float gain = Math.min(8f, 0.9f * 32768f / peak);
             float[] f = new float[seg.length];
             for (int i = 0; i < seg.length; i++) f[i] = seg[i] / 32768f * gain;
-            res.pcm = f; res.audioMs = seg.length * 1000 / RATE;
+            res.pcm = f; res.audioMs = seg.length * 1000 / RATE; res.gain = gain;
             // efface le tampon brut
             Arrays.fill(all, (short) 0);
             res.reason = weak ? "weak_signal" : vad.state() == Vad.State.MAX_LENGTH ? "max_length" : (stop ? "stopped" : "ok");

@@ -426,3 +426,11 @@ Le récolement du bureau individuel permet d'exporter les pièces sélectionnée
 
 ## SiteTeam AI Core (non publié)
 - Assistant conversationnel local (écrit + voix) FR / EN / darija : ouverture de pages, filtres, lecture de chiffres, recherche. Aucune mutation. Fichiers : `www/js/ai-core.js`, `www/js/ai-ui.js`, `www/css/ai-core.css` ; détails, tests et limites dans `docs/AI_CORE.md`.
+
+### 1.0.371 — retouches d'interface (demandes du propriétaire)
+- Suivi technique / Radial : cadre plus grand et de hauteur stable ; accueil · recherche · retour · avant DANS le cadre (pile « avancer ») ; en-tête = « + », service, 🔔 ; « QUANTUM_ENGINE / READY » retiré ; catégories du radial plus grandes ; anneau tournant lent.
+- Plans : « Niveau » (⋯ · + niveau · repli) et « Types » en pleine largeur, textes complets, menus en accordéon (un seul ouvert, ils poussent le contenu).
+- Liste des lots : dernière puce non coupée ; barre d'accès rapide défilante, tuiles plus grandes sur tablette.
+- Moins d'éclat blanc sur les pictogrammes et textes, couleurs plus saturées.
+- Bouton assistant : se range tout seul à l'endroit libre le plus bas (jamais sur un bouton, la barre du bas ou le « + »).
+- Statut : testé par la porte visuelle (ci/visual-contract.mjs) et ci/ai-ui-test.mjs ; non validé sur appareil réel.

@@ -33,6 +33,11 @@ jobs:
           mkdir -p /tmp/vad && javac -d /tmp/vad native/siteteam-voice/android/src/main/java/com/siteteam/voice/Vad.java native/siteteam-voice/test/VadTest.java && java -cp /tmp/vad VadTest
           cmake -S native/siteteam-voice/android/src/main/cpp -B /tmp/stv -DSTV_HOST_TEST=ON -DCMAKE_BUILD_TYPE=Release && cmake --build /tmp/stv -j4
           nm -D /tmp/stv/libsiteteamwhisper.so | grep -c Java_com_siteteam_voice_WhisperEngine
+          # De bout en bout : vrai modèle whisper (tiny, SHA-1 vérifié) + vraie parole (jfk.wav) avec les paramètres exacts de la production (langue « auto » incluse)
+          curl -fL --retry 4 --retry-delay 5 -o /tmp/ggml-tiny.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin
+          echo "bd577a113a864445d4c299885e0cb97d4ba92b5f  /tmp/ggml-tiny.bin" | sha1sum -c -
+          WAV=$(find /tmp/stv -name jfk.wav | head -1); test -n "$WAV"
+          /tmp/stv/stv_host_test /tmp/ggml-tiny.bin "$WAV"
       - name: Modèles métiers et périmètres de projet
         run: node --test ci/project-scope-models.test.mjs
       - name: Transferts Cloud et attestation documentaire

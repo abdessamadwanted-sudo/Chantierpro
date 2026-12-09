@@ -258,7 +258,7 @@
     del(k) { try { root.localStorage.removeItem(k); } catch (e) { } },
   };
   const SETTINGS_KEY = 'st.ai.settings';
-  const DEFAULTS = { speak: false, voiceLang: 'ar-MA', autoSend: true, retentionDays: 7, conversation: false, voiceModel: 'base' };
+  const DEFAULTS = { speak: false, voiceLang: 'ar-MA', autoSend: true, retentionDays: 7, conversation: false, voiceModel: 'base', voiceEngine: 'auto', voiceMode: 'tap' };
   const settings = () => ({ ...DEFAULTS, ...(store.get(SETTINGS_KEY, {}) || {}) });
   const histKey = ctx => `st.ai.h.${ctx.cid || '-'}.${ctx.uid || '-'}`;
   function loadHistory(ctx) {
@@ -272,21 +272,30 @@
   // Voix : natif (APK) → Web Speech → micro du clavier ; aucune capture ni conservation audio par SiteTeam
   // ---------------------------------------------------------------------------------------------------------------
   const voiceJS = () => { try { return root.SiteTeamVoiceJS ? root.SiteTeamVoiceJS.create() : null; } catch (e) { return null; } };
-  function voiceEngine(opts) {
-    try {
-      const VJ = !(opts && opts.skipLocal) && voiceJS();
-      if (VJ && VJ.available()) return { kind: 'local', voice: VJ };      // micro + VAD + whisper.cpp du téléphone : sans Google, sans réseau
-    } catch (e) { }
+  /** Moteurs disponibles, dans l'ordre voulu : « auto » = Whisper local puis Android natif ; « whisper » ou « native » = le choix d'abord, l'autre en secours. */
+  function voiceEngines(opts) {
+    const o = opts || {}; let pref = o.pref; if (!pref) { try { pref = settings().voiceEngine; } catch (e) { } } pref = pref || 'auto';
+    let local = null, system = null;
+    try { const VJ = !o.skipLocal && voiceJS(); if (VJ && VJ.available()) local = { kind: 'local', voice: VJ }; } catch (e) { }       // micro + VAD + whisper.cpp du téléphone : sans Google, sans réseau
     try {
       // Capacitor 6 renvoie un proxy pour N'IMPORTE quel nom de plugin : il faut demander s'il est réellement installé (APK).
       const C = root.Capacitor, P = C && C.Plugins && C.Plugins.SpeechRecognition;
       const installed = C && typeof C.isPluginAvailable === 'function' ? C.isPluginAvailable('SpeechRecognition') === true : false;
-      if (installed && P && typeof P.start === 'function') return { kind: 'native', plugin: P };
+      if (installed && P && typeof P.start === 'function') system = { kind: 'native', plugin: P };
     } catch (e) { }
-    const R = root.SpeechRecognition || root.webkitSpeechRecognition;
-    if (R) return { kind: 'web', Recognition: R };
-    return null;
+    if (!system) { const R = root.SpeechRecognition || root.webkitSpeechRecognition; if (R) system = { kind: 'web', Recognition: R }; }
+    return (pref === 'native' ? [system, local] : [local, system]).filter(Boolean);
   }
+  function voiceEngine(opts) { return voiceEngines(opts)[0] || null; }
+  const ENGINE_LABEL = { local: 'Whisper local', native: 'Android natif', web: 'reconnaissance du navigateur' };
+  const TECH_MSG = {
+    mic_silent: { fr: 'Le micro ne renvoie aucun signal (silence numérique).', ar: 'الميكرو ما كيعطي حتى إشارة (silence).', en: 'The microphone returns no signal (digital silence).' },
+    mic_error: { fr: 'Impossible d\'ouvrir le micro.', ar: 'ما قدرتش نحل الميكرو.', en: 'Cannot open the microphone.' },
+    mic_permission: { fr: 'Micro refusé : autorisez-le dans les réglages du téléphone.', ar: 'الميكرو مرفوض: فعّلو من إعدادات التيليفون.', en: 'Microphone denied: allow it in phone settings.' },
+    engine_error: { fr: 'Le moteur Whisper a échoué.', ar: 'محرك Whisper فشل.', en: 'The Whisper engine failed.' },
+    no_speech: { fr: 'Aucune parole détectée : parlez plus près du micro.', ar: 'ما تسمعات حتى كلمة: قرب من الميكرو.', en: 'No speech detected: speak closer to the microphone.' },
+    empty_text: { fr: 'Le micro capte du son mais Whisper n\'a reconnu aucun texte.', ar: 'الميكرو كيسمع ولكن Whisper ما فهم حتى نص.', en: 'The microphone picks up sound but Whisper recognised no text.' },
+  };
   const VOICE_ERRORS = {
     'not-allowed': { fr: 'Micro refusé. Autorisez le micro dans les réglages du téléphone, ou utilisez le micro du clavier.', ar: 'الميكرو مرفوض. فعّلو من إعدادات التيليفون، ولا استعمل ميكرو الكلافيي.', en: 'Microphone denied. Allow it in phone settings, or use the keyboard microphone.' },
     'service-not-allowed': { fr: 'Reconnaissance vocale non autorisée sur ce téléphone. Utilisez le micro du clavier.', ar: 'التعرف على الصوت ما مسموحش فهاد التيليفون. استعمل ميكرو الكلافيي.', en: 'Speech recognition is not allowed on this phone. Use the keyboard microphone.' },
@@ -429,7 +438,18 @@
       if (settings().autoSend && input.value.trim()) form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new root.Event('submit', { cancelable: true }));
     }
     const WHISPER_LANG = { 'ar-MA': 'auto', 'fr-FR': 'fr', 'ar-SA': 'ar', 'en-US': 'en' };
-    async function listenLocal(V, auto) {
+    const voiceLangKey = () => settings().voiceLang.startsWith('ar') ? 'ar' : settings().voiceLang.startsWith('en') ? 'en' : 'fr';
+    const techMsg = (ex) => (TECH_MSG[ex.kind] || TECH_MSG.empty_text)[voiceLangKey()] + (ex.lines.length ? '\n' + ex.lines.join('\n') : '');
+    let pttHeld = false;
+    /** Secours : passe au moteur suivant s'il en reste un ; false sinon (l'appelant affiche alors le détail de la panne). */
+    async function fallbackTo(auto, tried, ptt, why) {
+      if (!voiceEngines().some(e => !tried.includes(e.kind))) return false;
+      const next = voiceEngines().find(e => !tried.includes(e.kind));
+      addMsg('a', `${why}\n↪ Repli automatique : ${ENGINE_LABEL[next.kind]}.`, { status: 'clarify' });
+      await startListening(auto, tried, ptt); return true;
+    }
+    async function listenLocal(V, auto, tried, ptt) {
+      tried = [...tried, 'local'];
       mic.classList.add('on'); mic.textContent = '■';
       let r;
       try {
@@ -437,34 +457,39 @@
         const ms = await V.modelState();
         if (!ms.ready) {
           stopListening();
-          if (ms.reason === 'no_native_lib') return startListening(auto, true);          // téléphone sans moteur local : repli sur le micro du système / navigateur
+          if (ms.reason === 'no_native_lib') { if (await fallbackTo(auto, tried, ptt, 'Moteur Whisper indisponible sur ce téléphone' + (ms.error ? ' (' + String(ms.error).slice(0, 80) + ')' : '') + '.')) return; addMsg('a', 'Moteur Whisper indisponible' + (ms.error ? ' : ' + String(ms.error).slice(0, 100) : '') + '.', { status: 'unsupported' }); return; }
+          if (await fallbackTo(auto, tried, ptt, 'Modèle vocal Whisper non téléchargé (Réglages ▸ Voix).')) return;
           addMsg('a', 'Pour parler sans Google, téléchargez d\'abord le modèle vocal (Réglages ▸ Voix).', { status: 'clarify' }); openSheet(true); return;
         }
         setVoice('listening');
         listening = { stop: () => { V.stop().catch(() => { }); } };
-        r = await V.listen({ language: WHISPER_LANG[settings().voiceLang] || 'auto', model: ms.model, onState: st => setVoice(st), onLevel: lv => mic.style.setProperty('--lvl', String(lv)) });
+        if (ptt && !pttHeld) V.stop().catch(() => { });          // bouton relâché pendant l'initialisation
+        r = await V.listen({ language: WHISPER_LANG[settings().voiceLang] || 'auto', model: ms.model, pushToTalk: !!ptt, onState: st => setVoice(st), onLevel: lv => mic.style.setProperty('--lvl', String(lv)) });
       } catch (e) {
-        stopListening(); const code = String(e && (e.message || e.code || e)); 
-        if (/NO_NATIVE_LIB/.test(code)) return startListening(auto, true);
-        addMsg('a', /PERMISSION/.test(code) ? voiceMsg('not-allowed') : /MODEL/.test(code) ? 'Modèle vocal absent ou illisible. Réglages ▸ Voix.' : 'La dictée locale a échoué (' + code.slice(0, 60) + '). Réessayez ou écrivez.', { status: 'unsupported' }); return;
+        stopListening(); const code = String(e && (e.message || e.code || e));
+        if (/PERMISSION/.test(code)) { addMsg('a', voiceMsg('not-allowed'), { status: 'unsupported' }); return; }
+        if (/NO_NATIVE_LIB/.test(code)) { if (await fallbackTo(auto, tried, ptt, 'Moteur Whisper indisponible : ' + code.slice(0, 120))) return; }
+        const why = /MODEL_CORRUPT/.test(code) ? 'Modèle Whisper corrompu : ' + code.replace(/^.*MODEL_CORRUPT:?\s*/, '').slice(0, 160) : /MODEL_LOAD/.test(code) ? 'Chargement du modèle Whisper impossible : ' + code.replace(/^.*MODEL_LOAD_FAILED:?\s*/, '').slice(0, 160) : /MODEL/.test(code) ? 'Modèle Whisper absent. Réglages ▸ Voix.' : 'Erreur native de la dictée : ' + code.slice(0, 160);
+        if (await fallbackTo(auto, tried, ptt, why)) return;
+        addMsg('a', why, { status: 'unsupported' }); return;
       }
       stopListening();
-      if (!r.text) {
-        if (!auto) {
-          const lvl = typeof r.maxDb === 'number' ? ` (niveau max ${Math.round(r.maxDb)} dB, bruit ${Math.round(r.noiseFloorDb)} dB${r.source ? ', ' + r.source : ''})` : '';
-          addMsg('a', (r.maxDb !== undefined && r.maxDb < -75 ? 'Le micro ne renvoie aucun signal' : voiceMsg('no-speech')) + lvl, { status: 'clarify' });
-        } else setVoice(null);
-        return;
-      }
-      fill(r.text, true);
+      if (r.text) { fill(r.text, true); return; }
+      const ex = V.explain(r);
+      if (ex.kind === 'no_speech') { if (!auto) addMsg('a', techMsg(ex), { status: 'clarify' }); else setVoice(null); return; }   // l'utilisateur n'a pas parlé : pas de repli
+      if (ex.kind === 'mic_permission') { addMsg('a', voiceMsg('not-allowed'), { status: 'unsupported' }); return; }
+      if (await fallbackTo(auto, tried, ptt, techMsg(ex))) return;
+      addMsg('a', techMsg(ex), { status: 'clarify' });
     }
-    async function startListening(auto, skipLocal) {
+    async function startListening(auto, tried = [], ptt = false) {
       if (listening) return stopListening();
-      const v = voiceEngine({ skipLocal }), lang = settings().voiceLang;
-      if (v && v.kind === 'local') return listenLocal(v.voice, auto);
-      if (!v) { const m = voiceMsg('unavailable'); if (m) addMsg('a', m, { status: 'unsupported' }); input.focus(); return; }
-      if (root.navigator && root.navigator.onLine === false && v.kind === 'web') { addMsg('a', voiceMsg('network'), { status: 'offline' }); return; }
+      const list = voiceEngines().filter(e => !tried.includes(e.kind)), v = list[0], lang = settings().voiceLang;
+      if (v && v.kind === 'local') return listenLocal(v.voice, auto, tried, ptt);
+      if (!v) { const m = voiceMsg('unavailable'); if (m && !tried.length) addMsg('a', m, { status: 'unsupported' }); else if (tried.length) addMsg('a', 'Aucun moteur de secours disponible : écrivez, ou utilisez le micro du clavier (🎤 sur le clavier Android).', { status: 'unsupported' }); input.focus(); return; }
+      tried = [...tried, v.kind];
+      if (root.navigator && root.navigator.onLine === false && v.kind === 'web') { if (await fallbackTo(auto, tried, ptt, voiceMsg('network'))) return; addMsg('a', voiceMsg('network'), { status: 'offline' }); return; }
       mic.classList.add('on'); mic.textContent = '■';
+      const failed = async (code) => { stopListening(); const m = voiceMsg(code); if (code === 'no-speech' || code === 'aborted') { if (m && code === 'no-speech') addMsg('a', m, { status: 'clarify' }); return; } if (await fallbackTo(auto, tried, ptt, m || ('Erreur de reconnaissance (' + code + ').'))) return; if (m) addMsg('a', m, { status: 'unsupported' }); };
       try {
         if (v.kind === 'native') {
           const P = v.plugin;
@@ -472,22 +497,32 @@
           const perm = await P.requestPermissions().catch(() => null);
           if (perm && perm.speechRecognition && perm.speechRecognition !== 'granted') throw { error: 'not-allowed' };
           listening = { stop: () => P.stop && P.stop() };
+          if (ptt && !pttHeld) { try { P.stop && P.stop(); } catch (e) { } }
           const res = await P.start({ language: lang, maxResults: 3, prompt: 'SiteTeam', partialResults: false, popup: false });
           stopListening();
-          const t = res && res.matches && res.matches[0]; if (t) fill(t); else addMsg('a', voiceMsg('no-speech'), { status: 'clarify' });
+          const t = res && res.matches && res.matches[0]; if (t) fill(t); else await failed('no-speech');
         } else {
-          const r = new v.Recognition(); r.lang = lang; r.continuous = false; r.interimResults = false; r.maxAlternatives = 1;
-          listening = r;
-          r.onresult = e => { const t = e.results && e.results[0] && e.results[0][0] && e.results[0][0].transcript; if (t) fill(t); };
-          r.onerror = e => { const m = voiceMsg(e.error); if (m) addMsg('a', m, { status: e.error === 'network' ? 'offline' : 'unsupported' }); };
-          r.onend = () => stopListening();
+          const r = new v.Recognition(); r.lang = lang; r.continuous = !!ptt; r.interimResults = false; r.maxAlternatives = 1;
+          listening = r; let got = '';
+          r.onresult = e => { for (let i = e.resultIndex || 0; i < e.results.length; i++) { const t = e.results[i] && e.results[i][0] && e.results[i][0].transcript; if (t && e.results[i].isFinal !== false) got += (got ? ' ' : '') + t; } };
+          r.onerror = e => { got = ''; failed(e.error); r.onend = null; };
+          r.onend = () => { stopListening(); if (got) fill(got); };
           r.start();
+          if (ptt && !pttHeld) { try { r.stop(); } catch (e) { } }
         }
-      } catch (e) {
-        stopListening(); const m = voiceMsg(e && (e.error || e.message)); if (m) addMsg('a', m, { status: 'unsupported' });
-      }
+      } catch (e) { await failed(e && (e.error || e.message) || 'unavailable'); }
     }
-    mic.onclick = () => startListening(false);
+    // Deux modes d'écoute : « Appui » (un appui démarre, la dictée s'arrête seule au silence) et « Push-to-Talk » (on parle en maintenant le bouton).
+    mic.onclick = () => { if (settings().voiceMode === 'ptt') return; startListening(false); };
+    mic.onpointerdown = e => {
+      if (settings().voiceMode !== 'ptt') return;
+      e.preventDefault(); if (busy || listening) return;
+      pttHeld = true; try { mic.setPointerCapture(e.pointerId); } catch (x) { }
+      startListening(false, [], true);
+    };
+    const pttRelease = () => { if (!pttHeld) return; pttHeld = false; try { if (listening && listening.stop) listening.stop(); } catch (e) { } };
+    mic.onpointerup = pttRelease; mic.onpointercancel = pttRelease;
+    mic.oncontextmenu = e => { if (settings().voiceMode === 'ptt') e.preventDefault(); };
 
     // ---------- réglages
     function openSheet(focusVoice) {
@@ -498,6 +533,8 @@
       const save = patch => { store.set(SETTINGS_KEY, { ...settings(), ...patch }); setStatus(); };
       sheet.append(el('h3', '', 'Réglages de l\'assistant'),
         row('Langue de la voix', sel([['ar-MA', 'Darija (ar-MA)'], ['fr-FR', 'Français'], ['ar-SA', 'Arabe'], ['en-US', 'English']], s.voiceLang, v => save({ voiceLang: v }))),
+        row('Moteur de reconnaissance', sel([['auto', 'Automatique (Whisper local puis Android)'], ['whisper', 'Whisper local d\'abord'], ['native', 'Android natif d\'abord']], s.voiceEngine, v => save({ voiceEngine: v }))),
+        row('Mode du micro', sel([['tap', 'Appui (arrêt automatique)'], ['ptt', 'Push-to-Talk (maintenir pour parler)']], s.voiceMode, v => save({ voiceMode: v }))),
         row('Réponses vocales', chk(s.speak, v => save({ speak: v }))),
         row('Conversation vocale continue (application ouverte)', chk(s.conversation, v => { save({ conversation: v }); if (!v) { stopListening(); } })),
         row('Envoyer dès la fin de la dictée', chk(s.autoSend, v => save({ autoSend: v }))),
@@ -551,11 +588,26 @@
         trans.disabled = true; out.textContent = 'Parlez maintenant…';
         try { if (!(await VJ.ensureMic())) { out.textContent = voiceMsg('not-allowed'); return; } const ms = await VJ.modelState(); if (!ms.ready) { out.textContent = 'Téléchargez d\'abord un modèle.'; return; }
           const r = await VJ.listen({ language: WHISPER_LANG[settings().voiceLang] || 'auto', model: ms.model, onLevel: v => { mbar.style.width = Math.round(v * 100) + '%'; } });
-          out.textContent = r.text ? `« ${r.text} »\nlangue ${r.language || '?'} · audio ${r.audioMs} ms · décodage ${r.decodeMs} ms` : 'Aucune parole détectée.'; }
+          const ex = VJ.explain(r); out.textContent = r.text ? `« ${r.text} »\n` + ex.lines.join('\n') : techMsg(ex); }
         catch (e) { out.textContent = 'Transcription impossible : ' + String(e && e.message || e).slice(0, 100); }
         finally { trans.disabled = false; mbar.style.width = '0'; }
       };
-      const row2 = el0('div', 'ai-btnrow'); row2.append(test, trans);
+      const engT = el0('button', 'ai-btn', 'Vérifier le moteur (sans parler)'); engT.type = 'button';
+      engT.onclick = async () => {
+        engT.disabled = true; out.textContent = 'Vérification du modèle et du moteur…';
+        try { const r = await VJ.whisperTest(); out.textContent = r.ok ? `Moteur OK : modèle ${r.model} (${r.sizeMB} Mo), chargé en ${r.loadMs} ms, test de décodage ${r.decodeMs} ms (code ${r.rc}).\n${r.system || ''}` : 'Moteur en échec : ' + (r.error || 'inconnu') + (r.model ? ` (modèle ${r.model})` : '') + (r.system ? '\n' + r.system : ''); }
+        catch (e) { out.textContent = 'Vérification impossible : ' + String(e && e.message || e).slice(0, 160); }
+        finally { engT.disabled = false; await refresh(); }
+      };
+      const ttsT = el0('button', 'ai-btn', 'Tester la voix (réponses vocales)'); ttsT.type = 'button';
+      ttsT.onclick = async () => {
+        ttsT.disabled = true;
+        try { const lk = voiceLangKey(); const r = await VJ.speak(lk === 'ar' ? 'مرحبا، أنا مساعد سيت تيم' : lk === 'en' ? 'Hello, SiteTeam assistant is ready.' : 'Bonjour, l\'assistant SiteTeam est prêt.', lk);
+          out.textContent = r && r.spoken ? `Voix OK (langue ${r.lang || lk}${r.fallback ? ', repli : la langue demandée n\'est pas installée sur le téléphone' : ''}).` : 'Synthèse vocale en échec : ' + ((r && (r.reason || r.error)) || 'inconnue') + '. Installez un moteur de synthèse vocale (Réglages Android ▸ Langue ▸ Synthèse vocale).'; }
+        catch (e) { out.textContent = 'Voix impossible : ' + String(e && e.message || e).slice(0, 120); }
+        finally { ttsT.disabled = false; await refresh(); }
+      };
+      const row2 = el0('div', 'ai-btnrow'); row2.append(test, trans, engT, ttsT);
       sec.append(models, meter, row2, out, el0('p', 'ai-note', 'Le modèle est téléchargé une fois (HTTPS, empreinte SHA-1 vérifiée) puis fonctionne sans réseau. Plus le modèle est grand, plus la darija est bien comprise, mais plus la transcription est lente.'));
       box.append(sec); drawModels(); refresh();
       if (focus) setTimeout(() => { try { sec.scrollIntoView(); } catch (e) { } }, 50);
@@ -590,11 +642,32 @@
     closeB.onclick = () => close();
     doc.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) close(); });
     root.addEventListener && root.addEventListener('online', setStatus), root.addEventListener && root.addEventListener('offline', setStatus);
-    const timer = root.setInterval(syncContext, 1000); syncContext();
+    // 1.0.371 : le bouton se range tout seul en bas, à l'endroit libre le plus bas (jamais sur un bouton, la barre du bas, le « + » de l'app ou le cadre du graphique)
+    const BLOCK = 'button, a, input, select, textarea, summary, [role="button"], [role="menuitem"], .fab, .st-bnav, .qg-stage, .qg-radial, .plv';
+    let placed = null;
+    function place() {
+      try {
+        if (fab.hidden || !panel.hidden) return;
+        const W = root.innerWidth || 360, H = root.innerHeight || 640, size = fab.offsetWidth || 48, side = 14;
+        const safe = parseFloat(root.getComputedStyle(doc.documentElement).getPropertyValue('--safe-bottom')) || 0;
+        const free = b => {
+          const x0 = W - side - size, y0 = H - safe - b - size;
+          for (const [dx, dy] of [[4, 4], [size - 4, 4], [4, size - 4], [size - 4, size - 4], [size / 2, size / 2]]) {
+            for (const e of doc.elementsFromPoint(x0 + dx, y0 + dy)) { if (e === fab || fab.contains(e) || e === panel || panel.contains(e)) continue; if (e.closest && e.closest(BLOCK)) return false; }
+          }
+          return true;
+        };
+        let b = 14; while (b < 360 && !free(b)) b += 10;
+        if (b >= 360) b = 14;
+        if (placed !== b) { placed = b; fab.style.setProperty('--ai-b', b + 'px'); }
+      } catch (e) { /* le bouton garde sa place par défaut */ }
+    }
+    root.addEventListener && root.addEventListener('resize', () => { placed = null; place(); });
+    const timer = root.setInterval(() => { syncContext(); place(); }, 1000); syncContext(); place();
     return { open, close, assistant, host, destroy() { root.clearInterval(timer); fab.remove(); panel.remove(); } };
   }
 
-  const api = { createAppHost, mount, labelOf, LABELS, VOICE_ERRORS, voiceEngine, loadHistory, saveHistory, settings };
+  const api = { createAppHost, mount, labelOf, LABELS, VOICE_ERRORS, TECH_MSG, voiceEngine, voiceEngines, loadHistory, saveHistory, settings };
   if (root.document && !root.__AI_NO_AUTOMOUNT) {
     const start = () => { try { mount(); } catch (e) { try { console.error('[ai]', e); } catch (e2) { } } };
     if (root.document.readyState === 'loading') root.document.addEventListener('DOMContentLoaded', start); else setTimeout(start, 0);

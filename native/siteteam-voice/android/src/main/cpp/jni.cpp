@@ -1,8 +1,8 @@
-// Pont JNI minimal vers whisper.cpp : charger un modèle, transcrire un tampon PCM float 16 kHz, libérer.
+// Pont JNI minimal vers whisper.cpp : charger un modèle, transcrire un tampon PCM float 16 kHz, libérer. La logique est dans stv_core.cpp.
 #include <jni.h>
 #include <string>
-#include <thread>
 #include "whisper.h"
+#include "stv_core.h"
 #ifdef __ANDROID__
 #include <android/log.h>
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "SiteTeamVoice", __VA_ARGS__)
@@ -25,39 +25,26 @@ JNIEXPORT void JNICALL Java_com_siteteam_voice_WhisperEngine_nFree(JNIEnv *, jcl
     if (h) whisper_free((struct whisper_context *) h);
 }
 
-// Retourne "<code langue>\n<texte>" ou "" en cas d'échec.
+JNIEXPORT jstring JNICALL Java_com_siteteam_voice_WhisperEngine_nSystemInfo(JNIEnv *env, jclass) {
+    const char *s = whisper_print_system_info();
+    return env->NewStringUTF(s ? s : "");
+}
+
+// Retourne "<rc>\n<langue>\n<segments>\n<silence ajouté>\n<texte>" ; rc ≠ 0 = échec de whisper_full (détail exposé à l'interface).
 JNIEXPORT jstring JNICALL Java_com_siteteam_voice_WhisperEngine_nTranscribe(JNIEnv *env, jclass, jlong h, jfloatArray pcm,
                                                                           jint threads, jstring lang, jstring prompt) {
     struct whisper_context *ctx = (struct whisper_context *) h;
-    if (!ctx) return env->NewStringUTF("");
+    if (!ctx) return env->NewStringUTF("-102\n\n0\n0\n");
     jsize n = env->GetArrayLength(pcm);
     jfloat *data = env->GetFloatArrayElements(pcm, nullptr);
     const char *l = env->GetStringUTFChars(lang, nullptr);
     const char *pr = env->GetStringUTFChars(prompt, nullptr);
-    std::string language(l), initial(pr);
-
-    struct whisper_full_params p = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
-    p.print_realtime = false; p.print_progress = false; p.print_timestamps = false; p.print_special = false;
-    p.translate = false;
-    p.language = language.c_str();            // "auto" = détection
-    p.detect_language = (language == "auto");
-    p.n_threads = threads > 0 ? threads : 2;
-    p.no_context = true; p.single_segment = false; p.suppress_blank = true; p.temperature = 0.0f;
-    if (!initial.empty()) p.initial_prompt = initial.c_str();
-
-    std::string out;
-    int rc = whisper_full(ctx, p, data, n);
-    if (rc == 0) {
-        int lid = whisper_full_lang_id(ctx);
-        const char *ls = lid >= 0 ? whisper_lang_str(lid) : "";
-        out = std::string(ls ? ls : "") + "\n";
-        int segs = whisper_full_n_segments(ctx);
-        for (int i = 0; i < segs; i++) { const char *t = whisper_full_get_segment_text(ctx, i); if (t) out += t; }
-    } else { LOGI("whisper_full a échoué : %d", rc); }
-
+    StvResult r = stv_transcribe(ctx, data, (int) n, (int) threads, std::string(l), std::string(pr));
     env->ReleaseFloatArrayElements(pcm, data, JNI_ABORT);
     env->ReleaseStringUTFChars(lang, l);
     env->ReleaseStringUTFChars(prompt, pr);
+    if (r.rc != 0) LOGI("whisper_full a échoué : %d", r.rc);
+    std::string out = std::to_string(r.rc) + "\n" + r.lang + "\n" + std::to_string(r.segments) + "\n" + std::to_string(r.padded) + "\n" + r.text;
     return env->NewStringUTF(out.c_str());
 }
 

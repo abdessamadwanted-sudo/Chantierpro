@@ -124,7 +124,7 @@ for (const [name, [w, h]] of Object.entries(viewports)) {
     check(bar.sticky === 'sticky' && bar.w <= 72 && bar.h <= 90 && bar.icon <= 30, `${name} : barre d'accès rapide fixe (sticky), tuiles ${Math.round(bar.w)}×${Math.round(bar.h)} px, icône ${Math.round(bar.icon)} px (${bar.sticky})`);
     check(protocol.themeSelect === false, `${name} : plus de sélecteur « Design Protocol » (thème Quantum unique)`);
     check(JSON.stringify(protocol.tabs) === JSON.stringify(['Liste', 'Radial*']), `${name} : onglets Liste · Radial, plus d'Icônes 3D (${protocol.tabs})`);
-    check(protocol.hud === 'absent' && protocol.viewsInStage && protocol.count === '8 catégories' && /QUANTUM_ENGINE \/ READY/.test(protocol.status), `${name} : textes HUD de la maquette (${protocol.hud} | ${protocol.count})`);
+    check(protocol.hud === 'absent' && protocol.viewsInStage && protocol.count === '8 catégories' && !/QUANTUM_ENGINE/.test(protocol.status), `${name} : plus de « QUANTUM_ENGINE / READY » (${protocol.hud} | ${protocol.count})`);
     check(/^linear-gradient\(/.test(protocol.tileImage) && protocol.tileHeight >= 44 && protocol.tileDistinct, `${name} : barre de raccourcis d'origine conservée, une teinte de verre distincte par tuile`);
     await p.screenshot({ path: path.join(out, `${name}-barre-et-entete.png`), clip: { x: 0, y: 0, width: w, height: Math.min(h, 560) } });
     // chevauchements et cibles tactiles
@@ -151,7 +151,7 @@ for (const [name, [w, h]] of Object.entries(viewports)) {
       ring: getComputedStyle(document.querySelector('.qg-seg-ring')).animationDuration,
       name: getComputedStyle(document.querySelector('.qg-seg-ring')).animationName, sweep: document.querySelectorAll('.qg-radar, .qg-sweep').length, particles: [...document.querySelectorAll('animateMotion')].map(a => a.getAttribute('dur')),
     }));
-    check(motion.sweep === 0 && motion.ring === '22s' && motion.name === 'qg-spin', `${name} : aucun balayage radar rotatif, anneau 22 s (${motion.ring})`);
+    check(motion.sweep === 0 && motion.ring === '72s' && motion.name === 'qg-spin', `${name} : aucun balayage radar rotatif, anneau lent 72 s (${motion.ring})`);
     check(motion.particles.length === 8 && motion.particles.every(d => parseFloat(d) >= 2 && parseFloat(d) <= 4), `${name} : 8 particules de 2 à 4 s (${motion.particles.join(',')})`);
     // suspension hors écran (l'écran entier est de toute façon remplacé quand la page est masquée)
     await p.evaluate(() => { document.querySelector('.qg').style.marginTop = '4000px'; });
@@ -401,23 +401,34 @@ ${volet('travaux.ter', 'Terrain', [['avancement', 'Avancement'], ['beton', 'Bét
     fs.writeFileSync(html, `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 ${['styles.css', 'css/quantum-glass.css'].map(f => `<link rel="stylesheet" href="file://${www}/${f}">`).join('')}</head>
 <body style="margin:0;background:#080b15"><div id="app"><div id="content" style="height:100dvh;overflow:auto;padding:0 12px"><div style="height:60px"></div>
-<nav class="plv"><div class="plv-row"><div class="plv-sel"><button class="plv-cur" aria-expanded="false" style="--fc:${lv[3][1]}"><i class="plv-ic">${ic}</i><span><b>R+1</b><small>2 plans</small></span>${al(5)}<u class="plv-chev">${ic}</u></button>
-<div class="plv-menu" hidden>${lv.map(([n, c, k, a]) => `<button class="plv-mi${n === 'R+1' ? ' on' : ''}" style="--fc:${c}"><i class="plv-ic">${ic}</i><span><b>${n}</b><small>${k} plan${k > 1 ? 's' : ''}</small></span>${al(a)}</button>`).join('')}</div></div>
-<div class="plv-cat"><details class="lot-tacc"><summary class="lot-tbox"><span>STR · Structure / béton armé</span><small>1</small></summary><div class="lot-pick">liste</div></details></div><button class="plv-fold" aria-expanded="true"><u>${ic}</u></button></div></nav>
+<nav class="plv"><div class="plv-row"><div class="plv-sel"><button class="plv-cur" aria-expanded="false" style="--fc:${lv[3][1]}"><i class="plv-ic">${ic}</i><span><b>R+1</b><small>2 plans</small></span>${al(5)}<u class="plv-chev">${ic}</u></button></div>
+<button class="plv-act plv-more" aria-label="Options du niveau">${ic}</button><button class="plv-act plv-add" aria-label="Nouveau niveau">${ic}</button><button class="plv-fold" aria-expanded="true"><u>${ic}</u></button></div>
+<div class="plv-menu" hidden>${lv.map(([n, c, k, a]) => `<button class="plv-mi${n === 'R+1' ? ' on' : ''}" style="--fc:${c}"><i class="plv-ic">${ic}</i><span><b>${n}</b><small>${k} plan${k > 1 ? 's' : ''}</small></span>${al(a)}</button>`).join('')}</div>
+<div class="plv-cat"><details class="lot-tacc"><summary class="lot-tbox"><span>STR · Structure / béton armé</span><small>1</small></summary><div class="lot-pick">liste</div></details></div></nav>
 <div id="folders"><div class="card fcard lvl-only open"><div class="folder-head">bandeau</div><div class="fbody"><div class="plan-grid fw"><div class="ptile">P1</div></div></div></div></div><div style="height:1800px"></div></div></div>
 <script>
 const cur = document.querySelector('.plv-cur'), menu = document.querySelector('.plv-menu');
-cur.onclick = () => { menu.hidden = !menu.hidden; cur.setAttribute('aria-expanded', String(!menu.hidden)); };
+const tacc = document.querySelector('.lot-tacc');
+cur.onclick = () => { if (menu.hidden) tacc.open = false; menu.hidden = !menu.hidden; cur.setAttribute('aria-expanded', String(!menu.hidden)); };
+tacc.addEventListener('toggle', () => { if (tacc.open) { menu.hidden = true; cur.setAttribute('aria-expanded', 'false'); } });
 document.querySelector('.plv-fold').onclick = () => { document.getElementById('folders').classList.toggle('plv-folded'); };
 </script></body></html>`);
     await p.goto('file://' + html);
     const m = await p.evaluate(() => { const bar = document.querySelector('.plv'), c = document.querySelector('.plv-cur'), t = document.querySelector('.plv-cat .lot-tbox'), cr = c.getBoundingClientRect(), tr = t.getBoundingClientRect();
-      return { sticky: getComputedStyle(bar).position, h: cr.height, sameRow: Math.abs(cr.top - tr.top) < 6, side: tr.left >= cr.right - 1, head: getComputedStyle(document.querySelector('.fcard .folder-head')).display, page: document.documentElement.scrollWidth <= document.documentElement.clientWidth, row: document.querySelector('.plv-row').scrollWidth <= document.querySelector('.plv-row').clientWidth + 1 }; });
-    check(m.sticky === 'sticky' && m.h >= 48 && m.sameRow && m.side, `${name} Plans : bouton niveau (${Math.round(m.h)} px) + catégorie côte à côte, barre sticky`);
+      const fullTxt = e => e.scrollWidth <= e.clientWidth + 1 && getComputedStyle(e).textOverflow !== 'ellipsis';
+      return { sticky: getComputedStyle(bar).position, h: cr.height, side: tr.left >= cr.right - 1, below: tr.top >= cr.bottom - 1, full: fullTxt(document.querySelector('.plv-cur b')) && fullTxt(document.querySelector('.plv-cat .lot-tbox > span')) && tr.width >= cr.width, actions: !!document.querySelector('.plv-more') && !!document.querySelector('.plv-add'), head: getComputedStyle(document.querySelector('.fcard .folder-head')).display, page: document.documentElement.scrollWidth <= document.documentElement.clientWidth, row: document.querySelector('.plv-row').scrollWidth <= document.querySelector('.plv-row').clientWidth + 1 }; });
+    check(m.sticky === 'sticky' && m.h >= 48 && !m.side && m.below, `${name} Plans : bouton niveau (${Math.round(m.h)} px) puis « Types » en pleine largeur dessous, barre sticky`);
+    check(m.full && m.actions, `${name} Plans : textes Niveau / Types complets (non tronqués) et boutons ⋯ + niveau présents`);
     check(m.head === 'none' && m.page && m.row, `${name} Plans : bandeau de dossier masqué, aucun débordement`);
     await p.locator('.plv-cur').click();
     const v = await p.evaluate(() => { const it = [...document.querySelectorAll('.plv-mi')].map(i => i.getBoundingClientRect()), mn = document.querySelector('.plv-menu').getBoundingClientRect();
       return { n: it.length, vertical: it.every((r, k) => k === 0 || r.top > it[k - 1].top + 20), inView: mn.left >= 0 && mn.right <= innerWidth, colors: new Set([...document.querySelectorAll('.plv-mi .plv-ic')].map(i => getComputedStyle(i).color)).size, icBg: getComputedStyle(document.querySelector('.plv-mi .plv-ic')).backgroundImage.includes('gradient'), alerts: document.querySelectorAll('.plv-mi .plv-al').length, redAlert: !!document.querySelector('.plv-mi .plv-al.red') }; });
+    const acc = await p.evaluate(() => { const mn = document.querySelector('.plv-menu'), ct = document.querySelector('.plv-cat').getBoundingClientRect(); return { pos: getComputedStyle(mn).position, pushes: ct.top >= mn.getBoundingClientRect().bottom - 1 }; });
+    check(acc.pos === 'static' && acc.pushes, `${name} Plans : le menu Niveau pousse le contenu (pas de superposition)`);
+    await p.locator('.plv-cat .lot-tbox').click(); await p.waitForTimeout(150);
+    check(await p.locator('.plv-menu').isHidden() && await p.evaluate(() => document.querySelector('.lot-tacc').open), `${name} Plans : ouvrir « Types » referme « Niveau » (accordéon)`);
+    await p.locator('.plv-cur').click();
+    check(await p.evaluate(() => !document.querySelector('.lot-tacc').open) && await p.locator('.plv-menu').isVisible(), `${name} Plans : ouvrir « Niveau » referme « Types » (accordéon)`);
     check(v.n === 9 && v.vertical && v.inView, `${name} Plans : menu vertical des 9 niveaux, dans l'écran`);
     check(v.colors >= 8 && v.icBg, `${name} Plans : icônes de niveau colorées (${v.colors} teintes) en verre (dégradé)`);
     check(v.alerts === 2 && v.redAlert, `${name} Plans : icône d'alerte par niveau concerné (${v.alerts}), rouge quand urgent`);
@@ -465,11 +476,13 @@ ${['styles.css', 'css/quality360.css', 'css/quality360-integration.css', 'css/pr
     });
     await p.waitForTimeout(500);
     const m = await p.evaluate(() => { const c = document.getElementById('content'), de = document.documentElement, qg = document.querySelector('.qg'), head = qg.querySelector('.qg-head'),
-        parts = ['.qg-home', '.qg-find-toggle', '.qg-add', '.sgd-cur', '.qg-bell', '.qg-back'].map(sel => head.querySelector(sel)).filter(Boolean), r = parts.map(e => e.getBoundingClientRect());
-      return { sw: Math.max(de.scrollWidth - de.clientWidth, c.scrollWidth - c.clientWidth), parts: parts.length, oneRow: r.every(b => Math.abs(b.top + b.height / 2 - (r[0].top + r[0].height / 2)) < 8), inFrame: r.every(b => b.left >= 0 && b.right <= innerWidth), small: r.every(b => b.height <= 48), sticky: getComputedStyle(document.querySelector('.st-qa')).position, dockZ: parseInt(getComputedStyle(document.querySelector('.sgd')).zIndex, 10) || 0, barZ: parseInt(getComputedStyle(document.querySelector('.st-qa')).zIndex, 10) || 0, fitV: c.scrollHeight - c.clientHeight, tile: document.querySelector('.st-qa-b').getBoundingClientRect().width }; });
+        parts = ['.qg-add', '.sgd-cur', '.qg-bell'].map(sel => head.querySelector(sel)).filter(Boolean), r = parts.map(e => e.getBoundingClientRect()),
+        nav = ['.qg-home', '.qg-find-toggle', '.qg-back', '.qg-fwd'].map(sel => qg.querySelector('.qg-stage > .qg-navrow ' + sel)).filter(Boolean), nr = nav.map(e => e.getBoundingClientRect());
+      return { sw: Math.max(de.scrollWidth - de.clientWidth, c.scrollWidth - c.clientWidth), parts: parts.length, navParts: nav.length, navRow: nr.every(b => Math.abs(b.top + b.height / 2 - (nr[0].top + nr[0].height / 2)) < 8) && nr.every(b => b.left >= 0 && b.right <= innerWidth), navInStage: !!qg.querySelector('.qg-stage > .qg-navrow') && !qg.querySelector('.qg-head .qg-home'), oneRow: r.every(b => Math.abs(b.top + b.height / 2 - (r[0].top + r[0].height / 2)) < 8), inFrame: r.every(b => b.left >= 0 && b.right <= innerWidth), small: r.every(b => b.height <= 48), sticky: getComputedStyle(document.querySelector('.st-qa')).position, dockZ: parseInt(getComputedStyle(document.querySelector('.sgd')).zIndex, 10) || 0, barZ: parseInt(getComputedStyle(document.querySelector('.st-qa')).zIndex, 10) || 0, fitV: c.scrollHeight - c.clientHeight, tile: document.querySelector('.st-qa-b').getBoundingClientRect().width }; });
     check(m.sw <= 0, `${name} page service : aucun défilement horizontal de la page (${m.sw}px)`);
-    check(m.parts === 6 && m.oneRow && m.inFrame && m.small, `${name} page service : accueil · recherche · + · service · 🔔 · retour dans une seule rangée (${m.parts} éléments)`);
-    check(m.sticky === 'sticky' && m.dockZ < m.barZ && m.tile <= 62, `${name} page service : accès rapide fixe (tuile ${Math.round(m.tile)} px), le dock passe sous la barre (z ${m.dockZ} < ${m.barZ})`);
+    check(m.parts === 3 && m.oneRow && m.inFrame && m.small, `${name} page service : en-tête = + · service · 🔔 sur une rangée (${m.parts} éléments)`);
+    check(m.navParts === 4 && m.navRow && m.navInStage, `${name} page service : accueil · recherche · retour · avant DANS le cadre, sur une rangée (${m.navParts} éléments)`);
+    check(m.sticky === 'sticky' && m.dockZ < m.barZ && (w >= 700 ? m.tile >= 100 : m.tile <= 62), `${name} page service : accès rapide fixe (tuile ${Math.round(m.tile)} px), le dock passe sous la barre (z ${m.dockZ} < ${m.barZ})`);
     if (h >= 840) check(m.fitV <= 8, `${name} page service : tout tient à l'écran sans défilement vertical (${m.fitV}px de trop)`);
     else {
       await p.evaluate(() => { document.getElementById('content').scrollTop = 120; });

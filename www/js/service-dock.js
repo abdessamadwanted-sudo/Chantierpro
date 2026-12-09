@@ -106,12 +106,12 @@
   function adopt() {
     const qg = document.querySelector('.qg');
     if (!qg) return;
-    const head = qg.querySelector(':scope > .qg-head'), title = head && head.querySelector(':scope > .qg-title'), back = head && head.querySelector(':scope > .qg-back');
+    const head = qg.querySelector(':scope > .qg-head'), title = head && head.querySelector(':scope > .qg-title'), back = qg.querySelector('.qg-back');
     if (!title || !back) return;
     const dock = [...document.querySelectorAll('.sgd')].find(d => !d.closest('.qg'));
     if (dock) { title.prepend(dock); qg.classList.add('qg-has-slot'); }
     const bell = document.querySelector('.pt-bar .pt-sq');
-    if (bell && !bell.closest('.qg')) { const bar = bell.closest('.pt-bar'); bell.classList.add('qg-pill', 'qg-bell'); back.before(bell); if (bar && !bar.children.length) bar.remove(); }
+    if (bell && !bell.closest('.qg')) { const bar = bell.closest('.pt-bar'); bell.classList.add('qg-pill', 'qg-bell'); title.after(bell); if (bar && !bar.children.length) bar.remove(); }
   }
   let watching = false;
   function watch() {

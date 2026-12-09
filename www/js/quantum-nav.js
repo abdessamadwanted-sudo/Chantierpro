@@ -78,15 +78,22 @@ const QuantumNav = (() => {
     if (accent) { root.style.setProperty('--accent', accent); root.style.setProperty('--core', accent); }
     // En-tête (maquette « Design Protocol ») : accueil à gauche, titre du module coloré par le thème, retour à droite.
     const head = el(root, 'div', 'qg-head');
-    const home = el(head, 'button', 'qg-pill qg-home'); home.type = 'button'; home.setAttribute('aria-label', 'Accueil du service');
+    // 1.0.371 : accueil, recherche, retour et avant vivent DANS le cadre (rangée .qg-navrow) ; l'en-tête garde « + », le service et 🔔
+    const navrow = document.createElement('div'); navrow.className = 'qg-navrow';
+    const home = el(navrow, 'button', 'qg-pill qg-home'); home.type = 'button'; home.setAttribute('aria-label', 'Accueil du service');
     home.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6 10v10h12V10M10 20v-6h4v6"/></svg>';
-    const tools = el(head, 'div', 'qg-tools');   // 1.0.366 : recherche et « + » dans la même rangée que accueil / retour
+    const tools = el(head, 'div', 'qg-tools');   // « + » (ajouter une catégorie)
     const titleBox = el(head, 'div', 'qg-title');
     const heading = el(titleBox, 'strong');
     const crumb = el(titleBox, 'nav', 'qg-crumb'); crumb.setAttribute('aria-label', 'Fil d’Ariane');
-    const back = el(head, 'button', 'qg-pill qg-back'); back.type = 'button'; back.setAttribute('aria-label', 'Retour');
+    const findToggle = el(navrow, 'button', 'qg-pill qg-find-toggle');
+    el(navrow, 'span', 'qg-navgap').setAttribute('aria-hidden', 'true');
+    const back = el(navrow, 'button', 'qg-pill qg-back'); back.type = 'button'; back.setAttribute('aria-label', 'Retour');
     back.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l-6 6 6 6M4 12h16"/></svg>';
-    const findToggle = el(tools, 'button', 'qg-pill qg-find-toggle'); findToggle.type = 'button';
+    const fwdBtn = el(navrow, 'button', 'qg-pill qg-fwd'); fwdBtn.type = 'button'; fwdBtn.setAttribute('aria-label', 'Avancer');
+    fwdBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l6 6-6 6M20 12H4"/></svg>';
+    const fwd = [];   // pile « avancer » : alimentée par Retour, vidée dès qu'on navigue ailleurs
+ findToggle.type = 'button';
     findToggle.setAttribute('aria-label', 'Rechercher ou aller à un module'); findToggle.setAttribute('aria-expanded', 'false');
     findToggle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>';
     // 1.0.365 : « + » = ajouter une catégorie n'importe où (au niveau affiché), vide ou liée à une page/outil/catégorie existants.
@@ -162,7 +169,7 @@ const QuantumNav = (() => {
     eco.title = 'Réduit les animations pour économiser la batterie';
     eco.addEventListener('click', () => { state.eco = !state.eco; store.set('st.qg.eco', state.eco ? '1' : '0'); sync(); draw(); });
     const views = document.createElement('div'); views.className = 'qg-seg qg-views'; views.setAttribute('role', 'group'); views.setAttribute('aria-label', 'Affichage');
-    const finder = el(root, 'div', 'qg-find'); finder.hidden = true;
+    const finder = document.createElement('div'); finder.className = 'qg-find'; finder.hidden = true;
     const search = el(finder, 'input', 'qg-search'); search.type = 'search';
     search.placeholder = 'Rechercher un module'; search.setAttribute('aria-label', 'Rechercher un module');
     const jump = el(finder, 'select', 'qg-jump'); jump.setAttribute('aria-label', 'Aller à un module');
@@ -177,9 +184,9 @@ const QuantumNav = (() => {
     });
     // Cadre unique : sélecteur d'affichage (Liste · Icônes 3D · Radial) en haut, puis le graphique (demande du propriétaire)
     const stage = el(root, 'div', 'qg-stage');
-    stage.append(views);
+    stage.append(navrow, finder, views);
     const content = el(stage, 'div', 'qg-content');
-    const foot = el(root, 'div', 'qg-foot-row');
+    const foot = el(stage, 'div', 'qg-foot-row');   // 1.0.371 : le compteur vit dans le cadre (qui descend jusqu'en bas)
     const countLabel = el(foot, 'span', 'qg-count');
     const live = el(root, 'p', 'qg-live'); live.setAttribute('aria-live', 'polite');
 
@@ -189,14 +196,15 @@ const QuantumNav = (() => {
         const trail = find(nodes, node.link);
         const target = trail && trail.at(-1);
         if (!target || target.custom) return;
-        if (target.children) { flow = 'in'; state.path = trail.map(n => n.id); state.page = 0; state.query = ''; search.value = ''; sync(); draw(); live.textContent = target.label; return; }
+        if (target.children) { fwd.length = 0; flow = 'in'; state.path = trail.map(n => n.id); state.page = 0; state.query = ''; search.value = ''; sync(); draw(); live.textContent = target.label; return; }
         open(target.id); return;
       }
-      if (node.children) { flow = 'in'; state.path.push(node.id); state.page = 0; state.query = ''; search.value = ''; sync(); draw(); live.textContent = node.label; return; }
+      if (node.children) { fwd.length = 0; flow = 'in'; state.path.push(node.id); state.page = 0; state.query = ''; search.value = ''; sync(); draw(); live.textContent = node.label; return; }
       open(node.id);
     }
-    back.addEventListener('click', () => { flow = 'out'; state.path.pop(); state.page = 0; sync(); draw(); });
-    home.addEventListener('click', () => { flow = 'out'; state.path = []; state.page = 0; state.query = ''; search.value = ''; sync(); draw(); });
+    back.addEventListener('click', () => { if (!state.path.length) return; flow = 'out'; fwd.push(state.path.pop()); state.page = 0; sync(); draw(); });
+    fwdBtn.addEventListener('click', () => { if (!fwd.length) return; flow = 'in'; state.path.push(fwd.pop()); state.page = 0; sync(); draw(); });
+    home.addEventListener('click', () => { fwd.length = 0; flow = 'out'; state.path = []; state.page = 0; state.query = ''; search.value = ''; sync(); draw(); });
     search.addEventListener('input', () => { state.query = search.value.trim().toLowerCase(); draw(); });
     search.addEventListener('keydown', event => {
       if (event.key !== 'Enter') return;
@@ -218,6 +226,7 @@ const QuantumNav = (() => {
       eco.setAttribute('aria-pressed', String(state.eco));
       viewButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === state.view)));
       back.disabled = !state.path.length;
+      fwdBtn.disabled = !fwd.length;
       heading.textContent = current()?.label || title;
       crumb.replaceChildren();
       const trail = [['SiteTeam', null], [title, -1], ...state.path.map((target, i) => [find(nodes, target).at(-1).label, i])];
@@ -226,7 +235,7 @@ const QuantumNav = (() => {
         if (i === trail.length - 1) { const here = el(crumb, 'b', '', label); here.setAttribute('aria-current', 'page'); return; }
         if (depth === null) { el(crumb, 'span', '', label); return; }
         const link = el(crumb, 'button', '', label); link.type = 'button';
-        link.addEventListener('click', () => { flow = 'out'; state.path = state.path.slice(0, depth + 1); state.page = 0; sync(); draw(); });
+        link.addEventListener('click', () => { fwd.length = 0; flow = 'out'; state.path = state.path.slice(0, depth + 1); state.page = 0; sync(); draw(); });
       });
       jump.replaceChildren(new Option('Aller à…', ''));
       for (const { node, trail: where } of leaves(nodes)) {
@@ -312,15 +321,15 @@ const QuantumNav = (() => {
         const x = +(CX + 141 * Math.cos(angle)).toFixed(1), y = +(CY + 151 * Math.sin(angle)).toFixed(1);
         const group = sv(svg, 'g', { class: 'qg-node', 'data-n': node.id, 'data-qhome': node.id, tabindex: 0, role: 'button', 'aria-label': node.label + (node.children ? ', catégorie' : '') });
         group.style.setProperty('--nc', shade(i));
-        sv(group, 'circle', { cx: x, cy: y, r: 37, class: 'qg-hit' });
-        sv(group, 'circle', { cx: x, cy: y, r: 34, class: 'qg-disc' });
-        sv(group, 'circle', { cx: x, cy: y, r: 30, class: 'qg-disc2' });
-        sv(group, 'path', { d: `M${x - 19} ${y - 21}Q${x} ${y - 34} ${x + 19} ${y - 21}`, class: 'qg-gloss' });
-        const picture = sv(group, 'svg', { x: x - 10, y: y - 23, width: 20, height: 20, viewBox: '0 0 24 24', class: 'i qg-pict' });
+        sv(group, 'circle', { cx: x, cy: y, r: 44, class: 'qg-hit' });
+        sv(group, 'circle', { cx: x, cy: y, r: 41, class: 'qg-disc' });
+        sv(group, 'circle', { cx: x, cy: y, r: 36, class: 'qg-disc2' });
+        sv(group, 'path', { d: `M${x - 23} ${y - 25}Q${x} ${y - 40} ${x + 23} ${y - 25}`, class: 'qg-gloss' });
+        const picture = sv(group, 'svg', { x: x - 12, y: y - 28, width: 24, height: 24, viewBox: '0 0 24 24', class: 'i qg-pict' });
         picture.innerHTML = svgInner(pic(node));
         const lines = words(node.short || node.label);
-        const longest = Math.max(...lines.map(l => l.length)), size = longest <= 9 ? 10 : longest <= 12 ? 8.9 : 7.9;
-        lines.forEach((line, k) => sv(group, 'text', { x, y: y + (lines.length > 1 ? 7 + k * 10 : 13), class: 'qg-label', 'font-size': size }, line));
+        const longest = Math.max(...lines.map(l => l.length)), size = longest <= 9 ? 11.5 : longest <= 12 ? 10.2 : 9;
+        lines.forEach((line, k) => sv(group, 'text', { x, y: y + (lines.length > 1 ? 8 + k * 11 : 15), class: 'qg-label', 'font-size': size }, line));
         const go = () => openNode(node);
         group.addEventListener('click', go);
         group.addEventListener('keydown', event => {
@@ -340,9 +349,6 @@ const QuantumNav = (() => {
       sv(svg, 'text', { x: CX, y: 226, class: 'qg-core-a' }, total + (total > 1 ? ' NODES' : ' NODE'));
       sv(svg, 'text', { x: CX, y: 398, class: 'qg-foot' }, '[ SELECT CATEGORY ]');
       const status = el(panel, 'div', 'qg-status');
-      const dashes = el(status, 'span', 'qg-dashes'); dashes.setAttribute('aria-hidden', 'true');
-      for (let k = 0; k < 5; k++) el(dashes, 'i');
-      el(status, 'span', '', 'QUANTUM_ENGINE / READY');
       status.append(eco);   // l'option Éco ne concerne que les animations du radar
       return svg;
     }

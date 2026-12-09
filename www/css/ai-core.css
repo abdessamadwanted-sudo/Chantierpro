@@ -1,5 +1,5 @@
 /* SiteTeam AI : bouton flottant + panneau Crystal Cyan (verre cyan, jamais de blanc pur ni de bleu nuit dominant) */
-.ai-fab { position: fixed; right: 22px; bottom: calc(152px + var(--safe-bottom, 0px)); z-index: 9000; width: 52px; height: 52px; padding: 0; border: 1px solid #55d9f5; border-radius: 17px; background: #0b2a3a; box-shadow: 0 10px 26px -8px #16a9df, inset 0 1px #ffffff2e; cursor: pointer; display: grid; place-items: center; -webkit-tap-highlight-color: transparent; }
+.ai-fab { position: fixed; right: 14px; bottom: calc(var(--ai-b, 14px) + var(--safe-bottom, 0px)); z-index: 9000; width: 48px; height: 48px; padding: 0; border: 1px solid #55d9f5; border-radius: 16px; background: #0b2a3a; box-shadow: 0 4px 10px -4px #000c, inset 0 1px #ffffff2e; cursor: pointer; display: grid; place-items: center; -webkit-tap-highlight-color: transparent; }
 .ai-fab[hidden], .ai-panel[hidden], .ai-sheet[hidden], .ai-chips[hidden] { display: none !important; }
 .ai-fab svg { width: 44px; height: 44px; display: block; }
 .ai-fab.on { box-shadow: 0 0 0 3px #48d6ed66, 0 10px 26px -8px #16a9df; }
@@ -60,3 +60,4 @@
 .ai-meter { height: 8px; border-radius: 4px; background: #ffffff22; overflow: hidden; margin: 10px 0; } .ai-meter i { display: block; height: 100%; width: 0; background: #34d399; transition: width .06s linear; }
 .ai-btnrow { display: flex; gap: 8px; flex-wrap: wrap; } .ai-btnrow .ai-btn { flex: 1 1 140px; min-height: 44px; }
 .ai-diag { white-space: pre-wrap; word-break: break-word; font: 12.5px/1.5 ui-monospace, monospace; background: #06202c; border: 1px solid #55d9f533; border-radius: 12px; padding: 10px; margin: 10px 0; max-height: 240px; overflow: auto; color: #bfefff; }
+.ai-fab svg { filter: none; }

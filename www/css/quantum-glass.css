@@ -361,7 +361,7 @@ body:has(#app.q-premium-shell) .st-mc3d .mcview { border-color: #333951; box-sha
 .plv-cat:empty { display: none; }
 .plv-cur { width: 100%; min-height: 52px; display: flex; align-items: center; gap: 8px; padding: 5px 8px; cursor: pointer; text-align: start; -webkit-tap-highlight-color: transparent;
   border: 1px solid color-mix(in srgb, var(--fc) 60%, #ffffff30); border-radius: 14px; color: #fff;
-  background: linear-gradient(165deg, color-mix(in srgb, var(--fc) 22%, #151a2c), color-mix(in srgb, var(--fc) 8%, #0d1120)); box-shadow: 0 0 10px color-mix(in srgb, var(--fc) 26%, transparent), inset 0 1px #ffffff1f; }
+  background: linear-gradient(165deg, color-mix(in srgb, var(--fc) 22%, #151a2c), color-mix(in srgb, var(--fc) 8%, #0d1120)); box-shadow: none; }
 .plv-ic { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; color: color-mix(in srgb, var(--fc) 70%, #fff);
   border: 1px solid color-mix(in srgb, var(--fc) 55%, #ffffff30); background: linear-gradient(150deg, color-mix(in srgb, var(--fc) 46%, #1b2036), color-mix(in srgb, var(--fc) 12%, #0b0f1d)); box-shadow: 0 2px 8px color-mix(in srgb, var(--fc) 34%, transparent), inset 0 1px #ffffff38; }
 .plv-ic svg { width: 20px; height: 20px; fill: color-mix(in srgb, var(--fc) 35%, transparent); stroke: currentColor; }
@@ -439,3 +439,74 @@ body:has(#app.q-premium-shell) .st-mc3d .mcview { border-color: #333951; box-sha
 .st-ptools-p:has(.qg) { padding-bottom: calc(56px + var(--safe-bottom, 0px)) !important; }
 .st-ptools-p:has(.qg) { gap: 6px !important; padding-bottom: calc(14px + var(--safe-bottom, 0px)) !important; }
 .st-ptools-p:has(.qg) > .st-hd, .st-ptools-p:has(.qg) > .st-thint2 { display: none !important; }
+
+/* 1.0.371 — cadre du graphique : grand, de hauteur stable (ne « saute » plus entre Liste/Radial/catégories) ; accueil · recherche · retour · avant DANS le cadre ;
+   en-tête = « + », service, 🔔 ; catégories du radial plus grandes ; anneau tournant lent ; plus de « QUANTUM_ENGINE / READY » */
+.qg-head { padding: 0 0 8px; }
+.qg-head .qg-tools { flex: none; }
+.qg-navrow { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
+.qg-navrow .qg-navgap { flex: 1 1 auto; min-width: 0; }
+.qg .qg-navrow .qg-pill { width: 42px; min-width: 42px; height: 42px; border-radius: 14px; }
+.qg .qg-navrow .qg-pill svg { width: 21px; height: 21px; }
+.qg .qg-navrow .qg-pill:disabled { opacity: .38; }
+.qg-navrow + .qg-find { padding: 0 0 8px; }
+.qg-stage { display: flex; flex-direction: column; min-height: min(calc(100dvh - 400px), 700px); }
+.qg-stage > .qg-find { flex: none; }
+.qg-stage > .qg-views { flex: none; }
+.qg-stage .qg-content { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
+.qg-stage .qg-panel:has(.qg-radial) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: center; align-content: normal; }
+.qg-stage .qg-radial { flex: 1 1 auto; min-height: 0; width: 100%; height: 100%; max-height: max(250px, calc(100dvh - 620px)); max-width: 640px; }
+.qg-stage .qg-status { flex: none; justify-content: flex-end; padding: 0; min-height: 0; }
+.qg-stage .qg-foot-row { flex: none; padding-top: 8px; }
+.qg-stage .qg-pager, .qg-stage .qg-all { flex: none; }
+.qg-orbit { animation-duration: 54s; }
+.qg-seg-ring { animation-duration: 72s; }
+
+/* 1.0.371 — Plans : « Niveau » (+ ⋯ · + niveau · repli) sur une rangée, « Types » en pleine largeur dessous ; textes complets (retour à la ligne, jamais « 0-S… ») ;
+   menus en ACCORDÉON : ils poussent le contenu, un seul ouvert à la fois (ouvrir l'un referme l'autre) */
+.plv-row { flex-wrap: nowrap; }
+.plv-sel { flex: 1 1 0; min-width: 0; }
+.plv-act { flex: none; width: 44px; display: grid; place-items: center; border: 1px solid #ffffff2a; border-radius: 14px; background: #0d1120; color: #e6e9f7; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.plv-act svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; }
+.plv-act:active { transform: scale(.96); }
+.plv-cur b, .plv-mi b { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.2; }
+.plv-menu { position: static; width: auto; max-height: 46dvh; margin-top: 8px; box-shadow: none; }
+.plv-cat { flex: none; width: 100%; margin-top: 8px; }
+.plv-cat:empty { display: none; margin: 0; }
+.plv-cat .lot-tbox > span { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.25; }
+.plv-cat .lot-pick { position: static; width: auto; max-height: 46dvh; margin-top: 8px; box-shadow: none; inset: auto; }
+
+/* 1.0.371 — liste des lots (tablette) : la dernière puce n'est plus coupée */
+.lot-chips { padding-inline-end: 8px; scroll-padding-inline: 8px; -webkit-overflow-scrolling: touch; }
+.lot-chips::after { content: ''; flex: 0 0 24px; }
+.lot-c { max-width: none; }
+
+/* 1.0.371 — barre d'accès rapide : défilement horizontal quand il y a beaucoup de raccourcis ; sur tablette, tuiles plus grandes qui se partagent la largeur (plus de grands vides) */
+.st-qa, .q-premium-shell .st-ptools-p .st-qa, .q-crystal-fixed-tools .st-qa { display: flex !important; flex-wrap: nowrap !important; overflow-x: auto !important; overflow-y: hidden; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; touch-action: pan-x pan-y; scrollbar-width: none; }
+.st-qa::-webkit-scrollbar { display: none; }
+.st-qa .st-qa-b { scroll-snap-align: start; }
+@media (min-width: 700px) {
+  .st-qa, .q-premium-shell .st-ptools-p .st-qa, .q-crystal-fixed-tools .st-qa { gap: 8px !important; padding: 8px 8px 10px !important; }
+  .st-qa .st-qa-b, .q-premium-shell .st-ptools-p .st-qa .st-qa-b, .q-crystal-fixed-tools .st-qa .st-qa-b { flex: 1 0 118px !important; width: auto !important; min-width: 118px !important; max-width: none !important; min-height: 84px !important; padding: 10px 6px !important; border-radius: 16px !important; gap: 6px !important; }
+  .st-qa .st-qa-b i, .q-premium-shell .st-ptools-p .st-qa .st-qa-b i, .q-crystal-fixed-tools .st-qa .st-qa-b i { width: 40px !important; height: 40px !important; border-radius: 13px !important; }
+  .st-qa .st-qa-b i svg { width: 24px !important; height: 24px !important; }
+  .st-qa .st-qa-b span, .q-premium-shell .st-ptools-p .st-qa .st-qa-b span, .q-crystal-fixed-tools .st-qa .st-qa-b span { font-size: 13px !important; }
+}
+
+/* 1.0.371 — moins d'éclat blanc, pictogrammes nets (vectoriels) et couleurs saturées */
+.st-ptools-p .st-qa-b::after { display: none !important; }
+.st-ptools-p .st-qa-b i, .q-premium-shell .st-ptools-p .st-qa .st-qa-b i, .q-crystal-fixed-tools .st-qa .st-qa-b i { background: rgba(0, 0, 0, .22) !important; box-shadow: none !important; }
+.st-ptools-p .st-qa-b span { text-shadow: none !important; }
+.st-ptools-p .st-qa-b svg.i, .st-qa .st-qa-b i svg { stroke-width: 2.2 !important; filter: none !important; }
+.st-qa .st-qa-b, .q-premium-shell .st-ptools-p .st-qa .st-qa-b, .q-crystal-fixed-tools .st-qa .st-qa-b { background: linear-gradient(165deg, var(--c, #2058a6), color-mix(in srgb, var(--c, #2058a6) 78%, #000)) !important; box-shadow: 0 2px 6px #0007 !important; }
+.qg-gloss { opacity: 0 !important; }
+.qg svg.qg-pict, .qg-pic svg.i, .qg-particle, .qg-node:hover, .qg-node:focus-visible { filter: none !important; }
+.qg-folder { filter: drop-shadow(0 3px 4px #000a) !important; }
+.qg-disc { fill: color-mix(in srgb, var(--c) 30%, #080b16); stroke-width: 2.4; }
+.qg-disc2 { fill: color-mix(in srgb, var(--c) 18%, transparent); stroke-opacity: .55; }
+.qg-ring { opacity: .3; }
+.qg-ray { opacity: .75; }
+.qg-label, .qg svg.qg-pict { stroke-linejoin: round; }
+.qg-label { stroke-width: 2.4px; }
+.q-premium .q-library .q-library-emblem .ico { filter: none; }
+.sgd-cur, .plv-cur, .plv-ic { box-shadow: none !important; }

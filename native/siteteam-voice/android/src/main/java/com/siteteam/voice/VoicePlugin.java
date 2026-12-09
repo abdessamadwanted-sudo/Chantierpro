@@ -41,7 +41,7 @@ public class VoicePlugin extends Plugin {
     private volatile boolean busy = false;
     private TextToSpeech tts; private volatile boolean ttsReady = false; private volatile String ttsInitError = null;
 
-    @Override public void load() { models = new ModelManager(getContext().getFilesDir()); }
+    @Override public void load() { models = new ModelManager(getContext().getFilesDir()); try { ensureTts(() -> { }); } catch (Throwable t) { ttsInitError = "load: " + t.getClass().getSimpleName(); } }   // la synthèse vocale s'initialise dès le démarrage
 
     private JSObject ev(String k, Object v) { JSObject o = new JSObject(); o.put(k, v); return o; }
     private boolean micGranted() { return getPermissionState("microphone") == PermissionState.GRANTED; }
@@ -72,6 +72,14 @@ public class VoicePlugin extends Plugin {
         o.put("models", ms);
         o.put("busy", busy);
         o.put("ttsReady", ttsReady); if (ttsInitError != null) o.put("ttsError", ttsInitError);
+        o.put("whisperSystem", WhisperEngine.systemInfo());
+        o.put("audioFormat", "PCM_16BIT mono 16000 Hz");
+        try { if (ttsReady && tts != null) {
+            o.put("ttsEngine", tts.getDefaultEngine());
+            JSObject langs = new JSObject();
+            for (String[] l : new String[][]{ {"ar", "ar"}, {"fr", "fr"}, {"en", "en"} }) langs.put(l[0], tts.isLanguageAvailable(new Locale(l[1])) >= TextToSpeech.LANG_AVAILABLE);
+            o.put("ttsLangs", langs);
+        } } catch (Throwable t) { }
         call.resolve(o);
     }
 
@@ -118,21 +126,28 @@ public class VoicePlugin extends Plugin {
         if (busy) { call.reject("BUSY"); return; }
         final String lang = call.getString("language", "auto");
         final String prompt = call.getString("prompt", "");
-        final int silenceMs = call.getInt("silenceMs", 900), noSpeechMs = call.getInt("noSpeechMs", 6000), maxMs = Math.min(call.getInt("maxMs", 15000), 30000);
+        final boolean ptt = Boolean.TRUE.equals(call.getBoolean("pushToTalk", false));   // maintenir pour parler : pas d'arrêt sur silence, c'est stop() qui termine
+        final int silenceMs = ptt ? 120000 : call.getInt("silenceMs", 900), noSpeechMs = ptt ? 120000 : call.getInt("noSpeechMs", 6000), maxMs = Math.min(call.getInt("maxMs", ptt ? 30000 : 15000), 30000);
         final boolean captureOnly = Boolean.TRUE.equals(call.getBoolean("captureOnly", false));   // test micro : niveau seulement
         final String modelId = call.getString("model", "");
         busy = true;
         worker.execute(() -> {
+            JSObject out = new JSObject();
             try {
+                String use = modelId;
                 if (!captureOnly) {
                     if (!WhisperEngine.available()) { call.reject("NO_NATIVE_LIB: " + WhisperEngine.error()); return; }
                     String path = WhisperEngine.loadedPath();
                     if (path == null) {
-                        String use = modelId; if (use.isEmpty()) { for (ModelManager.Model m : ModelManager.MODELS) if (models.installed(m.id)) use = m.id; }
+                        if (use.isEmpty()) { for (ModelManager.Model m : ModelManager.MODELS) if (models.installed(m.id)) use = m.id; }
                         if (use.isEmpty() || !models.installed(use)) { call.reject("MODEL_MISSING"); return; }
+                        String bad = models.inspect(use);
+                        if (bad != null) { call.reject("MODEL_CORRUPT: " + bad + " — supprimez et retéléchargez le modèle " + use); return; }
                         notifyListeners("state", ev("state", "loading_model"));
-                        if (!WhisperEngine.load(models.file(use).getAbsolutePath())) { call.reject("MODEL_LOAD_FAILED"); return; }
-                    }
+                        long tl = System.currentTimeMillis();
+                        if (!WhisperEngine.load(models.file(use).getAbsolutePath())) { call.reject("MODEL_LOAD_FAILED: whisper_init a renvoyé NULL pour " + use + " (" + models.file(use).length() / 1024 / 1024 + " Mo) — mémoire insuffisante ou fichier incompatible"); return; }
+                        out.put("loadMs", System.currentTimeMillis() - tl);
+                    } else { use = new File(path).getName().replace("ggml-", "").replace(".bin", ""); }
                 }
                 capture = new AudioCapture();
                 notifyListeners("state", ev("state", "listening"));
@@ -146,20 +161,72 @@ public class VoicePlugin extends Plugin {
                 if (r.pcm == null && r.maxDb < -75 && !"permission".equals(r.reason) && !"stopped".equals(r.reason)) {
                     capture = new AudioCapture();
                     AudioCapture.Result r2 = capture.record(MediaRecorder.AudioSource.MIC, false, silenceMs, noSpeechMs, maxMs, lv);
+                    out.put("firstSourceMaxDb", r.maxDb);
                     if (r2.maxDb > r.maxDb) r = r2;
                 }
-                JSObject out = new JSObject(); out.put("reason", r.reason); out.put("audioMs", r.audioMs); out.put("noiseFloorDb", r.floorDb); out.put("maxDb", r.maxDb); out.put("source", r.source == MediaRecorder.AudioSource.MIC ? "MIC" : "VOICE_RECOGNITION");
+                out.put("reason", r.reason); out.put("audioMs", r.audioMs); out.put("noiseFloorDb", r.floorDb); out.put("maxDb", r.maxDb);
+                out.put("source", r.source == MediaRecorder.AudioSource.MIC ? "MIC" : "VOICE_RECOGNITION");
+                // mesures réelles de la capture AudioRecord
+                out.put("format", r.format); out.put("sampleRate", AudioCapture.RATE); out.put("channels", 1);
+                out.put("capturedMs", r.capturedMs); out.put("samples", r.samples); out.put("bytes", (long) r.samples * 2);
+                out.put("frames", r.frames); out.put("rmsDb", r.rmsDb); out.put("peakDb", r.peakDb); out.put("clipped", r.clipped);
+                out.put("gain", r.gain); out.put("effects", r.effectsOn); out.put("readErrors", r.readErrors);
+                out.put("pushToTalk", ptt); if (!use.isEmpty()) out.put("model", use);
                 if (r.pcm == null) { out.put("text", ""); call.resolve(out); return; }
                 if (captureOnly) { out.put("text", ""); call.resolve(out); return; }
                 notifyListeners("state", ev("state", "transcribing"));
                 long t0 = System.currentTimeMillis();
                 int threads = Math.max(2, Math.min(4, Runtime.getRuntime().availableProcessors() / 2));
-                String[] t = WhisperEngine.transcribe(r.pcm, threads, lang, prompt);
-                out.put("language", t[0]); out.put("text", t[1]); out.put("decodeMs", System.currentTimeMillis() - t0);
+                out.put("threads", threads);
+                JSArray attempts = new JSArray();
+                WhisperEngine.Transcription t = WhisperEngine.transcribe(r.pcm, threads, lang, prompt);
+                attempts.put(lang + ":" + (t.rc == 0 ? t.text.length() + " car." : "rc=" + t.rc));
+                // texte vide malgré un signal : on réessaie en arabe (darija) puis en français plutôt que d'abandonner
+                if (t.rc == 0 && t.text.isEmpty() && "auto".equals(lang)) {
+                    for (String alt : new String[]{ "ar", "fr" }) {
+                        WhisperEngine.Transcription t2 = WhisperEngine.transcribe(r.pcm, threads, alt, prompt);
+                        attempts.put(alt + ":" + (t2.rc == 0 ? t2.text.length() + " car." : "rc=" + t2.rc));
+                        if (t2.rc == 0 && !t2.text.isEmpty()) { t = t2; break; }
+                    }
+                }
+                out.put("attempts", attempts);
+                out.put("whisperRc", t.rc); if (!t.error.isEmpty()) out.put("whisperError", t.error);
+                out.put("segments", t.segments); out.put("padded", t.padded);
+                out.put("language", t.lang); out.put("text", t.text); out.put("decodeMs", System.currentTimeMillis() - t0);
                 java.util.Arrays.fill(r.pcm, 0f);
                 call.resolve(out);
-            } catch (Throwable e) { call.reject("LISTEN_FAILED: " + e.getClass().getSimpleName()); }
+            } catch (Throwable e) { call.reject("LISTEN_FAILED: " + e.getClass().getSimpleName() + (e.getMessage() != null ? " — " + e.getMessage() : "")); }
             finally { busy = false; capture = null; notifyListeners("state", ev("state", "idle")); }
+        });
+    }
+
+    /** Vérifie le moteur SANS parler : contrôle du fichier, chargement, puis transcription de 1,5 s de silence (doit réussir, rc = 0). */
+    @PluginMethod
+    public void whisperTest(PluginCall call) {
+        final String modelId = call.getString("model", "");
+        if (busy) { call.reject("BUSY"); return; }
+        busy = true;
+        worker.execute(() -> {
+            JSObject o = new JSObject();
+            try {
+                o.put("lib", WhisperEngine.available()); o.put("system", WhisperEngine.systemInfo());
+                if (!WhisperEngine.available()) { o.put("ok", false); o.put("error", "bibliothèque native absente : " + WhisperEngine.error()); call.resolve(o); return; }
+                String use = modelId;
+                if (use.isEmpty()) { for (ModelManager.Model m : ModelManager.MODELS) if (models.installed(m.id)) use = m.id; }
+                if (use.isEmpty() || !models.installed(use)) { o.put("ok", false); o.put("error", "aucun modèle installé"); call.resolve(o); return; }
+                o.put("model", use); o.put("sizeMB", models.file(use).length() / 1024 / 1024);
+                String bad = models.inspect(use);
+                if (bad != null) { o.put("ok", false); o.put("error", "modèle corrompu : " + bad); call.resolve(o); return; }
+                long t0 = System.currentTimeMillis();
+                if (!WhisperEngine.load(models.file(use).getAbsolutePath())) { o.put("ok", false); o.put("error", "whisper_init a renvoyé NULL (mémoire insuffisante ou modèle incompatible)"); call.resolve(o); return; }
+                o.put("loadMs", System.currentTimeMillis() - t0);
+                long t1 = System.currentTimeMillis();
+                WhisperEngine.Transcription t = WhisperEngine.transcribe(new float[24000], 2, "auto", "");
+                o.put("rc", t.rc); o.put("decodeMs", System.currentTimeMillis() - t1);
+                o.put("ok", t.rc == 0); if (!t.error.isEmpty()) o.put("error", t.error);
+                call.resolve(o);
+            } catch (Throwable e) { o.put("ok", false); o.put("error", e.getClass().getSimpleName() + " " + e.getMessage()); call.resolve(o); }
+            finally { busy = false; }
         });
     }
     @PluginMethod public void stop(PluginCall call) { AudioCapture c = capture; if (c != null) c.stop(); call.resolve(); }
@@ -182,13 +249,18 @@ public class VoicePlugin extends Plugin {
         final String text = call.getString("text", ""), lang = call.getString("lang", "fr");
         if (text.isEmpty()) { call.resolve(ev("spoken", false)); return; }
         ensureTts(() -> {
-            if (!ttsReady) { JSObject o = ev("spoken", false); o.put("reason", "tts_unavailable"); call.resolve(o); return; }
-            Locale loc = "ar".equals(lang) ? new Locale("ar") : "en".equals(lang) ? Locale.US : Locale.FRANCE;
-            int av = tts.isLanguageAvailable(loc);
-            if (av < TextToSpeech.LANG_AVAILABLE) { JSObject o = ev("spoken", false); o.put("reason", "language_unavailable"); call.resolve(o); return; }
-            tts.setLanguage(loc);
-            tts.speak(text.length() > 400 ? text.substring(0, 400) : text, TextToSpeech.QUEUE_FLUSH, null, "stv");
-            call.resolve(ev("spoken", true));
+            if (!ttsReady) { JSObject o = ev("spoken", false); o.put("reason", "tts_unavailable"); if (ttsInitError != null) o.put("error", ttsInitError); call.resolve(o); return; }
+            // langue demandée, puis repli : français → anglais → langue du téléphone (certains téléphones sans Google n'ont pas l'arabe)
+            Locale[] order = "ar".equals(lang) ? new Locale[]{ new Locale("ar"), Locale.FRANCE, Locale.US, Locale.getDefault() }
+                : "en".equals(lang) ? new Locale[]{ Locale.US, Locale.FRANCE, Locale.getDefault() } : new Locale[]{ Locale.FRANCE, Locale.US, Locale.getDefault() };
+            Locale use = null;
+            try { for (Locale l : order) { int av = tts.isLanguageAvailable(l); if (av >= TextToSpeech.LANG_AVAILABLE && tts.setLanguage(l) >= TextToSpeech.LANG_AVAILABLE) { use = l; break; } } } catch (Throwable t) { }
+            if (use == null) { JSObject o = ev("spoken", false); o.put("reason", "language_unavailable"); call.resolve(o); return; }
+            try { tts.setAudioAttributes(new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ASSISTANT).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build()); } catch (Throwable t) { }
+            int rc = tts.speak(text.length() > 400 ? text.substring(0, 400) : text, TextToSpeech.QUEUE_FLUSH, null, "stv");
+            JSObject o = ev("spoken", rc == TextToSpeech.SUCCESS); o.put("lang", use.toLanguageTag()); o.put("fallback", !use.getLanguage().equals(new Locale(lang).getLanguage()));
+            if (rc != TextToSpeech.SUCCESS) o.put("reason", "speak_error_" + rc);
+            call.resolve(o);
         });
     }
     @PluginMethod public void stopSpeak(PluginCall call) { if (tts != null) tts.stop(); call.resolve(); }
