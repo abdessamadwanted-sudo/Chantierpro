@@ -81,3 +81,6 @@ Cette PR livre le **socle (phase 1)**. Le reste est de la feuille de route, pas 
 | Workspace / Form / Dashboard / Workflow Builder, notifications proactives, analytics | **planifié V4** : configurations déclaratives versionnées, aperçu + confirmation + restauration, règles Firestore dédiées |
 | Multi-agents | **planifié** (le registre par section prépare le routage) |
 | Bouton dans le header existant | **non fait** : bouton flottant utilisé pour ne pas toucher au header (consigne du kit). Déplaçable dans le header sur décision du propriétaire. |
+
+## 12. Voix native (PR séparée)
+Ajoute `@capacitor-community/speech-recognition@6.0.1` (MIT) : `ai-ui.js` l'utilise déjà dès que `Capacitor.Plugins.SpeechRecognition` existe. Le `NID` change : **l'OTA est refusée tant que le nouvel APK n'est pas installé**. Procédure : fusionner → build APK → installer par-dessus (mêmes clés de signature) → vérifier le micro (accepter la permission) → dicter « ouvre les plans ». Retour arrière : réinstaller l'APK précédent. **Non testé sur appareil réel** tant que l'APK n'est pas construit.
