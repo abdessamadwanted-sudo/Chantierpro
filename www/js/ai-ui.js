@@ -242,6 +242,8 @@
         return { status: 'unsupported' };
       },
     };
+    // accès en lecture aux services existants, réutilisés par la couche agent (ai-agent-host.js) : aucune seconde navigation
+    host.g = g; host.sectionAllowed = sectionAllowed; host.firstAllowed = firstAllowed; host.projectOf = projectOf; host.topFolderId = topFolderId;
     return host;
   }
   let nodeCore = null;
