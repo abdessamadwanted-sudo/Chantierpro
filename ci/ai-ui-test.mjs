@@ -65,6 +65,28 @@ for (const [name, vp] of [['mobile-360', [360, 740]], ['tablette-820', [820, 118
   check(errors.length === 0, `${name} : aucune erreur JavaScript ${errors.join(' | ')}`);
   await ctx.close();
 }
+
+// ---- hôte PAR DÉFAUT avec des `const` de script (comme Team/App/DB/SECTIONS dans l'application) : régression « icône introuvable »
+{
+  const h2 = html.replace('window.__AI_NO_AUTOMOUNT = true;', 'window.__AI_NO_AUTOMOUNT = true;')
+    .replace("window.__mount = () => window.SiteTeamAIUI.mount({ host: window.__host });", "window.__mount = () => window.SiteTeamAIUI.mount();")
+    + `<script>
+const Team = { ready: () => true, cid: () => 'c1', uid: () => 'u1', me: () => ({ role: 'chef' }), canProject: () => true, canSection: () => true };
+const App = { project: { id: 'p1', name: 'Villa Anfa' }, section: 'plans', search: '', taskFilter: 'all' };
+const DB = { all: async () => [], get: async () => null, byProject: async () => [] };
+const SECTIONS = { plans: { available: () => true } };
+</script>`;
+  const f2 = path.join(out, 'harness-default.html'); fs.writeFileSync(f2, h2);
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true });
+  const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(String(e)));
+  await page.goto('file://' + f2);
+  await page.evaluate(() => window.__mount()); await page.waitForTimeout(1400);
+  check(await page.locator('#st-ai-fab').isVisible(), 'hôte par défaut : l\'icône apparaît avec Team/App/DB déclarés en const de script');
+  await page.click('#st-ai-fab'); await page.waitForTimeout(300);
+  check(await page.locator('#st-ai-panel').isVisible(), 'hôte par défaut : panneau ouvert');
+  check(errs.length === 0, 'hôte par défaut : aucune erreur JavaScript ' + errs.join(' | '));
+  await ctx.close(); fs.rmSync(f2, { force: true });
+}
 await browser.close();
 fs.rmSync(file, { force: true });
 if (fails.length) { console.error('\n' + fails.length + ' échec(s)'); process.exit(1); }

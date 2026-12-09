@@ -42,7 +42,21 @@
   // ---------------------------------------------------------------------------------------------------------------
   function createAppHost(env) {
     const E = env || {};
-    const g = name => (E[name] !== undefined ? E[name] : root[name]);   // les globaux de l'application (const de script) sont lus à l'appel
+    // Les `const` de script de l'application (Team, App, DB, SECTIONS…) ne sont PAS des propriétés de window : on les lit par un
+    // <script> inline (même mécanisme que le chargeur de l'application), puis on garde la référence trouvée.
+    const lex = {};
+    const lexical = name => {
+      if (lex[name] !== undefined) return lex[name];
+      const d = root.document; if (!d || !d.createElement) return undefined;
+      try {
+        const sc = d.createElement('script'); root.__stAiLex = undefined;
+        sc.text = 'try{window.__stAiLex=(typeof ' + name + "!=='undefined')?" + name + ':undefined}catch(e){}';
+        (d.head || d.documentElement).appendChild(sc); sc.remove();
+        const v = root.__stAiLex; root.__stAiLex = undefined;
+        if (v !== undefined) lex[name] = v; return v;
+      } catch (e) { return undefined; }
+    };
+    const g = name => (E[name] !== undefined ? E[name] : (root[name] !== undefined ? root[name] : lexical(name)));
     const fold = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
     const team = () => g('Team'), app = () => g('App'), db = () => g('DB');
