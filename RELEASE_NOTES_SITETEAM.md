@@ -1,3 +1,10 @@
+## SiteTeam : v1.0.373
+
+- **Assistant v3** : moteur de requêtes (compter, lister, regrouper, comparer, avancement par zone, alertes, tableau de bord qualité), découverte dynamique des dossiers / documents / catégories / zones / niveaux créés après l'installation, résultats en cartes cliquables qui ouvrent directement la ressource. Fin des redirections arbitraires vers Plans / Suivi technique : sans résultat, l'assistant le dit.
+- **Message vocal** : bulle façon WhatsApp avec compteur ; la commande est exécutée directement. Clôturer / rouvrir une réserve et retirer une ligne de réception « en attente » (aperçu, confirmation, annulation).
+- **Transcription plus rapide** : réduction du contexte audio de whisper (nouvel APK requis pour ce correctif natif).
+- Limites : mesures faites en test automatique, jamais sur un téléphone réel ; vitesse réelle sur Huawei inconnue (affichée dans la bulle) ; pas de modèle de langage local natif. Détails : docs/KNOWN_ISSUES.md.
+
 ## SiteTeam : v1.0.372
 
 - **Assistant v2** : l'assistant comprend davantage de formulations (darija / français / anglais) et peut ouvrir des pages, des niveaux, des zones et des plans, compter, rechercher, préparer une ligne de réception ou créer un niveau. Toute écriture passe par un aperçu, une confirmation explicite et une annulation possible pendant 15 minutes ; un journal d'audit est disponible dans Réglages.
