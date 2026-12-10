@@ -1,3 +1,14 @@
+## SiteTeam : v1.0.377
+
+- **Services** : chaque service a ses projets. Après avoir choisi un service sur l'accueil, seuls ses projets sont listés ; les anciens projets sont rangés dans Qualité (rien n'est modifié ni supprimé). Un nouveau projet prend le service actif. Un service fermé (pack non souscrit) affichera un cadenas — pour l'instant tout est ouvert.
+- **Radial** : plus de grille ni de cercles pointillés, halo doux derrière les catégories, catégories plus grandes ; sur tablette le cadre descend jusqu'en bas de l'écran. La rotation reste lente.
+- **🔔 Alertes** : « Tableaux » s'affiche dans le radial principal de la page (flèche retour = radial d'origine), plus de radial séparé.
+- **Thème** : boutons moins pâles et sans halo blanc, panneau Plans sombre, lots (Chape, Enduit, Étanchéité…) sur plusieurs lignes sur tablette (plus coupés).
+- **Plans** : ⋮ et + dans le cadre du niveau ; le lot choisi suit d'un niveau à l'autre ; si l'aperçu d'un plan échoue, un placeholder sombre remplace le carré blanc.
+- **Réception** : pin vert (lié à un plan) ou rouge (non lié) ; statut en icône (attente, validé, réserve, reporté) ; Fiche Topo, Fiche Labo et Listing : toucher la cellule pour ajouter PDF / images / scan, avec marque « terminé » ou « pas encore ».
+- Mise à jour automatique (OTA) suffisante : pas de nouvel APK.
+- Limites : testé en automatique, jamais sur un téléphone ni une tablette réels ; cause du carré blanc des aperçus non confirmée ; pièces de Réception stockées localement (synchronisation non vérifiée) ; services indépendants : seuls les projets sont séparés (barre, réglages, services supplémentaires, verrou payant et collaboration entre services restent à faire) ; l'accueil seul est filtré par service.
+
 ## SiteTeam : v1.0.375
 
 - **Accueil** : la barre des services est compacte — seul le service actif est affiché, un toucher ouvre le menu des autres. Le service que vous choisissez s'applique à l'ouverture d'un projet (sans choix, rien ne change).
