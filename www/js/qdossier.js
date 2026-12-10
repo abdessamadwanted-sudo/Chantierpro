@@ -52,11 +52,11 @@
         if (!r.element || !filter(r, d)) continue;
         const docs = {};
         for (const k of Object.keys(LABEL)) { if (k === 'pv') continue; const ids = docIds(r, k); docs[k] = { state: docState(r, k), files: await loadFiles(ids, getFile) }; }
-        items.push({ id: r.id, date: d.date, zone: r.zone, niv: r.niv, element: r.element, status: statusLabel(r, d), obs: r.obs || '', classe: r.classe || '', hist: r.ctlHist || [], ctl: r.ctl || {}, type: d.type, docs });
+        items.push({ id: r.id, date: d.date, zone: r.zone, niv: r.niv, element: r.element, status: statusLabel(r, d), obs: r.obs || '', classe: r.classe || '', hist: [...(r.ctlHist || []), ...(r.stHist || [])], ctl: r.ctl || {}, type: d.type, step: d.type === 'Bétonnage' ? 'Bétonnage' : 'Réception ferraillage', lot: r.lot || '', docs });
       }
       if (withPv && ((d.pvIds && d.pvIds.length) || d.pvPdfId)) {
         const ids = [...(d.pvPdfId ? [d.pvPdfId] : []), ...(d.pvIds || [])];
-        items.push({ id: 'pv-' + d.id, date: d.date, zone: '', niv: '', element: 'PV du jour ' + d.date, status: '', obs: '', docs: { pv: { state: 'todo', files: await loadFiles(ids, getFile) } } });
+        items.push({ id: 'pv-' + d.id, date: d.date, zone: '', niv: '', element: 'PV du jour ' + d.date, step: d.type === 'Bétonnage' ? 'Bétonnage' : 'Réception ferraillage', status: '', obs: '', docs: { pv: { state: 'todo', files: await loadFiles(ids, getFile) } } });
       }
     }
     return items;
@@ -254,6 +254,7 @@
           if (more === 'cancel' || more == null) { pages.length = 0; break; } if (more === 'done') break;
         }
         if (!pages.length) return;
+        if (typeof scanDocuments === 'function') { try { const sc = await scanDocuments(pages); if (!sc || !sc.length) return; pages.length = 0; sc.forEach(x => pages.push(x)); } catch (e) { console.warn('scan', e); } }   // moteur de scan existant : détection des coins, recadrage
         const pdf = await guarded('Création du PDF', async pr => { pr.set(0.4, 'Assemblage des pages'); const PL = await needPdfLibQ(); return imagesToPdf(pages, PL, toJpeg); }, true);
         if (pdf) await addRecs([new File([pdf], `Scan_${fname(lab)}_${stamp()}_${String(ids().length + 1).padStart(2, '0')}.pdf`, { type: 'application/pdf' })]);
       } finally { busy = false; }
@@ -289,22 +290,34 @@
     const all = (await DB.byProject('receptions', p.id)).filter(d => (d.rows || []).some(r => r.element));
     const rows = all.flatMap(d => d.rows.filter(r => r.element).map(r => ({ d, r })));
     const uniq = f => [...new Set(rows.map(x => String(f(x) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
-    const dates = all.map(d => d.date).sort(), st = { scope: day ? 'day' : 'project', zone: '', niv: '', from: dates[0] || '', to: dates[dates.length - 1] || '', mode: 'complet', cats: Object.keys(LABEL), compile: true, split: 'none', sel: null };
+    const dates = all.map(d => d.date).sort(), st = { scope: day ? 'day' : 'project', zone: '', niv: '', lot: '', from: dates[0] || '', to: dates[dates.length - 1] || '', mode: 'complet', cats: Object.keys(LABEL), compile: true, split: 'none', sel: null };
     const s = sheet('<div class="qd-g"></div>', { title: 'Dossier qualité (ZIP)' }); const box = $q('.qd-g', s.el);
-    const filt = () => (r, d) => (st.scope !== 'day' || d.id === day.id) && (st.scope !== 'pick' || (st.sel && st.sel.has(r.id))) && (!st.zone || String(r.zone || '') === st.zone) && (!st.niv || String(r.niv || '') === st.niv) && (!st.from || d.date >= st.from) && (!st.to || d.date <= st.to);
+    let prevSeq = 0;
+    const filt = () => (r, d) => (st.scope !== 'day' || d.id === day.id) && (st.scope !== 'pick' || (st.sel && st.sel.has(r.id))) && (!st.zone || String(r.zone || '') === st.zone) && (!st.niv || String(r.niv || '') === st.niv) && (!st.lot || String(r.lot || '') === st.lot) && (!st.from || d.date >= st.from) && (!st.to || d.date <= st.to);
     const count = () => { const f = filt(); const hit = rows.filter(x => f(x.r, x.d)); let files = 0; hit.forEach(({ r }) => Object.keys(LABEL).forEach(k => { files += docIds(r, k).length; })); return { n: hit.length, files }; };
     const draw = () => {
       const c = count();
       box.innerHTML = `<div class="fld">Périmètre<select data-f="scope">${[['project', 'Tout le projet'], ...(day ? [['day', 'Ce tableau (' + (day.date || '') + ')'], ['pick', 'Choisir des ouvrages…']] : [])].map(([v, l]) => `<option value="${v}" ${st.scope === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="qd-2"><div class="fld">Zone<select data-f="zone"><option value="">Toutes</option>${uniq(x => x.r.zone).map(z => `<option ${st.zone === z ? 'selected' : ''}>${E(z)}</option>`).join('')}</select></div>
         <div class="fld">Niveau<select data-f="niv"><option value="">Tous</option>${uniq(x => x.r.niv).map(z => `<option ${st.niv === z ? 'selected' : ''}>${E(z)}</option>`).join('')}</select></div></div>
+        ${uniq(x => x.r.lot).length ? `<div class="fld">Lot<select data-f="lot"><option value="">Tous</option>${uniq(x => x.r.lot).map(z => `<option ${st.lot === z ? 'selected' : ''}>${E(z)}</option>`).join('')}</select></div>` : ''}
         <div class="qd-2"><div class="fld">Du<input type="date" data-f="from" value="${E(st.from)}"></div><div class="fld">Au<input type="date" data-f="to" value="${E(st.to)}"></div></div>
         <div class="fld">Contenu<select data-f="mode">${[['complet', 'Dossier complet (pièces + synthèse + bordereau)'], ['pieces', 'Pièces seules'], ['photos', 'Photos et croquis seuls'], ['selection', 'Catégories choisies']].map(([v, l]) => `<option value="${v}" ${st.mode === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         ${st.mode === 'selection' ? `<div class="qd-cats">${Object.entries(LABEL).map(([k, l]) => `<label><input type="checkbox" data-k="${k}" ${st.cats.includes(k) ? 'checked' : ''}> ${l}</label>`).join('')}</div>` : ''}
         ${st.mode === 'complet' ? `<label class="qd-chk"><input type="checkbox" data-f="compile" ${st.compile ? 'checked' : ''}> Ajouter un PDF compilé (PDF et images)</label>` : ''}
         <label class="qd-chk"><input type="checkbox" data-f="split" ${st.split === 'zone' ? 'checked' : ''}> Un ZIP par zone (gros dossiers, mémoire du téléphone)</label>
         <div class="qd-sum">${c.n} ouvrage(s) · ${c.files} pièce(s) enregistrée(s)${c.files > 400 ? ' — beaucoup de pièces : pensez à filtrer par zone ou niveau' : ''}</div>
+        <div class="qd-prev" aria-live="polite"><small>Calcul de l’aperçu…</small></div>
         <button class="btn" data-go ${c.n ? '' : 'disabled'}>⬇ Générer le dossier</button>`;
+      const seq = ++prevSeq;
+      (async () => { try {
+        const f = filt(), sel = all.filter(d => d.rows.some(r => r.element && f(r, d)));
+        const items = await collect(sel, { getFile, filter: f, withPv: !st.zone && !st.niv && st.scope !== 'pick' });
+        const pl = await QZip.buildDossier(items, { project: p.name, mode: st.mode, cats: st.mode === 'selection' ? st.cats : undefined, dryRun: true });
+        if (seq !== prevSeq || !box.isConnected) return; const pv = $q('.qd-prev', box); if (!pv) return;
+        const tree = pl.plan.slice(0, 14).map(x => `<li>${E(x.path.split('/').slice(0, -1).join(' › ') || '/')} <b>${E(x.path.split('/').pop())}</b>${x.size ? `<em>${human(x.size)}</em>` : ''}</li>`).join('');
+        pv.innerHTML = `<b>≈ ${human(pl.stats.bytes)}</b> de pièces · ${pl.stats.pieces} fichier(s)${pl.missing.length ? ` · <span class="qd-warn">${pl.missing.length} absent(s) ou inaccessible(s)</span>` : ''}<ul class="qd-tree">${tree}${pl.plan.length > 14 ? `<li>… et ${pl.plan.length - 14} autre(s)</li>` : ''}</ul>`;
+      } catch (e) { const pv = $q('.qd-prev', box); if (pv) pv.innerHTML = e && e.code === 'EMPTY' ? '<span class="qd-warn">Aucune pièce dans ce périmètre</span>' : ''; } })();
       box.querySelectorAll('[data-f]').forEach(el => el.onchange = async () => {
         const f = el.dataset.f; st[f] = el.type === 'checkbox' ? (f === 'split' ? (el.checked ? 'zone' : 'none') : el.checked) : el.value;
         if (f === 'scope' && st.scope === 'pick') { const list = day.rows.filter(r => r.element); const sel = await pickRows(list, 'Choisir les ouvrages'); if (!sel || !sel.length) st.scope = 'day'; else st.sel = new Set(sel.map(r => r.id)); }

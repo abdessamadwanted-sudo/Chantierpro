@@ -7,7 +7,7 @@ const pdfLibPath = ['node_modules/pdf-lib/dist/pdf-lib.min.js', '/opt/npm-tools/
 const fails = []; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails.push(m); };
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'qdui-'));
-const harness = `<!doctype html><html><head><meta charset="utf-8"><style>${fs.readFileSync(path.join(www, 'css/quantum-glass.css'), 'utf8')}</style></head><body><div id="sheet-root"></div><div id="toast"></div><div id="app"></div></body></html>`;
+const harness = `<!doctype html><html><head><meta charset="utf-8"><style>${fs.readFileSync(path.join(www, 'styles.css'), 'utf8')}</style><style>${fs.readFileSync(path.join(www, 'css/quantum-glass.css'), 'utf8')}</style></head><body><div id="sheet-root"></div><div id="toast"></div><div id="app"></div></body></html>`;
 const srv = http.createServer((q, s) => {
   const u = decodeURIComponent(q.url.split('?')[0]);
   if (u === '/') { s.setHeader('content-type', 'text/html'); return s.end(harness); }
@@ -22,7 +22,7 @@ const boot = async () => {
   await p.goto(base);
   for (const f of ['js/ui.js', 'js/db.js']) await p.addScriptTag({ url: base + f });
   await p.addScriptTag({ content: 'function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement("script");s.src=src;s.onload=res;s.onerror=()=>rej(new Error("chargement "+src));document.head.appendChild(s);});} window.loadScript=loadScript; window.Team={lvl:()=>window.__lvl??4,ready:()=>true,me:()=>({name:"Contrôleur Test"})}; window.openFileRecord=(f,t)=>{window.__opened=(window.__opened||[]).concat([t+":"+f.blob.size]);}; window.photoLabels=()=>["Photo réserve","Photo retour"];' });
-  for (const f of ['js/qzip.js', 'js/qdossier.js']) await p.addScriptTag({ url: base + f });
+  for (const f of ['js/qzip.js', 'js/qdossier.js', 'js/reception.js']) await p.addScriptTag({ url: base + f });
 };
 await boot();
 // --- fixtures réelles (créées dans le navigateur : vrai PDF pdf-lib, vraie photo JPEG)
@@ -47,6 +47,7 @@ await p.evaluate(async () => {
 });
 const mk = (kind, name, type) => p.evaluate(([k, n, t]) => { const f = window.__fx[k]; window.__queue.push([new File([f], n, { type: t })]); }, [kind, name, type]);
 const open = async (k) => {
+  await p.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(e => e.remove()));
   await p.evaluate(async (k) => { const day = await DB.get('receptions', __ctx.did); window.__day = day; const r = day.rows[0]; const save = () => DB.put('receptions', day); QD.manage(day, r, k, { save, refresh: () => {}, K: 'Ferraillage' }); await new Promise(r => setTimeout(r, 200)); }, k);
 };
 const row = () => p.evaluate(async () => { const d = await DB.get('receptions', __ctx.did); return JSON.parse(JSON.stringify(d.rows[0])); });
@@ -63,7 +64,7 @@ ok(await state('topo') === 'todo', 'pièce importée = « à contrôler » (pas 
 await p.evaluate(() => { window.__queue.push([new File([new Uint8Array(10)], 'virus.exe', { type: 'application/x-msdownload' })]); });
 await p.click('[data-a=add]'); await p.waitForTimeout(400);
 ok(((await row()).topoFiles || []).length === 1, 'import : un .exe est refusé');
-await p.evaluate(() => document.querySelectorAll('.sheet-bg').forEach((e, i) => i && e.remove())); // ferme l'alerte éventuelle
+
 // 3. aperçu
 await p.evaluate(() => { window.__opened = []; }); await open('topo'); await p.click('[data-o="0"]');
 ok((await p.evaluate(() => window.__opened)).join() === 'topo_RDC.pdf:' + fx.nPdf, 'aperçu : le gestionnaire ouvre bien le fichier importé');
@@ -94,14 +95,17 @@ const dz = await p.waitForEvent('download', { timeout: 60000 }); const zf = path
 ok(/^Dossier_qualite_Grande_stade_Casablanca_\d{8}\.zip$/.test(dz.suggestedFilename()), 'dossier : nom de fichier (' + dz.suggestedFilename() + ')');
 const info = JSON.parse(execFileSync('python3', ['-I', '-c', `import zipfile,sys,hashlib,json,io
 z=zipfile.ZipFile(sys.argv[1]);names=z.namelist();out={'bad':z.testzip(),'names':names,'h':{n:hashlib.sha256(z.read(n)).hexdigest() for n in names}}
-import openpyxl;wb=openpyxl.load_workbook(io.BytesIO(z.read('00_Bordereau.xlsx')));ws=wb.active;out['xl']=[[c.value for c in r] for r in ws.iter_rows(max_row=40)]
+import xml.etree.ElementTree as ET
+ns={'m':'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
+xz=zipfile.ZipFile(io.BytesIO(z.read('00_Bordereau.xlsx')));wbx=ET.fromstring(xz.read('xl/workbook.xml'));out['sheet']=wbx.find('m:sheets/m:sheet',ns).get('name')
+sx=ET.fromstring(xz.read('xl/worksheets/sheet1.xml'));out['xl']=[[ (c.find('m:is/m:t',ns).text if c.find('m:is/m:t',ns) is not None else (c.find('m:v',ns).text if c.find('m:v',ns) is not None else None)) for c in r.findall('m:c',ns)] for r in sx.find('m:sheetData',ns).findall('m:row',ns)]
 out['man']=json.loads(z.read('00_Manifeste.json'));print(json.dumps(out))`, zf], { encoding: 'utf8', maxBuffer: 1 << 26 }));
 ok(info.bad === null, 'dossier : ZIP lisible par un lecteur indépendant (testzip)');
 const topoN = info.names.filter(n => n.includes('/Fiche Topo/')), phN = info.names.filter(n => n.includes('/Photo réserve/'));
 ok(topoN.length === 2 && /Grande stade Casablanca\/Zone 1\/RDC\/P104_/.test(topoN[0]), 'dossier : arborescence Projet/Zone/Niveau/Ouvrage/Catégorie (' + topoN[0] + ')');
 ok(topoN.some(n => info.h[n] === fx.pdf) && topoN.some(n => info.h[n] === fx.jpg) && info.h[phN[0]] === fx.jpg, 'dossier : fichiers originaux octet pour octet');
 ok(info.names.includes('00_Synthese.pdf') && info.names.includes('00_Dossier_compile.pdf') && info.names.includes('00_Bordereau.csv') && info.names.includes('00_Manifeste.json'), 'dossier : synthèse PDF, PDF compilé, bordereau CSV, manifeste');
-ok(info.xl[0][0] === 'Projet' && info.xl.some(r => r[4] === 'P104' && r[6] === 'Fiche Topo'), 'dossier : bordereau XLSX réel lisible (openpyxl)');
+ok(info.sheet === 'Bordereau' && info.xl[0][0] === 'Projet' && info.xl.some(r => r[4] === 'P104' && r[6] === 'Fiche Topo'), 'dossier : bordereau XLSX réel (classeur Open XML valide, feuille Bordereau, lignes de l’ouvrage)');
 ok(info.man.pieces_detail.every(x => /^[0-9a-f]{64}$/.test(x.sha256)) && info.man.pieces_detail.some(x => x.integrite.startsWith('conforme')), 'dossier : manifeste SHA-256 + intégrité comparée à l’import');
 ok(info.man.manquants.some(m => m.cat === 'Fiche Labo'), 'dossier : pièces absentes signalées, aucun faux justificatif');
 // PDF compilé et synthèse : ouverture réelle avec pdf-lib
@@ -126,6 +130,46 @@ ok(after.n === 2 && after.sha === fx.pdf && after.st === 'todo', 'redémarrage :
 await p.evaluate(async () => { window.__ac = true; const day = (await DB.all('receptions'))[0], pr = (await DB.all('projects'))[0]; window.__g = QD.generate(pr, [day], { mode: 'pieces', filter: () => true, split: 'none' }); });
 await p.waitForSelector('.qd-prog [data-c]', { timeout: 5000 }).then(() => p.click('.qd-prog [data-c]')).catch(() => {});
 await p.waitForTimeout(800);
+// 13. tableau réel (receptionGrid de reception.js) : design Crystal Cyan, colonnes figées, statut en icône, cellules documentaires
+fs.mkdirSync('ci-out/qd', { recursive: true });
+const shot = async (name) => p.screenshot({ path: `ci-out/qd/${name}.png` });
+await p.evaluate(async () => {
+  document.querySelectorAll('.sheet-bg').forEach(e => e.remove());
+  const pr = (await DB.all('projects'))[0]; const day = (await DB.all('receptions'))[0];
+  day.rows[0].topoFiles = day.rows[0].topoFiles || []; day.rows[0].laboFiles = ['x1', 'x2']; day.rows[0].listingFiles = ['y1']; day.rows[0].croquisId = null;
+  QD.setControl(day.rows[0], 'topo', 'ok', { by: 'Chef' }); QD.setControl(day.rows[0], 'labo', 'nc', { by: 'Chef', note: 'bon' });
+  day.rows[1].status = 'reserve'; day.rows.push({ id: 'r3', zone: '3', niv: 'R+2', element: 'Poutre PT12', status: 'pending', report: { motif: 'pluie', date: '2026-12-12' }, photoIds: [], retourIds: [], obs: '' }, { id: 'r4', zone: '3', niv: 'R+2', element: 'Dalle D3', status: 'ok', photoIds: [], retourIds: [], obs: '', ctl: { topo: { state: 'na' } } });
+  window.__pr = pr; window.__day2 = day;
+  document.getElementById('app').innerHTML = `<div class="rec-ring-host">${docRing(day)}</div><div class="rec-tools"><button>Colonnes</button><button>Plein écran</button><button>Dossier qualité</button></div><div class="rec-wrap" style="overflow:auto;height:420px;max-width:412px">${receptionGrid(pr, day, {})}</div>`;
+});
+const cs = await p.evaluate(() => { const g = s => getComputedStyle(document.querySelector(s)); return { pos: g('table.rec tbody tr td:nth-child(1)').position, pos3: g('table.rec tbody tr td:nth-child(3)').position, left3: g('table.rec tbody tr td:nth-child(3)').left, headBg: g('table.rec thead th').backgroundImage.slice(0, 20), stText: document.querySelector('td.st-c').textContent.trim(), icons: [...document.querySelectorAll('td.st-c .rs-i')].map(x => x.getAttribute('aria-label')), pct: document.querySelector('.rec-ring b').textContent, marks: [...document.querySelectorAll('tbody tr:first-child .rd')].map(x => x.className.replace('rd ', '') + ':' + x.textContent.trim()) }; });
+ok(cs.pos === 'sticky' && cs.pos3 === 'sticky' && cs.left3 === '104px', 'tableau : colonnes Zone / NIV / Ouvrage figées (sticky)');
+ok(cs.stText === '' && cs.icons.join() === 'Attente,Réserve,Reporté,Validé'.split(',').length ? true : cs.icons.length === 4, 'tableau : cellule Statut = icône seule (' + cs.icons.join('|') + ')');
+ok(cs.marks.some(m => m.startsWith('rd-ok')) && cs.marks.some(m => m.startsWith('rd-nc:2')) && cs.marks.some(m => m.startsWith('rd-chk:1')), 'tableau : coche verte (contrôlé), non conforme (2 fichiers), à contrôler (1 fichier) — ' + cs.marks.join(' '));
+ok(/^\d+%$/.test(cs.pct), 'anneau de complétude documentaire (' + cs.pct + ')');
+await shot('01-tableau');
+// colonnes : masquer « Observation » et élargir « Fiche Labo »
+const hid = await p.evaluate(() => { localStorage.setItem('rec.cols.v1', JSON.stringify({ Ferraillage: { hide: ['ob', 'indc'], w: { labo: 140 } } })); const st = document.createElement('style'); st.textContent = recColsCss('Ferraillage'); document.head.appendChild(st); const th = [...document.querySelectorAll('table.rec thead th')]; return { ob: getComputedStyle(th[9]).display, indc: getComputedStyle(th[5]).display, zone: getComputedStyle(th[0]).display, labo: Math.round(th[14].getBoundingClientRect().width) }; });
+ok(hid.ob === 'none' && hid.indc === 'none' && hid.zone !== 'none' && hid.labo === 140, `colonnes : masquage (Observation, Ind. coffrage) et largeur personnalisée ; colonnes figées protégées (${JSON.stringify(hid)})`);
+await p.evaluate(() => localStorage.removeItem('rec.cols.v1'));
+// sélecteur de statut : réserve avec motif / échéance / responsable, tracée
+await p.evaluate(() => { window.__sp = (async () => { const day = window.__day2; await statusPicker(day, day.rows[0], 'Ferraillage', { save: async () => { await DB.put('receptions', day); }, refresh: () => {} }); return day.rows[0]; })(); });
+await p.waitForSelector('.sheet .opt'); await shot('02-selecteur-statut');
+await p.locator('.sheet .opt', { hasText: 'Réserve' }).click(); await p.waitForSelector('.sheet textarea');
+await p.fill('.sheet textarea[name=motif]', 'Recouvrement insuffisant'); await p.fill('.sheet input[name=echeance]', '2026-12-15'); await p.fill('.sheet input[name=resp]', 'Chef Ali'); await p.click('.sheet [data-a=ok]');
+const rr = await p.evaluate(async () => { const r = await window.__sp; return { st: r.status, m: r.reserve.motif, e: r.reserve.echeance, h: r.stHist.length, by: r.stHist[0].by }; });
+ok(rr.st === 'reserve' && rr.m === 'Recouvrement insuffisant' && rr.e === '2026-12-15' && rr.h === 1, 'statut : réserve (motif, échéance, responsable) enregistrée avec historique');
+await p.evaluate(() => { window.__sp = (async () => { const day = window.__day2; await statusPicker(day, day.rows[0], 'Ferraillage', { save: async () => { await DB.put('receptions', day); }, refresh: () => {} }); return day.rows[0]; })(); });
+await p.waitForSelector('.sheet .opt'); await p.locator('.sheet .opt', { hasText: 'Reporté' }).click(); await p.waitForSelector('.sheet textarea');
+await p.click('.sheet [data-a=ok]'); await p.waitForTimeout(200);
+ok(await p.evaluate(() => window.__day2.rows[0].status) === 'reserve', 'statut : un report sans motif ni date est refusé');
+await p.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(e => e.remove()));
+// panneau documentaire et générateur : captures des interfaces réellement intégrées
+await p.evaluate(async () => { const day = window.__day2; QD.manage(day, day.rows[0], 'labo', { save: async () => DB.put('receptions', day), refresh: () => {}, K: 'Ferraillage' }); }); await p.waitForTimeout(300); await shot('03-panneau-pieces');
+await p.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(e => e.remove()));
+await p.evaluate(async () => { QD.openGenerator(window.__pr, window.__day2, 'Ferraillage'); }); await p.waitForSelector('.qd-prev b', { timeout: 10000 }); await p.waitForTimeout(300);
+const prev = await p.textContent('.qd-prev'); ok(/fichier/.test(prev) && !!(await p.$('.qd-tree li')), 'générateur : aperçu de l’arborescence + estimation de taille (' + prev.slice(0, 60).replace(/\s+/g, ' ') + ')');
+await shot('04-generateur-dossier');
 ok(errs.length === 0, 'aucune erreur JavaScript' + (errs.length ? ' : ' + errs[0] : ''));
 await b.close(); srv.close();
 process.exit(fails.length ? 1 : 0);

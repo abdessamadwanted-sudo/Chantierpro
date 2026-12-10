@@ -75,3 +75,11 @@ test('noms : caractères interdits, formules neutralisées', async () => {
   const r = await Q.buildDossier([{ id: 'zz', element: '=HYPERLINK("x")', zone: '1', niv: 'RDC', date: '2026-01-02', docs: { topo: { files: [{ name: 'a.pdf', blob: new Blob([pdf.subarray(0, 100)]) }] } } }], { project: 'P' });
   const txt = Buffer.from(await r.blob.arrayBuffer()).toString('utf8'); assert.ok(txt.includes("\"'=HYPERLINK"));
 });
+test('charge : 2 000 ouvrages × 3 pièces → ZIP valide en temps raisonnable, mémoire bornée', async () => {
+  const small = Buffer.from('%PDF-1.4 test ' + 'x'.repeat(2000));
+  const many = Array.from({ length: 2000 }, (_, i) => ({ id: 'id' + i, date: '2026-12-10', zone: String(1 + i % 20), niv: 'N' + (i % 8), element: 'Ouv' + i, step: 'Réception ferraillage', status: 'ok', docs: { topo: { state: 'ok', files: [{ name: 't.pdf', mime: 'application/pdf', blob: new Blob([small]) }] }, labo: { state: 'ok', files: [{ name: 'l.pdf', blob: new Blob([small]) }] }, photo: { state: 'todo', files: [{ name: 'p.jpg', mime: 'image/jpeg', blob: new Blob([jpg.subarray(0, 5000)]) }] } } }));
+  const t0 = Date.now(); const r = await Q.buildDossier(many, { project: 'Charge' }); const ms = Date.now() - t0;
+  assert.equal(r.stats.pieces, 6000); assert.ok(ms < 60000, 'durée ' + ms + ' ms');
+  const zp = path.join(tmp, 'charge.zip'); fs.writeFileSync(zp, Buffer.from(await r.blob.arrayBuffer()));
+  assert.match(execFileSync('unzip', ['-tq', zp], { encoding: 'utf8', maxBuffer: 1 << 26 }), /No errors/); console.log('charge: 6000 pièces en', ms, 'ms');
+});

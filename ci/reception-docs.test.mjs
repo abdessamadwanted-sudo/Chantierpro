@@ -1,9 +1,10 @@
 // 1.0.376 : Réception — statut en icône, pièces Fiche Topo / Labo / Listing (terminé / pas encore), pin lié (vert) ou non (rouge)
-import fs from 'node:fs'; import vm from 'node:vm'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module'; import fs from 'node:fs'; import vm from 'node:vm'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const www = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../www');
 let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails++; };
 const src = fs.readFileSync(path.join(www, 'js/reception.js'), 'utf8');
-const ctx = vm.createContext({ console, window: {}, document: { documentElement: {} }, localStorage: { getItem() { return null; }, setItem() {} },
+const QDmod = createRequire(import.meta.url)('../www/js/qdossier.js');
+const ctx = vm.createContext({ console, window: { QD: QDmod }, document: { documentElement: {} }, localStorage: { getItem() { return null; }, setItem() {} },
   icon: n => `<svg data-i="${n}"></svg>`, esc: s => String(s ?? ''), resLabel: () => 'Réserve', liftLabel: () => 'Levée', setTimeout, clearTimeout });
 // seules les définitions utiles : on isole le bloc 1.0.376 et les constantes dont il dépend
 const start = src.indexOf('const RDOC_KEYS'), end = src.indexOf('async function recDocFlow');
@@ -15,11 +16,18 @@ const ic = r => (statusIcon('Ferraillage', r).match(/data-i="(\w+)"/) || [])[1];
 ok(ic({ status: 'pending' }) === 'clock', 'statut attente → icône horloge');
 ok(ic({ status: 'ok' }) === 'check', 'statut validé → icône coche');
 ok(ic({ status: 'reserve' }) === 'alert', 'statut réserve → icône alerte');
-ok(ic({ status: 'pending', repFrom: 'x' }) === 'undo', 'statut reporté → icône retour');
+ok(ic({ status: 'pending', repFrom: 'x' }) === 'calendar' && ic({ status: 'pending', report: { date: '2026-12-12' } }) === 'calendar', 'statut reporté → icône calendrier');
 ok(/aria-label="Attente"/.test(statusIcon('Ferraillage', { status: 'pending' })), 'icône accessible (libellé)');
-const todo = docCell({ element: 'Voile', topoFiles: [] }, 'topo', false), done = docCell({ element: 'Voile', laboFiles: ['a', 'b'] }, 'labo', false);
+const todo = docCell({ element: 'Voile', topoFiles: [] }, 'topo', false), chk = docCell({ element: 'Voile', laboFiles: ['a', 'b'] }, 'labo', false);
+const ctrl = QDmod.setControl({ element: 'Voile', laboFiles: ['a', 'b'] }, 'labo', 'ok', { by: 'Chef' });
+const done = docCell(ctrl, 'labo', false);
 ok(/rd-todo/.test(todo) && /data-rdoc="topo"/.test(todo), 'pièce absente → marque « pas encore » et cellule cliquable');
-ok(/rd-ok/.test(done) && /<b>2<\/b>/.test(done) && /terminé/.test(done), 'pièces présentes → marque « terminé » avec le nombre');
+ok(/rd-chk/.test(chk) && !/rd-ok/.test(chk) && /<b>2<\/b>/.test(chk) && /à contrôler/.test(chk), 'pièces importées mais non contrôlées → PAS de coche verte (à contrôler, nombre de fichiers)');
+ok(/rd-ok/.test(done) && /<b>2<\/b>/.test(done) && /contrôlé conforme/.test(done), 'pièces contrôlées par une personne autorisée → coche verte avec le nombre');
+ctrl.laboFiles.push('c');
+ok(/rd-chk/.test(docCell(ctrl, 'labo', false)) && !/rd-ok/.test(docCell(ctrl, 'labo', false)), 'pièce ajoutée / remplacée après contrôle → validation invalidée');
+ok(/rd-na/.test(docCell(QDmod.setControl({ element: 'V' }, 'topo', 'na', {}), 'topo', false)), 'sans objet → N/A');
+ok(/rd-nc/.test(docCell(QDmod.setControl({ element: 'V', topoFiles: ['x'] }, 'topo', 'nc', {}), 'topo', false)), 'non conforme → marque rouge');
 ok(!/data-rdoc/.test(docCell({ element: 'Voile' }, 'listing', true)), 'vue partagée (scoped) : non modifiable');
 ok(!/rd-/.test(docCell({ element: '' }, 'topo', false)), 'ligne sans ouvrage : pas de marque');
 const css = fs.readFileSync(path.join(www, 'css/quantum-glass.css'), 'utf8');

@@ -127,7 +127,7 @@
     const proj = safe(opt.project || 'Projet', 60), now = new Date();
     const cats = CATS.filter(c => want.has(c.key) && (mode !== 'photos' || c.kind === 'photo' || c.kind === 'sketch'));
     for (const it of items) {
-      const base = [proj, safe(it.zone ? 'Zone ' + it.zone : 'Sans zone', 40), safe(it.niv || 'Sans niveau', 40), safe((it.element || it.id) + '_' + String(it.id || '').slice(-4), 70)].join('/');
+      const base = [proj, safe(it.zone ? 'Zone ' + it.zone : 'Sans zone', 40), safe(it.niv || 'Sans niveau', 40), safe((it.element || it.id) + '_' + String(it.id || '').slice(-4), 70), ...(it.step ? [safe(it.step, 40)] : [])].join('/');
       if (mode === 'complet') entries.push({ path: uniquePath(used, base + '/00_identification.json'), data: JSON.stringify({ id: it.id, projet: opt.project || '', date: it.date, zone: it.zone, niveau: it.niv, ouvrage: it.element, statut: it.status, observation: it.obs || '', classe: it.classe || '', historique: it.hist || [], controles: it.ctl || {} }, null, 2) });
       for (const c of cats) {
         const d = (it.docs && it.docs[c.key]) || { state: 'absent', files: [] }, ok = [];
@@ -143,6 +143,7 @@
         });
       }
     }
+    if (opt.dryRun) return { plan: entries.filter(e => e.blob).map(e => ({ path: e.path, size: e.blob.size })).concat(mode === 'complet' ? [{ path: '00_Manifeste.json', size: 0 }, { path: '00_Bordereau.csv', size: 0 }, { path: '00_Bordereau.xlsx', size: 0 }, { path: '00_Synthese.pdf', size: 0 }] : [{ path: '00_Manifeste.json', size: 0 }, { path: '00_Bordereau.csv', size: 0 }]), missing, stats: { pieces: manifest.length, bytes: entries.reduce((n, e) => n + (e.blob ? e.blob.size : 0), 0) } };
     if (!entries.some(e => e.blob) && !opt.allowEmpty) { const e = new Error('Aucune pièce à exporter'); e.code = 'EMPTY'; e.missing = missing; throw e; }
     // pièces : CRC-32 + SHA-256 en une seule passe (tranches de 1 Mo), réutilisés par le ZIP
     const total = entries.reduce((n, e) => n + (e.blob ? e.blob.size : 0), 0); let done = 0;

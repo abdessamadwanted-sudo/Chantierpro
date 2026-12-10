@@ -474,3 +474,6 @@ Le récolement du bureau individuel permet d'exporter les pièces sélectionnée
 - Radial : nœuds de taille moyenne, couleurs adoucies, icônes/textes nets ; rotation très lente sur tablette (téléphone inchangé).
 - Plans : cadre du niveau plus bas, couleur unique sobre ; panneau entièrement sombre.
 - Miniatures de plans : repli sur le PDF, nouvelle tentative, raison d'échec affichée sur le placeholder (`data-why`). Cause racine des miniatures vides non confirmée (pas d'appareil réel).
+
+## Quality Pro — pièces et dossiers qualité (1.0.379, candidate)
+Voir `docs/QUALITY_PRO.md`. Cellules photo / croquis / Topo / Labo / Listing → gestionnaire de pièces (import, caméra, scan PDF, aperçu, téléchargement individuel et groupé, contrôle) ; statut en icône avec sélecteur ; anneau de complétude ; colonnes figées / masquables / plein écran ; générateur de dossier ZIP (+ PDF synthèse / compilé, XLSX, manifeste SHA-256) ; compteur Firestore.
