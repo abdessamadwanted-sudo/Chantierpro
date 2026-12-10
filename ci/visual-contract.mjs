@@ -360,12 +360,12 @@ ${volet('travaux.ter', 'Terrain', [['avancement', 'Avancement'], ['beton', 'Bét
       const bar = document.createElement('div'); bar.className = 'pt-bar'; bar.innerHTML = '<button class="pt-sq" data-x="data">🔔 <b>7</b></button>'; document.getElementById('panel').prepend(bar);
       CompactGlassServiceDock.adopt();
     });
-    const slot = await p.evaluate(() => { const qg = document.querySelector('.qg'), d = qg.querySelector('.qg-title .sgd'), bell = qg.querySelector('.qg-head .qg-bell'), r = d && d.getBoundingClientRect(), br = bell && bell.getBoundingClientRect();
-      return { dock: !!d, bell: !!bell, outside: document.querySelectorAll('.sgd').length === 1 && !document.querySelector('.pt-bar .pt-sq'), titleHidden: getComputedStyle(qg.querySelector('.qg-title strong')).position === 'absolute', inFrame: !!r && !!br && r.right <= innerWidth && br.right <= innerWidth && r.height >= 40 }; });
-    check(slot.dock && slot.bell && slot.outside && slot.titleHidden && slot.inFrame, `${name} hub service : dock des services et 🔔 rangés dans le cadre du graphique, titre redondant masqué`);
-    await p.locator('.qg-title .sgd-cur').click();
-    check(await p.evaluate(() => { const m = document.querySelector('.qg-title .sgd-menu').getBoundingClientRect(); return m.left >= 0 && m.right <= innerWidth && m.height > 100; }), `${name} hub service : menu vertical des services visible dans l'écran depuis le cadre`);
-    await p.locator('.qg-title .sgd-cur').click();
+    // 1.0.374 : le sélecteur de service quitte le cadre (choix sur l'accueil) ; « + » et 🔔 vivent DANS le cadre (rangée .qg-actrow)
+    const slot = await p.evaluate(() => { const qg = document.querySelector('.qg'), act = qg.querySelector('.qg-stage > .qg-actrow'), bell = act && act.querySelector('.qg-bell'), add = act && act.querySelector('.qg-add'), dock = document.querySelector('.sgd'),
+        r = bell && bell.getBoundingClientRect(), a = add && add.getBoundingClientRect();
+      return { act: !!act, bell: !!bell, add: !!add, dockOut: !dock || (!dock.closest('.qg') && (dock.hidden || getComputedStyle(dock).display === 'none')), noOld: !document.querySelector('.pt-bar .pt-sq'), titleHidden: getComputedStyle(qg.querySelector('.qg-title strong')).position === 'absolute' || getComputedStyle(qg.querySelector('.qg-head')).position === 'absolute',
+        inFrame: !!r && !!a && r.right <= innerWidth && a.left >= 0 && r.height >= 44 && a.height >= 44 && Math.abs((r.top + r.height / 2) - (a.top + a.height / 2)) < 8 }; });
+    check(slot.act && slot.bell && slot.add && slot.dockOut && slot.noOld && slot.titleHidden && slot.inFrame, `${name} hub service : « + » et 🔔 DANS le cadre (cibles ≥ 44 px, même rangée), sélecteur de service retiré du cadre`);
     // Catégories personnalisées : « + » ajoute une catégorie (vide ou liée), visible aussitôt ; liée → ouvre le vrai outil
     check(await p.locator('.qg-add').isVisible(), `${name} hub service : bouton « + » pour ajouter une catégorie dans le cadre`);
     await p.locator('.qg-add').click();
@@ -475,14 +475,14 @@ ${['styles.css', 'css/quality360.css', 'css/quality360-integration.css', 'css/pr
       CompactGlassServiceDock.adopt();
     });
     await p.waitForTimeout(500);
-    const m = await p.evaluate(() => { const c = document.getElementById('content'), de = document.documentElement, qg = document.querySelector('.qg'), head = qg.querySelector('.qg-head'),
-        parts = ['.qg-add', '.sgd-cur', '.qg-bell'].map(sel => head.querySelector(sel)).filter(Boolean), r = parts.map(e => e.getBoundingClientRect()),
+    const m = await p.evaluate(() => { const c = document.getElementById('content'), de = document.documentElement, qg = document.querySelector('.qg'), head = qg.querySelector('.qg-stage > .qg-actrow'),
+        parts = ['.qg-add', '.qg-bell'].map(sel => head.querySelector(sel)).filter(Boolean), r = parts.map(e => e.getBoundingClientRect()),
         nav = ['.qg-home', '.qg-find-toggle', '.qg-back', '.qg-fwd'].map(sel => qg.querySelector('.qg-stage > .qg-navrow ' + sel)).filter(Boolean), nr = nav.map(e => e.getBoundingClientRect());
       return { sw: Math.max(de.scrollWidth - de.clientWidth, c.scrollWidth - c.clientWidth), parts: parts.length, navParts: nav.length, navRow: nr.every(b => Math.abs(b.top + b.height / 2 - (nr[0].top + nr[0].height / 2)) < 8) && nr.every(b => b.left >= 0 && b.right <= innerWidth), navInStage: !!qg.querySelector('.qg-stage > .qg-navrow') && !qg.querySelector('.qg-head .qg-home'), oneRow: r.every(b => Math.abs(b.top + b.height / 2 - (r[0].top + r[0].height / 2)) < 8), inFrame: r.every(b => b.left >= 0 && b.right <= innerWidth), small: r.every(b => b.height <= 48), sticky: getComputedStyle(document.querySelector('.st-qa')).position, dockZ: parseInt(getComputedStyle(document.querySelector('.sgd')).zIndex, 10) || 0, barZ: parseInt(getComputedStyle(document.querySelector('.st-qa')).zIndex, 10) || 0, fitV: c.scrollHeight - c.clientHeight, tile: document.querySelector('.st-qa-b').getBoundingClientRect().width }; });
     check(m.sw <= 0, `${name} page service : aucun défilement horizontal de la page (${m.sw}px)`);
-    check(m.parts === 3 && m.oneRow && m.inFrame && m.small, `${name} page service : en-tête = + · service · 🔔 sur une rangée (${m.parts} éléments)`);
+    check(m.parts === 2 && m.oneRow && m.inFrame && m.small, `${name} page service : rangée du cadre = + · 🔔 (${m.parts} éléments)`);
     check(m.navParts === 4 && m.navRow && m.navInStage, `${name} page service : accueil · recherche · retour · avant DANS le cadre, sur une rangée (${m.navParts} éléments)`);
-    check(m.sticky === 'sticky' && m.dockZ < m.barZ && (w >= 700 ? m.tile >= 100 : m.tile <= 62), `${name} page service : accès rapide fixe (tuile ${Math.round(m.tile)} px), le dock passe sous la barre (z ${m.dockZ} < ${m.barZ})`);
+    check(m.sticky === 'sticky' && (w >= 700 ? m.tile >= 100 : m.tile <= 62), `${name} page service : accès rapide fixe (tuile ${Math.round(m.tile)} px)`);
     if (h >= 840) check(m.fitV <= 8, `${name} page service : tout tient à l'écran sans défilement vertical (${m.fitV}px de trop)`);
     else {
       await p.evaluate(() => { document.getElementById('content').scrollTop = 120; });

@@ -60,6 +60,20 @@ const ST = (() => {
   const workspaceContext = () => { const keys=configuredServices(); return [plan().l,keys.length===1?serviceLabel(keys[0]):keys.length>1?keys.length+' services':''].filter(Boolean).join(' · '); };
   let currentProjectService = null;
   const serviceScope = () => JSON.stringify([Team.cid(),App.project && App.project.id]);
+  // ---- 1.0.374 : barre des services de l'accueil — le service choisi s'applique à l'ouverture d'un projet ----
+  const homeSvcStore = () => 'st.homeSvc.' + JSON.stringify([Team.uid && Team.uid() || '', Team.cid && Team.cid() || '']);
+  function homeServices() {
+    if (!ready() || perso() || (Team.isCollab && Team.isCollab()) || typeof ServiceRegistry === 'undefined') return [];
+    const out = [], seen = new Set(), add = (raw, label) => { const d = ServiceRegistry.resolve(raw); if (d && !seen.has(d.key)) { seen.add(d.key); out.push({ key: d.key, label: label || d.short || d.name }); } };
+    const cfg = configuredServices(Team.company() || {});
+    if (cfg.length) cfg.forEach(k => add(k));
+    else if (typeof SVC_SHELLS !== 'undefined') SVC_SHELLS.filter(S => { try { return Team.flag(S.flag); } catch (e) { return false; } }).forEach(S => add(S.k));
+    return out;
+  }
+  const homeService = () => { try { const k = localStorage.getItem(homeSvcStore()) || ''; return homeServices().some(i => i.key === k) ? k : ''; } catch (e) { return ''; } };
+  const setHomeService = k => { try { if (k) localStorage.setItem(homeSvcStore(), k); else localStorage.removeItem(homeSvcStore()); } catch (e) { /* préférence seulement */ } };
+  const homeSvcBarHTML = () => { const L = homeServices(); return L.length ? CompactGlassServiceDock.barHTML(L, homeService()) : ''; };
+  const prefSeen = new WeakMap();
   const projectServiceLabel = () => currentProjectService?.scope===serviceScope() && currentProjectService.label ? currentProjectService.label : (configuredServices().length===1 ? serviceLabel(configuredServices()[0]) : '');
 
   const svcq = () => Team.flag('svcqual');   // Service Qualité : fermé tant que la fonction n'est pas mise en service
@@ -509,7 +523,12 @@ const ST = (() => {
     const qaAvailOf = (k) => (k in qaAvail) ? qaAvail[k] : k.startsWith('x:') ? qaAdd.includes(k) : (qaAdd.includes(k) && ok(k));
     const qaDefaults = v6Bar ? ['qhome', 'plansqa', ...Object.keys(qaSpec).filter(k => k !== 'plansqa' && k !== 'qhome')] : Object.keys(qaSpec);
     const qaKeys = [...new Set([...qaOrd.filter(k => qaSpecOf(k)), ...qaDefaults, ...qaAdd])];
-    const QA = qaKeys.filter(k => qaAvailOf(k) && !qaHid.includes(k)).map(k => qaSpecOf(k)).filter(Boolean);
+    // 1.0.374 : raccourcis par service — outils communs (Plans, Maquette/Modèles 3D, Photos…) toujours présents ; outils métier (Avancement, rapports, PV…) seulement dans leur service.
+    // Les raccourcis ajoutés à la main (＋) restent visibles partout.
+    const QA_SVC = { reception: ['qual', 'travaux'], newpv: ['qual', 'labo', 'hse'], avjour: ['travaux', 'topo'], avancement: ['travaux', 'topo'], planning: ['travaux'], reports: ['travaux'], rapports: ['travaux'] };
+    const qaSvc = (() => { const raw = (svcFocus && svcFocus.service) || (configured.length === 1 ? configured[0] : ''); const r = raw && typeof ServiceRegistry !== 'undefined' ? ServiceRegistry.resolve(raw) : null; return r ? r.key : ''; })();
+    const qaForSvc = k => !qaSvc || qaAdd.includes(k) || !QA_SVC[k] || QA_SVC[k].includes(qaSvc);
+    const QA = qaKeys.filter(k => qaAvailOf(k) && !qaHid.includes(k) && qaForSvc(k)).map(k => qaSpecOf(k)).filter(Boolean);
     const qaSave = (ord, hid, add) => { try { localStorage.setItem(qaKey('ord'), JSON.stringify(ord)); localStorage.setItem(qaKey('hid'), JSON.stringify(hid)); if (add) localStorage.setItem(qaKey('add'), JSON.stringify(add)); } catch (e) {} };
     const shortcutsMarkup = help => `<div class="st-qa ${Math.max(1, QA.length) <= 4 ? 'qa-l' : Math.max(1, QA.length) <= 8 ? 'qa-m' : 'qa-s'}" style="--n:${Math.max(1, QA.length)}">${QA.map(([k, ic, l, c]) => `<button class="st-qa-b" data-a="${k}" style="--c:${c}"><i>${icon(ic)}</i><span>${l}</span></button>`).join('')}${QA.length ? '' : `<button class="st-qa-b st-qa-add" data-a="qaadd" style="--c:#475569"><i>${icon('plus')}</i><span>Ajouter</span></button>`}</div>
       ${help ? '<p class="st-thint2" style="margin:-4px 0 6px">Appui long sur la barre : ajouter · réorganiser · retirer</p>' : ''}`;
@@ -689,6 +708,14 @@ const ST = (() => {
       const rest = ServiceRegistry.all().filter(def => !seen.has(def.key)).map(def => ({ id: 'off:' + def.key, key: def.key, label: def.name, available: false }));
       return [...real, ...rest];
     })();
+    if (focusEnabled && !svcFocus && !singleShell) {   // 1.0.374 : service choisi sur l'accueil → appliqué une fois par projet
+      const pref = homeService(), stamp = focusScope + '|' + pref;
+      if (pref && prefSeen.get(root) !== stamp) {
+        prefSeen.set(root, stamp);
+        const d = serviceNodes.find(n => { const r = ServiceRegistry.resolve(n.dataset.sg || n.dataset.g || ''); return r && r.key === pref; });
+        if (d) { svcFocus = { scope: focusScope, key: focusKey(d), label: d.querySelector('.st-node-copy b')?.textContent || '', service: d.dataset.sg || d.dataset.g }; serviceFocusByRoot.set(root, svcFocus); }
+      }
+    }
     if (focusEnabled) {
       panel.classList.add('st-service-directory');
       const selected = singleShell ? serviceNodes[0] : svcFocus && serviceNodes.find(d => focusKey(d) === svcFocus.key);
@@ -1263,5 +1290,5 @@ const ST = (() => {
   }
 
   function refreshRole() { applyRole(); try { App.project ? renderSection() : renderHome(); } catch (e) {} }
-  return { families: FAMILIES, openDash, openPro, openTeamHub, openServiceLibrary, profileCardHTML, wsBtnHTML, wsMenu, roleLabel, workspaceContext, configuredServices, projectServiceLabel, renderProjectTools, isEnt: () => plan().k === 'enterprise', svcq, quickPack, setPack, SVC_SHELLS, INTERVENANTS, bottomNav, ivKeyOfRole: (r) => ({ mo: 'moa', mod: 'moa', architecte: 'archi', bet: 'bet', bcontrole: 'bc', labo: 'labo', topoext: 'topo' })[r] || null, directionHTML, serviceHTML, toolsHTML, dashHTML, dashBind, startPreview, stopPreview, preview: () => PV.get(), plan, lvl, org, newProject, projectFiche, refreshRole, isPerso: perso, vBox, vBind, vChip, renderDocs };
+  return { families: FAMILIES, openDash, openPro, openTeamHub, openServiceLibrary, profileCardHTML, wsBtnHTML, wsMenu, homeServices, homeService, setHomeService, homeSvcBarHTML, roleLabel, workspaceContext, configuredServices, projectServiceLabel, renderProjectTools, isEnt: () => plan().k === 'enterprise', svcq, quickPack, setPack, SVC_SHELLS, INTERVENANTS, bottomNav, ivKeyOfRole: (r) => ({ mo: 'moa', mod: 'moa', architecte: 'archi', bet: 'bet', bcontrole: 'bc', labo: 'labo', topoext: 'topo' })[r] || null, directionHTML, serviceHTML, toolsHTML, dashHTML, dashBind, startPreview, stopPreview, preview: () => PV.get(), plan, lvl, org, newProject, projectFiche, refreshRole, isPerso: perso, vBox, vBind, vChip, renderDocs };
 })();

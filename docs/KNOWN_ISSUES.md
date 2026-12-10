@@ -212,3 +212,8 @@ Le ZIP de préparation peut être conservé par son destinataire. Ses empreintes
 - Adapters `datasets` réels (avancement, zones, alertes) testés avec faux hôte seulement ; non validés sur Android/Huawei.
 - « زيد catégorie topographie » : pas de création de catégorie de réserve (texte libre) → clarification honnête, pas d'action.
 - Corpus d'évaluation écrit par le développeur : ce n'est pas une précision de production.
+
+## Accueil / cadre graphique (1.0.374)
+- Changer de service dans un projet passe désormais par l'accueil (le sélecteur n'est plus dans le cadre).
+- Le service choisi sur l'accueil s'applique à l'ouverture d'un projet ; la répartition des raccourcis par service (QA_SVC, siteteam.js) est une proposition à valider sur l'appareil.
+- Menu ≡ : la liste des services (capture 1 du propriétaire) n'a pas été modifiée ; à confirmer quel écran exact doit être retiré.

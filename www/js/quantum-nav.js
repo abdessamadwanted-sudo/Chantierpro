@@ -82,7 +82,9 @@ const QuantumNav = (() => {
     const navrow = document.createElement('div'); navrow.className = 'qg-navrow';
     const home = el(navrow, 'button', 'qg-pill qg-home'); home.type = 'button'; home.setAttribute('aria-label', 'Accueil du service');
     home.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6 10v10h12V10M10 20v-6h4v6"/></svg>';
-    const tools = el(head, 'div', 'qg-tools');   // « + » (ajouter une catégorie)
+    // 1.0.374 : « + » et 🔔 vivent DANS le cadre (rangée .qg-actrow) ; le sélecteur de service n'est plus dans le cadre (barre des services de l'accueil)
+    const actrow = document.createElement('div'); actrow.className = 'qg-actrow';
+    const tools = el(actrow, 'div', 'qg-tools');   // « + » (ajouter une catégorie)
     const titleBox = el(head, 'div', 'qg-title');
     const heading = el(titleBox, 'strong');
     const crumb = el(titleBox, 'nav', 'qg-crumb'); crumb.setAttribute('aria-label', 'Fil d’Ariane');
@@ -184,7 +186,7 @@ const QuantumNav = (() => {
     });
     // Cadre unique : sélecteur d'affichage (Liste · Icônes 3D · Radial) en haut, puis le graphique (demande du propriétaire)
     const stage = el(root, 'div', 'qg-stage');
-    stage.append(navrow, finder, views);
+    stage.append(actrow, navrow, finder, views);
     const content = el(stage, 'div', 'qg-content');
     const foot = el(stage, 'div', 'qg-foot-row');   // 1.0.371 : le compteur vit dans le cadre (qui descend jusqu'en bas)
     const countLabel = el(foot, 'span', 'qg-count');
@@ -261,8 +263,9 @@ const QuantumNav = (() => {
         const glyph = el(card, 'span', 'qg-glyph'); glyph.innerHTML = pic(node);
         const name = el(card, 'span', 'qg-name');
         el(name, 'strong', '', node.label);
-        const detail = node.children ? node.children.length + ' modules' : (where && entry.trail?.length ? entry.trail.join(' › ') : '');
+        const detail = node.hint || (node.children ? node.children.length + ' modules' : (where && entry.trail?.length ? entry.trail.join(' › ') : ''));
         if (detail) el(name, 'small', '', detail);
+        if (node.stat != null && node.stat !== '') el(card, 'b', 'qg-stat', String(node.stat));   // 1.0.374 : chiffre clé de la catégorie
         const chev = el(card, 'i', 'qg-chev'); chev.setAttribute('aria-hidden', 'true');
         chev.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
         card.addEventListener('click', () => openNode(node));
@@ -305,7 +308,7 @@ const QuantumNav = (() => {
       sv(svg, 'rect', { x: 0, y: 0, width: 380, height: 410, fill: 'url(#' + gid + 'g)', 'pointer-events': 'none' });
       for (const r of [63, 94, 125, 155, 179]) sv(svg, 'circle', { cx: CX, cy: CY, r, class: 'qg-ring', 'pointer-events': 'none' });
       // Plus de balayage radar rotatif (demande du propriétaire, 1.0.363) : anneau segmenté et particules uniquement.
-      const count = entries.length;
+      const count = entries.length, NR = count <= 6 ? 46 : count <= 8 ? 43 : 40;
       const layer = sv(svg, 'g', { class: 'qg-rays', 'pointer-events': 'none' });
       entries.forEach((node, i) => {
         const angle = -Math.PI / 2 + i * 2 * Math.PI / count;
@@ -319,17 +322,24 @@ const QuantumNav = (() => {
       entries.forEach((node, i) => {
         const angle = -Math.PI / 2 + i * 2 * Math.PI / count;
         const x = +(CX + 141 * Math.cos(angle)).toFixed(1), y = +(CY + 151 * Math.sin(angle)).toFixed(1);
-        const group = sv(svg, 'g', { class: 'qg-node', 'data-n': node.id, 'data-qhome': node.id, tabindex: 0, role: 'button', 'aria-label': node.label + (node.children ? ', catégorie' : '') });
+        const group = sv(svg, 'g', { class: 'qg-node', 'data-n': node.id, 'data-qhome': node.id, tabindex: 0, role: 'button', 'aria-label': node.label + (node.stat != null && node.stat !== '' ? ', ' + node.stat : '') + (node.children ? ', catégorie' : '') });
         group.style.setProperty('--nc', shade(i));
-        sv(group, 'circle', { cx: x, cy: y, r: 44, class: 'qg-hit' });
-        sv(group, 'circle', { cx: x, cy: y, r: 41, class: 'qg-disc' });
-        sv(group, 'circle', { cx: x, cy: y, r: 36, class: 'qg-disc2' });
-        sv(group, 'path', { d: `M${x - 23} ${y - 25}Q${x} ${y - 40} ${x + 23} ${y - 25}`, class: 'qg-gloss' });
-        const picture = sv(group, 'svg', { x: x - 12, y: y - 28, width: 24, height: 24, viewBox: '0 0 24 24', class: 'i qg-pict' });
+        const K = NR / 41;   // 1.0.374 : nœuds plus grands (taille selon le nombre de catégories, sans chevauchement)
+        sv(group, 'circle', { cx: x, cy: y, r: NR + 3, class: 'qg-hit' });
+        sv(group, 'circle', { cx: x, cy: y, r: NR, class: 'qg-disc' });
+        sv(group, 'circle', { cx: x, cy: y, r: +(NR - 5).toFixed(1), class: 'qg-disc2' });
+        sv(group, 'path', { d: `M${+(x - 23 * K).toFixed(1)} ${+(y - 25 * K).toFixed(1)}Q${x} ${+(y - 40 * K).toFixed(1)} ${+(x + 23 * K).toFixed(1)} ${+(y - 25 * K).toFixed(1)}`, class: 'qg-gloss' });
+        const pz = +(24 * K).toFixed(1), picture = sv(group, 'svg', { x: +(x - pz / 2).toFixed(1), y: +(y - 28 * K).toFixed(1), width: pz, height: pz, viewBox: '0 0 24 24', class: 'i qg-pict' });
         picture.innerHTML = svgInner(pic(node));
         const lines = words(node.short || node.label);
-        const longest = Math.max(...lines.map(l => l.length)), size = longest <= 9 ? 11.5 : longest <= 12 ? 10.2 : 9;
-        lines.forEach((line, k) => sv(group, 'text', { x, y: y + (lines.length > 1 ? 8 + k * 11 : 15), class: 'qg-label', 'font-size': size }, line));
+        const longest = Math.max(...lines.map(l => l.length)), size = +((longest <= 9 ? 11.5 : longest <= 12 ? 10.2 : 9) * Math.min(1.12, 0.94 + K * 0.07)).toFixed(1);
+        lines.forEach((line, k) => sv(group, 'text', { x, y: +(y + (lines.length > 1 ? 8 * K + k * 11.5 : 15 * K)).toFixed(1), class: 'qg-label', 'font-size': size }, line));
+        if (node.stat != null && node.stat !== '') {   // 1.0.374 : pastille chiffrée en haut à droite du nœud
+          const bx = +(x + NR * 0.72).toFixed(1), by = +(y - NR * 0.72).toFixed(1), txt = String(node.stat);
+          const bw = Math.max(13, 7 + txt.length * 6.2);
+          sv(group, 'rect', { x: +(bx - bw).toFixed(1), y: +(by - 11).toFixed(1), width: +(bw * 2).toFixed(1), height: 22, rx: 11, class: 'qg-stat-bg' });
+          sv(group, 'text', { x: bx, y: +(by + 5).toFixed(1), class: 'qg-stat-t' }, txt);
+        }
         const go = () => openNode(node);
         group.addEventListener('click', go);
         group.addEventListener('keydown', event => {
@@ -347,7 +357,7 @@ const QuantumNav = (() => {
       const head = words(label);
       head.forEach((line, k) => sv(svg, 'text', { x: CX, y: (head.length > 1 ? 201 : 206) + k * 15, class: 'qg-core-t' }, line));
       sv(svg, 'text', { x: CX, y: 226, class: 'qg-core-a' }, total + (total > 1 ? ' NODES' : ' NODE'));
-      sv(svg, 'text', { x: CX, y: 398, class: 'qg-foot' }, '[ SELECT CATEGORY ]');
+      sv(svg, 'text', { x: CX, y: 407, class: 'qg-foot' }, '[ SELECT CATEGORY ]');
       const status = el(panel, 'div', 'qg-status');
       status.append(eco);   // l'option Éco ne concerne que les animations du radar
       return svg;
