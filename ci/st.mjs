@@ -1204,7 +1204,10 @@ try {
   if (!(await A.pg.locator('.st-ptools-p [data-tool]:visible').count())) {
     await A.pg.evaluate(() => { const d = document.querySelector('.st-ptools-p .st-svc-node'); if (d) { const org = d.closest('.st-org-node'); if (org) org.open = true; d.querySelector('summary').click(); const q = document.querySelector('.st-service-focus .st-qs'); if (q) q.open = true; } });
   }
-  await A.pg.locator('.st-ptools-p [data-tool]:visible').first().click(); await A.pg.waitForTimeout(600);
+  // 1.0.375 : le service actif de l'accueil s'applique à l'ouverture du projet → le graphique du service est affiché ; ses outils d'origine restent dans le DOM (masqués) et le clic sur un nœud les déclenche
+  if (await A.pg.locator('.st-ptools-p [data-tool]:visible').count()) await A.pg.locator('.st-ptools-p [data-tool]:visible').first().click();
+  else await A.pg.evaluate(() => document.querySelector('.st-ptools-p [data-tool]').click());
+  await A.pg.waitForTimeout(600);
   log('outil ouvert depuis le projet', await A.pg.evaluate(() => App.section));
   await A.pg.evaluate(async () => { document.querySelectorAll('.fullpage,.sheet-bg').forEach(x => x.remove()); App.project = null; App.homeTab = 'home'; await renderHome(); }); await A.pg.waitForTimeout(500);
   await A.pg.click('.st-bnav [data-n=set]'); await A.pg.waitForTimeout(600);
