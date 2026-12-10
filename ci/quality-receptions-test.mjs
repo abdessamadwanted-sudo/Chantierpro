@@ -1183,8 +1183,11 @@ try {
   assert.equal(await memberships.locator('[data-membership-row=suspended]:visible').count(), 0);
   await administratorV6.screenshot({ path: screenshots + '/crystal-memberships.png' });
   await memberships.locator('[data-a=x]').click();
-  for (const name of ['Maquette 3D', 'Modèles 3D', 'Avancement', 'Planning'])
+  // 1.0.374 : raccourcis par service — communs (Maquette/Modèles 3D) présents dans Qualité ; Avancement et Planning sont propres au Service Travaux
+  for (const name of ['Maquette 3D', 'Modèles 3D'])
     await administratorV6.locator('.st-qa').getByRole('button', { name, exact: true }).waitFor();
+  for (const name of ['Avancement', 'Planning'])
+    assert.equal(await administratorV6.locator('.st-qa').getByRole('button', { name, exact: true }).count(), 0, name + ' ne doit pas apparaître dans le Service Qualité');
   await navigateQuality(administratorV6, 'library');
   await administratorV6.locator('.topbar .q-service-mark').waitFor({ state: 'hidden' });
   await administratorPanel.getByRole('button', { name: /^Arborescence commune/ }).click();
