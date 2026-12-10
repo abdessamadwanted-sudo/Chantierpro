@@ -401,8 +401,8 @@ ${volet('travaux.ter', 'Terrain', [['avancement', 'Avancement'], ['beton', 'Bét
     fs.writeFileSync(html, `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 ${['styles.css', 'css/quantum-glass.css'].map(f => `<link rel="stylesheet" href="file://${www}/${f}">`).join('')}</head>
 <body style="margin:0;background:#080b15"><div id="app"><div id="content" style="height:100dvh;overflow:auto;padding:0 12px"><div style="height:60px"></div>
-<nav class="plv"><div class="plv-row"><div class="plv-sel"><button class="plv-cur" aria-expanded="false" style="--fc:${lv[3][1]}"><i class="plv-ic">${ic}</i><span><b>R+1</b><small>2 plans</small></span>${al(5)}<u class="plv-chev">${ic}</u></button></div>
-<button class="plv-act plv-more" aria-label="Options du niveau">${ic}</button><button class="plv-act plv-add" aria-label="Nouveau niveau">${ic}</button><button class="plv-fold" aria-expanded="true"><u>${ic}</u></button></div>
+<nav class="plv"><div class="plv-row"><div class="plv-sel"><button class="plv-cur" aria-expanded="false" style="--fc:${lv[3][1]}"><i class="plv-ic">${ic}</i><span><b>R+1</b><small>2 plans</small></span>${al(5)}<u class="plv-chev">${ic}</u></button><button class="plv-act plv-more" aria-label="Options du niveau">${ic}</button><button class="plv-act plv-add" aria-label="Nouveau niveau">${ic}</button></div>
+<button class="plv-fold" aria-expanded="true"><u>${ic}</u></button></div>
 <div class="plv-menu" hidden>${lv.map(([n, c, k, a]) => `<button class="plv-mi${n === 'R+1' ? ' on' : ''}" style="--fc:${c}"><i class="plv-ic">${ic}</i><span><b>${n}</b><small>${k} plan${k > 1 ? 's' : ''}</small></span>${al(a)}</button>`).join('')}</div>
 <div class="plv-cat"><details class="lot-tacc"><summary class="lot-tbox"><span>STR · Structure / béton armé</span><small>1</small></summary><div class="lot-pick">liste</div></details></div></nav>
 <div id="folders"><div class="card fcard lvl-only open"><div class="folder-head">bandeau</div><div class="fbody"><div class="plan-grid fw"><div class="ptile">P1</div></div></div></div></div><div style="height:1800px"></div></div></div>

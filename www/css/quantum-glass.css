@@ -543,3 +543,63 @@ body:has(#app.q-premium-shell) .st-mc3d .mcview { border-color: #333951; box-sha
   .qg-stage { min-height: calc(100dvh - 385px); }
   .qg-stage .qg-radial { max-height: max(300px, calc(100dvh - 520px)); }
 }
+
+/* 1.0.376 — radial épuré : halo doux (sans grille ni cercles pointillés), rayons plus nets */
+.qg-halo-a { stop-color: var(--core); stop-opacity: .16; }
+.qg-halo-b { stop-color: var(--core); stop-opacity: 0; }
+.qg-ray { stroke-dasharray: none; opacity: .38; }
+.qg-stage, .qg-panel { background: radial-gradient(ellipse at 50% 46%, color-mix(in srgb, var(--accent) 7%, #0b1020), #060811 80%); }
+.qg-label { font-weight: 700; stroke-width: 2.4px; }
+
+/* 1.0.376 — niveau : ⋮ et + à l'intérieur du cadre du niveau */
+.plv-sel { display: flex; align-items: stretch; gap: 4px; padding: 3px; border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--fc, #38bdf8) 60%, #ffffff30);
+  background: linear-gradient(165deg, color-mix(in srgb, var(--fc, #38bdf8) 22%, #151a2c), color-mix(in srgb, var(--fc, #38bdf8) 8%, #0d1120)); }
+.plv-sel .plv-cur { flex: 1 1 auto; width: auto; min-width: 0; border: 0; background: transparent; }
+.plv-sel .plv-act { width: 38px; border-radius: 12px; border-color: #ffffff1c; background: #0b0f1c99; }
+
+/* 1.0.376 — thème sans blanc tapageur : boutons moins pâles et sans halo, panneau Plans sombre, aperçus de plan lisibles */
+html.glass .btn:not(.ghost):not(.danger) {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--g1) 80%, #000), color-mix(in srgb, var(--g2) 58%, #000));
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .35); }
+html.glass .fab { box-shadow: 0 6px 16px rgba(0, 0, 0, .4); }
+.fcard { background: #0e1424 !important; border: 1px solid #ffffff14 !important; box-shadow: 0 8px 22px rgba(0, 0, 0, .35) !important; }
+.fcard:not(.open) { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+.fcard .plan-rows, .fcard .plan-grid.fw { background: transparent; }
+.fcard .ptile { background: #151c30; border-color: #ffffff1f; color: #e8ecfa; }
+.fcard .ptile .im { background: #0a0f1d; }
+.fcard .ptile.add { border-color: color-mix(in srgb, var(--accent) 55%, #ffffff1a); color: color-mix(in srgb, var(--accent) 80%, #fff); background: #121a2c; }
+.fcard .prow { color: #e8ecfa; }
+.fcard .plan-rows .prow + .prow { border-top: 1px solid #ffffff14; }
+.fcard .prow:active { background: #ffffff0f; }
+.fcard .prow .im { border-color: #ffffff1f; background: #0a0f1d; }
+.fcard .prow > svg.i:last-child { color: #8a96b8; }
+.fcard .plan-rows .prow:last-child .nm, .fcard .prow .pic { color: color-mix(in srgb, var(--accent) 80%, #fff); }
+.fcard .lot-empty, .fcard .fb-btn { color: #a9b3d6; }
+.fcard .fb-btn { background: #121a2c; border-color: #ffffff22; }
+.fcard .lot-c { color: #e8ecfa; background: color-mix(in srgb, var(--c) 16%, #121a2c); }
+.fcard .lot-c small { background: #ffffff1f; color: #e8ecfa; }
+/* aperçu indisponible : placeholder sombre avec icône (jamais un carré blanc vide) */
+.ptile .im.no-thumb, .prow .im.no-thumb { background: #0a0f1d; position: relative; }
+.ptile .im.no-thumb::before, .prow .im.no-thumb::before { content: "PDF"; position: absolute; inset: 0; display: grid; place-items: center; font: 800 13px var(--font-hud, system-ui, sans-serif); letter-spacing: 1.5px; color: #8a96b8; }
+.ptile .im.no-thumb img, .prow .im.no-thumb img { opacity: 0; }
+
+/* 1.0.376 — tablette : la barre des lots (Chape, Enduit, Étanchéité…) ne se coupe plus, elle passe à la ligne */
+@media (min-width: 600px) {
+  .lot-chips, .lot-bar { flex-wrap: wrap; overflow: visible; }
+  .lot-chips::after { display: none; }
+  .lot-chips .lot-c, .lot-bar .lot-c { flex: 0 0 auto; }
+}
+
+/* 1.0.376 — Réception : pin vert (lié au plan) / rouge (non lié), statut en icône, pièces Topo / Labo / Listing */
+table.rec .pinc .rc-pin { border: 0; background: transparent; padding: 2px 4px; line-height: 0; cursor: pointer; }
+table.rec .pinc .rc-pin svg.i { width: 22px; height: 22px; fill: color-mix(in srgb, currentColor 30%, transparent); stroke: currentColor; stroke-width: 2; color: #ef4444; }
+table.rec .pinc .rc-pin.on svg.i { color: #16a34a; }
+table.rec .rs-i { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); border: 1.5px solid var(--c); }
+table.rec .rs-i svg.i { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2.2; }
+table.rec td.rgd { cursor: pointer; min-width: 64px; }
+table.rec .rd { display: inline-flex; align-items: center; gap: 3px; font: 800 12px var(--font-ui, system-ui, sans-serif); }
+table.rec .rd svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; }
+table.rec .rd-ok { color: #16a34a; }
+table.rec .rd-todo { color: #94a3b8; opacity: .8; }
+table.rec .rd-t { display: block; font-size: 11px; opacity: .8; }

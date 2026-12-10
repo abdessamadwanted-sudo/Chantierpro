@@ -218,3 +218,7 @@ Le ZIP de préparation peut être conservé par son destinataire. Ses empreintes
 - Le service choisi sur l'accueil s'applique à l'ouverture d'un projet ; la répartition des raccourcis par service (QA_SVC, siteteam.js) est une proposition à valider sur l'appareil.
 - Menu ≡ : la liste des services (capture 1 du propriétaire) n'a pas été modifiée ; à confirmer quel écran exact doit être retiré.
 - 1.0.375 : « tout ce qui est propre au service » à l'accueil = application du service à l'ouverture d'un projet (raccourcis et service ciblé) ; l'accueil lui-même (liste des projets) n'est pas filtré par service.
+- 1.0.376 : non fait (demandé) — services 100 % indépendants (projets, fichiers, data, shell par service) et packs ouvert/verrouillé : changement de modèle de données à planifier ; la liste des services de l'accueil suit déjà les services choisis à l'inscription (7 services connus de SVC_SHELLS seulement).
+- 1.0.376 : thème sans blanc tapageur appliqué aux boutons, au panneau Plans et aux lots ; le tableau de Réception reste clair (feuille de calcul) et d'autres écrans clairs peuvent subsister.
+- 1.0.376 : Réception — les pièces Topo/Labo/Listing sont stockées localement (DB files, role recdoc) ; leur synchronisation Drive/Firestore n'est pas vérifiée (quota Firestore dépassé sur l'appareil du propriétaire).
+- 1.0.376 : l'aperçu blanc des plans n'a pas de cause confirmée (génération de miniature PDF) ; le placeholder évite le carré blanc mais ne garantit pas l'aperçu réel.

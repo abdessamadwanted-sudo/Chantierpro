@@ -791,7 +791,16 @@ const Thumbs = (() => {
     return inflight.get(id);
   }
   // remplit toutes les <img data-thumb="fileId"> d'un conteneur
-  function fill(root) { $$('img[data-thumb]', root).forEach(im => { const id = im.dataset.thumb; im.removeAttribute('data-thumb'); get(id).then(u => { if (u) im.src = u; }); }); }
+  function fill(root) {
+    $$('img[data-thumb]', root).forEach(im => {
+      const id = im.dataset.thumb; im.removeAttribute('data-thumb');
+      const miss = () => { const box = im.parentElement; if (box) box.classList.add('no-thumb'); };   // 1.0.376 : pas de carré blanc — placeholder sombre
+      get(id).then(u => {
+        if (u) { im.src = u; im.onerror = miss; return; }
+        setTimeout(() => get(id).then(u2 => { if (u2) { im.src = u2; if (im.parentElement) im.parentElement.classList.remove('no-thumb'); } else miss(); }).catch(miss), 1500);   // une 2e tentative (pdf.js parfois pas encore prêt)
+      }).catch(miss);
+    });
+  }
   async function drop(id) { mem.delete(id); const c = await cacheP; if (c) c.delete('/thumb/' + id).catch(() => {}); }
   return { get, fill, drop };
 })();

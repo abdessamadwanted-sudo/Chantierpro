@@ -33,7 +33,10 @@ const QuantumNav = (() => {
 
   /** nodes : [{ id, label, short?, picture, children?: nodes }] ; options.open(id) pour une destination finale. */
   function mount(host, options) {
-    const { title = 'SiteTeam', nodes, open, icon, signal, accent, customKey } = options;
+    let { title = 'SiteTeam', nodes, open } = options;
+    const { icon, signal, accent, customKey } = options;
+    // 1.0.376 : racine temporaire (ex. « Tableaux ») affichée DANS le même radial ; la flèche retour ramène à la racine d'origine
+    const baseRoot = { title, nodes, open }; let isOverlay = false;
     // Un nœud peut fournir son pictogramme tel quel (node.svg) : utilisé par les services dont les outils portent déjà leur icône.
     const pic = node => node.svg || icon(node.picture);
     const id = ++uid;
@@ -182,7 +185,10 @@ const QuantumNav = (() => {
       if (!finder.hidden) search.focus();
     });
     // 1.0.375 : plus de sélecteur « Liste / Radial » dans le graphique (radial par défaut) ; le choix se règle dans Paramètres › Apparence (QuantumNav.setView)
-    const live0 = { root, setView(key) { state.view = key; state.query = ''; search.value = ''; sync(); draw(); } };
+    const live0 = { root, get isOverlay() { return isOverlay; },
+      setRoot(o) { isOverlay = true; title = o.title || title; nodes = o.nodes; open = o.open; state.path = []; fwd.length = 0; state.page = 0; state.query = ''; search.value = ''; flow = 'in'; sync(); draw(); live.textContent = title; },
+      resetRoot() { if (!isOverlay) return; isOverlay = false; ({ title, nodes, open } = baseRoot); state.path = []; fwd.length = 0; state.page = 0; state.query = ''; search.value = ''; flow = 'out'; sync(); draw(); },
+      setView(key) { state.view = key; state.query = ''; search.value = ''; sync(); draw(); } };
     instances.add(live0);
     const viewButtons = VIEWS.map(([key, label]) => {
       const button = el(views, 'button', '', label); button.type = 'button'; button.dataset.view = key;
@@ -209,7 +215,7 @@ const QuantumNav = (() => {
       if (node.children) { fwd.length = 0; flow = 'in'; state.path.push(node.id); state.page = 0; state.query = ''; search.value = ''; sync(); draw(); live.textContent = node.label; return; }
       open(node.id);
     }
-    back.addEventListener('click', () => { if (!state.path.length) return; flow = 'out'; fwd.push(state.path.pop()); state.page = 0; sync(); draw(); });
+    back.addEventListener('click', () => { if (!state.path.length) { if (isOverlay) live0.resetRoot(); return; } flow = 'out'; fwd.push(state.path.pop()); state.page = 0; sync(); draw(); });
     fwdBtn.addEventListener('click', () => { if (!fwd.length) return; flow = 'in'; state.path.push(fwd.pop()); state.page = 0; sync(); draw(); });
     home.addEventListener('click', () => { fwd.length = 0; flow = 'out'; state.path = []; state.page = 0; state.query = ''; search.value = ''; sync(); draw(); });
     search.addEventListener('input', () => { state.query = search.value.trim().toLowerCase(); draw(); });
@@ -232,7 +238,7 @@ const QuantumNav = (() => {
       root.classList.toggle('qg-deep', state.path.length > 0);
       eco.setAttribute('aria-pressed', String(state.eco));
       viewButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === state.view)));
-      back.disabled = !state.path.length;
+      back.disabled = !state.path.length && !isOverlay;
       fwdBtn.disabled = !fwd.length;
       heading.textContent = current()?.label || title;
       crumb.replaceChildren();
@@ -309,12 +315,12 @@ const QuantumNav = (() => {
       const gid = 'qg' + id;
       const svg = sv(panel, 'svg', { viewBox: '0 0 380 410', role: 'group', 'aria-label': 'Navigation radiale : ' + label, class: 'qg-radial' });
       const defs = sv(svg, 'defs');
-      const pattern = sv(defs, 'pattern', { id: gid + 'g', width: 19, height: 19, patternUnits: 'userSpaceOnUse' });
-      sv(pattern, 'path', { d: 'M19 0H0V19', fill: 'none', class: 'qg-gridline' });
-      sv(svg, 'rect', { x: 0, y: 0, width: 380, height: 410, fill: 'url(#' + gid + 'g)', 'pointer-events': 'none' });
-      for (const r of [63, 94, 125, 155, 179]) sv(svg, 'circle', { cx: CX, cy: CY, r, class: 'qg-ring', 'pointer-events': 'none' });
+      // 1.0.376 : plus de grille ni de cercles pointillés (demande du propriétaire) — halo doux derrière les catégories
+      const glow = sv(defs, 'radialGradient', { id: gid + 'h', cx: '50%', cy: '50%', r: '50%' });
+      sv(glow, 'stop', { offset: '0%', class: 'qg-halo-a' }); sv(glow, 'stop', { offset: '100%', class: 'qg-halo-b' });
+      sv(svg, 'ellipse', { cx: CX, cy: CY, rx: 188, ry: 200, fill: 'url(#' + gid + 'h)', class: 'qg-halo', 'pointer-events': 'none' });
       // Plus de balayage radar rotatif (demande du propriétaire, 1.0.363) : anneau segmenté et particules uniquement.
-      const count = entries.length, NR = count <= 6 ? 46 : count <= 8 ? 43 : 40;
+      const count = entries.length, NR = count <= 6 ? 50 : count <= 8 ? 45 : 40;
       const layer = sv(svg, 'g', { class: 'qg-rays', 'pointer-events': 'none' });
       entries.forEach((node, i) => {
         const angle = -Math.PI / 2 + i * 2 * Math.PI / count;
@@ -462,5 +468,14 @@ const QuantumNav = (() => {
     for (const inst of [...instances]) { if (!inst.root.isConnected) instances.delete(inst); else inst.setView(key); }
     return true;
   }
-  return { mount, qualityRegistry, THEMES, VIEWS, getView, setView };
+  // Affiche une racine temporaire dans le graphique de la page courante (hors pages plein écran) ; false s'il n'y en a pas.
+  function overlay(opts) {
+    for (const inst of [...instances].reverse()) {
+      if (!inst.root.isConnected) { instances.delete(inst); continue; }
+      if (inst.root.closest('.fullpage') || !inst.setRoot) continue;
+      inst.setRoot(opts); try { inst.root.scrollIntoView({ block: 'nearest' }); } catch (e) {} return true;
+    }
+    return false;
+  }
+  return { mount, qualityRegistry, THEMES, VIEWS, getView, setView, overlay };
 })();
