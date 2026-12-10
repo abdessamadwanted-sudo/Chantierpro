@@ -235,13 +235,14 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
     // Résultats de recherche : où et quand l'ouvrage a été réceptionné
     const hits = [];
     for (const d of all) d.rows.forEach(r => { if (r.element && match(r, d) && (!q || fuzzyHas(`${r.element} ${r.zone} ${r.niv} ${r.obs} ${r.resp || ''} ${r.topo || ''} ${r.labo || ''} ${r.listing || ''}`, q))) hits.push({ d, r }); });
-    body.innerHTML = hits.length ? `<div class="section-label">${hits.length} résultat(s)${scope ? '' : ` <button class="btn ghost small" data-a="regx" style="margin-left:8px">${icon('share')} Exporter (Excel)</button>`}</div><div class="list">${hits.map(({ d, r }, i) => `
+    body.innerHTML = hits.length ? `<div class="section-label">${hits.length} résultat(s)${scope ? '' : ` <button class="btn ghost small" data-a="regx" style="margin-left:8px">${icon('share')} Exporter (Excel)</button> <button class="btn ghost small" data-a="regdq">${icon('folder')} Dossier qualité (ZIP)</button>`}</div><div class="list">${hits.map(({ d, r }, i) => `
       <div class="row" data-h="${i}"><span class="rs" style="background:${(REC_STATUS[r.status] || REC_STATUS.pending).color};min-width:74px;text-align:center">${stLabel(kind, r.status)}</span>
         <div class="grow"><div class="title wrap">${esc(r.element)}</div>
         <div class="sub">📅 ${fmtDate(d.date)}${r.zone ? ' · Zone ' + esc(r.zone) : ''}${r.niv ? ' · ' + esc(r.niv) : ''}${r.classe ? ' · ' + esc(r.classe) : ''}${r.resp ? ' · 👷 ' + esc(r.resp) : ''}${r.avec ? ' · avec ' + esc(r.avec) : ''}${!isBeton(kind) && r.status !== 'pending' ? (r.pvRecu ? ' · <span style="color:#22c55e">PV reçu</span>' : ' · <span style="color:#ef4444">PV manquant</span>') : ''}${r.obs ? `<br><span style="color:${r.status === 'reserve' ? '#f59e0b' : 'var(--muted)'}">${esc(r.obs)}</span>` : ''}</div></div>
 ${!scope && !isBeton(kind) ? `<button class="btn ghost small cp-bet" data-cp="${i}" title="Copier vers le bétonnage">→ Béton</button>` : ''}</div>`).join('')}</div>`
       : `<div class="empty">${mineF ? 'Aucun ouvrage dans votre périmètre (responsable ou zone affectée) · touchez « Périmètre » pour tout afficher' : 'Aucun ouvrage trouvé'}${q ? ` pour « ${esc(q)} »` : ''}${nivF ? ` au niveau ${esc(nivF)}` : ''}${zoneF ? ` en zone ${esc(zoneF)}` : ''}.</div>`;
     const rx = $('[data-a=regx]', body); if (rx) rx.onclick = () => registreCsv(p, hits, kind);
+    const rdq = $('[data-a=regdq]', body); if (rdq) rdq.onclick = () => window.QD && QD.openGenerator(p, null, kind);
     $$('[data-h]', body).forEach(el => el.onclick = async (e) => {
       const { d, r } = hits[+el.dataset.h];
       if (!scope && e.target.closest('[data-cp]')) { e.stopPropagation(); return copyToBeton(d.projectId, [r]); }
@@ -371,36 +372,25 @@ const statusIcon = (K, r) => {
   else { ic = 'clock'; color = REC_STATUS.pending.color; label = 'Attente'; }
   return `<span class="rs-i" style="--c:${color}" title="${esc(label)}" role="img" aria-label="${esc(label)}">${icon(ic)}</span>`;
 };
-const docCell = (r, k, scoped) => {
-  const n = (r[k + 'Files'] || []).length, txt = r[k] ? `<small class="rd-t">${esc(r[k])}</small>` : '';
-  if (!r.element) return `<td class="c rgc">${txt}</td>`;
-  const lab = RDOC_LABEL[k];
-  const mark = n ? `<span class="rd rd-ok" title="${lab} : terminé (${n})" aria-label="${lab} : terminé, ${n} fichier${n > 1 ? 's' : ''}">${icon('check')}<b>${n}</b></span>`
-    : `<span class="rd rd-todo" title="${lab} : pas encore fait" aria-label="${lab} : pas encore fait">${icon('circle')}</span>`;
-  return `<td class="c rgc rgd" ${scoped ? '' : `data-rdoc="${k}" role="button" tabindex="0"`}>${mark}${txt}</td>`;
+const QDo = () => window.QD || { docIds: (r, k) => (r[k + 'Files'] || []), docState: (r, k) => ((r[k + 'Files'] || []).length ? 'todo' : 'absent') };
+const DOC_STATE_ICON = { ok: ['check', 'rd-ok', 'contrôlé conforme'], todo: ['eye', 'rd-chk', 'à contrôler'], nc: ['alert', 'rd-nc', 'non conforme'], na: [null, 'rd-na', 'sans objet'], absent: ['circle', 'rd-todo', 'pas encore fait'] };
+// 1.0.379 : coche verte seulement après contrôle autorisé ; pièce remplacée = à recontrôler
+const docMark = (r, k, lab) => {
+  const n = QDo().docIds(r, k).length, st = QDo().docState(r, k), [ic, cl, tx] = DOC_STATE_ICON[st] || DOC_STATE_ICON.absent;
+  if (st === 'na') return `<span class="rd rd-na" title="${lab} : sans objet" aria-label="${lab} : sans objet">N/A</span>`;
+  if (st === 'absent') return `<span class="rd ${cl}" title="${lab} : ${tx}" aria-label="${lab} : ${tx}">${icon(ic)}</span>`;
+  return `<span class="rd ${cl}" title="${lab} : ${tx} (${n})" aria-label="${lab} : ${tx}, ${n} fichier${n > 1 ? 's' : ''}">${icon(ic)}<b>${n}</b></span>`;
 };
+const docCell = (r, k, scoped) => {
+  const txt = r[k] ? `<small class="rd-t">${esc(r[k])}</small>` : '';
+  if (!r.element) return `<td class="c rgc">${txt}</td>`;
+  return `<td class="c rgc rgd" ${scoped ? '' : `data-rdoc="${k}" role="button" tabindex="0"`}>${docMark(r, k, RDOC_LABEL[k])}${txt}</td>`;
+};
+// colonnes photo / croquis : même gestionnaire de pièces
+const phCell = (r, k, scoped, inner, cls = '') => `<td class="c ph ${cls}" ${scoped || !r.element ? '' : `data-rdoc="${k}" role="button" tabindex="0"`}>${inner}${r.element && QDo().docIds(r, k).length ? `<i class="rd-dot ${(DOC_STATE_ICON[QDo().docState(r, k)] || [])[1] || ''}"></i>` : ''}</td>`;
 async function recDocFlow(day, r, k, { save, refresh }) {
-  const key = k + 'Files'; r[key] = r[key] || [];
-  const lab = RDOC_LABEL[k];
-  const files = (await Promise.all(r[key].map(id => DB.get('files', id).catch(() => null)))).filter(Boolean);
-  const v = await menu(`${lab} · ${r.element || ''}`, [
-    { label: 'Ajouter un PDF ou une image…', icon: 'upload', value: 'add' },
-    { label: 'Scanner avec l\u2019appareil photo', icon: 'camera', value: 'scan' },
-    ...files.map((f, i) => ({ label: 'Ouvrir : ' + (f.name || (lab + ' ' + (i + 1))), icon: 'file', value: 'o' + i })),
-    ...files.map((f, i) => ({ label: 'Supprimer : ' + (f.name || (lab + ' ' + (i + 1))), icon: 'trash', danger: true, value: 'd' + i }))]);
-  if (!v) return;
-  if (v === 'add' || v === 'scan') {
-    const picked = await pickFiles(v === 'scan' ? { accept: 'image/*', multiple: true, capture: true } : { accept: 'application/pdf,image/*', multiple: true });
-    if (!picked.length) return;
-    for (const f of picked) {
-      const rec = await DB.put('files', { projectId: day.projectId, blob: f, mime: f.type || (/\.pdf$/i.test(f.name) ? 'application/pdf' : ''), role: 'recdoc', name: f.name || (lab + '.pdf') });
-      r[key].push(rec.id);
-    }
-    await save(); toast(`${lab} : ${picked.length} fichier${picked.length > 1 ? 's' : ''} ajouté${picked.length > 1 ? 's' : ''} ✓`); return refresh();
-  }
-  const i = +v.slice(1), f = files[i]; if (!f) return;
-  if (v[0] === 'o') return openFileRecord(f, f.name || lab);
-  if (v[0] === 'd') { r[key] = r[key].filter(id => id !== f.id); await DB.del('files', f.id).catch(() => {}); await save(); toast(lab + ' : fichier supprimé'); return refresh(); }
+  if (window.QD && QD.manage) return QD.manage(day, r, k, { save, refresh, K: kindOf(day) });   // 1.0.379 : gestionnaire de pièces complet
+  toast('Gestionnaire de pièces indisponible');
 }
 const regMonth = (d) => String(d?.date || '').slice(0, 7);
 function receptionGrid(p, day, { moveSel = -1, selId = null, scoped = false, editable = false } = {}) {
@@ -417,9 +407,9 @@ function receptionGrid(p, day, { moveSel = -1, selId = null, scoped = false, edi
         <td class="c st-c">${statusIcon(K, r)}${r.status === 'reserve' && r.liftedAt ? `<br><span class="rs" style="background:#16a34a;margin-top:4px">${liftLabel(K)} ${recDateLabel(r.liftedAt).slice(0, 5)}</span>` : ''}</td>
 ${isBeton(K) ? '' : `<td class="c">${esc(r.avec || '')}</td>`}
         <td class="ob">${esc(r.obs)}</td>
-        <td class="c ph">${(r.photoIds || []).length ? `📷 ${r.photoIds.length}` : ''}${(r.anomIds || []).length ? ` <span class="an">⚠ ${r.anomIds.length}</span>` : ''}</td>
-        <td class="c ph">${(r.retourIds || []).length ? `📷 ${r.retourIds.length}` : ''}</td>
-        <td class="c ph sk">${!scoped && r.croquisId ? `<img data-sk="${r.croquisId}" alt="✏️">` : ''}</td>${isBeton(K) ? `<td class="c">${decofCell(p, day, r)}</td>` : ''}${REG_COLS.map(([k]) => RDOC_KEYS.includes(k) ? docCell(r, k, scoped) : `<td class="c rgc">${esc(r[k] || '')}</td>`).join('')}</tr>`).join('')}
+        ${phCell(r, 'photo', scoped, `${(r.photoIds || []).length ? `📷 ${r.photoIds.length}` : ''}${(r.anomIds || []).length ? ` <span class="an">⚠ ${r.anomIds.length}</span>` : ''}`)}
+        ${phCell(r, 'retour', scoped, (r.retourIds || []).length ? `📷 ${r.retourIds.length}` : '')}
+        ${phCell(r, 'croquis', scoped, !scoped && r.croquisId ? `<img data-sk="${r.croquisId}" alt="✏️">` : '', 'sk')}${isBeton(K) ? `<td class="c">${decofCell(p, day, r)}</td>` : ''}${REG_COLS.map(([k]) => RDOC_KEYS.includes(k) ? docCell(r, k, scoped) : `<td class="c rgc">${esc(r[k] || '')}</td>`).join('')}</tr>`).join('')}
       ${scoped ? (editable ? `<tr class="addrow"><td colspan="${NC}"><div class="addrow-in"><button type="button" data-a="add">${icon('plus')} Ajouter une ligne</button></div></td></tr>` : '') :
        `<tr class="addrow"><td colspan="${NC}"><div class="addrow-in"><button data-a="add">${icon('plus')} Ajouter une ligne</button><button data-a="paste">${icon('edit')} Coller un texte</button><span class="hint-lp">Appui long sur une ligne pour la déplacer</span></div></td></tr>`}
     </tbody>
@@ -1040,6 +1030,7 @@ async function shareDayMenu(p, day) {
           { label: 'PDF du tableau', icon: 'report', value: 'pdf' },
           ...((day.pvIds || []).length ? [{ label: `Envoyer les PV du jour (${day.pvIds.length})`, icon: 'camera', value: 'pv' }] : []),
           ...(day.rows.some(r => (r.photoIds || []).length + (r.anomIds || []).length + (r.retourIds || []).length) ? [{ label: `Toutes les photos du jour (${day.rows.reduce((a, r) => a + (r.photoIds || []).length + (r.anomIds || []).length + (r.retourIds || []).length, 0)})`, icon: 'image', value: 'allph' }] : []),
+          { label: 'Dossier qualité complet (ZIP, PDF, Excel)…', icon: 'folder', value: 'dq' },
           { label: 'Fichier Excel (CSV)', icon: 'grid', value: 'csv' },
           { label: 'Envoyer vers Google Sheets (Drive)', icon: 'drive', value: 'sheets' },
         ]);
@@ -1076,6 +1067,7 @@ async function shareDayMenu(p, day) {
         }
         if (v === 'pdf') receptionPdf(p, day);
         if (v === 'pv') { const f = day.pvPdfId && await DB.get('files', day.pvPdfId); if (f) shareBlob(f.blob, `PV_${safeName(recTitle(K))}_${day.date}.pdf`); else sharePhotos(day.pvIds, `PV — ${recTitle(K)} du ${fmtDate(day.date)}`); }
+        if (v === 'dq') { if (window.QD) QD.openGenerator(p, day, K); else toast('Module dossier indisponible'); }
         if (v === 'csv') receptionCsv(p, day);
         if (v === 'sheets') { await sendToSheets(p, day); await DB.put('receptions', day); }
       }

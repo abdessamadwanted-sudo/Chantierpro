@@ -1,0 +1,320 @@
+/* SiteTeam — pièces qualité des tableaux historiques + générateur de dossiers (1.0.379)
+ * Partie pure (testée sous Node) : états de pièces, collecte, bordereau XLSX, synthèse PDF, PDF compilé, scan → PDF.
+ * Partie interface (navigateur) : gestionnaire de pièces par cellule, import / aperçu / téléchargement individuel et groupé,
+ * contrôle des pièces, générateur de dossier ZIP avec progression, annulation et reprise. Aucun fichier simulé. */
+(function (root, factory) {
+  const Z = typeof module === 'object' && module.exports ? require('./qzip.js') : root.QZip;
+  const api = factory(Z, root);
+  if (typeof module === 'object' && module.exports) module.exports = api; else root.QD = api;
+})(typeof self !== 'undefined' ? self : this, function (QZip, root) {
+  'use strict';
+  const LABEL = { photo: 'Photo réserve', retour: 'Photo retour', croquis: 'Croquis', topo: 'Fiche Topo', labo: 'Fiche Labo', listing: 'Listing', pv: 'PV' };
+  const ALLOWED = /^(application\/pdf|image\/(jpeg|png|webp|heic|heif|gif))$/i, EXT_OK = /\.(pdf|jpe?g|png|webp|heic|heif|gif)$/i;
+  const MAX_FILE = 120 * 1024 * 1024;                      // par fichier
+  const STATE_TXT = { absent: 'Absent', todo: 'À contrôler', ok: 'Complet', nc: 'Non conforme', na: 'N/A', part: 'Incomplet' };
+
+  // ---------- États de pièces (aucun check vert sans contrôle autorisé ; remplacer une pièce invalide le contrôle) ----------
+  const docIds = (r, k) => k === 'photo' ? [...(r.photoIds || []), ...(r.anomIds || [])] : k === 'retour' ? (r.retourIds || []) : k === 'croquis' ? (r.croquisId ? [r.croquisId] : []) : (r[k + 'Files'] || []);
+  const docSig = ids => [...ids].sort().join(',');
+  function docState(r, k) {
+    const c = (r.ctl || {})[k] || {}, ids = docIds(r, k);
+    if (c.state === 'na') return 'na';
+    if (!ids.length) return 'absent';
+    if (c.state === 'nc' && c.sig === docSig(ids)) return 'nc';
+    if (c.state === 'ok' && c.sig === docSig(ids)) return 'ok';
+    return 'todo';
+  }
+  const invalidated = (r, k) => { const c = (r.ctl || {})[k]; return !!(c && (c.state === 'ok' || c.state === 'nc') && c.sig !== docSig(docIds(r, k)) && docIds(r, k).length); };
+  /** Contrôle d'une pièce : seul un utilisateur autorisé (niveau « valider ») peut poser ok / nc / na ; tout est tracé. */
+  function setControl(r, k, state, { by = '', note = '', at = Date.now() } = {}) {
+    r.ctl = r.ctl || {}; r.ctlHist = r.ctlHist || [];
+    if (!state || state === 'todo') delete r.ctl[k]; else r.ctl[k] = { state, sig: docSig(docIds(r, k)), by, at, note };
+    r.ctlHist.push({ k, state: state || 'todo', by, at, note }); if (r.ctlHist.length > 200) r.ctlHist = r.ctlHist.slice(-200);
+    return r;
+  }
+
+  // ---------- Collecte ----------
+  async function loadFiles(ids, getFile) {
+    const out = [];
+    for (const id of ids) {
+      let rec = null; try { rec = await getFile(id); } catch (e) { rec = null; }
+      if (!rec) out.push({ id, name: 'introuvable', reason: 'Fichier introuvable dans la base du téléphone' });
+      else if (!rec.blob) out.push({ id, name: rec.name || 'fichier', mime: rec.mime, reason: 'Fichier libéré du téléphone (copie Drive uniquement)', author: rec.author, at: rec.at });
+      else out.push({ id, name: rec.name || (rec.blob.type && rec.blob.type.includes('pdf') ? 'document.pdf' : 'image.jpg'), mime: rec.mime || rec.blob.type, blob: rec.blob, sha256: rec.sha256, author: rec.author, at: rec.at });
+    }
+    return out;
+  }
+  /** days : documents « receptions » ; filter(row, day) → booléen ; retourne les items attendus par QZip.buildDossier */
+  async function collect(days, { getFile, filter = () => true, statusLabel = (r) => r.status, withPv = true } = {}) {
+    const items = [];
+    for (const d of [...days].sort((a, b) => String(a.date).localeCompare(String(b.date)))) {
+      for (const r of d.rows || []) {
+        if (!r.element || !filter(r, d)) continue;
+        const docs = {};
+        for (const k of Object.keys(LABEL)) { if (k === 'pv') continue; const ids = docIds(r, k); docs[k] = { state: docState(r, k), files: await loadFiles(ids, getFile) }; }
+        items.push({ id: r.id, date: d.date, zone: r.zone, niv: r.niv, element: r.element, status: statusLabel(r, d), obs: r.obs || '', classe: r.classe || '', hist: r.ctlHist || [], ctl: r.ctl || {}, type: d.type, docs });
+      }
+      if (withPv && ((d.pvIds && d.pvIds.length) || d.pvPdfId)) {
+        const ids = [...(d.pvPdfId ? [d.pvPdfId] : []), ...(d.pvIds || [])];
+        items.push({ id: 'pv-' + d.id, date: d.date, zone: '', niv: '', element: 'PV du jour ' + d.date, status: '', obs: '', docs: { pv: { state: 'todo', files: await loadFiles(ids, getFile) } } });
+      }
+    }
+    return items;
+  }
+
+  // ---------- Sorties : XLSX, PDF synthèse, PDF compilé, scan ----------
+  function toXlsx(bord, cols, fflate, GenUI) {
+    const num = cols.indexOf('Taille (octets)');
+    const rows = bord.map(r => r.map((v, i) => i === num && v !== '' && v != null ? Number(v) : (v == null ? '' : v)));
+    return GenUI.toXlsx([{ name: 'Bordereau', columns: cols, rows }], fflate);
+  }
+  const lat = s => String(s == null ? '' : s).replace(/œ/g, 'oe').replace(/Œ/g, 'OE').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/[^\x20-\xff]/g, '?');
+  function pdfSummary(man, jsPDF) {
+    const doc = new jsPDF({ unit: 'mm', format: 'a4' }), W = 210, M = 12; let y = 16;
+    const need = h => { if (y + h > 285) { doc.addPage(); y = 16; } };
+    const line = (t, size = 9, bold = false, gap = 5) => { need(gap); doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.text(doc.splitTextToSize(lat(t), W - 2 * M), M, y); y += gap; };
+    line('Dossier qualite - synthese', 16, true, 9); line(man.projet || '', 11, true, 6);
+    line(`Genere le ${new Date(man.genereLe).toLocaleString('fr-FR')} - ${man.ouvrages} ouvrage(s) - ${man.pieces} piece(s) - ${man.absentesOuInaccessibles} absente(s) ou inaccessible(s)`, 9, false, 8);
+    const by = new Map(); for (const p of man.pieces_detail) { const k = `${p.zone || '-'}|${p.niveau || '-'}|${p.ouvrage}`; (by.get(k) || by.set(k, []).get(k)).push(p); }
+    line('Pieces par ouvrage', 11, true, 6);
+    for (const [k, ps] of by) {
+      const [z, n, o] = k.split('|'); need(8); doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.text(lat(`Zone ${z} / ${n} / ${o}`), M, y); y += 4.5;
+      const cats = new Map(); ps.forEach(p => cats.set(p.categorie, (cats.get(p.categorie) || 0) + 1));
+      line([...cats].map(([c, q]) => `${c} x${q} (${ps.find(p => p.categorie === c).etat})`).join(' ; '), 8, false, 5);
+    }
+    if (man.manquants.length) { y += 3; line('Pieces absentes ou inaccessibles (aucun justificatif genere)', 11, true, 6); man.manquants.forEach(m => line(`${m.zone ? 'Zone ' + m.zone + ' / ' : ''}${m.niv ? m.niv + ' / ' : ''}${m.ouvrage || ''} - ${m.cat}${m.fichier ? ' (' + m.fichier + ')' : ''} : ${m.raison}`, 8, false, 4.4)); }
+    y += 4; line('Empreintes SHA-256 de chaque piece : voir 00_Manifeste.json', 8, false, 5);
+    return new Uint8Array(doc.output('arraybuffer'));
+  }
+  /** PDF compilé : PDF copiés tels quels, images (JPEG/PNG) posées sur une page A4 ; les fichiers illisibles sont listés dans onSkip */
+  async function pdfCompile(entries, PDFLib, { onSkip, maxBytes = 200 * 1024 * 1024 } = {}) {
+    const out = await PDFLib.PDFDocument.create(); let total = 0, n = 0;
+    for (const e of entries) {
+      if (!e.blob) continue; total += e.blob.size; if (total > maxBytes) { onSkip && onSkip(e.path, 'PDF compilé limité à ' + Math.round(maxBytes / 1048576) + ' Mo : pièces suivantes non incluses'); break; }
+      const bytes = new Uint8Array(await e.blob.arrayBuffer()), name = e.path.split('/').pop();
+      try {
+        if (/\.pdf$/i.test(e.path)) { const src = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true }); (await out.copyPages(src, src.getPageIndices())).forEach(p => out.addPage(p)); n++; }
+        else if (/\.(jpe?g|png)$/i.test(e.path)) {
+          const img = /\.png$/i.test(e.path) ? await out.embedPng(bytes) : await out.embedJpg(bytes), pg = out.addPage([595.28, 841.89]), s = Math.min(535 / img.width, 760 / img.height, 1.5);
+          pg.drawImage(img, { x: (595.28 - img.width * s) / 2, y: 40 + (760 - img.height * s) / 2, width: img.width * s, height: img.height * s });
+          try { pg.drawText(name.slice(0, 90).replace(/[^\x20-\x7e]/g, '?'), { x: 30, y: 20, size: 7 }); } catch (x) { /* police */ } n++;
+        }
+      } catch (err) { onSkip && onSkip(e.path, String(err.message || err)); }
+    }
+    return n ? new Uint8Array(await out.save()) : null;
+  }
+  /** Scan multipage : chaque page JPEG est insérée sans réencodage ; les autres formats passent par toJpeg(blob) */
+  async function imagesToPdf(files, PDFLib, toJpeg) {
+    const out = await PDFLib.PDFDocument.create();
+    for (const f of files) {
+      let bytes = new Uint8Array(await f.arrayBuffer()), img;
+      const isJpg = bytes[0] === 0xff && bytes[1] === 0xd8, isPng = bytes[0] === 0x89 && bytes[1] === 0x50;
+      if (isJpg) img = await out.embedJpg(bytes); else if (isPng) img = await out.embedPng(bytes);
+      else { if (!toJpeg) throw new Error('Format image non pris en charge'); img = await out.embedJpg(new Uint8Array(await (await toJpeg(f)).arrayBuffer())); }
+      const land = img.width > img.height, W = land ? 841.89 : 595.28, H = land ? 595.28 : 841.89, s = Math.min((W - 20) / img.width, (H - 20) / img.height, 4);
+      out.addPage([W, H]).drawImage(img, { x: (W - img.width * s) / 2, y: (H - img.height * s) / 2, width: img.width * s, height: img.height * s });
+    }
+    return new Uint8Array(await out.save());
+  }
+  const human = n => n >= 1048576 ? (n / 1048576).toFixed(n >= 1e7 ? 0 : 1) + ' Mo' : n >= 1024 ? Math.round(n / 1024) + ' Ko' : n + ' o';
+  const checkImport = f => {
+    if (!f || !f.size) return 'fichier vide';
+    if (!(ALLOWED.test(f.type || '') || (!f.type && EXT_OK.test(f.name || '')))) return 'type non accepté (PDF ou image uniquement)';
+    if (f.size > MAX_FILE) return 'trop volumineux (max ' + human(MAX_FILE) + ')';
+    return null;
+  };
+  const core = { LABEL, STATE_TXT, docIds, docSig, docState, invalidated, setControl, collect, loadFiles, toXlsx, pdfSummary, pdfCompile, imagesToPdf, human, checkImport, MAX_FILE };
+
+  if (!(root && root.document)) return core;
+  // =====================================================  INTERFACE (navigateur / Android)  =====================================================
+  const $q = (s, el) => (el || document).querySelector(s);
+  const g = n => root[n] !== undefined ? root[n] : undefined;
+  const lvl = () => { try { return root.Team && Team.lvl ? Team.lvl('reception') : 4; } catch (e) { return 4; } };
+  const who = () => { try { const m = (root.Team && Team.ready && Team.ready() && Team.me && Team.me()) || {}; return m.name || ((root.firebase && firebase.auth().currentUser) || {}).email || 'Moi'; } catch (e) { return 'Moi'; } };
+  const E = s => (typeof esc === 'function' ? esc(s) : String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])));
+  const stamp = () => new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  const fname = s => QZip.safe(s, 100).replace(/\s+/g, '_');
+
+  // --- progression, annulation, erreurs, reprise ---
+  function progress(title) {
+    const el = document.createElement('div'); el.className = 'qd-prog';
+    el.innerHTML = `<div class="qd-pbox"><b>${E(title)}</b><div class="qd-bar"><i style="width:0%"></i></div><small class="qd-ptxt">Préparation…</small><button class="btn ghost small" data-c>Annuler</button></div>`;
+    document.body.appendChild(el); const ac = new AbortController(); let closed = false;
+    $q('[data-c]', el).onclick = () => { ac.abort(); $q('.qd-ptxt', el).textContent = 'Annulation…'; };
+    return { signal: ac.signal, set(frac, txt) { if (closed) return; $q('.qd-bar i', el).style.width = Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%'; if (txt) $q('.qd-ptxt', el).textContent = txt; }, close() { closed = true; el.remove(); } };
+  }
+  // --- livraison réelle : fichier écrit par tranches (mémoire bornée) puis partage Android, ou téléchargement navigateur ---
+  const P = () => (root.Capacitor && root.Capacitor.Plugins) || {};
+  const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
+  const CH = 3 * 524288;                                     // 1,5 Mo, multiple de 3 : base64 concaténable
+  async function cleanup() { const p = P(); if (!p.Filesystem) return; try { const l = await p.Filesystem.readdir({ path: '', directory: 'CACHE' }); for (const f of l.files || []) if (/^qd_/.test(f.name || f)) await p.Filesystem.deleteFile({ path: f.name || f, directory: 'CACHE' }).catch(() => {}); } catch (e) { /* rien à nettoyer */ } }
+  async function deliver(blob, name, { title, signal, keep } = {}) {
+    const p = P(); name = fname(name);
+    if (p.Filesystem && p.Share) {
+      const path = 'qd_' + Date.now().toString(36) + '_' + name;
+      try {
+        for (let o = 0; o < Math.max(blob.size, 1); o += CH) {
+          if (signal && signal.aborted) throw QZip.abortError();
+          const data = await b64(blob.slice(o, Math.min(blob.size, o + CH)));
+          if (o === 0) await p.Filesystem.writeFile({ path, data, directory: 'CACHE' }); else await p.Filesystem.appendFile({ path, data, directory: 'CACHE' });
+        }
+        const st = await p.Filesystem.stat({ path, directory: 'CACHE' }).catch(() => null);
+        if (st && st.size != null && +st.size !== blob.size) throw new Error(`Écriture incomplète (${st.size} / ${blob.size} octets)`);
+        const { uri } = await p.Filesystem.getUri({ path, directory: 'CACHE' });
+        try { await p.Share.share({ title: title || name, files: [uri], dialogTitle: 'Enregistrer ou envoyer' }); }
+        catch (e) { if (/cancel/i.test(String(e && e.message))) return { ok: false, canceled: true }; throw e; }
+        return { ok: true, via: 'share' };
+      } finally { if (!keep) setTimeout(() => p.Filesystem.deleteFile({ path, directory: 'CACHE' }).catch(() => {}), 120000); }
+    }
+    const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+    return { ok: true, via: 'download' };
+  }
+  const report = (res, name) => res.canceled ? toast('Partage annulé — rien n’a été enregistré') : toast(res.via === 'share' ? `${name} prêt : choisissez où l’enregistrer ou l’envoyer` : `${name} téléchargé`);
+  async function guarded(title, fn, retry) {
+    const pr = progress(title);
+    try { return await fn(pr); }
+    catch (e) {
+      if (e && (e.name === 'AbortError' || e.code === 'ABORT')) { toast('Opération annulée — aucun fichier créé'); return null; }
+      if (e && e.code === 'EMPTY') { await alertBox('Aucune pièce à exporter.\n' + (e.missing && e.missing.length ? e.missing.slice(0, 8).map(m => `• ${m.cat} (${m.ouvrage || ''}) : ${m.raison}`).join('\n') : 'Ajoutez des pièces dans le tableau.')); return null; }
+      console.warn('qdossier', e);
+      if (retry && await confirmBox('Échec : ' + (e.message || e) + '\nRéessayer ?', 'Réessayer')) return guarded(title, fn, retry);
+      return null;
+    } finally { pr.close(); }
+  }
+  const getFile = id => DB.get('files', id);
+  const needJsPdf = async () => { if (!(root.jspdf && root.jspdf.jsPDF)) await loadScript('vendor/jspdf.umd.min.js'); return root.jspdf.jsPDF; };
+  const needFflate = async () => { if (!root.fflate) await loadScript('vendor/fflate.min.js'); return root.fflate; };
+  const needGenUI = async () => { if (!root.SiteTeamGenUI) { await loadScript('js/ai-agent-nlu.js').catch(() => {}); await loadScript('js/ai-genui.js'); } return root.SiteTeamGenUI; };
+  const needPdfLibQ = async () => { if (!root.PDFLib) await loadScript('lib/pdf-lib.min.js'); if (!root.PDFLib) throw new Error('Module PDF non disponible'); return root.PDFLib; };
+  const toJpeg = f => new Promise((res, rej) => { const im = new Image(), u = URL.createObjectURL(f); im.onload = () => { const s = Math.min(1, 2400 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); c.toBlob(b => { URL.revokeObjectURL(u); b ? res(b) : rej(new Error('Conversion impossible')); }, 'image/jpeg', 0.9); }; im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('Image illisible')); }; im.src = u; });
+
+  // --- téléchargement individuel / groupé ---
+  async function saveOne(rec) {
+    if (!rec || !rec.blob) return alertBox('Ce fichier n’est pas disponible sur ce téléphone (libéré vers Drive). Connectez-vous puis réessayez.');
+    const res = await guarded('Préparation du fichier', async pr => { pr.set(0.3, rec.name); const r = await deliver(rec.blob, rec.name || 'fichier', { signal: pr.signal }); pr.set(1); return r; }, true);
+    if (res) report(res, rec.name || 'Fichier');
+  }
+  async function saveMany(recs, zipName) {
+    const ok = recs.filter(r => r && r.blob); if (!ok.length) return alertBox('Aucun fichier disponible sur ce téléphone.');
+    const res = await guarded('Création du ZIP', async pr => {
+      const used = new Set(), entries = ok.map((r, i) => ({ path: QZip.uniquePath(used, QZip.safe((r.name || `fichier_${i + 1}.${QZip.extOf('', r.mime)}`), 100)), blob: r.blob }));
+      const z = await QZip.zip(entries, { signal: pr.signal, onProgress: o => pr.set(o.done / Math.max(1, o.total), QZip.safe(o.path.split('/').pop(), 30)) });
+      return deliver(z.blob, zipName + '.zip', { signal: pr.signal });
+    }, true);
+    if (res) report(res, zipName + '.zip');
+  }
+
+  // --- gestionnaire de pièces d'une cellule ---
+  async function manage(day, r, k, { save, refresh, K } = {}) {
+    const lab = (k === 'photo' || k === 'retour') && typeof photoLabels === 'function' ? photoLabels(K || 'Ferraillage')[k === 'photo' ? 0 : 1] : LABEL[k], can = lvl() >= 2, validator = lvl() >= 3;
+    const field = k === 'photo' ? 'photoIds' : k === 'retour' ? 'retourIds' : k + 'Files';
+    const ids = () => k === 'croquis' ? (r.croquisId ? [r.croquisId] : []) : (r[field] = r[field] || []);
+    const setIds = a => { if (k === 'croquis') r.croquisId = a[0] || null; else r[field] = a; };
+    const s = sheet('<div class="qd-m"></div>', { title: `${lab} · ${r.element || ''}` });
+    const box = $q('.qd-m', s.el); let busy = false;
+    const persist = async () => { await save(); refresh && refresh(); };
+    async function draw() {
+      const recs = (await loadFiles(ids(), getFile)), st = docState(r, k), inv = invalidated(r, k), c = (r.ctl || {})[k];
+      box.innerHTML = `<div class="qd-st qd-${st}">${E(STATE_TXT[st])}${inv ? ' — pièce modifiée : à recontrôler' : ''}${c && c.by && (st === 'ok' || st === 'nc') ? `<small> · ${E(c.by)} · ${new Date(c.at).toLocaleDateString('fr-FR')}${c.note ? ' · ' + E(c.note) : ''}</small>` : ''}</div>
+        ${can ? `<div class="qd-tools"><button class="btn small" data-a="add">${icon('upload')} Importer</button><button class="btn small" data-a="cam">${icon('camera')} Photo</button><button class="btn small" data-a="scan">${icon('pdf')} Scanner (PDF)</button></div>` : ''}
+        <div class="qd-list">${recs.length ? recs.map((f, i) => `<div class="qd-f ${f.blob ? '' : 'qd-miss'}" data-i="${i}">
+          <span class="qd-th">${f.blob && /^image\//.test(f.mime || '') ? `<img alt="" src="${BlobURL.get(f.id, f.blob)}">` : `<b>${/pdf/i.test(f.mime || f.name || '') ? 'PDF' : '·'}</b>`}</span>
+          <span class="qd-n"><b>${E(f.name)}</b><small>${f.blob ? human(f.blob.size) + (f.author ? ' · ' + E(f.author) : '') + (f.at ? ' · ' + new Date(f.at).toLocaleDateString('fr-FR') : '') : E(f.reason)}</small></span>
+          <span class="qd-a">${f.blob ? `<button class="iconbtn sm" data-o="${i}" title="Aperçu">${icon('eye')}</button><button class="iconbtn sm" data-d="${i}" title="Télécharger l’original">⬇</button>` : ''}${can ? `<button class="iconbtn sm" data-x="${i}" title="Supprimer">${icon('trash')}</button>` : ''}</span></div>`).join('') : '<div class="empty">Aucune pièce</div>'}</div>
+        ${recs.filter(f => f.blob).length > 1 ? `<div class="qd-tools"><button class="btn ghost small" data-a="all">⬇ Tout télécharger (ZIP)</button></div>` : ''}
+        ${validator && recs.length ? `<div class="qd-ctl"><small>Contrôle (autorisé) :</small><button class="btn small" data-c="ok">✓ Conforme</button><button class="btn ghost small" data-c="nc">⚠ Non conforme</button><button class="btn ghost small" data-c="na">N/A</button><button class="btn ghost small" data-c="todo">↺ À contrôler</button></div>` : ''}
+        ${!validator && recs.length ? '<small class="qd-hint">Le contrôle (coche verte) est réservé aux personnes autorisées.</small>' : ''}
+        ${validator && !recs.length ? `<div class="qd-ctl"><button class="btn ghost small" data-c="na">Marquer N/A</button>${st === 'na' ? '<button class="btn ghost small" data-c="todo">Retirer N/A</button>' : ''}</div>` : ''}`;
+      const by = (sel, fn) => box.querySelectorAll(sel).forEach(b => b.onclick = () => fn(b));
+      by('[data-o]', async b => { const f = recs[+b.dataset.o]; if (f.blob) openFileRecord({ id: f.id, blob: f.blob, name: f.name, mime: f.mime }, f.name); });
+      by('[data-d]', async b => saveOne(recs[+b.dataset.d]));
+      by('[data-x]', async b => { const f = recs[+b.dataset.x]; if (!await confirmBox(`Supprimer « ${f.name} » ?`, 'Supprimer')) return; setIds(ids().filter(x => x !== f.id)); await DB.del('files', f.id).catch(() => {}); await persist(); draw(); });
+      by('[data-a=all]', () => saveMany(recs, fname(`${lab}_${r.element || 'ouvrage'}_${stamp()}`)));
+      by('[data-c]', async b => { const v = b.dataset.c; if (lvl() < 3) return toast('Contrôle réservé aux personnes autorisées'); let note = ''; if (v === 'nc') { const x = await formSheet('Motif de non-conformité', [{ name: 'n', label: 'Motif', value: '' }], { okLabel: 'Enregistrer' }); if (!x) return; note = x.n || ''; } setControl(r, k, v, { by: who(), note }); await persist(); draw(); });
+      by('[data-a=add]', () => importFiles(false)); by('[data-a=cam]', () => importFiles(true)); by('[data-a=scan]', scan);
+    }
+    async function addRecs(files) {
+      const bad = []; let n = 0;
+      for (const f of files) {
+        const why = checkImport(f); if (why) { bad.push(`${f.name || 'fichier'} : ${why}`); continue; }
+        const dg = await QZip.digest(f, { sha: true });
+        const rec = await DB.put('files', { projectId: day.projectId, blob: f, mime: f.type || (/\.pdf$/i.test(f.name) ? 'application/pdf' : ''), role: 'recdoc', name: f.name || (lab + '.pdf'), size: f.size, sha256: dg.sha256, author: who(), at: Date.now(), rev: ids().length + 1 });
+        setIds([...ids(), rec.id]); n++;
+      }
+      if (n) await persist(); if (bad.length) await alertBox('Fichier(s) refusé(s) :\n' + bad.join('\n')); if (n) toast(`${lab} : ${n} fichier${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''} ✓`); draw();
+    }
+    async function importFiles(cam) { if (busy || lvl() < 2) return; busy = true; try { const f = await pickFiles(cam ? { accept: 'image/*', multiple: true, capture: true } : { accept: 'application/pdf,image/*', multiple: true }); if (f.length) await addRecs(f); } finally { busy = false; } }
+    async function scan() {
+      if (busy || lvl() < 2) return; busy = true;
+      try {
+        const pages = [];
+        for (;;) {
+          const f = await pickFiles({ accept: 'image/*', multiple: false, capture: true }); if (!f.length) break; pages.push(f[0]);
+          const more = await menu(`${pages.length} page${pages.length > 1 ? 's' : ''} scannée${pages.length > 1 ? 's' : ''}`, [{ label: 'Page suivante', icon: 'camera', value: 'more' }, { label: 'Terminer et créer le PDF', icon: 'check', value: 'done' }, { label: 'Annuler le scan', icon: 'trash', danger: true, value: 'cancel' }]);
+          if (more === 'cancel' || more == null) { pages.length = 0; break; } if (more === 'done') break;
+        }
+        if (!pages.length) return;
+        const pdf = await guarded('Création du PDF', async pr => { pr.set(0.4, 'Assemblage des pages'); const PL = await needPdfLibQ(); return imagesToPdf(pages, PL, toJpeg); }, true);
+        if (pdf) await addRecs([new File([pdf], `Scan_${fname(lab)}_${stamp()}_${String(ids().length + 1).padStart(2, '0')}.pdf`, { type: 'application/pdf' })]);
+      } finally { busy = false; }
+    }
+    s.onClose = () => { refresh && refresh(); };
+    draw();
+  }
+
+  // --- générateur de dossier qualité ---
+  async function generate(p, days, opt) {
+    const items = await collect(days, { getFile, filter: opt.filter, statusLabel: (r, d) => (typeof stLabel === 'function' ? stLabel(typeof kindOf === 'function' ? kindOf(d) : 'Ferraillage', r.status) : r.status), withPv: opt.withPv !== false });
+    const groups = opt.split === 'zone' ? [...items.reduce((m, it) => (m.get(it.zone || 'sans') || m.set(it.zone || 'sans', []).get(it.zone || 'sans')).push(it) && m, new Map())] : [['', items]];
+    let done = 0;
+    for (const [z, list] of groups) {
+      const name = fname(`Dossier_qualite_${p.name}${z ? '_Zone' + z : ''}_${stamp()}`) + '.zip';
+      const res = await guarded('Dossier qualité' + (z ? ' · zone ' + z : ''), async pr => {
+        let jsPDF = null, PL = null, F = null, G = null; const skipped = [];
+        if (opt.mode === 'complet' || opt.mode === 'selection') { try { jsPDF = await needJsPdf(); } catch (e) {} try { PL = await needPdfLibQ(); } catch (e) {} try { F = await needFflate(); G = await needGenUI(); } catch (e) {} }
+        pr.set(0.02, 'Lecture des pièces…');
+        const r = await QZip.buildDossier(list, { project: p.name, mode: opt.mode, cats: opt.cats, signal: pr.signal, onProgress: o => pr.set(0.05 + 0.8 * o.done / Math.max(1, o.total), QZip.safe(o.path.split('/').pop(), 34)),
+          xlsx: F && G ? (b, c) => toXlsx(b, c, F, G) : null, pdfSummary: jsPDF ? man => pdfSummary(man, jsPDF) : null,
+          pdfCompiled: PL && opt.compile ? es => pdfCompile(es, PL, { onSkip: (pth, why) => skipped.push({ cat: 'PDF compilé', fichier: pth.split('/').pop(), raison: why }) }) : null });
+        skipped.forEach(x => r.missing.push(x));
+        pr.set(0.9, 'Remise du fichier…'); const d = await deliver(r.blob, name, { signal: pr.signal }); pr.set(1);
+        return { d, r };
+      }, true);
+      if (res) { done++; report(res.d, name); if (res.r.missing.length) await alertBox(`${res.r.stats.pieces} pièce(s) exportée(s).\n${res.r.missing.length} point(s) signalé(s) (absent / inaccessible) — voir 00_Pieces_manquantes.csv dans le ZIP.`); }
+      else break;
+    }
+    return done;
+  }
+  async function openGenerator(p, day, K) {
+    const all = (await DB.byProject('receptions', p.id)).filter(d => (d.rows || []).some(r => r.element));
+    const rows = all.flatMap(d => d.rows.filter(r => r.element).map(r => ({ d, r })));
+    const uniq = f => [...new Set(rows.map(x => String(f(x) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
+    const dates = all.map(d => d.date).sort(), st = { scope: day ? 'day' : 'project', zone: '', niv: '', from: dates[0] || '', to: dates[dates.length - 1] || '', mode: 'complet', cats: Object.keys(LABEL), compile: true, split: 'none', sel: null };
+    const s = sheet('<div class="qd-g"></div>', { title: 'Dossier qualité (ZIP)' }); const box = $q('.qd-g', s.el);
+    const filt = () => (r, d) => (st.scope !== 'day' || d.id === day.id) && (st.scope !== 'pick' || (st.sel && st.sel.has(r.id))) && (!st.zone || String(r.zone || '') === st.zone) && (!st.niv || String(r.niv || '') === st.niv) && (!st.from || d.date >= st.from) && (!st.to || d.date <= st.to);
+    const count = () => { const f = filt(); const hit = rows.filter(x => f(x.r, x.d)); let files = 0; hit.forEach(({ r }) => Object.keys(LABEL).forEach(k => { files += docIds(r, k).length; })); return { n: hit.length, files }; };
+    const draw = () => {
+      const c = count();
+      box.innerHTML = `<div class="fld">Périmètre<select data-f="scope">${[['project', 'Tout le projet'], ...(day ? [['day', 'Ce tableau (' + (day.date || '') + ')'], ['pick', 'Choisir des ouvrages…']] : [])].map(([v, l]) => `<option value="${v}" ${st.scope === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div class="qd-2"><div class="fld">Zone<select data-f="zone"><option value="">Toutes</option>${uniq(x => x.r.zone).map(z => `<option ${st.zone === z ? 'selected' : ''}>${E(z)}</option>`).join('')}</select></div>
+        <div class="fld">Niveau<select data-f="niv"><option value="">Tous</option>${uniq(x => x.r.niv).map(z => `<option ${st.niv === z ? 'selected' : ''}>${E(z)}</option>`).join('')}</select></div></div>
+        <div class="qd-2"><div class="fld">Du<input type="date" data-f="from" value="${E(st.from)}"></div><div class="fld">Au<input type="date" data-f="to" value="${E(st.to)}"></div></div>
+        <div class="fld">Contenu<select data-f="mode">${[['complet', 'Dossier complet (pièces + synthèse + bordereau)'], ['pieces', 'Pièces seules'], ['photos', 'Photos et croquis seuls'], ['selection', 'Catégories choisies']].map(([v, l]) => `<option value="${v}" ${st.mode === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        ${st.mode === 'selection' ? `<div class="qd-cats">${Object.entries(LABEL).map(([k, l]) => `<label><input type="checkbox" data-k="${k}" ${st.cats.includes(k) ? 'checked' : ''}> ${l}</label>`).join('')}</div>` : ''}
+        ${st.mode === 'complet' ? `<label class="qd-chk"><input type="checkbox" data-f="compile" ${st.compile ? 'checked' : ''}> Ajouter un PDF compilé (PDF et images)</label>` : ''}
+        <label class="qd-chk"><input type="checkbox" data-f="split" ${st.split === 'zone' ? 'checked' : ''}> Un ZIP par zone (gros dossiers, mémoire du téléphone)</label>
+        <div class="qd-sum">${c.n} ouvrage(s) · ${c.files} pièce(s) enregistrée(s)${c.files > 400 ? ' — beaucoup de pièces : pensez à filtrer par zone ou niveau' : ''}</div>
+        <button class="btn" data-go ${c.n ? '' : 'disabled'}>⬇ Générer le dossier</button>`;
+      box.querySelectorAll('[data-f]').forEach(el => el.onchange = async () => {
+        const f = el.dataset.f; st[f] = el.type === 'checkbox' ? (f === 'split' ? (el.checked ? 'zone' : 'none') : el.checked) : el.value;
+        if (f === 'scope' && st.scope === 'pick') { const list = day.rows.filter(r => r.element); const sel = await pickRows(list, 'Choisir les ouvrages'); if (!sel || !sel.length) st.scope = 'day'; else st.sel = new Set(sel.map(r => r.id)); }
+        draw();
+      });
+      box.querySelectorAll('[data-k]').forEach(el => el.onchange = () => { st.cats = [...box.querySelectorAll('[data-k]')].filter(x => x.checked).map(x => x.dataset.k); draw(); });
+      ($q('[data-go]', box) || {}).onclick = async () => { const f = filt(); s.close(); await generate(p, all.filter(d => d.rows.some(r => r.element && f(r, d))), { mode: st.mode, cats: st.mode === 'selection' ? st.cats : undefined, filter: f, compile: st.compile, split: st.split, withPv: !st.zone && !st.niv && st.scope !== 'pick' }); };
+    };
+    draw();
+  }
+  cleanup();
+  return Object.assign(core, { manage, openGenerator, saveOne, saveMany, deliver, progress, cleanup, generate });
+});
