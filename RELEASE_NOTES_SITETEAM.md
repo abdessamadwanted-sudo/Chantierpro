@@ -1,3 +1,12 @@
+## SiteTeam : v1.0.379
+
+- **Tableau de réception (Quality Pro)** : chaque cellule documentaire ouvre un gestionnaire de pièces (import PDF/photos, appareil photo, scan en PDF, aperçu, téléchargement individuel ou en ZIP, suppression). Coche verte seulement si la pièce est contrôlée (niveau d'accès suffisant) ; elle repasse en attente si les pièces changent. Statut en icône seule (✅ ⚠️ 📅 ⏳) avec sélecteur (réserve avec motif/échéance, report avec motif/date). Colonnes d'identification figées, colonnes masquables et largeur réglable, mode plein écran, anneau de progression documentaire.
+- **Dossier qualité** : générateur par ouvrage, sélection, zone, niveau, lot ou projet, aperçu de l'arborescence et de la taille, ZIP réel (ZIP64 si besoin) avec SHA-256 et manifeste, PDF de synthèse, PDF compilé et Excel.
+- **Quota Firestore** : compteur de lectures/écritures visible dans les réglages de synchronisation, pause quota avec heure de reprise, délai aléatoire léger entre tentatives.
+- **Radial** : rotation de l'anneau et de l'orbite nettement plus lente sur téléphone et tablette.
+- Mise à jour automatique (OTA) suffisante : pas de nouvel APK.
+- Limites : testé en automatique (Chromium, fichiers réels), jamais sur un téléphone ni une tablette réels ; le partage Android n'est testé qu'avec un plugin simulé ; l'usage réel de Firestore n'est pas encore mesuré ; le contrôle des pièces n'est vérifié que côté application (règles Firestore inchangées) ; pas de déplacement ni d'ajout de colonnes, pas d'écran de révisions.
+
 ## SiteTeam : v1.0.378
 
 - **Radial** : catégories de taille moyenne (plus trop grandes sur tablette), couleurs adoucies, icônes et textes plus nets ; la rotation est très lente sur tablette (téléphone inchangé).
