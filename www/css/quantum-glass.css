@@ -630,3 +630,78 @@ table.rec .rd-t { display: block; font-size: 11px; opacity: .8; }
 .ptile .im.no-thumb::after, .prow .im.no-thumb::after { content: attr(data-why); position: absolute; left: 6px; right: 6px; bottom: 6px; text-align: center; font: 600 10px var(--font-ui, system-ui, sans-serif); color: #7e8aa8; line-height: 1.2; }
 .ptile .im { background: #0a0f1d; border-radius: 8px; }
 .ptile .im img { background: #fff; }
+
+/* ===== 1.0.379 — Crystal Cyan : tableau de suivi technique, panneau de pièces, dossier qualité =====
+   Surfaces vitrées claires (lisibles en plein soleil), cyan cristallin, émeraude, bleu électrique, ambre. */
+:root { --cc-cyan: #06b6d4; --cc-cyan2: #22d3ee; --cc-em: #10b981; --cc-blue: #2563eb; --cc-amb: #f59e0b; --cc-ink: #06323d; --cc-line: #8fd3df; --cc-glass: linear-gradient(160deg, #f4fdff, #dff6fb); }
+.rec-wrap { background: linear-gradient(180deg, #eafafd, #d6f2f8); border-top: 1px solid var(--cc-line); overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; }
+table.rec { color: var(--cc-ink); border-collapse: separate; border-spacing: 0; }
+table.rec th, table.rec td { border: 0; border-right: 1px solid #b9e3ec; border-bottom: 1px solid #b9e3ec; }
+table.rec thead th { background: linear-gradient(180deg, #7fe0ee, #3cc4d9) !important; color: #032a33; font-weight: 800; text-shadow: 0 1px 0 #ffffff66; border-color: #2aa7bd; }
+table.rec tbody tr[data-i] td { background: #f6feff; }
+table.rec tbody tr[data-i]:nth-child(even) td { background: #e9f9fc; }
+table.rec tbody tr[data-i]:active td, table.rec tbody tr.sel td { background: #c6f0f8 !important; }
+table.rec tr.st-reserve td { background: #fff1d6 !important; }
+table.rec tr.st-pending td { color: #3d6470; }
+/* colonnes d'identification figées (Zone · NIV · Ouvrage) */
+table.rec th:nth-child(1), table.rec td:nth-child(1) { position: sticky; left: 0; z-index: 3; min-width: 46px; width: 46px; }
+table.rec th:nth-child(2), table.rec td:nth-child(2) { position: sticky; left: 46px; z-index: 3; min-width: 58px; width: 58px; }
+table.rec th:nth-child(3), table.rec td:nth-child(3) { position: sticky; left: 104px; z-index: 3; min-width: 150px; box-shadow: 6px 0 10px -6px #05556a66; }
+table.rec thead th:nth-child(-n+3) { z-index: 5; }
+table.rec tbody tr.addrow td { position: static !important; box-shadow: none; background: transparent !important; }
+table.rec td.el { min-width: 150px; font-size: 14px; }
+/* statut : seulement une icône vitrée */
+.rs-i { width: 36px; height: 36px; border-radius: 12px; background: linear-gradient(150deg, color-mix(in srgb, var(--c) 78%, #fff), var(--c)); box-shadow: inset 0 1px 0 #ffffffaa, 0 3px 8px -3px var(--c); color: #fff; }
+.rs-i svg.i { width: 20px; height: 20px; stroke: #fff; stroke-width: 2.4; fill: none; }
+td.st-c[data-stp] { cursor: pointer; } td.st-c[data-stp]:active .rs-i { transform: scale(.92); }
+/* pièces : coche verte = contrôlé · œil ambre = à contrôler · alerte rouge = non conforme · N/A gris */
+.rd { display: inline-flex; align-items: center; gap: 3px; min-width: 34px; height: 30px; padding: 0 7px; border-radius: 10px; justify-content: center; font-weight: 800; font-size: 13px; border: 1px solid transparent; }
+.rd svg.i { width: 17px; height: 17px; fill: none; stroke-width: 2.4; }
+.rd.rd-ok { color: #fff; background: linear-gradient(150deg, #34d399, #059669); box-shadow: 0 3px 8px -3px #059669; } .rd.rd-ok svg.i { stroke: #fff; }
+.rd.rd-chk { color: #7a4a00; background: linear-gradient(150deg, #fde7a6, #f9c04a); border-color: #e9a317; } .rd.rd-chk svg.i { stroke: #7a4a00; }
+.rd.rd-nc { color: #fff; background: linear-gradient(150deg, #f87171, #dc2626); } .rd.rd-nc svg.i { stroke: #fff; }
+.rd.rd-na { color: #46636c; background: #dcecef; border-color: #b7d2d8; font-size: 11px; }
+.rd.rd-todo { color: #5e7f89; background: #ffffffaa; border-color: #a9d3dc; } .rd.rd-todo svg.i { stroke: #5e7f89; }
+.rd-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-left: 4px; background: #94a3b8; vertical-align: middle; }
+.rd-dot.rd-ok { background: #10b981; } .rd-dot.rd-chk { background: #f59e0b; } .rd-dot.rd-nc { background: #dc2626; } .rd-dot.rd-na { background: #94a3b8; }
+td[data-rdoc] { cursor: pointer; } td[data-rdoc]:active { background: #c6f0f8 !important; }
+/* anneau de complétude + outils */
+.rec-ring { display: flex; align-items: center; gap: 12px; width: calc(100% - 24px); margin: 8px 12px 0; padding: 10px 14px; border-radius: 18px; border: 1px solid #ffffff99; background: linear-gradient(150deg, #ffffffd9, #c9f1f8cc); box-shadow: 0 8px 22px -12px #0891b2, inset 0 1px 0 #fff; color: var(--cc-ink); text-align: left; }
+.rec-ring svg { width: 58px; height: 58px; flex: none; } .rec-ring .rg-bg { fill: none; stroke: #b6dfe8; stroke-width: 8; } .rec-ring .rg-fg { fill: none; stroke: url(#none); stroke: #10b981; stroke-width: 8; stroke-linecap: round; transition: stroke-dasharray .5s; }
+.rec-ring > b { position: absolute; margin-left: 12px; width: 58px; text-align: center; font-size: 15px; font-weight: 900; }
+.rec-ring span { display: flex; flex-direction: column; gap: 2px; } .rec-ring strong { font-size: 15px; } .rec-ring small { color: #2c6574; font-size: 12px; }
+.rec-tools { display: flex; gap: 8px; padding: 8px 12px; overflow-x: auto; }
+.rec-tools button { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 12px; border: 1px solid #7fcfdf; background: linear-gradient(160deg, #fff, #d5f3f9); color: var(--cc-ink); font-weight: 700; font-size: 13px; box-shadow: 0 3px 8px -5px #0891b2; }
+.rec-tools button svg.i { width: 16px; height: 16px; }
+/* plein écran du tableau */
+.fullpage.rec-full .rec-sum, .fullpage.rec-full .rec-info, .fullpage.rec-full .rec-dplans, .fullpage.rec-full .pv-day, .fullpage.rec-full .fc-box, .fullpage.rec-full .rec-ring { display: none; }
+.fullpage.rec-full .rec-wrap { position: fixed; inset: 96px 0 0 0; z-index: 20; max-height: none; }
+.fullpage.rec-full .rec-tools { position: fixed; top: 52px; left: 0; right: 0; z-index: 21; background: #dff6fb; border-bottom: 1px solid var(--cc-line); }
+/* réglage des colonnes */
+.rc-cols .rcc-r { display: flex; justify-content: space-between; align-items: center; padding: 8px 2px; border-bottom: 1px solid #ffffff1a; }
+.rc-cols .rcc-w { display: inline-flex; align-items: center; gap: 8px; } .rc-cols .rcc-w button { width: 32px; height: 32px; border-radius: 10px; border: 1px solid #7fcfdf; background: #e5f8fc; color: var(--cc-ink); font-weight: 800; } .rc-cols .rcc-w b { min-width: 42px; text-align: center; font-size: 12px; }
+/* panneau de pièces (gestionnaire d'une cellule) */
+.qd-m { display: flex; flex-direction: column; gap: 10px; }
+.qd-st { padding: 10px 14px; border-radius: 14px; font-weight: 800; background: linear-gradient(150deg, #e8fafd, #bfeef6); color: var(--cc-ink); border: 1px solid #7fcfdf; }
+.qd-st.qd-ok { background: linear-gradient(150deg, #c9f7e3, #7be0b6); border-color: #10b981; } .qd-st.qd-todo { background: linear-gradient(150deg, #fff1c9, #fbd375); border-color: #e9a317; } .qd-st.qd-nc { background: linear-gradient(150deg, #ffd9d9, #fba5a5); border-color: #dc2626; }
+.qd-st small { font-weight: 600; opacity: .85; }
+.qd-tools, .qd-ctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .qd-ctl small { flex-basis: 100%; opacity: .8; }
+.qd-list { display: flex; flex-direction: column; gap: 8px; max-height: 46vh; overflow: auto; }
+.qd-f { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 14px; background: linear-gradient(160deg, #ffffff14, #ffffff08); border: 1px solid #ffffff26; }
+.qd-f.qd-miss { border-color: #f59e0b88; }
+.qd-th { width: 52px; height: 52px; flex: none; border-radius: 12px; overflow: hidden; display: grid; place-items: center; background: linear-gradient(150deg, #bff3fb, #7fdbe9); color: #032a33; font-weight: 900; } .qd-th img { width: 100%; height: 100%; object-fit: cover; }
+.qd-n { flex: 1; min-width: 0; display: flex; flex-direction: column; } .qd-n b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; } .qd-n small { opacity: .75; font-size: 11px; }
+.qd-a { display: flex; gap: 4px; flex: none; }
+.qd-hint { opacity: .7; }
+/* progression d'export + dossier */
+.qd-prog { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: #02222acc; backdrop-filter: blur(6px); }
+.qd-pbox { width: min(340px, 88vw); padding: 18px; border-radius: 20px; background: linear-gradient(160deg, #f4fdff, #cdf1f8); color: var(--cc-ink); display: flex; flex-direction: column; gap: 10px; box-shadow: 0 20px 50px -10px #000a; }
+.qd-bar { height: 10px; border-radius: 6px; background: #b6dfe8; overflow: hidden; } .qd-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #22d3ee, #10b981); transition: width .2s; }
+.qd-g { display: flex; flex-direction: column; gap: 10px; } .qd-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .qd-cats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .qd-chk { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.qd-sum { padding: 10px 12px; border-radius: 12px; background: linear-gradient(150deg, #dff7fb22, #8bdff022); border: 1px solid #22d3ee55; font-weight: 700; }
+.qd-prev { font-size: 12px; } .qd-warn { color: #f59e0b; font-weight: 700; }
+.qd-tree { list-style: none; margin: 6px 0 0; padding: 0; max-height: 22vh; overflow: auto; display: flex; flex-direction: column; gap: 3px; } .qd-tree li { font-size: 11px; opacity: .9; word-break: break-all; } .qd-tree em { margin-left: 6px; opacity: .7; font-style: normal; }
+
+/* 1.0.379 — le bandeau « Quota Firestore dépassé » ne recouvre plus le bouton + ni les raccourcis : à droite, une ligne, touchez pour le détail */
+.sync-pill.error { left: auto !important; right: 12px !important; transform: none !important; max-width: calc(100% - 96px) !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; bottom: calc(96px + var(--safe-bottom, 0px)) !important; }
+body:has(.fullpage) .sync-pill.error { bottom: calc(92px + var(--safe-bottom, 0px)) !important; }

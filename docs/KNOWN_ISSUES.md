@@ -225,3 +225,5 @@ Le ZIP de préparation peut être conservé par son destinataire. Ses empreintes
 - 1.0.377 : services indépendants — fait seulement : packs (tout ouvert), champ `service` des projets et filtre de l'accueil après choix explicite. Pas encore : barre/graphique/réglages indépendants par service, services supplémentaires (Direction, Matériel, RH… outils à définir), verrou payant, collaboration entre services (plan : Project « plan-services-independants-et-packs »). Les écrans qui listent des projets hors accueil (menus, recherche, assistant) ne sont pas filtrés par service.
 
 - (1.0.378) Miniatures de plans : si elles restent vides, le texte sous « PDF » indique la raison ; non validé sur téléphone/tablette réels.
+
+- (1.0.379) Quality Pro non validé sur appareil réel ; déplacement / ajout de colonnes, annotations non destructives et écran de révisions : à faire ; contrôle des pièces appliqué côté application (règles Firestore inchangées).

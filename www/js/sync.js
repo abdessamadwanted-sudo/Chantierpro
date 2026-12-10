@@ -19,9 +19,10 @@ const Sync = (() => {
   function quotaState() {
     try { return JSON.parse(localStorage.getItem(QUOTA_KEY) || '{}') || {}; } catch (e) { return {}; }
   }
-  function quotaFail(now = Date.now()) {
+  function quotaFail(now = Date.now(), jitter = false) {
     const prev = quotaState(), count = Math.min(3, (Number(prev.count) || 0) + 1);
-    const q = { count, until: now + 15 * 60000 * 2 ** (count - 1), lastTry: now };
+    const jit = jitter ? 0.85 + 0.3 * Math.random() : 1;   // jitter ±15 % (appel réel) : les appareils d'une même équipe ne reprennent pas tous à la même minute
+    const q = { count, until: now + Math.round(15 * 60000 * 2 ** (count - 1) * jit), lastTry: now };
     try { localStorage.setItem(QUOTA_KEY, JSON.stringify(q)); } catch (e) {}
     return q;
   }
@@ -37,6 +38,7 @@ const Sync = (() => {
   }
   function quotaClear() { try { localStorage.removeItem(QUOTA_KEY); } catch (e) {} }
   const quotaMessage = 'Quota Firestore dépassé — reprise automatique différée ; données locales conservées';
+  try { if (window.FsMeter) FsMeter.install(); } catch (e) { /* mesure facultative */ }
 
   // L’ancien accès collectif n’est plus utilisé, même avec une clé encore en cache.
   const cfg = () => {
@@ -461,7 +463,7 @@ const Sync = (() => {
       const raw = String(e.message || e) + (e.ctx ? ' [' + e.ctx + ']' : ''), perm = e.code === 'permission-denied' || /insufficient permissions|permission-denied/i.test(raw);
       // v1.0.? : « Quota exceeded. » brut (Firestore, plan gratuit Spark) prêtait à confusion avec le quota Google Drive — message clair
       const quota = !perm && teamOn() && firestoreQuota(e);
-      if (quota) quotaFail();
+      if (quota) quotaFail(Date.now(), true);
       console.error('sync', e); LS.set('fails', [perm ? 'Accès refusé par le serveur (permission-denied). Deux causes possibles : (1) les règles Firestore / Storage publiées ne sont pas à jour (Réglages › Copier les règles, puis console Firebase › Publier) ; (2) votre accès a été retiré ou a expiré (compte bloqué, espace suspendu ou échu, projet non affecté à votre équipe, droits insuffisants). Détail : ' + raw
         : quota ? 'Quota Firestore (base de données) dépassé — limite quotidienne atteinte, réessayez plus tard ou passez au plan payant (Blaze). Détail : ' + raw : raw]);
       setStatus('error', perm ? 'Accès refusé par le serveur — touchez pour voir' : quota ? quotaMessage : raw.slice(0, 80));
@@ -595,6 +597,7 @@ const Sync = (() => {
             <option value="cloud">Rien — tout reste dans Drive (internet nécessaire)</option>
           </select>
           <div class="keep-use" data-use>…</div>
+          <div class="muted fsm-line" style="font-size:12px;line-height:1.5">${window.FsMeter ? esc(FsMeter.line()) : ''}${(() => { const q = quotaState(); return q.until > Date.now() ? `<br>Pause quota jusqu’à ${new Date(q.until).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} (tentative n°${q.count || 1}) — vos données restent sur le téléphone.` : ''; })()}</div>
           <button class="btn ghost small" data-a="free">${icon('trash')} Libérer de l'espace maintenant</button>
           <div class="muted" style="font-size:12.5px;line-height:1.5">Les fichiers libérés restent dans Drive et se téléchargent tout seuls quand vous les ouvrez.</div></div>
         <div class="sync-btns">
