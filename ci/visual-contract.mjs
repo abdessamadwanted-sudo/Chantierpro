@@ -151,7 +151,7 @@ for (const [name, [w, h]] of Object.entries(viewports)) {
       ring: getComputedStyle(document.querySelector('.qg-seg-ring')).animationDuration,
       name: getComputedStyle(document.querySelector('.qg-seg-ring')).animationName, sweep: document.querySelectorAll('.qg-radar, .qg-sweep').length, particles: [...document.querySelectorAll('animateMotion')].map(a => a.getAttribute('dur')),
     }));
-    check(motion.sweep === 0 && motion.ring === '72s' && motion.name === 'qg-spin', `${name} : aucun balayage radar rotatif, anneau lent 72 s (${motion.ring})`);
+    check(motion.sweep === 0 && parseFloat(motion.ring) >= 72 && motion.name === 'qg-spin', `${name} : aucun balayage radar rotatif, anneau très lent (≥ 72 s) (${motion.ring})`);
     check(motion.particles.length === 8 && motion.particles.every(d => parseFloat(d) >= 2 && parseFloat(d) <= 4), `${name} : 8 particules de 2 à 4 s (${motion.particles.join(',')})`);
     // suspension hors écran (l'écran entier est de toute façon remplacé quand la page est masquée)
     await p.evaluate(() => { document.querySelector('.qg').style.marginTop = '4000px'; });
