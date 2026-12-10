@@ -532,3 +532,19 @@ body:has(#app.q-premium-shell) .st-mc3d .mcview { border-color: #333951; box-sha
 .qg-stage > .qg-views { margin: 8px 0 0; }
 .qg-late-t { fill: #ffb45e; font: 600 9.5px var(--font-ui, system-ui, sans-serif); text-anchor: middle; pointer-events: none; }
 .qg-late { color: #ffb45e; font-weight: 600; }
+
+/* 1.0.376 — tablette : le cadre graphique descend jusqu'en bas de l'écran
+   (la tuile d'accès rapide grandit avec la largeur : marge plus large dès 760 px) */
+@media (min-width: 600px) and (min-height: 700px) {
+  .qg-stage { min-height: calc(100dvh - 200px); }
+  .qg-stage .qg-radial { max-height: max(300px, calc(100dvh - 340px)); max-width: min(100%, 820px); }
+}
+@media (min-width: 760px) and (min-height: 700px) {
+  .qg-stage { min-height: calc(100dvh - 385px); }
+  .qg-stage .qg-radial { max-height: max(300px, calc(100dvh - 520px)); }
+}
+/* 1.0.376 — tablette : rotation de l'orbite plus rapide que sur téléphone */
+@media (min-width: 600px) {
+  .qg-orbit { animation-duration: 16s; }
+  .qg-seg-ring { animation-duration: 22s; }
+}
