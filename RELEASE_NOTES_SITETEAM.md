@@ -1,3 +1,11 @@
+## SiteTeam : v1.0.378
+
+- **Radial** : catégories de taille moyenne (plus trop grandes sur tablette), couleurs adoucies, icônes et textes plus nets ; la rotation est très lente sur tablette (téléphone inchangé).
+- **Plans** : cadre du niveau plus bas avec une couleur unique sobre ; panneau entièrement sombre (plus de fond gris derrière les plans).
+- **Aperçus des plans** : seconde tentative automatique, repli sur le PDF, et la raison de l'échec s'affiche sous « PDF » si l'aperçu reste vide.
+- Mise à jour automatique (OTA) suffisante : pas de nouvel APK.
+- Limites : testé en automatique, jamais sur un téléphone ni une tablette réels ; la cause des aperçus vides n'est pas confirmée (le texte affiché aidera à la trouver).
+
 ## SiteTeam : v1.0.377
 
 - **Services** : chaque service a ses projets. Après avoir choisi un service sur l'accueil, seuls ses projets sont listés ; les anciens projets sont rangés dans Qualité (rien n'est modifié ni supprimé). Un nouveau projet prend le service actif. Un service fermé (pack non souscrit) affichera un cadenas — pour l'instant tout est ouvert.
