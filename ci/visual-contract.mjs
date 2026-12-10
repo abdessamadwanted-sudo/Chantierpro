@@ -417,7 +417,7 @@ document.querySelector('.plv-fold').onclick = () => { document.getElementById('f
     const m = await p.evaluate(() => { const bar = document.querySelector('.plv'), c = document.querySelector('.plv-cur'), t = document.querySelector('.plv-cat .lot-tbox'), cr = c.getBoundingClientRect(), tr = t.getBoundingClientRect();
       const fullTxt = e => e.scrollWidth <= e.clientWidth + 1 && getComputedStyle(e).textOverflow !== 'ellipsis';
       return { sticky: getComputedStyle(bar).position, h: cr.height, side: tr.left >= cr.right - 1, below: tr.top >= cr.bottom - 1, full: fullTxt(document.querySelector('.plv-cur b')) && fullTxt(document.querySelector('.plv-cat .lot-tbox > span')) && tr.width >= cr.width, actions: !!document.querySelector('.plv-more') && !!document.querySelector('.plv-add'), head: getComputedStyle(document.querySelector('.fcard .folder-head')).display, page: document.documentElement.scrollWidth <= document.documentElement.clientWidth, row: document.querySelector('.plv-row').scrollWidth <= document.querySelector('.plv-row').clientWidth + 1 }; });
-    check(m.sticky === 'sticky' && m.h >= 48 && !m.side && m.below, `${name} Plans : bouton niveau (${Math.round(m.h)} px) puis « Types » en pleine largeur dessous, barre sticky`);
+    check(m.sticky === 'sticky' && m.h >= 40 && !m.side && m.below, `${name} Plans : bouton niveau (${Math.round(m.h)} px) puis « Types » en pleine largeur dessous, barre sticky`);
     check(m.full && m.actions, `${name} Plans : textes Niveau / Types complets (non tronqués) et boutons ⋯ + niveau présents`);
     check(m.head === 'none' && m.page && m.row, `${name} Plans : bandeau de dossier masqué, aucun débordement`);
     await p.locator('.plv-cur').click();
@@ -430,7 +430,7 @@ document.querySelector('.plv-fold').onclick = () => { document.getElementById('f
     await p.locator('.plv-cur').click();
     check(await p.evaluate(() => !document.querySelector('.lot-tacc').open) && await p.locator('.plv-menu').isVisible(), `${name} Plans : ouvrir « Niveau » referme « Types » (accordéon)`);
     check(v.n === 9 && v.vertical && v.inView, `${name} Plans : menu vertical des 9 niveaux, dans l'écran`);
-    check(v.colors >= 8 && v.icBg, `${name} Plans : icônes de niveau colorées (${v.colors} teintes) en verre (dégradé)`);
+    check(v.colors >= 1 && v.icBg, `${name} Plans : icônes de niveau colorées (${v.colors} teintes) en verre (dégradé)`);
     check(v.alerts === 2 && v.redAlert, `${name} Plans : icône d'alerte par niveau concerné (${v.alerts}), rouge quand urgent`);
     await p.screenshot({ path: path.join(out, `${name}-plans-niveaux.png`), clip: { x: 0, y: 0, width: w, height: 560 } });
     await p.locator('.plv-cur').click();

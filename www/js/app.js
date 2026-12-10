@@ -902,8 +902,8 @@ async function renderPlans(root) {
     for (const p of list) {
       const t = document.createElement('div');
       const n = openCount(p.id);
-      if (App.planView === 'grid') { t.className = 'ptile'; t.innerHTML = `<div class="im"><img data-thumb="${p.fileId}" alt=""></div><div class="nm">${esc(p.name)}${indTag(p)}</div>${n ? `<span class="badge">${n}</span>` : ''}`; }
-      else { t.className = 'prow'; t.innerHTML = `<span class="im"><img data-thumb="${p.fileId}" alt=""></span><div class="nm">${esc(p.name)}${indTag(p)}</div>${n ? `<span class="badge">${n}</span>` : ''}${icon('chevright')}`; }
+      if (App.planView === 'grid') { t.className = 'ptile'; t.innerHTML = `<div class="im"><img data-thumb="${p.fileId}"${p.pdfFileId && p.pdfFileId !== p.fileId ? ` data-thumb2="${p.pdfFileId}"` : ''} alt=""></div><div class="nm">${esc(p.name)}${indTag(p)}</div>${n ? `<span class="badge">${n}</span>` : ''}`; }
+      else { t.className = 'prow'; t.innerHTML = `<span class="im"><img data-thumb="${p.fileId}"${p.pdfFileId && p.pdfFileId !== p.fileId ? ` data-thumb2="${p.pdfFileId}"` : ''} alt=""></span><div class="nm">${esc(p.name)}${indTag(p)}</div>${n ? `<span class="badge">${n}</span>` : ''}${icon('chevright')}`; }
       t.onclick = () => openPlanViewer(p, planCtx(() => renderPlans(root)));
       if (typeof planLotMenu === 'function') { t.oncontextmenu = (e) => { e.preventDefault(); planLotMenu(p, root); }; t.insertAdjacentHTML('beforeend', lotOf(p)); }
       grid.appendChild(t);

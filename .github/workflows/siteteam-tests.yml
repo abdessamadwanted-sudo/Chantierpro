@@ -26,7 +26,7 @@ jobs:
       - name: Vérification de la politique de publication
         run: node --test ci/release-version.test.mjs ci/verdict.test.mjs ci/ota-compatibility.test.mjs
       - name: SiteTeam AI Core (tests unitaires, intégration, sécurité + évaluation du corpus)
-        run: node --test ci/ai-core.test.mjs ci/service-bar.test.mjs ci/service-packs.test.mjs && node ci/ai-eval.mjs
+        run: node --test ci/ai-core.test.mjs ci/service-bar.test.mjs ci/service-packs.test.mjs ci/thumbs-ui.test.mjs && node ci/ai-eval.mjs
       - name: SiteTeam Voice (pilote JS, VAD Java, compilation de whisper.cpp et du pont JNI)
         run: |
           node --test ci/ai-voice.test.mjs

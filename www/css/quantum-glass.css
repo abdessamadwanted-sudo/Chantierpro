@@ -537,7 +537,7 @@ body:has(#app.q-premium-shell) .st-mc3d .mcview { border-color: #333951; box-sha
    (la tuile d'accès rapide grandit avec la largeur : marge plus large dès 760 px) */
 @media (min-width: 600px) and (min-height: 700px) {
   .qg-stage { min-height: calc(100dvh - 200px); }
-  .qg-stage .qg-radial { max-height: max(300px, calc(100dvh - 340px)); max-width: min(100%, 820px); }
+  .qg-stage .qg-radial { max-height: max(300px, calc(100dvh - 340px)); max-width: 640px; }
 }
 @media (min-width: 760px) and (min-height: 700px) {
   .qg-stage { min-height: calc(100dvh - 385px); }
@@ -603,3 +603,30 @@ table.rec .rd svg.i { width: 18px; height: 18px; fill: none; stroke: currentColo
 table.rec .rd-ok { color: #16a34a; }
 table.rec .rd-todo { color: #94a3b8; opacity: .8; }
 table.rec .rd-t { display: block; font-size: 11px; opacity: .8; }
+
+/* 1.0.378 — nœuds nets et sobres : verre fin, couleurs adoucies, icônes et textes nets ; rotation lente partout */
+.qg-node { --c: color-mix(in srgb, var(--nc, var(--accent)) 52%, #a9b4d3); }
+.qg-disc { fill: #0f1627; stroke-width: 1.5; }
+.qg-disc2 { fill-opacity: .07; stroke-opacity: .16; }
+.qg-gloss { opacity: .18; }
+.qg svg.qg-pict { color: #e8edff; stroke: #e8edff; stroke-width: 1.7; shape-rendering: geometricPrecision; }
+.qg-label { fill: #f2f5ff; stroke: none; paint-order: normal; font-weight: 600; text-rendering: geometricPrecision; }
+.qg-late-t { text-rendering: geometricPrecision; }
+.qg-rays [data-n] { --c: color-mix(in srgb, var(--nc, var(--accent)) 48%, #a9b4d3); }
+.qg-halo-a { stop-opacity: .1; }
+@media (min-width:600px) and (min-height:700px){ .qg-orbit { animation-duration: 120s; } .qg-seg-ring { animation-duration: 160s; } }
+
+/* 1.0.378 — Plans : cadre du niveau plus bas et sobre (couleur unique), panneau entièrement sombre, placeholder avec raison */
+.plv-sel { --fc: #7f93c4; border-color: #ffffff26; background: linear-gradient(165deg, #172036, #0e1424); padding: 2px; }
+.plv-sel .plv-cur { --fc: #7f93c4 !important; min-height: 44px; padding: 3px 8px; }
+.plv-sel .plv-ic { width: 28px; height: 28px; border-radius: 9px; }
+.plv-sel .plv-ic svg { width: 17px; height: 17px; }
+.plv-cur b { font-size: 13px; } .plv-cur small { font-size: 10px; }
+.plv-sel .plv-act { width: 34px; }
+.plv-mi { --fc: #7f93c4 !important; }
+.plv-fold { width: 38px; }
+.fcard .fbody { background: transparent !important; }
+.fcard .fbody > .plan-grid.fw, .fcard .fbody > .plan-rows, .subf .plan-grid.fw { background: transparent !important; }
+.ptile .im.no-thumb::after, .prow .im.no-thumb::after { content: attr(data-why); position: absolute; left: 6px; right: 6px; bottom: 6px; text-align: center; font: 600 10px var(--font-ui, system-ui, sans-serif); color: #7e8aa8; line-height: 1.2; }
+.ptile .im { background: #0a0f1d; border-radius: 8px; }
+.ptile .im img { background: #fff; }

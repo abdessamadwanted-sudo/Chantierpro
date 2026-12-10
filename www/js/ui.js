@@ -753,19 +753,20 @@ const isRasterImage = (file) => /^image\/(jpeg|jpg|png|webp|gif|bmp|heic|heif)$/
 
 // ---------- Miniatures (rapides) : 480 px, gardées en cache sur le téléphone ----------
 const Thumbs = (() => {
-  const mem = new Map(), inflight = new Map();
+  const mem = new Map(), inflight = new Map(), why = new Map();   // why : raison de l'échec (affichée sur le placeholder)
+  const no = (id, code) => { why.set(id, code); return ''; };
   const cacheP = (window.caches ? caches.open('thumbs-v1').catch(() => null) : Promise.resolve(null));
   let q = [], active = 0;
   const run = () => { while (active < 4 && q.length) { const job = q.shift(); active++; job().finally(() => { active--; run(); }); } };
   async function make(id) {
     const c = await cacheP, key = '/thumb/' + id;
     if (c) { const r = await c.match(key).catch(() => null); if (r) return URL.createObjectURL(await r.blob()); }
-    const f = await DB.get('files', id); if (!f || !f.blob) return '';
+    const f = await DB.get('files', id); if (!f) return no(id, 'fichier absent'); if (!f.blob) return no(id, 'pas sur ce téléphone');
     const mime = f.mime || f.blob.type || '';
     let cv;
     if (/pdf/i.test(mime) || /\.pdf$/i.test(f.name || '')) {
       // miniature d'un PDF (plans) : 1re page, 480 px max — tout échec laisse l'icône par défaut
-      if (!(await pdfReadyA())) return '';
+      if (!(await pdfReadyA())) return no(id, 'pdf.js indisponible');
       const doc = await pdfjsLib.getDocument({ data: new Uint8Array(await f.blob.arrayBuffer()) }).promise;
       try {
         const pg = await doc.getPage(1), v1 = pg.getViewport({ scale: 1 }), k = 480 / Math.max(v1.width, v1.height), vp = pg.getViewport({ scale: k });
@@ -774,7 +775,7 @@ const Thumbs = (() => {
         await pg.render({ canvasContext: g, viewport: vp }).promise;
       } finally { try { doc.destroy(); } catch (e) {} }
     } else {
-      if (!/^image\//.test(mime)) return '';
+      if (!/^image\//.test(mime)) return no(id, 'type ' + (mime || '?'));
       // plans A0 : décodage direct à taille réduite (mémoire bornée) ; repli sur l'ancien chemin
       let bmp; try { bmp = await createImageBitmap(f.blob, { resizeWidth: 480, resizeQuality: 'medium' }); } catch (e) { bmp = await createImageBitmap(f.blob); }
       const k = Math.min(1, 480 / Math.max(bmp.width, bmp.height));
@@ -787,22 +788,24 @@ const Thumbs = (() => {
   }
   function get(id) {
     if (mem.has(id)) return Promise.resolve(mem.get(id));
-    if (!inflight.has(id)) inflight.set(id, new Promise(res => { q.push(() => make(id).catch(() => '').then(u => { if (u) mem.set(id, u); inflight.delete(id); res(u); })); run(); }));
+    if (!inflight.has(id)) inflight.set(id, new Promise(res => { q.push(() => make(id).catch(e => no(id, 'décodage impossible')).then(u => { if (u) mem.set(id, u); inflight.delete(id); res(u); })); run(); }));
     return inflight.get(id);
   }
   // remplit toutes les <img data-thumb="fileId"> d'un conteneur
   function fill(root) {
     $$('img[data-thumb]', root).forEach(im => {
-      const id = im.dataset.thumb; im.removeAttribute('data-thumb');
-      const miss = () => { const box = im.parentElement; if (box) box.classList.add('no-thumb'); };   // 1.0.376 : pas de carré blanc — placeholder sombre
-      get(id).then(u => {
-        if (u) { im.src = u; im.onerror = miss; return; }
-        setTimeout(() => get(id).then(u2 => { if (u2) { im.src = u2; if (im.parentElement) im.parentElement.classList.remove('no-thumb'); } else miss(); }).catch(miss), 1500);   // une 2e tentative (pdf.js parfois pas encore prêt)
+      const id = im.dataset.thumb, alt = im.dataset.thumb2 || ''; im.removeAttribute('data-thumb');
+      const miss = () => { const box = im.parentElement; if (box) { box.classList.add('no-thumb'); box.dataset.why = why.get(id) || ''; } };   // 1.0.378 : placeholder sombre + raison
+      const ok = u => { im.src = u; im.onerror = miss; if (im.parentElement) im.parentElement.classList.remove('no-thumb'); };
+      const attempt = async () => { let u = await get(id).catch(() => ''); if (!u && alt) u = await get(alt).catch(() => ''); return u; };
+      attempt().then(u => {
+        if (u) return ok(u);
+        setTimeout(() => { why.delete(id); inflight.delete(id); attempt().then(u2 => u2 ? ok(u2) : miss()).catch(miss); }, 1500);   // une 2e tentative (pdf.js parfois pas encore prêt)
       }).catch(miss);
     });
   }
   async function drop(id) { mem.delete(id); const c = await cacheP; if (c) c.delete('/thumb/' + id).catch(() => {}); }
-  return { get, fill, drop };
+  return { get, fill, drop, why: id => why.get(id) || '' };
 })();
 
 // Recherche tolérante : ignore espaces, tirets, points, accents et majuscules (« CR22 » = « Cr 22 » = « cr-22 »)

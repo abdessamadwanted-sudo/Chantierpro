@@ -320,7 +320,7 @@ const QuantumNav = (() => {
       sv(glow, 'stop', { offset: '0%', class: 'qg-halo-a' }); sv(glow, 'stop', { offset: '100%', class: 'qg-halo-b' });
       sv(svg, 'ellipse', { cx: CX, cy: CY, rx: 188, ry: 200, fill: 'url(#' + gid + 'h)', class: 'qg-halo', 'pointer-events': 'none' });
       // Plus de balayage radar rotatif (demande du propriétaire, 1.0.363) : anneau segmenté et particules uniquement.
-      const count = entries.length, NR = count <= 6 ? 50 : count <= 8 ? 45 : 40;
+      const count = entries.length, NR = count <= 6 ? 44 : count <= 8 ? 42 : 39;
       const layer = sv(svg, 'g', { class: 'qg-rays', 'pointer-events': 'none' });
       entries.forEach((node, i) => {
         const angle = -Math.PI / 2 + i * 2 * Math.PI / count;

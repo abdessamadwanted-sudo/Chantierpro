@@ -469,3 +469,8 @@ Le récolement du bureau individuel permet d'exporter les pièces sélectionnée
 - Projets : champ optionnel `service` (clé du registre) posé à la création = service actif. Les projets existants (sans champ) sont lus comme « Qualité » (ou le 1er service si l'entreprise n'a pas Qualité) ; aucun projet n'est modifié ni déplacé.
 - Accueil : après un choix explicite de service, seuls les projets de ce service sont listés ; sans choix explicite ou avec un seul service, rien n'est filtré.
 - Statut : testé par ci/service-packs.test.mjs (logique et rendu) ; non validé sur appareil réel ; les plans, fichiers et réceptions suivent leur projet (pas de champ propre).
+
+## Plans et radial : finitions visuelles (1.0.378)
+- Radial : nœuds de taille moyenne, couleurs adoucies, icônes/textes nets ; rotation très lente sur tablette (téléphone inchangé).
+- Plans : cadre du niveau plus bas, couleur unique sobre ; panneau entièrement sombre.
+- Miniatures de plans : repli sur le PDF, nouvelle tentative, raison d'échec affichée sur le placeholder (`data-why`). Cause racine des miniatures vides non confirmée (pas d'appareil réel).
