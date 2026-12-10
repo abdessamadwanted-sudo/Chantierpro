@@ -543,8 +543,3 @@ body:has(#app.q-premium-shell) .st-mc3d .mcview { border-color: #333951; box-sha
   .qg-stage { min-height: calc(100dvh - 385px); }
   .qg-stage .qg-radial { max-height: max(300px, calc(100dvh - 520px)); }
 }
-/* 1.0.376 — tablette : rotation de l'orbite plus rapide que sur téléphone */
-@media (min-width: 600px) {
-  .qg-orbit { animation-duration: 16s; }
-  .qg-seg-ring { animation-duration: 22s; }
-}
