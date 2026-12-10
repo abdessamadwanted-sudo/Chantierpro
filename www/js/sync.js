@@ -19,9 +19,9 @@ const Sync = (() => {
   function quotaState() {
     try { return JSON.parse(localStorage.getItem(QUOTA_KEY) || '{}') || {}; } catch (e) { return {}; }
   }
-  function quotaFail(now = Date.now()) {
+  function quotaFail(now = Date.now(), jitter = false) {
     const prev = quotaState(), count = Math.min(3, (Number(prev.count) || 0) + 1);
-    const jit = 0.85 + 0.3 * Math.random();   // jitter ±15 % : les appareils d'une même équipe ne reprennent pas tous à la même minute
+    const jit = jitter ? 0.85 + 0.3 * Math.random() : 1;   // jitter ±15 % (appel réel) : les appareils d'une même équipe ne reprennent pas tous à la même minute
     const q = { count, until: now + Math.round(15 * 60000 * 2 ** (count - 1) * jit), lastTry: now };
     try { localStorage.setItem(QUOTA_KEY, JSON.stringify(q)); } catch (e) {}
     return q;
@@ -463,7 +463,7 @@ const Sync = (() => {
       const raw = String(e.message || e) + (e.ctx ? ' [' + e.ctx + ']' : ''), perm = e.code === 'permission-denied' || /insufficient permissions|permission-denied/i.test(raw);
       // v1.0.? : « Quota exceeded. » brut (Firestore, plan gratuit Spark) prêtait à confusion avec le quota Google Drive — message clair
       const quota = !perm && teamOn() && firestoreQuota(e);
-      if (quota) quotaFail();
+      if (quota) quotaFail(Date.now(), true);
       console.error('sync', e); LS.set('fails', [perm ? 'Accès refusé par le serveur (permission-denied). Deux causes possibles : (1) les règles Firestore / Storage publiées ne sont pas à jour (Réglages › Copier les règles, puis console Firebase › Publier) ; (2) votre accès a été retiré ou a expiré (compte bloqué, espace suspendu ou échu, projet non affecté à votre équipe, droits insuffisants). Détail : ' + raw
         : quota ? 'Quota Firestore (base de données) dépassé — limite quotidienne atteinte, réessayez plus tard ou passez au plan payant (Blaze). Détail : ' + raw : raw]);
       setStatus('error', perm ? 'Accès refusé par le serveur — touchez pour voir' : quota ? quotaMessage : raw.slice(0, 80));
