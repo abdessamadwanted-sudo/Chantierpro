@@ -74,6 +74,14 @@ const ST = (() => {
   const homeService = homeServiceChosen;   // appliqué à l'ouverture d'un projet SEULEMENT après un choix explicite (sans choix : comportement inchangé)
   const setHomeService = k => { try { if (k) localStorage.setItem(homeSvcStore(), k); else localStorage.removeItem(homeSvcStore()); } catch (e) { /* préférence seulement */ } };
   const homeSvcBarHTML = () => { const L = homeServices(), c = homeServiceChosen(); return L.length ? CompactGlassServiceDock.barHTML(L, c || (L[0] && L[0].key), !!c) : ''; };
+  // 1.0.376 : service d'un projet. Les projets existants (sans champ service) sont lus comme « Qualité » (ou comme le 1er service si l'entreprise n'a pas Qualité).
+  const activeServiceKey = () => { const L = homeServices(); return homeServiceChosen() || (L[0] && L[0].key) || ''; };
+  const projectService = (p) => {
+    const L = homeServices(), r = p && p.service ? ServiceRegistry.resolve(p.service) : null;
+    if (r) return r.key;
+    return L.some(i => i.key === 'qual') ? 'qual' : ((L[0] && L[0].key) || '');
+  };
+  const filterByService = (list) => { const c = homeServiceChosen(); if (!c || homeServices().length < 2) return list; return list.filter(p => projectService(p) === c); };
   const prefSeen = new WeakMap();
   const projectServiceLabel = () => currentProjectService?.scope===serviceScope() && currentProjectService.label ? currentProjectService.label : (configuredServices().length===1 ? serviceLabel(configuredServices()[0]) : '');
 
@@ -1200,7 +1208,8 @@ const ST = (() => {
     ], { okLabel: 'Créer le projet' });
     if (!r) return;
     if (!r.name) return toast('Le nom du projet est obligatoire');
-    const p = await DB.put('projects', { name: r.name, address: r.address || '', moa: r.moa || '', dateDebut: r.debut || '', dureeMois: +r.duree || null, type: T.k, featOff: Object.fromEntries(T.off.map(k => [k, true])), team: [] });
+    const svcKey = activeServiceKey();   // 1.0.376 : le projet appartient au service actif
+    const p = await DB.put('projects', { ...(svcKey ? { service: svcKey } : {}), name: r.name, address: r.address || '', moa: r.moa || '', dateDebut: r.debut || '', dureeMois: +r.duree || null, type: T.k, featOff: Object.fromEntries(T.off.map(k => [k, true])), team: [] });
     Team.noteProject(p);
     openProject(p);
   }
@@ -1291,5 +1300,5 @@ const ST = (() => {
   }
 
   function refreshRole() { applyRole(); try { App.project ? renderSection() : renderHome(); } catch (e) {} }
-  return { families: FAMILIES, openDash, openPro, openTeamHub, openServiceLibrary, profileCardHTML, wsBtnHTML, wsMenu, homeServices, homeService, setHomeService, homeSvcBarHTML, roleLabel, workspaceContext, configuredServices, projectServiceLabel, renderProjectTools, isEnt: () => plan().k === 'enterprise', svcq, quickPack, setPack, SVC_SHELLS, INTERVENANTS, bottomNav, ivKeyOfRole: (r) => ({ mo: 'moa', mod: 'moa', architecte: 'archi', bet: 'bet', bcontrole: 'bc', labo: 'labo', topoext: 'topo' })[r] || null, directionHTML, serviceHTML, toolsHTML, dashHTML, dashBind, startPreview, stopPreview, preview: () => PV.get(), plan, lvl, org, newProject, projectFiche, refreshRole, isPerso: perso, vBox, vBind, vChip, renderDocs };
+  return { families: FAMILIES, openDash, openPro, openTeamHub, openServiceLibrary, profileCardHTML, wsBtnHTML, wsMenu, homeServices, homeService, setHomeService, homeSvcBarHTML, filterByService, projectService, activeServiceKey, roleLabel, workspaceContext, configuredServices, projectServiceLabel, renderProjectTools, isEnt: () => plan().k === 'enterprise', svcq, quickPack, setPack, SVC_SHELLS, INTERVENANTS, bottomNav, ivKeyOfRole: (r) => ({ mo: 'moa', mod: 'moa', architecte: 'archi', bet: 'bet', bcontrole: 'bc', labo: 'labo', topoext: 'topo' })[r] || null, directionHTML, serviceHTML, toolsHTML, dashHTML, dashBind, startPreview, stopPreview, preview: () => PV.get(), plan, lvl, org, newProject, projectFiche, refreshRole, isPerso: perso, vBox, vBind, vChip, renderDocs };
 })();

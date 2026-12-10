@@ -463,3 +463,9 @@ Le récolement du bureau individuel permet d'exporter les pièces sélectionnée
 - Plans : ⋮ et + à l'intérieur du cadre du niveau ; le lot choisi suit d'un niveau à l'autre (repli sur « Tous » s'il n'existe pas dans le niveau) ; aperçu de plan indisponible = placeholder sombre « PDF » après une 2e tentative (cause du carré blanc non identifiée).
 - Réception : pin vert (lié à un plan) / rouge (non lié) ; statut en icône (attente, validé, réserve, reporté) ; Fiche Topo, Fiche Labo et Listing : toucher la cellule pour ajouter PDF / images / scan (appareil photo), ouvrir ou supprimer ; marque « terminé » (coche + nombre) ou « pas encore ».
 - Statut : testé par ci/radial-overlay.test.mjs, ci/reception-docs.test.mjs, ci/visual-contract.mjs ; non validé sur appareil réel. La tablette (Huawei) et l'import de fichiers dans Réception n'ont pas été essayés.
+
+## Services : packs et projets par service (1.0.377, étapes 1-3 du plan)
+- Packs : `ServicePacks.isOpen(clé)` (service-dock.js) ; tout est ouvert. Un service fermé (liste `st.svc.locked`, pour test ; plus tard l'abonnement) affiche 🔒 dans le menu de l'accueil et ne peut pas être choisi.
+- Projets : champ optionnel `service` (clé du registre) posé à la création = service actif. Les projets existants (sans champ) sont lus comme « Qualité » (ou le 1er service si l'entreprise n'a pas Qualité) ; aucun projet n'est modifié ni déplacé.
+- Accueil : après un choix explicite de service, seuls les projets de ce service sont listés ; sans choix explicite ou avec un seul service, rien n'est filtré.
+- Statut : testé par ci/service-packs.test.mjs (logique et rendu) ; non validé sur appareil réel ; les plans, fichiers et réceptions suivent leur projet (pas de champ propre).

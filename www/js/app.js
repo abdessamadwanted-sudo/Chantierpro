@@ -171,8 +171,10 @@ async function renderHome() {
   }
   const allP = await DB.all('projects');
   if (!current()) return;
-  const projects = allP.filter(p => Team.canProject(p.id)).sort((a, b) => b.updatedAt - a.updatedAt);
-  if (!projects.length && allP.length) {
+  const projectsAll = allP.filter(p => Team.canProject(p.id)).sort((a, b) => b.updatedAt - a.updatedAt);
+  // 1.0.376 : chaque service a ses projets — après un choix explicite de service, seuls ses projets sont listés (les anciens projets sans service = Qualité)
+  const projects = ST.filterByService ? ST.filterByService(projectsAll) : projectsAll;
+  if (!projectsAll.length && allP.length) {
     setTimeout(async () => {
       if (!current()) return;
       const choice = await menu('Vérifiez votre connexion pour confirmer votre accès aux projets de cet espace.', [
@@ -345,6 +347,7 @@ async function renderHome() {
     if (cur && menu) cur.onclick = () => { const show = menu.hidden; menu.hidden = !show; cur.setAttribute('aria-expanded', String(show)); if (show) document.addEventListener('pointerdown', outside, true); else closeMenu(); };
     $$('[data-hsvc]', bar).forEach(b => b.onclick = () => {
       const label = (b.querySelector('span') || {}).textContent || '';
+      if (b.dataset.locked) { closeMenu(); toast('« ' + label + ' » : service non souscrit'); return; }   // 1.0.376 : service fermé (pack)
       closeMenu(); ST.setHomeService(b.dataset.hsvc);
       bar.outerHTML = ST.homeSvcBarHTML(); bindSvcBar();
       toast('Service : ' + label);
