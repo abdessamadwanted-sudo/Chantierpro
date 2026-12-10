@@ -1,3 +1,12 @@
+## SiteTeam : v1.0.374
+
+- **Accueil** : la barre des services (Qualité, Travaux, HSE, Topographie…) remplace les pastilles « rôle » et « organisation » ; le service touché s'applique à l'ouverture d'un projet. Le changement d'espace reste accessible par l'icône d'équipe de l'en-tête.
+- **Raccourcis par service** : les outils communs (Plans, Maquette/Modèles 3D, Photos) restent partout ; Avancement, avancement du jour et Planning sont propres au Service Travaux (Topographie pour l'avancement), Suivi technique à Qualité/Travaux, PV à Qualité/Labo/HSE.
+- **Cadre graphique** : « + » et 🔔 dans le cadre, sélecteur de service retiré du cadre, nœuds du radial plus grands, cadre plus haut. Le micro de l'assistant n'apparaît que dans l'interface graphique.
+- **Tableaux** (🔔) : même graphique Radial / Liste, une catégorie par tableau avec son type et son chiffre ; un toucher ouvre la page de tableau.
+- Mise à jour automatique (OTA) suffisante : pas de nouvel APK (l'APK 1.0.373 reste requis pour la voix).
+- Limites : testé en automatique, jamais sur un téléphone réel ; la liste des services du menu ≡ n'a pas été modifiée (à confirmer) ; Échéances sans chiffre.
+
 ## SiteTeam : v1.0.373
 
 - **Assistant v3** : moteur de requêtes (compter, lister, regrouper, comparer, avancement par zone, alertes, tableau de bord qualité), découverte dynamique des dossiers / documents / catégories / zones / niveaux créés après l'installation, résultats en cartes cliquables qui ouvrent directement la ressource. Fin des redirections arbitraires vers Plans / Suivi technique : sans résultat, l'assistant le dit.
