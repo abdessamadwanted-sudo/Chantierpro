@@ -454,3 +454,4 @@ Le récolement du bureau individuel permet d'exporter les pièces sélectionnée
 - Cadre graphique : une seule rangée « + · accueil · recherche · 🔔 · retour · avant » ; le sélecteur Liste / Radial est sous le graphique (radial plus grand).
 - Tableaux : page entière (plus de feuille posée sur le radial), libellés complets, retards (nombre · jours) en petit sous Alertes et Points d'intérêt. Anomalies et Échéances : pas de retard affiché (pas de définition de retard stockée / calcul non reproduit).
 - Statut : testé par ci/visual-contract.mjs, ci/tableaux-radial.mjs, ci/home-service-bar.mjs, ci/service-bar.test.mjs ; non validé sur appareil réel.
+- Graphique : plus de sélecteur « Liste / Radial » à l'écran ; radial par défaut ; le choix se règle dans Paramètres › Apparence › Affichage du graphique (appliqué en direct, mémorisé sur l'appareil). Testé (tableaux-radial, visual-contract) ; non validé sur appareil réel.

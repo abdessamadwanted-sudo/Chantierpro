@@ -407,7 +407,11 @@ async function renderHome() {
     if (v === 'report') reportProblem();
     if (v === 'quota') storageInfo(true);
     if (v === 'admin') location.href = 'admin.html' + (/[?&]emu=1/.test(location.search) ? '?emu=1' : '');
-    if (v === 'look') { const w = await menu('Apparence', [{ label: 'Thèmes', icon: 'brush', value: 'theme' }, { label: 'Sons et effets', icon: 'disc', value: 'fx' }]); if (w === 'theme') chooseTheme(() => {}); if (w === 'fx') fxSettings(); }
+    if (v === 'look') { const w = await menu('Apparence', [{ label: 'Thèmes', icon: 'brush', value: 'theme' }, { label: 'Sons et effets', icon: 'disc', value: 'fx' }, ...(typeof QuantumNav !== 'undefined' ? [{ label: 'Affichage du graphique', icon: 'layers', value: 'qgview' }] : [])]); if (w === 'theme') chooseTheme(() => {}); if (w === 'fx') fxSettings();
+      if (w === 'qgview') {   // 1.0.375 : Radial (par défaut) ou Liste — appliqué tout de suite et mémorisé sur l'appareil
+        const cur = QuantumNav.getView(), pick = await menu('Affichage du graphique', [{ label: 'Radial' + (cur === 'radial' ? ' ✓' : ''), icon: 'layers', value: 'radial' }, { label: 'Liste' + (cur === 'list' ? ' ✓' : ''), icon: 'tasks', value: 'list' }]);
+        if (pick && QuantumNav.setView(pick)) toast('Affichage : ' + (pick === 'radial' ? 'Radial' : 'Liste'));
+      } }
     if (v === 'pdf') openPdfTools();
     if (v === 'photo') photoStudioTool();
     if (v === 'name') askName();

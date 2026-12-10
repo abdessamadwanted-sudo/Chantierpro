@@ -20,13 +20,14 @@ const sizes = await p.$$eval('.qg-node .qg-disc', e => e.map(x => x.getBoundingC
 ok(sizes.length === 5 && sizes.every(w => w >= 52), 'radial : nœuds lisibles (≥ 52 px de diamètre à 360 px de large) : ' + sizes.map(Math.round).join('/'));
 const lates = await p.$$eval('.qg-late-t', e => e.map(x => x.textContent));
 ok(lates.length === 1 && lates[0] === 'Retard 3 · 12 j', 'radial : retard (nombre · jours) en petit sous la catégorie (' + lates.join('|') + ')');
-const order = await p.evaluate(() => { const c = document.querySelector('.qg-content').getBoundingClientRect(), v = document.querySelector('.qg-views').getBoundingClientRect(); return v.top >= c.bottom - 1; });
-ok(order, 'le sélecteur Liste / Radial est sous le graphique');
+ok(!(await p.$('.qg-views')), 'plus de sélecteur « Liste / Radial » dans le graphique');
 const lbl = await p.$$eval('.qg-node[data-n=points] .qg-label', e => e.map(x => x.textContent).join(' '));
 ok(lbl.replace(/\s+/g, ' ') === "Points d'intérêt", 'libellé complet « Points d\'intérêt » (' + lbl + ')');
 await p.locator('.qg-node[data-n=photos]').click();
 ok((await p.evaluate(() => window.__opened)).join() === 'photos', 'radial : un toucher ouvre la catégorie (photos)');
-await p.locator('.qg-views [data-view=list]').click();
+ok(await p.evaluate(() => QuantumNav.getView()) === 'radial', 'affichage par défaut : radial');
+await p.evaluate(() => QuantumNav.setView('list'));
+ok(await p.evaluate(() => QuantumNav.getView()) === 'list' && !!(await p.$('.qg-list')) && !(await p.$('.qg-radial')), 'réglage : Liste appliquée en direct et mémorisée');
 const rows = await p.$$eval('.qg-card', e => e.map(x => [x.querySelector('strong').textContent, (x.querySelector('small') || {}).textContent || '', (x.querySelector('.qg-stat') || {}).textContent || '']));
 ok(rows.length === 5 && rows[0][2] === '7' && rows[0][1].startsWith('Retards et échéances proches') && rows[4][2] === '', 'liste : type + sous-titre + chiffre par ligne');
 const h = await p.$$eval('.qg-card', e => Math.min(...e.map(x => x.getBoundingClientRect().height)));

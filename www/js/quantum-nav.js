@@ -11,6 +11,7 @@ const QuantumNav = (() => {
   const RING = 8;                       // au-delà, le radial se pagine par groupes (la liste complète reste disponible)
   const CX = 190, CY = 203;
   let uid = 0;
+  const instances = new Set();   // graphiques montés (pour appliquer le réglage d'affichage en direct)
   const store = {
     get(key, fallback) { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } },
     set(key, value) { try { localStorage.setItem(key, value); } catch { /* stockage indisponible : le choix reste en mémoire */ } },
@@ -39,7 +40,7 @@ const QuantumNav = (() => {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
     const state = {
       path: [], page: 0, query: '',
-      view: VIEWS.some(v => v[0] === store.get('st.qg.view')) ? store.get('st.qg.view') : 'radial',
+      view: getView(),
       theme: 'Quantum', // thème unique (1.0.364) : plus de sélecteur « Design Protocol », on gagne la place
       eco: store.get('st.qg.eco') === '1',
     };
@@ -180,6 +181,9 @@ const QuantumNav = (() => {
       finder.hidden = !finder.hidden; findToggle.setAttribute('aria-expanded', String(!finder.hidden));
       if (!finder.hidden) search.focus();
     });
+    // 1.0.375 : plus de sélecteur « Liste / Radial » dans le graphique (radial par défaut) ; le choix se règle dans Paramètres › Apparence (QuantumNav.setView)
+    const live0 = { root, setView(key) { state.view = key; state.query = ''; search.value = ''; sync(); draw(); } };
+    instances.add(live0);
     const viewButtons = VIEWS.map(([key, label]) => {
       const button = el(views, 'button', '', label); button.type = 'button'; button.dataset.view = key;
       button.addEventListener('click', () => { state.view = key; store.set('st.qg.view', key); state.query = ''; search.value = ''; sync(); draw(); });
@@ -189,7 +193,6 @@ const QuantumNav = (() => {
     const stage = el(root, 'div', 'qg-stage');
     stage.append(navrow, finder);
     const content = el(stage, 'div', 'qg-content');
-    stage.append(views);   // 1.0.375 : le sélecteur Liste / Radial passe sous le graphique (plus de place pour le radial)
     const foot = el(stage, 'div', 'qg-foot-row');   // 1.0.371 : le compteur vit dans le cadre (qui descend jusqu'en bas)
     const countLabel = el(foot, 'span', 'qg-count');
     const live = el(root, 'p', 'qg-live'); live.setAttribute('aria-live', 'polite');
@@ -451,5 +454,13 @@ const QuantumNav = (() => {
     return [...all.slice(0, RING - 1), { id: 'more', label: 'Plus de modules', short: 'Plus de modules', picture: 'layers', children: all.slice(RING - 1) }];
   }
 
-  return { mount, qualityRegistry, THEMES, VIEWS };
+  let memView = '';   // si le stockage est indisponible, le choix reste en mémoire
+  const getView = () => (VIEWS.some(v => v[0] === memView) ? memView : VIEWS.some(v => v[0] === store.get('st.qg.view')) ? store.get('st.qg.view') : 'radial');
+  function setView(key) {
+    if (!VIEWS.some(v => v[0] === key)) return false;
+    memView = key; store.set('st.qg.view', key);
+    for (const inst of [...instances]) { if (!inst.root.isConnected) instances.delete(inst); else inst.setView(key); }
+    return true;
+  }
+  return { mount, qualityRegistry, THEMES, VIEWS, getView, setView };
 })();
