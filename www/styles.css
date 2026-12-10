@@ -4614,3 +4614,11 @@ html.th-net :where(.qv-org, .qv-reception, .qv-service, .qv-glass-menu, .qv-docs
 .h2-svc i, .h2-svc i svg { width: 20px; height: 20px; display: inline-flex; color: var(--sg); stroke: var(--sg); }
 .h2-svc.on { background: color-mix(in srgb, var(--sg) 24%, #0b0e1b); border-color: var(--sg); color: #fff; box-shadow: 0 0 0 1px var(--sg) inset; }
 .h2-wsc { min-width: 44px; min-height: 44px; }
+
+/* 1.0.375 — barre des services compacte : service actif + menu déroulant des autres */
+.h2-svcbar { position: relative; overflow: visible; width: auto; display: inline-flex; padding: 2px 0 6px; }
+.h2-svc-chev, .h2-svc-chev svg { width: 18px; height: 18px; display: inline-flex; }
+.h2-svc-chev svg { stroke: currentColor; fill: none; }
+.h2-svc-menu { position: absolute; top: calc(100% - 2px); inset-inline-start: 0; z-index: 60; display: grid; gap: 6px; min-width: 220px; max-height: 60vh; overflow-y: auto; padding: 8px; border-radius: 18px; border: 1px solid rgba(255,255,255,.14); background: #12162a; box-shadow: 0 16px 36px rgba(0,0,0,.55); }
+.h2-svc-menu[hidden] { display: none; }
+.h2-svc-menu .h2-svc { width: 100%; justify-content: flex-start; }

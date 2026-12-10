@@ -106,12 +106,12 @@
   function adopt() {
     const qg = document.querySelector('.qg');
     if (!qg) return;
-    const act = qg.querySelector('.qg-actrow');
+    const nav = qg.querySelector('.qg-stage > .qg-navrow');
     // 1.0.374 : le sélecteur de service n'est plus affiché dans le cadre (le choix se fait sur la barre des services de l'accueil) ; l'élément reste dans le DOM, masqué, pour ne casser aucun appelant.
     document.querySelectorAll('.sgd').forEach(d => { if (!d.closest('.qg')) { d.hidden = true; d.classList.add('sgd-off'); } });
     qg.classList.add('qg-has-slot');
     const bell = document.querySelector('.pt-bar .pt-sq');
-    if (bell && !bell.closest('.qg')) { const bar = bell.closest('.pt-bar'); bell.classList.add('qg-pill', 'qg-bell'); (act || qg).append(bell); if (bar && !bar.querySelector('.pt-sq')) bar.classList.add('pt-bar-empty'); }
+    if (bell && !bell.closest('.qg')) { const bar = bell.closest('.pt-bar'); bell.classList.add('qg-pill', 'qg-bell'); (nav && nav.querySelector('.qg-back') ? nav.insertBefore(bell, nav.querySelector('.qg-back')) : (nav || qg).append(bell)); if (bar && !bar.querySelector('.pt-sq')) bar.classList.add('pt-bar-empty'); }
   }
   let watching = false;
   function watch() {
@@ -146,13 +146,17 @@
 
   root.ServiceHub = { mount: mountHub };
   root.ServiceRegistry = { register, resolve, meta, all: () => REGISTRY.slice() };
-  // 1.0.374 : barre des services de l'accueil (remplace les pastilles rôle/organisation) — défilement horizontal, cibles ≥ 44 px
-  function barHTML(items, active) {
+  // 1.0.375 : barre des services de l'accueil, compacte — seul le service actif est affiché ; les autres sont dans un menu déroulant (cibles ≥ 44 px)
+  function barHTML(items, active, explicit) {
     const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    return '<div class="h2-svcbar" role="group" aria-label="Services">' + items.map(it => {
-      const d = meta(it.key), on = it.key === active;
-      return '<button type="button" class="h2-svc' + (on ? ' on' : '') + '" data-hsvc="' + esc(it.key) + '" aria-pressed="' + on + '" style="--sg:' + d.color + '"><i>' + iconOf(d) + '</i><span>' + esc(it.label || d.short || d.name) + '</span></button>';
-    }).join('') + '</div>';
+    const cur = items.find(it => it.key === active) || items[0];
+    if (!cur) return '';
+    const d = meta(cur.key), lab = it => esc(it.label || meta(it.key).short || meta(it.key).name);
+    const others = explicit === false ? items : items.filter(it => it.key !== cur.key);   // sans choix explicite, le service affiché peut aussi être confirmé dans le menu
+    return '<div class="h2-svcbar" role="group" aria-label="Services">'
+      + '<button type="button" class="h2-svc on h2-svc-cur" data-hcur aria-haspopup="menu" aria-expanded="false" aria-label="Service actif : ' + lab(cur) + (others.length ? '. Changer de service' : '') + '" style="--sg:' + d.color + '"><i>' + iconOf(d) + '</i><span>' + lab(cur) + '</span>' + (others.length ? '<b class="h2-svc-chev">' + ICONS.chevron + '</b>' : '') + '</button>'
+      + (others.length ? '<div class="h2-svc-menu" role="menu" hidden>' + others.map(it => '<button type="button" role="menuitem" class="h2-svc" data-hsvc="' + esc(it.key) + '" style="--sg:' + meta(it.key).color + '"><i>' + iconOf(meta(it.key)) + '</i><span>' + lab(it) + '</span></button>').join('') + '</div>' : '')
+      + '</div>';
   }
   root.CompactGlassServiceDock = { mount, adopt, watch, barHTML };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -214,7 +214,7 @@ try {
   const routeIds = await actualUI.evaluate(() => Quality360Route.menu().map(entry => entry[0]).filter(key => key !== 'home'));
   assert.ok(hubIds.length > 0 && hubIds.length <= 8, 'le radar affiche au plus huit nœuds');
   assert.ok(hubIds.every(id => id === 'more' || routeIds.includes(id)), 'chaque nœud du radar correspond à une route existante : ' + hubIds + ' / ' + routeIds);
-  assert.equal(await hub.locator('.qg-seg[aria-label="Affichage"] button').count(), 2, 'deux modes : Radial, Liste (Icônes 3D retiré)');
+  assert.equal(await hub.locator('.qg-seg[aria-label="Affichage"] button').count(), 0, '1.0.375 : plus de sélecteur Radial / Liste dans le graphique (réglage dans Paramètres › Apparence)');
   assert.equal(await hub.locator('.qg-theme').count(), 0, 'thème Quantum unique : plus de sélecteur de thème');
   assert.match(await actualUI.locator('.q-premium-shell > .topbar').evaluate(node => getComputedStyle(node).backgroundImage), /radial-gradient/);
   await actualUI.locator('.topbar .q-service-mark[aria-label="Service Qualité"] svg').waitFor();

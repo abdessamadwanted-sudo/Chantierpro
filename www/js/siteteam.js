@@ -70,9 +70,10 @@ const ST = (() => {
     else if (typeof SVC_SHELLS !== 'undefined') SVC_SHELLS.filter(S => { try { return Team.flag(S.flag); } catch (e) { return false; } }).forEach(S => add(S.k));
     return out;
   }
-  const homeService = () => { try { const k = localStorage.getItem(homeSvcStore()) || ''; return homeServices().some(i => i.key === k) ? k : ''; } catch (e) { return ''; } };
+  const homeServiceChosen = () => { let k = ''; try { k = localStorage.getItem(homeSvcStore()) || ''; } catch (e) { /* préférence seulement */ } return homeServices().some(i => i.key === k) ? k : ''; };
+  const homeService = homeServiceChosen;   // appliqué à l'ouverture d'un projet SEULEMENT après un choix explicite (sans choix : comportement inchangé)
   const setHomeService = k => { try { if (k) localStorage.setItem(homeSvcStore(), k); else localStorage.removeItem(homeSvcStore()); } catch (e) { /* préférence seulement */ } };
-  const homeSvcBarHTML = () => { const L = homeServices(); return L.length ? CompactGlassServiceDock.barHTML(L, homeService()) : ''; };
+  const homeSvcBarHTML = () => { const L = homeServices(), c = homeServiceChosen(); return L.length ? CompactGlassServiceDock.barHTML(L, c || (L[0] && L[0].key), !!c) : ''; };
   const prefSeen = new WeakMap();
   const projectServiceLabel = () => currentProjectService?.scope===serviceScope() && currentProjectService.label ? currentProjectService.label : (configuredServices().length===1 ? serviceLabel(configuredServices()[0]) : '');
 

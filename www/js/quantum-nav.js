@@ -11,6 +11,7 @@ const QuantumNav = (() => {
   const RING = 8;                       // au-delà, le radial se pagine par groupes (la liste complète reste disponible)
   const CX = 190, CY = 203;
   let uid = 0;
+  const instances = new Set();   // graphiques montés (pour appliquer le réglage d'affichage en direct)
   const store = {
     get(key, fallback) { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } },
     set(key, value) { try { localStorage.setItem(key, value); } catch { /* stockage indisponible : le choix reste en mémoire */ } },
@@ -39,7 +40,7 @@ const QuantumNav = (() => {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
     const state = {
       path: [], page: 0, query: '',
-      view: VIEWS.some(v => v[0] === store.get('st.qg.view')) ? store.get('st.qg.view') : 'radial',
+      view: getView(),
       theme: 'Quantum', // thème unique (1.0.364) : plus de sélecteur « Design Protocol », on gagne la place
       eco: store.get('st.qg.eco') === '1',
     };
@@ -83,8 +84,9 @@ const QuantumNav = (() => {
     const home = el(navrow, 'button', 'qg-pill qg-home'); home.type = 'button'; home.setAttribute('aria-label', 'Accueil du service');
     home.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6 10v10h12V10M10 20v-6h4v6"/></svg>';
     // 1.0.374 : « + » et 🔔 vivent DANS le cadre (rangée .qg-actrow) ; le sélecteur de service n'est plus dans le cadre (barre des services de l'accueil)
-    const actrow = document.createElement('div'); actrow.className = 'qg-actrow';
-    const tools = el(actrow, 'div', 'qg-tools');   // « + » (ajouter une catégorie)
+    // 1.0.375 : une seule rangée dans le cadre : « + » · accueil · recherche · 🔔 · retour · avant (gain de place)
+    const tools = document.createElement('div'); tools.className = 'qg-tools';   // « + » (ajouter une catégorie)
+    navrow.prepend(tools);
     const titleBox = el(head, 'div', 'qg-title');
     const heading = el(titleBox, 'strong');
     const crumb = el(titleBox, 'nav', 'qg-crumb'); crumb.setAttribute('aria-label', 'Fil d’Ariane');
@@ -179,6 +181,9 @@ const QuantumNav = (() => {
       finder.hidden = !finder.hidden; findToggle.setAttribute('aria-expanded', String(!finder.hidden));
       if (!finder.hidden) search.focus();
     });
+    // 1.0.375 : plus de sélecteur « Liste / Radial » dans le graphique (radial par défaut) ; le choix se règle dans Paramètres › Apparence (QuantumNav.setView)
+    const live0 = { root, setView(key) { state.view = key; state.query = ''; search.value = ''; sync(); draw(); } };
+    instances.add(live0);
     const viewButtons = VIEWS.map(([key, label]) => {
       const button = el(views, 'button', '', label); button.type = 'button'; button.dataset.view = key;
       button.addEventListener('click', () => { state.view = key; store.set('st.qg.view', key); state.query = ''; search.value = ''; sync(); draw(); });
@@ -186,7 +191,7 @@ const QuantumNav = (() => {
     });
     // Cadre unique : sélecteur d'affichage (Liste · Icônes 3D · Radial) en haut, puis le graphique (demande du propriétaire)
     const stage = el(root, 'div', 'qg-stage');
-    stage.append(actrow, navrow, finder, views);
+    stage.append(navrow, finder);
     const content = el(stage, 'div', 'qg-content');
     const foot = el(stage, 'div', 'qg-foot-row');   // 1.0.371 : le compteur vit dans le cadre (qui descend jusqu'en bas)
     const countLabel = el(foot, 'span', 'qg-count');
@@ -265,6 +270,7 @@ const QuantumNav = (() => {
         el(name, 'strong', '', node.label);
         const detail = node.hint || (node.children ? node.children.length + ' modules' : (where && entry.trail?.length ? entry.trail.join(' › ') : ''));
         if (detail) el(name, 'small', '', detail);
+        if (node.late && node.late.n) el(name, 'small', 'qg-late', 'Retard ' + node.late.n + (node.late.days ? ' · jusqu\'à ' + node.late.days + ' j' : ''));
         if (node.stat != null && node.stat !== '') el(card, 'b', 'qg-stat', String(node.stat));   // 1.0.374 : chiffre clé de la catégorie
         const chev = el(card, 'i', 'qg-chev'); chev.setAttribute('aria-hidden', 'true');
         chev.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
@@ -334,6 +340,10 @@ const QuantumNav = (() => {
         const lines = words(node.short || node.label);
         const longest = Math.max(...lines.map(l => l.length)), size = +((longest <= 9 ? 11.5 : longest <= 12 ? 10.2 : 9) * Math.min(1.12, 0.94 + K * 0.07)).toFixed(1);
         lines.forEach((line, k) => sv(group, 'text', { x, y: +(y + (lines.length > 1 ? 8 * K + k * 11.5 : 15 * K)).toFixed(1), class: 'qg-label', 'font-size': size }, line));
+        if (node.late && node.late.n) {   // retard : petit texte sous le nœud
+          const lt = 'Retard ' + node.late.n + (node.late.days ? ' · ' + node.late.days + ' j' : '');
+          sv(group, 'text', { x, y: +(y + NR + 11).toFixed(1), class: 'qg-late-t' }, lt);
+        }
         if (node.stat != null && node.stat !== '') {   // 1.0.374 : pastille chiffrée en haut à droite du nœud
           const bx = +(x + NR * 0.72).toFixed(1), by = +(y - NR * 0.72).toFixed(1), txt = String(node.stat);
           const bw = Math.max(13, 7 + txt.length * 6.2);
@@ -444,5 +454,13 @@ const QuantumNav = (() => {
     return [...all.slice(0, RING - 1), { id: 'more', label: 'Plus de modules', short: 'Plus de modules', picture: 'layers', children: all.slice(RING - 1) }];
   }
 
-  return { mount, qualityRegistry, THEMES, VIEWS };
+  let memView = '';   // si le stockage est indisponible, le choix reste en mémoire
+  const getView = () => (VIEWS.some(v => v[0] === memView) ? memView : VIEWS.some(v => v[0] === store.get('st.qg.view')) ? store.get('st.qg.view') : 'radial');
+  function setView(key) {
+    if (!VIEWS.some(v => v[0] === key)) return false;
+    memView = key; store.set('st.qg.view', key);
+    for (const inst of [...instances]) { if (!inst.root.isConnected) instances.delete(inst); else inst.setView(key); }
+    return true;
+  }
+  return { mount, qualityRegistry, THEMES, VIEWS, getView, setView };
 })();

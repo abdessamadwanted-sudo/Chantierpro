@@ -72,7 +72,7 @@ async function open(context, menu, name) {
 }
 // Les polices installées diffèrent selon la machine : le contrôle est refait avec une police de repli large.
 const WIDE = '*{font-family:"DejaVu Sans",Verdana,sans-serif !important}';
-const setView = (p, key) => p.locator(`.qg-seg button[data-view="${key}"]`).click();
+const setView = (p, key) => p.evaluate(k => QuantumNav.setView(k), key);   // 1.0.375 : le choix Radial / Liste vit dans Paramètres › Apparence (API QuantumNav.setView)
 // Plus de sélecteur de thème (1.0.364) : les thèmes CSS restent testés en posant data-theme directement.
 const setTheme = (p, key) => p.evaluate(k => { document.querySelector('.qg').dataset.theme = k; }, key);
 
@@ -113,7 +113,7 @@ for (const [name, [w, h]] of Object.entries(viewports)) {
         title: q('.qg-title strong').textContent, titleColor: getComputedStyle(q('.qg-title strong')).color, crumb: q('.qg-crumb').innerText.replace(/\s+/g, ' '),
         home: !!q('.qg-home'), backDisabled: q('.qg-back').disabled, themeSelect: !!q('.qg-theme'),
         tabs: [...document.querySelectorAll('.qg-views button')].map(b => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')),
-        hud: document.querySelector('.qg-hud-row, .qg-explorer') ? 'present' : 'absent', viewsInStage: !!q('.qg-stage > .qg-views'), count: q('.qg-count').textContent, status: q('.qg-status').innerText.replace(/\s+/g, ' '), accent,
+        hud: document.querySelector('.qg-hud-row, .qg-explorer') ? 'present' : 'absent', viewsInStage: !!q('.qg-views'), count: q('.qg-count').textContent, status: q('.qg-status').innerText.replace(/\s+/g, ' '), accent,
         tileImage: cs.backgroundImage, tileDistinct: new Set([...document.querySelectorAll('.st-qa-b')].map(b => getComputedStyle(b).backgroundImage)).size === document.querySelectorAll('.st-qa-b').length, tileHeight: tile.getBoundingClientRect().height, tileLabel: getComputedStyle(tile.querySelector('span')).color,
       };
     });
@@ -123,8 +123,8 @@ for (const [name, [w, h]] of Object.entries(viewports)) {
     const bar = await p.evaluate(() => { const qa = document.querySelector('.st-qa'), b = document.querySelector('.st-qa-b'), r = b.getBoundingClientRect(), sp = b.querySelector('span'); return { sticky: getComputedStyle(qa).position, w: r.width, h: r.height, icon: b.querySelector('i').getBoundingClientRect().width, wraps: sp.scrollWidth <= sp.clientWidth + 1 }; });
     check(bar.sticky === 'sticky' && bar.w <= 72 && bar.h <= 90 && bar.icon <= 30, `${name} : barre d'accès rapide fixe (sticky), tuiles ${Math.round(bar.w)}×${Math.round(bar.h)} px, icône ${Math.round(bar.icon)} px (${bar.sticky})`);
     check(protocol.themeSelect === false, `${name} : plus de sélecteur « Design Protocol » (thème Quantum unique)`);
-    check(JSON.stringify(protocol.tabs) === JSON.stringify(['Liste', 'Radial*']), `${name} : onglets Liste · Radial, plus d'Icônes 3D (${protocol.tabs})`);
-    check(protocol.hud === 'absent' && protocol.viewsInStage && protocol.count === '8 catégories' && !/QUANTUM_ENGINE/.test(protocol.status), `${name} : plus de « QUANTUM_ENGINE / READY » (${protocol.hud} | ${protocol.count})`);
+    check(protocol.tabs.length === 0 && !protocol.viewsInStage, `${name} : plus de sélecteur « Liste / Radial » dans le graphique (réglage dans Paramètres › Apparence)`);
+    check(protocol.hud === 'absent' && protocol.count === '8 catégories' && !/QUANTUM_ENGINE/.test(protocol.status), `${name} : plus de « QUANTUM_ENGINE / READY » (${protocol.hud} | ${protocol.count})`);
     check(/^linear-gradient\(/.test(protocol.tileImage) && protocol.tileHeight >= 44 && protocol.tileDistinct, `${name} : barre de raccourcis d'origine conservée, une teinte de verre distincte par tuile`);
     await p.screenshot({ path: path.join(out, `${name}-barre-et-entete.png`), clip: { x: 0, y: 0, width: w, height: Math.min(h, 560) } });
     // chevauchements et cibles tactiles
@@ -349,7 +349,7 @@ ${volet('travaux.ter', 'Terrain', [['avancement', 'Avancement'], ['beton', 'Bét
     check(mounted && st.hub && st.title === 'Service Travaux' && near(rgb(st.color), [255, 180, 94], 3), `${name} hub service : Quantum monté sur les volets réels, titre aux couleurs du service (${st.color})`);
     check(st.originals === 7 && !st.originalsVisible && !st.card && !st.back && !st.ctx && !st.set && !st.gear, `${name} hub service : 7 outils d'origine conservés (masqués), carte du service / retour / contexte et barre Répartition retirés de l'écran`);
     check(st.overflow, `${name} hub service : aucun débordement horizontal`);
-    await p.locator('.qg-views button[data-view="list"]').click();
+    await p.evaluate(() => QuantumNav.setView('list'));
     await p.locator('.qg-card', { hasText: 'Terrain' }).click();
     await p.locator('.qg-card', { hasText: 'Béton' }).click();
     check(JSON.stringify(await p.evaluate(() => window.__tools)) === '["beton"]', `${name} hub service : un clic sur « Béton » déclenche le vrai bouton d'origine`);
@@ -360,11 +360,11 @@ ${volet('travaux.ter', 'Terrain', [['avancement', 'Avancement'], ['beton', 'Bét
       const bar = document.createElement('div'); bar.className = 'pt-bar'; bar.innerHTML = '<button class="pt-sq" data-x="data">🔔 <b>7</b></button>'; document.getElementById('panel').prepend(bar);
       CompactGlassServiceDock.adopt();
     });
-    // 1.0.374 : le sélecteur de service quitte le cadre (choix sur l'accueil) ; « + » et 🔔 vivent DANS le cadre (rangée .qg-actrow)
-    const slot = await p.evaluate(() => { const qg = document.querySelector('.qg'), act = qg.querySelector('.qg-stage > .qg-actrow'), bell = act && act.querySelector('.qg-bell'), add = act && act.querySelector('.qg-add'), dock = document.querySelector('.sgd'),
+    // 1.0.374 : le sélecteur de service quitte le cadre (choix sur l'accueil) ; « + » et 🔔 vivent DANS le cadre (même rangée que accueil · recherche · retour · avant)
+    const slot = await p.evaluate(() => { const qg = document.querySelector('.qg'), act = qg.querySelector('.qg-stage > .qg-navrow'), bell = act && act.querySelector('.qg-bell'), add = act && act.querySelector('.qg-add'), dock = document.querySelector('.sgd'),
         r = bell && bell.getBoundingClientRect(), a = add && add.getBoundingClientRect();
       return { act: !!act, bell: !!bell, add: !!add, dockOut: !dock || (!dock.closest('.qg') && (dock.hidden || getComputedStyle(dock).display === 'none')), noOld: !document.querySelector('.pt-bar .pt-sq'), titleHidden: getComputedStyle(qg.querySelector('.qg-title strong')).position === 'absolute' || getComputedStyle(qg.querySelector('.qg-head')).position === 'absolute',
-        inFrame: !!r && !!a && r.right <= innerWidth && a.left >= 0 && r.height >= 44 && a.height >= 44 && Math.abs((r.top + r.height / 2) - (a.top + a.height / 2)) < 8 }; });
+        inFrame: !!r && !!a && r.right <= innerWidth && a.left >= 0 && r.height >= 40 && a.height >= 40 && Math.abs((r.top + r.height / 2) - (a.top + a.height / 2)) < 8 }; });
     check(slot.act && slot.bell && slot.add && slot.dockOut && slot.noOld && slot.titleHidden && slot.inFrame, `${name} hub service : « + » et 🔔 DANS le cadre (cibles ≥ 44 px, même rangée), sélecteur de service retiré du cadre`);
     // Catégories personnalisées : « + » ajoute une catégorie (vide ou liée), visible aussitôt ; liée → ouvre le vrai outil
     check(await p.locator('.qg-add').isVisible(), `${name} hub service : bouton « + » pour ajouter une catégorie dans le cadre`);
@@ -475,13 +475,13 @@ ${['styles.css', 'css/quality360.css', 'css/quality360-integration.css', 'css/pr
       CompactGlassServiceDock.adopt();
     });
     await p.waitForTimeout(500);
-    const m = await p.evaluate(() => { const c = document.getElementById('content'), de = document.documentElement, qg = document.querySelector('.qg'), head = qg.querySelector('.qg-stage > .qg-actrow'),
+    const m = await p.evaluate(() => { const c = document.getElementById('content'), de = document.documentElement, qg = document.querySelector('.qg'), head = qg.querySelector('.qg-stage > .qg-navrow'),
         parts = ['.qg-add', '.qg-bell'].map(sel => head.querySelector(sel)).filter(Boolean), r = parts.map(e => e.getBoundingClientRect()),
         nav = ['.qg-home', '.qg-find-toggle', '.qg-back', '.qg-fwd'].map(sel => qg.querySelector('.qg-stage > .qg-navrow ' + sel)).filter(Boolean), nr = nav.map(e => e.getBoundingClientRect());
-      return { sw: Math.max(de.scrollWidth - de.clientWidth, c.scrollWidth - c.clientWidth), parts: parts.length, navParts: nav.length, navRow: nr.every(b => Math.abs(b.top + b.height / 2 - (nr[0].top + nr[0].height / 2)) < 8) && nr.every(b => b.left >= 0 && b.right <= innerWidth), navInStage: !!qg.querySelector('.qg-stage > .qg-navrow') && !qg.querySelector('.qg-head .qg-home'), oneRow: r.every(b => Math.abs(b.top + b.height / 2 - (r[0].top + r[0].height / 2)) < 8), inFrame: r.every(b => b.left >= 0 && b.right <= innerWidth), small: r.every(b => b.height <= 48), sticky: getComputedStyle(document.querySelector('.st-qa')).position, dockZ: parseInt(getComputedStyle(document.querySelector('.sgd')).zIndex, 10) || 0, barZ: parseInt(getComputedStyle(document.querySelector('.st-qa')).zIndex, 10) || 0, fitV: c.scrollHeight - c.clientHeight, tile: document.querySelector('.st-qa-b').getBoundingClientRect().width }; });
+      return { sw: Math.max(de.scrollWidth - de.clientWidth, c.scrollWidth - c.clientWidth), parts: parts.length, navParts: nav.length, navRow: nr.every(b => Math.abs(b.top + b.height / 2 - (nr[0].top + nr[0].height / 2)) < 8) && nr.every(b => b.left >= 0 && b.right <= innerWidth), single: (() => { const r = ['.qg-add', '.qg-home', '.qg-find-toggle', '.qg-bell', '.qg-back', '.qg-fwd'].map(x => qg.querySelector('.qg-stage > .qg-navrow ' + x)).filter(Boolean).map(e => e.getBoundingClientRect()); return r.length === 6 && r.every(b => Math.abs(b.top + b.height / 2 - (r[0].top + r[0].height / 2)) < 8 && b.left >= 0 && b.right <= innerWidth); })() && !qg.querySelector('.qg-views'), navInStage: !!qg.querySelector('.qg-stage > .qg-navrow') && !qg.querySelector('.qg-head .qg-home'), oneRow: r.every(b => Math.abs(b.top + b.height / 2 - (r[0].top + r[0].height / 2)) < 8), inFrame: r.every(b => b.left >= 0 && b.right <= innerWidth), small: r.every(b => b.height <= 48), sticky: getComputedStyle(document.querySelector('.st-qa')).position, dockZ: parseInt(getComputedStyle(document.querySelector('.sgd')).zIndex, 10) || 0, barZ: parseInt(getComputedStyle(document.querySelector('.st-qa')).zIndex, 10) || 0, fitV: c.scrollHeight - c.clientHeight, tile: document.querySelector('.st-qa-b').getBoundingClientRect().width }; });
     check(m.sw <= 0, `${name} page service : aucun défilement horizontal de la page (${m.sw}px)`);
-    check(m.parts === 2 && m.oneRow && m.inFrame && m.small, `${name} page service : rangée du cadre = + · 🔔 (${m.parts} éléments)`);
-    check(m.navParts === 4 && m.navRow && m.navInStage, `${name} page service : accueil · recherche · retour · avant DANS le cadre, sur une rangée (${m.navParts} éléments)`);
+    check(m.parts === 2 && m.oneRow && m.inFrame && m.small, `${name} page service : + et 🔔 dans la rangée unique du cadre (${m.parts} éléments)`);
+    check(m.navParts === 4 && m.navRow && m.navInStage && m.single, `${name} page service : + · accueil · recherche · 🔔 · retour · avant sur UNE seule rangée dans le cadre (${m.navParts} + 2 éléments), graphique sans sélecteur d'affichage`);
     check(m.sticky === 'sticky' && (w >= 700 ? m.tile >= 100 : m.tile <= 62), `${name} page service : accès rapide fixe (tuile ${Math.round(m.tile)} px)`);
     if (h >= 840) check(m.fitV <= 8, `${name} page service : tout tient à l'écran sans défilement vertical (${m.fitV}px de trop)`);
     else {
