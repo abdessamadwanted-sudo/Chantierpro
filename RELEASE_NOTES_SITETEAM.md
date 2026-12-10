@@ -1,3 +1,11 @@
+## SiteTeam : v1.0.375
+
+- **Accueil** : la barre des services est compacte — seul le service actif est affiché, un toucher ouvre le menu des autres. Le service que vous choisissez s'applique à l'ouverture d'un projet (sans choix, rien ne change).
+- **Cadre graphique** : une seule rangée « + · accueil · recherche · 🔔 · retour · avant » pour gagner de la place ; le radial est plus grand. Le sélecteur « Liste / Radial » n'est plus à l'écran : le radial est l'affichage par défaut et le choix se règle dans Paramètres › Apparence › Affichage du graphique.
+- **Tableaux** (🔔) : page entière (plus de radial posé sur un radial), libellés complets, type et chiffre par catégorie, retards (nombre · jours) en petit sous Alertes et Points d'intérêt.
+- Mise à jour automatique (OTA) suffisante : pas de nouvel APK.
+- Limites : testé en automatique, jamais sur un téléphone réel ; retards non affichés pour Anomalies et Échéances ; l'accueil (liste des projets) n'est pas filtré par service ; la liste des services de la capture 1 reste à identifier.
+
 ## SiteTeam : v1.0.374
 
 - **Accueil** : la barre des services (Qualité, Travaux, HSE, Topographie…) remplace les pastilles « rôle » et « organisation » ; le service touché s'applique à l'ouverture d'un projet. Le changement d'espace reste accessible par l'icône d'équipe de l'en-tête.
