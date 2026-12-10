@@ -22,6 +22,8 @@ test('barHTML : sans choix, le premier service est actif ; un seul service = pas
   const one = D.barHTML([{ key: 'qual' }], 'qual');
   assert.ok(!one.includes('h2-svc-menu') && !one.includes('h2-svc-chev'));
   assert.equal(D.barHTML([], ''), '');
+  // sans choix explicite (3e argument false) : le menu propose aussi le service affiché, pour pouvoir le confirmer
+  assert.equal((D.barHTML([{ key: 'qual' }, { key: 'hse' }], 'qual', false).match(/data-hsvc=/g) || []).length, 2);
 });
 test('barHTML : libellés échappés', () => {
   const html = D.barHTML([{ key: 'hse', label: '<img onerror=x>' }], 'hse');

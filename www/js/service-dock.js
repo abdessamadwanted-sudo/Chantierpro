@@ -147,12 +147,12 @@
   root.ServiceHub = { mount: mountHub };
   root.ServiceRegistry = { register, resolve, meta, all: () => REGISTRY.slice() };
   // 1.0.375 : barre des services de l'accueil, compacte — seul le service actif est affiché ; les autres sont dans un menu déroulant (cibles ≥ 44 px)
-  function barHTML(items, active) {
+  function barHTML(items, active, explicit) {
     const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const cur = items.find(it => it.key === active) || items[0];
     if (!cur) return '';
     const d = meta(cur.key), lab = it => esc(it.label || meta(it.key).short || meta(it.key).name);
-    const others = items.filter(it => it.key !== cur.key);
+    const others = explicit === false ? items : items.filter(it => it.key !== cur.key);   // sans choix explicite, le service affiché peut aussi être confirmé dans le menu
     return '<div class="h2-svcbar" role="group" aria-label="Services">'
       + '<button type="button" class="h2-svc on h2-svc-cur" data-hcur aria-haspopup="menu" aria-expanded="false" aria-label="Service actif : ' + lab(cur) + (others.length ? '. Changer de service' : '') + '" style="--sg:' + d.color + '"><i>' + iconOf(d) + '</i><span>' + lab(cur) + '</span>' + (others.length ? '<b class="h2-svc-chev">' + ICONS.chevron + '</b>' : '') + '</button>'
       + (others.length ? '<div class="h2-svc-menu" role="menu" hidden>' + others.map(it => '<button type="button" role="menuitem" class="h2-svc" data-hsvc="' + esc(it.key) + '" style="--sg:' + meta(it.key).color + '"><i>' + iconOf(meta(it.key)) + '</i><span>' + lab(it) + '</span></button>').join('') + '</div>' : '')

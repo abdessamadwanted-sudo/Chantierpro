@@ -450,7 +450,7 @@ Le récolement du bureau individuel permet d'exporter les pièces sélectionnée
 - Tableaux (🔔) : graphique Radial/Liste comme les services ; une catégorie par tableau (Alertes, Points d'intérêt, Photos, Anomalies, Échéances) avec son type et son chiffre (Échéances : pas de chiffre, calcul non reproduit) ; un toucher ouvre la page de tableau. Testé par ci/tableaux-radial.mjs ; non validé sur appareil réel.
 
 ## Accueil compact et Tableaux en page (1.0.375)
-- Accueil : seul le service actif est affiché (premier service par défaut) ; un toucher ouvre le menu des autres services ; le choix s'applique à l'ouverture d'un projet.
+- Accueil : seul le service actif est affiché (premier service par défaut, appliqué aux projets seulement après un choix explicite) ; un toucher ouvre le menu des autres services ; le choix s'applique à l'ouverture d'un projet.
 - Cadre graphique : une seule rangée « + · accueil · recherche · 🔔 · retour · avant » ; le sélecteur Liste / Radial est sous le graphique (radial plus grand).
 - Tableaux : page entière (plus de feuille posée sur le radial), libellés complets, retards (nombre · jours) en petit sous Alertes et Points d'intérêt. Anomalies et Échéances : pas de retard affiché (pas de définition de retard stockée / calcul non reproduit).
 - Statut : testé par ci/visual-contract.mjs, ci/tableaux-radial.mjs, ci/home-service-bar.mjs, ci/service-bar.test.mjs ; non validé sur appareil réel.
