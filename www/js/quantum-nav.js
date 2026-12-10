@@ -263,8 +263,9 @@ const QuantumNav = (() => {
         const glyph = el(card, 'span', 'qg-glyph'); glyph.innerHTML = pic(node);
         const name = el(card, 'span', 'qg-name');
         el(name, 'strong', '', node.label);
-        const detail = node.children ? node.children.length + ' modules' : (where && entry.trail?.length ? entry.trail.join(' › ') : '');
+        const detail = node.hint || (node.children ? node.children.length + ' modules' : (where && entry.trail?.length ? entry.trail.join(' › ') : ''));
         if (detail) el(name, 'small', '', detail);
+        if (node.stat != null && node.stat !== '') el(card, 'b', 'qg-stat', String(node.stat));   // 1.0.374 : chiffre clé de la catégorie
         const chev = el(card, 'i', 'qg-chev'); chev.setAttribute('aria-hidden', 'true');
         chev.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
         card.addEventListener('click', () => openNode(node));
@@ -321,7 +322,7 @@ const QuantumNav = (() => {
       entries.forEach((node, i) => {
         const angle = -Math.PI / 2 + i * 2 * Math.PI / count;
         const x = +(CX + 141 * Math.cos(angle)).toFixed(1), y = +(CY + 151 * Math.sin(angle)).toFixed(1);
-        const group = sv(svg, 'g', { class: 'qg-node', 'data-n': node.id, 'data-qhome': node.id, tabindex: 0, role: 'button', 'aria-label': node.label + (node.children ? ', catégorie' : '') });
+        const group = sv(svg, 'g', { class: 'qg-node', 'data-n': node.id, 'data-qhome': node.id, tabindex: 0, role: 'button', 'aria-label': node.label + (node.stat != null && node.stat !== '' ? ', ' + node.stat : '') + (node.children ? ', catégorie' : '') });
         group.style.setProperty('--nc', shade(i));
         const K = NR / 41;   // 1.0.374 : nœuds plus grands (taille selon le nombre de catégories, sans chevauchement)
         sv(group, 'circle', { cx: x, cy: y, r: NR + 3, class: 'qg-hit' });
@@ -333,6 +334,12 @@ const QuantumNav = (() => {
         const lines = words(node.short || node.label);
         const longest = Math.max(...lines.map(l => l.length)), size = +((longest <= 9 ? 11.5 : longest <= 12 ? 10.2 : 9) * Math.min(1.12, 0.94 + K * 0.07)).toFixed(1);
         lines.forEach((line, k) => sv(group, 'text', { x, y: +(y + (lines.length > 1 ? 8 * K + k * 11.5 : 15 * K)).toFixed(1), class: 'qg-label', 'font-size': size }, line));
+        if (node.stat != null && node.stat !== '') {   // 1.0.374 : pastille chiffrée en haut à droite du nœud
+          const bx = +(x + NR * 0.72).toFixed(1), by = +(y - NR * 0.72).toFixed(1), txt = String(node.stat);
+          const bw = Math.max(13, 7 + txt.length * 6.2);
+          sv(group, 'rect', { x: +(bx - bw).toFixed(1), y: +(by - 11).toFixed(1), width: +(bw * 2).toFixed(1), height: 22, rx: 11, class: 'qg-stat-bg' });
+          sv(group, 'text', { x: bx, y: +(by + 5).toFixed(1), class: 'qg-stat-t' }, txt);
+        }
         const go = () => openNode(node);
         group.addEventListener('click', go);
         group.addEventListener('keydown', event => {

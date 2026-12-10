@@ -599,16 +599,22 @@ async function openDataFolder() {
   const items = await pointAlertItems(), pts = await allPointItems();
   const files = await DB.byProject('files', App.project.id);
   const nPh = files.filter(f => f.role === 'photo' && f.blob).length;
-  const card = (d, ic, t, sub, n, c) => `<button class="tb-card" data-d="${d}" style="--c:${c}"><i>${ic}</i><span><b>${t}</b><small>${sub}</small></span><em>${n}</em></button>`;
-  const s = sheet(`<div class="form"><div class="tb-app">
-    ${card('alerts', '🔔', 'Alertes', 'Retards et échéances proches', items.length, '#dc2626')}
-    ${card('points', domeIconSVG('#2563eb', 26), 'Points d\'intérêt', 'Tous les points : état, avancement, retard', pts.length, '#2563eb')}
-    ${card('photos', '📷', 'Photos', 'Par niveau et par lot', nPh, '#7c3aed')}
-    ${typeof openAnomalies === 'function' ? card('anom', '⚠️', 'Anomalies', 'Réserves et anomalies', '', '#ea580c') : ''}
-    ${typeof openDueTable === 'function' ? card('due', '📅', 'Échéances', 'Tableau des échéances', '', '#0d9488') : ''}
-  </div></div>`, { title: '🗂️ Tableaux' });
-  if (s.el) s.el.style.minHeight = '70vh';
-  $$('[data-d]', s.el).forEach(b => b.onclick = () => { s.close && s.close(); openTableTool(App.project, b.dataset.d === 'alerts' ? 'alertes' : b.dataset.d); });
+  // 1.0.374 : « Tableaux » dans le même graphique (Radial / Liste) que les services : une catégorie par tableau, avec son type et son chiffre ; un toucher ouvre la page de tableau correspondante
+  const nodes = [
+    { id: 'alerts', label: 'Alertes', hint: 'Retards et échéances proches', stat: items.length, picture: 'alert' },
+    { id: 'points', label: 'Points d\'intérêt', short: 'Points', hint: 'Tous les points : état, avancement, retard', stat: pts.length, svg: domeIconSVG('#ffffff', 24).replace(/^<svg[^>]*>/, '<svg viewBox="-18 -26 36 32">') },
+    { id: 'photos', label: 'Photos', hint: 'Par niveau et par lot', stat: nPh, picture: 'camera' },
+    ...(typeof openAnomalies === 'function' ? [{ id: 'anom', label: 'Anomalies', hint: 'Réserves et anomalies', stat: await anCollect(App.project).then(R => R.filter(r => r.st !== 'traitee').length).catch(() => ''), picture: 'alert' }] : []),
+    ...(typeof openDueTable === 'function' ? [{ id: 'due', label: 'Échéances', hint: 'Tableau des échéances', stat: '', picture: 'calendar' }] : []),
+  ];
+  const s = sheet(`<div class="form"><div class="tb-app" data-tbhost></div></div>`, { title: '🗂️ Tableaux' });
+  if (s.el) s.el.style.minHeight = '78vh';
+  const go = d => { s.close && s.close(); openTableTool(App.project, d === 'alerts' ? 'alertes' : d); };
+  if (typeof QuantumNav !== 'undefined') QuantumNav.mount($('[data-tbhost]', s.el), { title: 'Tableaux', nodes, icon, accent: '#42e4ff', open: go });
+  else {   // repli sans le graphique
+    $('[data-tbhost]', s.el).innerHTML = nodes.map(n => `<button class="tb-card" data-d="${n.id}"><span><b>${esc(n.label)}</b><small>${esc(n.hint)}</small></span><em>${n.stat}</em></button>`).join('');
+    $$('[data-d]', s.el).forEach(b => b.onclick = () => go(b.dataset.d));
+  }
 }
 // petit dôme (gyrophare) de la couleur de l'état, pour les tableaux
 function domeIconSVG(c, size = 22) {

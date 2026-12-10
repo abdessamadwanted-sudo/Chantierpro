@@ -522,3 +522,8 @@ body:has(#app.q-premium-shell) .st-mc3d .mcview { border-color: #333951; box-sha
 .qg-stage { min-height: min(calc(100dvh - 340px), 600px); }
 .qg-stage .qg-radial { max-height: max(280px, calc(100dvh - 630px)); max-width: 680px; }
 .qg-stage .qg-panel:has(.qg-radial) { min-height: 0; }
+
+/* 1.0.374 — chiffre clé d'une catégorie (Tableaux : Alertes 7, Photos 31…) */
+.qg-stat-bg { fill: #e11d2e; stroke: #fff; stroke-opacity: .55; stroke-width: 1.2; }
+.qg-stat-t { fill: #fff; font: 700 13px var(--font-ui, system-ui, sans-serif); text-anchor: middle; pointer-events: none; }
+.qg-card .qg-stat, .qg-list .qg-stat { margin-inline-start: auto; min-width: 30px; text-align: center; padding: 3px 10px; border-radius: 99px; background: color-mix(in srgb, var(--nc, #42e4ff) 24%, #0b0e1b); border: 1px solid var(--nc, #42e4ff); color: #fff; font: 700 15px var(--font-ui, system-ui, sans-serif); }
