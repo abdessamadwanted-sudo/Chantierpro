@@ -227,3 +227,6 @@ Le ZIP de préparation peut être conservé par son destinataire. Ses empreintes
 - (1.0.378) Miniatures de plans : si elles restent vides, le texte sous « PDF » indique la raison ; non validé sur téléphone/tablette réels.
 
 - (1.0.379) Quality Pro non validé sur appareil réel ; déplacement / ajout de colonnes, annotations non destructives et écran de révisions : à faire ; contrôle des pièces appliqué côté application (règles Firestore inchangées).
+
+## 1.0.379 — Rotation du radial
+- Anneau et orbite ralentis sur téléphone (orbite 150 s, anneau 200 s) et tablette (200 s / 260 s), à la demande du propriétaire. Contrat visuel : anneau ≥ 72 s. Non validé sur appareil réel.
