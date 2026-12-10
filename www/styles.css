@@ -4622,3 +4622,5 @@ html.th-net :where(.qv-org, .qv-reception, .qv-service, .qv-glass-menu, .qv-docs
 .h2-svc-menu { position: absolute; top: calc(100% - 2px); inset-inline-start: 0; z-index: 60; display: grid; gap: 6px; min-width: 220px; max-height: 60vh; overflow-y: auto; padding: 8px; border-radius: 18px; border: 1px solid rgba(255,255,255,.14); background: #12162a; box-shadow: 0 16px 36px rgba(0,0,0,.55); }
 .h2-svc-menu[hidden] { display: none; }
 .h2-svc-menu .h2-svc { width: 100%; justify-content: flex-start; }
+/* 1.0.376 — service fermé (pack non souscrit) */
+.h2-svc.h2-svc-lock { opacity: .6; } .h2-svc .h2-lk { margin-inline-start: auto; font-style: normal; font-size: 12px; }
