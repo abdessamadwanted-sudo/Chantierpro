@@ -455,3 +455,11 @@ Le récolement du bureau individuel permet d'exporter les pièces sélectionnée
 - Tableaux : page entière (plus de feuille posée sur le radial), libellés complets, retards (nombre · jours) en petit sous Alertes et Points d'intérêt. Anomalies et Échéances : pas de retard affiché (pas de définition de retard stockée / calcul non reproduit).
 - Statut : testé par ci/visual-contract.mjs, ci/tableaux-radial.mjs, ci/home-service-bar.mjs, ci/service-bar.test.mjs ; non validé sur appareil réel.
 - Graphique : plus de sélecteur « Liste / Radial » à l'écran ; radial par défaut ; le choix se règle dans Paramètres › Apparence › Affichage du graphique (appliqué en direct, mémorisé sur l'appareil). Testé (tableaux-radial, visual-contract) ; non validé sur appareil réel.
+
+## Radial épuré, alertes dans le radial, Plans et Réception (1.0.376)
+- Radial : plus de grille ni de cercles pointillés ; halo doux derrière les catégories ; catégories un peu plus grandes ; sur tablette le cadre descend jusqu'en bas de l'écran (rotation de l'orbite inchangée, lente comme sur téléphone).
+- 🔔 : « Tableaux » s'affiche dans le radial principal de la page (QuantumNav.overlay, flèche retour = radial d'origine) ; page entière seulement s'il n'y a pas de graphique à réutiliser.
+- Thème : boutons moins pâles et sans halo blanc, panneau Plans sombre, lots sur plusieurs lignes sur tablette (plus de coupure).
+- Plans : ⋮ et + à l'intérieur du cadre du niveau ; le lot choisi suit d'un niveau à l'autre (repli sur « Tous » s'il n'existe pas dans le niveau) ; aperçu de plan indisponible = placeholder sombre « PDF » après une 2e tentative (cause du carré blanc non identifiée).
+- Réception : pin vert (lié à un plan) / rouge (non lié) ; statut en icône (attente, validé, réserve, reporté) ; Fiche Topo, Fiche Labo et Listing : toucher la cellule pour ajouter PDF / images / scan (appareil photo), ouvrir ou supprimer ; marque « terminé » (coche + nombre) ou « pas encore ».
+- Statut : testé par ci/radial-overlay.test.mjs, ci/reception-docs.test.mjs, ci/visual-contract.mjs ; non validé sur appareil réel. La tablette (Huawei) et l'import de fichiers dans Réception n'ont pas été essayés.

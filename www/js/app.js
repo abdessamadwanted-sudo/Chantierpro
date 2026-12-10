@@ -622,6 +622,8 @@ async function openDataFolder() {
     ...(anRows ? [{ id: 'anom', label: 'Anomalies', hint: 'Réserves et anomalies', stat: anRows.filter(r => r.st !== 'traitee').length, picture: 'alert' }] : []),
     ...(typeof openDueTable === 'function' ? [{ id: 'due', label: 'Échéances', hint: 'Tableau des échéances', stat: '', picture: 'calendar' }] : []),
   ];
+  // 1.0.376 : les alertes s'affichent dans le radial principal de la page (plus de radial séparé) ; page entière seulement s'il n'y a pas de graphique à réutiliser
+  if (typeof QuantumNav !== 'undefined' && QuantumNav.overlay && QuantumNav.overlay({ title: 'Tableaux', nodes, open: d => openTableTool(App.project, d === 'alerts' ? 'alertes' : d) })) return;
   const page = document.createElement('div'); page.className = 'fullpage tb-page';
   page.innerHTML = `<div class="topbar dark"><button class="iconbtn" data-a="x" aria-label="Retour">${icon('back')}</button><div class="tb-title" style="flex:1"><b>Tableaux</b><span>${esc(App.project.name || '')}</span></div></div><div class="tb-app" data-tbhost style="padding:8px 10px 14px"></div>`;
   document.body.appendChild(page);
@@ -934,9 +936,9 @@ async function renderPlans(root) {
     const badge = g => { const o = alertBy[g.f.id]; return o ? `<em class="plv-al${o.red ? ' red' : ''}" title="${o.n} alerte${o.n > 1 ? 's' : ''}">${icon('alert')}<b>${o.n}</b></em>` : ''; };
     const idx = groups.indexOf(lvl), folded = !!App.planFold[lvl.f.id];
     const bar = document.createElement('nav'); bar.className = 'plv'; bar.setAttribute('aria-label', 'Niveaux');
-    bar.innerHTML = `<div class="plv-row"><div class="plv-sel"><button type="button" class="plv-cur" aria-haspopup="true" aria-expanded="false" style="--fc:${colOf(lvl, idx)}"><i class="plv-ic">${icon('folder')}</i><span><b>${esc(lvl.f.name)}</b><small>${nOf(lvl)} plan${nOf(lvl) > 1 ? 's' : ''}</small></span>${badge(lvl)}<u class="plv-chev">${icon('chevdown')}</u></button></div>`
+    bar.innerHTML = `<div class="plv-row"><div class="plv-sel"><button type="button" class="plv-cur" aria-haspopup="true" aria-expanded="false" style="--fc:${colOf(lvl, idx)}"><i class="plv-ic">${icon('folder')}</i><span><b>${esc(lvl.f.name)}</b><small>${nOf(lvl)} plan${nOf(lvl) > 1 ? 's' : ''}</small></span>${badge(lvl)}<u class="plv-chev">${icon('chevdown')}</u></button>`
       + (lvl.f.id !== '_none' ? `<button type="button" class="plv-act plv-more" aria-label="Options du niveau : renommer, ordre, supprimer" title="Renommer · ordre · supprimer">${icon('more')}</button>` : '')
-      + `<button type="button" class="plv-act plv-add" aria-label="Nouveau niveau" title="Nouveau niveau">${icon('plus')}</button>`
+      + `<button type="button" class="plv-act plv-add" aria-label="Nouveau niveau" title="Nouveau niveau">${icon('plus')}</button></div>`   // 1.0.376 : ⋮ et + dans le cadre du niveau
       + `<button type="button" class="plv-fold" aria-label="${folded ? 'Déplier le niveau' : 'Replier le niveau'}" aria-expanded="${!folded}"><u>${icon('chevdown')}</u></button></div>`
       + `<div class="plv-menu" role="menu" hidden>${groups.map((g, i) => `<button type="button" class="plv-mi${g === lvl ? ' on' : ''}" role="menuitem" data-fid="${esc(g.f.id)}" style="--fc:${colOf(g, i)}"><i class="plv-ic">${icon('folder')}</i><span><b>${esc(g.f.name)}</b><small>${nOf(g)} plan${nOf(g) > 1 ? 's' : ''}</small></span>${badge(g)}</button>`).join('')}</div>`
       + `<div class="plv-cat"></div>`;
@@ -947,7 +949,7 @@ async function renderPlans(root) {
     const outside = e => { if (!bar.querySelector('.plv-sel').contains(e.target) && !menu.contains(e.target)) closeMenu(); };
     plvClose = closeMenu;   // 1.0.371 : accordéon — ouvrir « Types » referme « Niveau » (et inversement)
     cur.onclick = () => { const show = menu.hidden; if (show) { const t = plvCat && plvCat.querySelector('.lot-tacc'); if (t) t.open = false; } menu.hidden = !show; cur.setAttribute('aria-expanded', String(show)); if (show) document.addEventListener('pointerdown', outside, true); else document.removeEventListener('pointerdown', outside, true); };
-    bar.querySelectorAll('.plv-mi').forEach(b => { b.onclick = () => { document.removeEventListener('pointerdown', outside, true); App.planLevel = b.dataset.fid; renderPlans(root); }; });
+    bar.querySelectorAll('.plv-mi').forEach(b => { b.onclick = () => { document.removeEventListener('pointerdown', outside, true); const prevSel = lotSelOf(App.planLevel); App.planLevel = b.dataset.fid; if (prevSel) { App.lotSel = App.lotSel || {}; App.lotSel[b.dataset.fid] = prevSel; }   /* 1.0.376 : le lot choisi suit d'un niveau à l'autre (lotSelDefault le remplace par « Tous » s'il n'existe pas dans ce niveau) */ renderPlans(root); }; });
     bar.querySelector('.plv-add').onclick = () => newFolder(root, null);
     { const mb = bar.querySelector('.plv-more'); if (mb) mb.onclick = () => folderMenu(lvl.f, root); }
     const fold = bar.querySelector('.plv-fold');
