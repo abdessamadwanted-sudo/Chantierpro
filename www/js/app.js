@@ -336,14 +336,21 @@ async function renderHome() {
   ($('[data-a=sync]')||{}).onclick = () => Sync.openSyncSettings();
   const askName = async () => { const r = await formSheet('Votre prénom', [{ name: 'n', label: 'Comment vous appeler ?', value: uname, placeholder: 'Ex : Abdessamad' }], { okLabel: 'Enregistrer' }); if (r) { try { localStorage.setItem('userName', (r.n || '').trim()); localStorage.setItem('askedName', '1'); } catch (e) {} renderHome(); } };
   ($('[data-a=uname]')||{}).onclick = askName;
-  // 1.0.374 : barre des services — un toucher choisit le service (réappui = tous) ; il s'applique à l'ouverture d'un projet
-  $$('[data-hsvc]').forEach(b => b.onclick = () => {
-    const key = b.dataset.hsvc, was = b.classList.contains('on');
-    ST.setHomeService(was ? '' : key);
-    $$('[data-hsvc]').forEach(x => { const on = !was && x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
-    toast(was ? 'Tous les services' : 'Service : ' + (b.querySelector('span') || {}).textContent);
-  });
-  const rb = $('[data-a=role]'); if (rb) rb.onclick = async () => { const v = await menu('Mon profil (couleur et titre)', ROLES.map(x => ({ label: `${x.e} ${x.n}`, value: x.k, swatch: ROLE_COLORS[x.k], checked: x.k === myRole() }))); if (v) { try { localStorage.setItem('myRole', v); } catch (e) {} renderHome(); } };
+  // 1.0.375 : barre des services compacte — le service actif seul ; un toucher ouvre le menu des autres ; choisir un service l'active (appliqué à l'ouverture d'un projet)
+  const bindSvcBar = () => {
+    const bar = $('.h2-svcbar'); if (!bar) return;
+    const cur = $('[data-hcur]', bar), menu = $('.h2-svc-menu', bar);
+    const closeMenu = () => { if (menu) menu.hidden = true; if (cur) cur.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', outside, true); };
+    function outside(e) { if (!bar.contains(e.target)) closeMenu(); }
+    if (cur && menu) cur.onclick = () => { const show = menu.hidden; menu.hidden = !show; cur.setAttribute('aria-expanded', String(show)); if (show) document.addEventListener('pointerdown', outside, true); else closeMenu(); };
+    $$('[data-hsvc]', bar).forEach(b => b.onclick = () => {
+      const label = (b.querySelector('span') || {}).textContent || '';
+      closeMenu(); ST.setHomeService(b.dataset.hsvc);
+      bar.outerHTML = ST.homeSvcBarHTML(); bindSvcBar();
+      toast('Service : ' + label);
+    });
+  };
+  bindSvcBar();  const rb = $('[data-a=role]'); if (rb) rb.onclick = async () => { const v = await menu('Mon profil (couleur et titre)', ROLES.map(x => ({ label: `${x.e} ${x.n}`, value: x.k, swatch: ROLE_COLORS[x.k], checked: x.k === myRole() }))); if (v) { try { localStorage.setItem('myRole', v); } catch (e) {} renderHome(); } };
   try { if (!uname && !localStorage.getItem('askedName')) { localStorage.setItem('askedName', '1'); setTimeout(askName, 600); } } catch (e) {}
   { const no = $('[data-a=newsoff]'); if (no) no.onclick = () => { const N = (Team.appCfg().news || {})[Team.pack()] || {}; try { localStorage.setItem('st.newsOff', String(N.id)); } catch (e) {} renderHome(); }; }
   { const mo = $('[data-a=msgoff]'); if (mo) mo.onclick = () => { const M = Team.appCfg().message || {}; try { localStorage.setItem('st.msgOff', String(M.id || M.text)); } catch (e) {} mo.closest('.st-msg').remove(); }; }
@@ -599,21 +606,28 @@ async function openDataFolder() {
   const items = await pointAlertItems(), pts = await allPointItems();
   const files = await DB.byProject('files', App.project.id);
   const nPh = files.filter(f => f.role === 'photo' && f.blob).length;
-  // 1.0.374 : « Tableaux » dans le même graphique (Radial / Liste) que les services : une catégorie par tableau, avec son type et son chiffre ; un toucher ouvre la page de tableau correspondante
+  // 1.0.375 : « Tableaux » = une page entière (plus de feuille posée sur le radial de la page) avec le même graphique Radial / Liste ;
+  // libellés complets, type + chiffre, et retards (nombre · jours) en petit sous chaque catégorie ; un toucher ouvre la page de tableau.
+  const lateOf = (rows, fn) => { let n = 0, days = 0; for (const r of rows) { const d = fn(r); if (d != null) { n++; days = Math.max(days, d); } } return n ? { n, days } : null; };
+  const ptDays = l => { try { const lt = typeof ptLate === 'function' ? ptLate(l) : null; return lt ? lt.days : null; } catch (e) { return null; } };
+  const anRows = typeof openAnomalies === 'function' ? await anCollect(App.project).catch(() => null) : null;
   const nodes = [
-    { id: 'alerts', label: 'Alertes', hint: 'Retards et échéances proches', stat: items.length, picture: 'alert' },
-    { id: 'points', label: 'Points d\'intérêt', short: 'Points', hint: 'Tous les points : état, avancement, retard', stat: pts.length, svg: domeIconSVG('#ffffff', 24).replace(/^<svg[^>]*>/, '<svg viewBox="-18 -26 36 32">') },
+    { id: 'alerts', label: 'Alertes', hint: 'Retards et échéances proches', stat: items.length, late: lateOf(items.filter(x => x.al === 'red' || x.al === 'co'), x => ptDays(x.l) ?? 0), picture: 'alert' },
+    { id: 'points', label: 'Points d\'intérêt', hint: 'Tous les points : état, avancement, retard', stat: pts.length, late: lateOf(pts, x => ptDays(x.l)), svg: domeIconSVG('#ffffff', 24).replace(/^<svg[^>]*>/, '<svg viewBox="-18 -26 36 32">') },
     { id: 'photos', label: 'Photos', hint: 'Par niveau et par lot', stat: nPh, picture: 'camera' },
-    ...(typeof openAnomalies === 'function' ? [{ id: 'anom', label: 'Anomalies', hint: 'Réserves et anomalies', stat: await anCollect(App.project).then(R => R.filter(r => r.st !== 'traitee').length).catch(() => ''), picture: 'alert' }] : []),
+    ...(anRows ? [{ id: 'anom', label: 'Anomalies', hint: 'Réserves et anomalies', stat: anRows.filter(r => r.st !== 'traitee').length, picture: 'alert' }] : []),
     ...(typeof openDueTable === 'function' ? [{ id: 'due', label: 'Échéances', hint: 'Tableau des échéances', stat: '', picture: 'calendar' }] : []),
   ];
-  const s = sheet(`<div class="form"><div class="tb-app" data-tbhost></div></div>`, { title: '🗂️ Tableaux' });
-  if (s.el) s.el.style.minHeight = '78vh';
-  const go = d => { s.close && s.close(); openTableTool(App.project, d === 'alerts' ? 'alertes' : d); };
-  if (typeof QuantumNav !== 'undefined') QuantumNav.mount($('[data-tbhost]', s.el), { title: 'Tableaux', nodes, icon, accent: '#42e4ff', open: go });
+  const page = document.createElement('div'); page.className = 'fullpage tb-page';
+  page.innerHTML = `<div class="topbar dark"><button class="iconbtn" data-a="x" aria-label="Retour">${icon('back')}</button><div class="tb-title" style="flex:1"><b>Tableaux</b><span>${esc(App.project.name || '')}</span></div></div><div class="tb-app" data-tbhost style="padding:8px 10px 14px"></div>`;
+  document.body.appendChild(page);
+  const unBack = pushBack(() => page.remove()), close = () => { unBack(); page.remove(); };
+  $('[data-a=x]', page).onclick = close;
+  const go = d => { close(); openTableTool(App.project, d === 'alerts' ? 'alertes' : d); };
+  if (typeof QuantumNav !== 'undefined') QuantumNav.mount($('[data-tbhost]', page), { title: 'Tableaux', nodes, icon, accent: '#42e4ff', open: go });
   else {   // repli sans le graphique
-    $('[data-tbhost]', s.el).innerHTML = nodes.map(n => `<button class="tb-card" data-d="${n.id}"><span><b>${esc(n.label)}</b><small>${esc(n.hint)}</small></span><em>${n.stat}</em></button>`).join('');
-    $$('[data-d]', s.el).forEach(b => b.onclick = () => go(b.dataset.d));
+    $('[data-tbhost]', page).innerHTML = nodes.map(n => `<button class="tb-card" data-d="${n.id}"><span><b>${esc(n.label)}</b><small>${esc(n.hint)}</small></span><em>${n.stat}</em></button>`).join('');
+    $$('[data-d]', page).forEach(b => b.onclick = () => go(b.dataset.d));
   }
 }
 // petit dôme (gyrophare) de la couleur de l'état, pour les tableaux

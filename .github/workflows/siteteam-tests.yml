@@ -49,7 +49,7 @@ jobs:
       - name: Installer les lecteurs PDF et IFC utilisés en production
         run: npm run copy-libs && test -s www/lib/pdf.min.js && test -s www/lib/pdf.worker.min.js && test -s www/lib/pdf-lib.min.js
       - name: Conformité visuelle Quantum Glass (Visual Acceptance Gate)
-        run: node ci/visual-contract.mjs ci-out/visual && node ci/tableaux-radial.mjs
+        run: node ci/visual-contract.mjs ci-out/visual && node ci/tableaux-radial.mjs && node ci/home-service-bar.mjs
       - name: Interface SiteTeam AI (mobile, tablette, XSS, session)
         run: node ci/ai-ui-test.mjs ci-out/ai
       - name: Assistant v2 (agent, Generative UI, évaluation mesurée, matrice)

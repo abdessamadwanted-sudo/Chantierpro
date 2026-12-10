@@ -70,7 +70,7 @@ const ST = (() => {
     else if (typeof SVC_SHELLS !== 'undefined') SVC_SHELLS.filter(S => { try { return Team.flag(S.flag); } catch (e) { return false; } }).forEach(S => add(S.k));
     return out;
   }
-  const homeService = () => { try { const k = localStorage.getItem(homeSvcStore()) || ''; return homeServices().some(i => i.key === k) ? k : ''; } catch (e) { return ''; } };
+  const homeService = () => { const L = homeServices(); let k = ''; try { k = localStorage.getItem(homeSvcStore()) || ''; } catch (e) { /* préférence seulement */ } return L.some(i => i.key === k) ? k : (L[0] ? L[0].key : ''); };   // 1.0.375 : sans choix, le premier service est le service actif
   const setHomeService = k => { try { if (k) localStorage.setItem(homeSvcStore(), k); else localStorage.removeItem(homeSvcStore()); } catch (e) { /* préférence seulement */ } };
   const homeSvcBarHTML = () => { const L = homeServices(); return L.length ? CompactGlassServiceDock.barHTML(L, homeService()) : ''; };
   const prefSeen = new WeakMap();

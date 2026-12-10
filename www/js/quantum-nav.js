@@ -83,8 +83,9 @@ const QuantumNav = (() => {
     const home = el(navrow, 'button', 'qg-pill qg-home'); home.type = 'button'; home.setAttribute('aria-label', 'Accueil du service');
     home.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6 10v10h12V10M10 20v-6h4v6"/></svg>';
     // 1.0.374 : « + » et 🔔 vivent DANS le cadre (rangée .qg-actrow) ; le sélecteur de service n'est plus dans le cadre (barre des services de l'accueil)
-    const actrow = document.createElement('div'); actrow.className = 'qg-actrow';
-    const tools = el(actrow, 'div', 'qg-tools');   // « + » (ajouter une catégorie)
+    // 1.0.375 : une seule rangée dans le cadre : « + » · accueil · recherche · 🔔 · retour · avant (gain de place)
+    const tools = document.createElement('div'); tools.className = 'qg-tools';   // « + » (ajouter une catégorie)
+    navrow.prepend(tools);
     const titleBox = el(head, 'div', 'qg-title');
     const heading = el(titleBox, 'strong');
     const crumb = el(titleBox, 'nav', 'qg-crumb'); crumb.setAttribute('aria-label', 'Fil d’Ariane');
@@ -186,8 +187,9 @@ const QuantumNav = (() => {
     });
     // Cadre unique : sélecteur d'affichage (Liste · Icônes 3D · Radial) en haut, puis le graphique (demande du propriétaire)
     const stage = el(root, 'div', 'qg-stage');
-    stage.append(actrow, navrow, finder, views);
+    stage.append(navrow, finder);
     const content = el(stage, 'div', 'qg-content');
+    stage.append(views);   // 1.0.375 : le sélecteur Liste / Radial passe sous le graphique (plus de place pour le radial)
     const foot = el(stage, 'div', 'qg-foot-row');   // 1.0.371 : le compteur vit dans le cadre (qui descend jusqu'en bas)
     const countLabel = el(foot, 'span', 'qg-count');
     const live = el(root, 'p', 'qg-live'); live.setAttribute('aria-live', 'polite');
@@ -265,6 +267,7 @@ const QuantumNav = (() => {
         el(name, 'strong', '', node.label);
         const detail = node.hint || (node.children ? node.children.length + ' modules' : (where && entry.trail?.length ? entry.trail.join(' › ') : ''));
         if (detail) el(name, 'small', '', detail);
+        if (node.late && node.late.n) el(name, 'small', 'qg-late', 'Retard ' + node.late.n + (node.late.days ? ' · jusqu\'à ' + node.late.days + ' j' : ''));
         if (node.stat != null && node.stat !== '') el(card, 'b', 'qg-stat', String(node.stat));   // 1.0.374 : chiffre clé de la catégorie
         const chev = el(card, 'i', 'qg-chev'); chev.setAttribute('aria-hidden', 'true');
         chev.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
@@ -334,6 +337,10 @@ const QuantumNav = (() => {
         const lines = words(node.short || node.label);
         const longest = Math.max(...lines.map(l => l.length)), size = +((longest <= 9 ? 11.5 : longest <= 12 ? 10.2 : 9) * Math.min(1.12, 0.94 + K * 0.07)).toFixed(1);
         lines.forEach((line, k) => sv(group, 'text', { x, y: +(y + (lines.length > 1 ? 8 * K + k * 11.5 : 15 * K)).toFixed(1), class: 'qg-label', 'font-size': size }, line));
+        if (node.late && node.late.n) {   // retard : petit texte sous le nœud
+          const lt = 'Retard ' + node.late.n + (node.late.days ? ' · ' + node.late.days + ' j' : '');
+          sv(group, 'text', { x, y: +(y + NR + 11).toFixed(1), class: 'qg-late-t' }, lt);
+        }
         if (node.stat != null && node.stat !== '') {   // 1.0.374 : pastille chiffrée en haut à droite du nœud
           const bx = +(x + NR * 0.72).toFixed(1), by = +(y - NR * 0.72).toFixed(1), txt = String(node.stat);
           const bw = Math.max(13, 7 + txt.length * 6.2);

@@ -217,3 +217,4 @@ Le ZIP de préparation peut être conservé par son destinataire. Ses empreintes
 - Changer de service dans un projet passe désormais par l'accueil (le sélecteur n'est plus dans le cadre).
 - Le service choisi sur l'accueil s'applique à l'ouverture d'un projet ; la répartition des raccourcis par service (QA_SVC, siteteam.js) est une proposition à valider sur l'appareil.
 - Menu ≡ : la liste des services (capture 1 du propriétaire) n'a pas été modifiée ; à confirmer quel écran exact doit être retiré.
+- 1.0.375 : « tout ce qui est propre au service » à l'accueil = application du service à l'ouverture d'un projet (raccourcis et service ciblé) ; l'accueil lui-même (liste des projets) n'est pas filtré par service.
