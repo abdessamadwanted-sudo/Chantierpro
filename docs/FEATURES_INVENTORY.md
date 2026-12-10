@@ -441,3 +441,9 @@ Le récolement du bureau individuel permet d'exporter les pièces sélectionnée
 - Moteur de requêtes (`ai-agent-query.js`) : count/list/group/compare/progress/who/dashboard sur datasets découverts dynamiquement.
 - Découverte universelle : dossiers/documents/catégories/membres/zones/lots + stores futurs (`DB.stores()`), `registerProvider`, cartes GenUI `cards` avec ouverture directe.
 - Routage agent-first : plus de redirection arbitraire vers Plans/Suivi technique.
+
+## Accueil et cadre graphique (1.0.374)
+- Accueil : barre des services (défilement horizontal, cibles ≥ 44 px) à la place des pastilles « rôle » / « organisation » ; le changement d'espace reste accessible par l'icône d'équipe de l'en-tête. Le service choisi s'applique à l'ouverture d'un projet (réappui = tous).
+- Raccourcis par service : communs (Plans, Maquette/Modèles 3D, Photos…) partout ; métier (Avancement, avancement du jour, planning → Travaux/Topo ; Suivi technique → Qualité/Travaux ; PV → Qualité/Labo/HSE). Raccourcis ajoutés à la main : visibles partout.
+- Cadre graphique : « + » et 🔔 dans le cadre, sélecteur de service retiré du cadre, nœuds du radial plus grands, cadre plus haut. Micro de l'assistant visible seulement dans l'interface graphique.
+- Statut : testé par la porte visuelle (ci/visual-contract.mjs) et ci/service-bar.test.mjs ; non validé sur appareil réel.

@@ -670,7 +670,9 @@
     // ---------- ouverture / fermeture / contexte
     function syncContext() {
       const c = ctxNow();
-      if (!c.ready) { if (!panel.hidden) close(); fab.hidden = true; return; }
+      // 1.0.374 : en production le micro n'existe que dans l'interface graphique (.qg-stage) ; hors de celle-ci il disparaît (demande du propriétaire)
+      const gfx = !opts.graphicOnly || !!doc.querySelector('.qg-stage');
+      if (!c.ready || !gfx) { if (!panel.hidden) close(); fab.hidden = true; return; }
       fab.hidden = false;
       const key = histKey(c);
       if (!histCtx || histKey(histCtx) !== key) {    // changement de compte / d'espace : on repart d'une conversation vide du bon utilisateur
@@ -723,7 +725,7 @@
 
   const api = { createAppHost, mount, labelOf, LABELS, VOICE_ERRORS, TECH_MSG, voiceEngine, voiceEngines, loadHistory, saveHistory, settings };
   if (root.document && !root.__AI_NO_AUTOMOUNT) {
-    const start = () => { try { mount(); } catch (e) { try { console.error('[ai]', e); } catch (e2) { } } };
+    const start = () => { try { mount({ graphicOnly: true }); } catch (e) { try { console.error('[ai]', e); } catch (e2) { } } };
     if (root.document.readyState === 'loading') root.document.addEventListener('DOMContentLoaded', start); else setTimeout(start, 0);
   }
   return api;

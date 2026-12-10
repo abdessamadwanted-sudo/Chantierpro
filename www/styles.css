@@ -4605,3 +4605,12 @@ html.th-net :where(.qv-org, .qv-reception, .qv-service, .qv-glass-menu, .qv-docs
 .fbar.fbar-reg .fsel b { font-size: 14px; max-width: 150px; }
 .fbar.fbar-reg .fsel svg.i { width: 16px; height: 16px; }
 .fbar.fbar-reg .fclear { flex: none; }
+
+/* 1.0.374 — barre des services de l'accueil (remplace les pastilles rôle / organisation) */
+.h2-chiprow.has-svc { overflow: visible; margin: 4px 0 8px; }
+.h2-svcbar { display: flex; gap: 8px; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding: 2px 2px 6px; scroll-snap-type: x proximity; }
+.h2-svcbar::-webkit-scrollbar { display: none; }
+.h2-svc { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px 0 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--sg) 45%, transparent); background: rgba(255,255,255,.06); color: #e8ecf8; font: 600 14px var(--font-ui, system-ui, sans-serif); scroll-snap-align: start; cursor: pointer; }
+.h2-svc i, .h2-svc i svg { width: 20px; height: 20px; display: inline-flex; color: var(--sg); stroke: var(--sg); }
+.h2-svc.on { background: color-mix(in srgb, var(--sg) 24%, #0b0e1b); border-color: var(--sg); color: #fff; box-shadow: 0 0 0 1px var(--sg) inset; }
+.h2-wsc { min-width: 44px; min-height: 44px; }

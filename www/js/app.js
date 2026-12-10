@@ -187,6 +187,7 @@ async function renderHome() {
   const [allTasks, allRecs, allLinks, allForms] = await Promise.all([DB.all('tasks'), DB.all('receptions'), DB.all('links'), DB.all('forms').catch(() => [])]);
   if (!current()) return;
   const meUid = Team.ready() ? Team.uid() : '';
+  const svcBar = Team.ready() && ST.homeSvcBarHTML ? ST.homeSvcBarHTML() : '';
   const HB = homeBlocks(), fRec = featOn('reception') && (HB.has('rec') || HB.has('pv')), fTasks = featOn('tasks') && HB.has('res'), fAv = featOn('avancement') && HB.has('av'), fLots = HB.has('lots') && typeof lsState === 'function', fPvv = HB.has('pvv'), fRap = HB.has('rap');
   const today = todayISO();
   const wk = new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10);
@@ -240,10 +241,11 @@ async function renderHome() {
           <div class="h2-acts"><button class="h2-cloud ${Sync.enabled() ? 'on' : 'off'}" data-a="sync" title="Google Drive">${icon('drive')}<i data-syncdot></i></button>
           ${Sync.enabled() ? `<button class="iconbtn" data-a="syncnow" title="Synchroniser">${icon('undo')}</button>` : ''}
           ${featOn('career') && !(Team.ready() && !Team.isCollab()) ? `<button class="iconbtn h2-emo" data-a="career" title="Emploi & carrière">💼${(() => { try { return +localStorage.getItem('job.new') > 0 ? `<i class="h2-badge">${localStorage.getItem('job.new')}</i>` : ''; } catch (e) { return ''; } })()}</button>` : ''}
+          ${svcBar ? `<button class="iconbtn h2-wsc" data-a="wsmenu" aria-haspopup="menu" title="${esc(ST.roleLabel ? ST.roleLabel() : 'Espace')} · changer d’espace" aria-label="Changer d’espace">${icon('team')}</button>` : ''}
           <button class="iconbtn h2-emo off" data-a="freeph" title="Stockage">🧹</button>
           <button class="iconbtn h2-quit" data-a="quit" title="Fermer (appui long : verrouiller)">${icon('power')}</button>
           <button class="iconbtn" data-a="homemore">${icon('more')}</button></div></div>
-        <div class="h2-chiprow">${(() => { if (Team.ready() && Team.isCollab()) return '<span class="h2-role">🤝 Collaborateur · projet partagé</span>'; if (ST.isPerso()) { if (Team.isFree()) return '<span class="h2-role" title="Pack Basic">🆓 Free</span>'; const M = metierOf(Team.profil().metier); Org.apply && Org.poste() && Org.apply(); return `<span class="h2-role" title="Votre métier (profil)">👷 ${esc(M ? M.l : 'Espace personnel')}</span>`; } if (Team.ready()) { const P = Org.poste(); if (P) Org.apply(); return `<span class="h2-role" title="Votre rôle dans cette organisation">${esc(ST.roleLabel())}</span>`; } const P = Org.poste(); if (P) { Org.apply(); return `<span class="h2-role" title="Votre poste local">${P.svc.e} ${esc(P.n)}</span>`; } const r = applyRoleColor(), R = r && roleOf(r); return Team.ready() ? '' : (R ? `<button class="h2-role" data-a="role">${R.e} ${esc(R.n.split(' / ')[0])}</button>` : ''); })()}${Team.ready() && ST.wsBtnHTML ? ST.wsBtnHTML() : ''}</div>
+        <div class="h2-chiprow${svcBar ? ' has-svc' : ''}">${svcBar || (() => { if (Team.ready() && Team.isCollab()) return '<span class="h2-role">🤝 Collaborateur · projet partagé</span>'; if (ST.isPerso()) { if (Team.isFree()) return '<span class="h2-role" title="Pack Basic">🆓 Free</span>'; const M = metierOf(Team.profil().metier); Org.apply && Org.poste() && Org.apply(); return `<span class="h2-role" title="Votre métier (profil)">👷 ${esc(M ? M.l : 'Espace personnel')}</span>`; } if (Team.ready()) { const P = Org.poste(); if (P) Org.apply(); return `<span class="h2-role" title="Votre rôle dans cette organisation">${esc(ST.roleLabel())}</span>`; } const P = Org.poste(); if (P) { Org.apply(); return `<span class="h2-role" title="Votre poste local">${P.svc.e} ${esc(P.n)}</span>`; } const r = applyRoleColor(), R = r && roleOf(r); return Team.ready() ? '' : (R ? `<button class="h2-role" data-a="role">${R.e} ${esc(R.n.split(' / ')[0])}</button>` : ''); })()}${!svcBar && Team.ready() && ST.wsBtnHTML ? ST.wsBtnHTML() : ''}</div>
         <div class="h2-who"><div class="h2-whot">
         <div class="h2-hello" data-a="uname">${tr(hello)}${uname ? (Lang.cur === 'ar' ? '، ' : ', ') + esc(uname) : ''} 👷</div>
         <div class="h2-phrase">${phrase}</div>
@@ -334,6 +336,13 @@ async function renderHome() {
   ($('[data-a=sync]')||{}).onclick = () => Sync.openSyncSettings();
   const askName = async () => { const r = await formSheet('Votre prénom', [{ name: 'n', label: 'Comment vous appeler ?', value: uname, placeholder: 'Ex : Abdessamad' }], { okLabel: 'Enregistrer' }); if (r) { try { localStorage.setItem('userName', (r.n || '').trim()); localStorage.setItem('askedName', '1'); } catch (e) {} renderHome(); } };
   ($('[data-a=uname]')||{}).onclick = askName;
+  // 1.0.374 : barre des services — un toucher choisit le service (réappui = tous) ; il s'applique à l'ouverture d'un projet
+  $$('[data-hsvc]').forEach(b => b.onclick = () => {
+    const key = b.dataset.hsvc, was = b.classList.contains('on');
+    ST.setHomeService(was ? '' : key);
+    $$('[data-hsvc]').forEach(x => { const on = !was && x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+    toast(was ? 'Tous les services' : 'Service : ' + (b.querySelector('span') || {}).textContent);
+  });
   const rb = $('[data-a=role]'); if (rb) rb.onclick = async () => { const v = await menu('Mon profil (couleur et titre)', ROLES.map(x => ({ label: `${x.e} ${x.n}`, value: x.k, swatch: ROLE_COLORS[x.k], checked: x.k === myRole() }))); if (v) { try { localStorage.setItem('myRole', v); } catch (e) {} renderHome(); } };
   try { if (!uname && !localStorage.getItem('askedName')) { localStorage.setItem('askedName', '1'); setTimeout(askName, 600); } } catch (e) {}
   { const no = $('[data-a=newsoff]'); if (no) no.onclick = () => { const N = (Team.appCfg().news || {})[Team.pack()] || {}; try { localStorage.setItem('st.newsOff', String(N.id)); } catch (e) {} renderHome(); }; }

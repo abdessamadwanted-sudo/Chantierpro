@@ -106,12 +106,12 @@
   function adopt() {
     const qg = document.querySelector('.qg');
     if (!qg) return;
-    const head = qg.querySelector(':scope > .qg-head'), title = head && head.querySelector(':scope > .qg-title'), back = qg.querySelector('.qg-back');
-    if (!title || !back) return;
-    const dock = [...document.querySelectorAll('.sgd')].find(d => !d.closest('.qg'));
-    if (dock) { title.prepend(dock); qg.classList.add('qg-has-slot'); }
+    const act = qg.querySelector('.qg-actrow');
+    // 1.0.374 : le sélecteur de service n'est plus affiché dans le cadre (le choix se fait sur la barre des services de l'accueil) ; l'élément reste dans le DOM, masqué, pour ne casser aucun appelant.
+    document.querySelectorAll('.sgd').forEach(d => { if (!d.closest('.qg')) { d.hidden = true; d.classList.add('sgd-off'); } });
+    qg.classList.add('qg-has-slot');
     const bell = document.querySelector('.pt-bar .pt-sq');
-    if (bell && !bell.closest('.qg')) { const bar = bell.closest('.pt-bar'); bell.classList.add('qg-pill', 'qg-bell'); title.after(bell); if (bar && !bar.children.length) bar.remove(); }
+    if (bell && !bell.closest('.qg')) { const bar = bell.closest('.pt-bar'); bell.classList.add('qg-pill', 'qg-bell'); (act || qg).append(bell); if (bar && !bar.querySelector('.pt-sq')) bar.classList.add('pt-bar-empty'); }
   }
   let watching = false;
   function watch() {
@@ -146,5 +146,13 @@
 
   root.ServiceHub = { mount: mountHub };
   root.ServiceRegistry = { register, resolve, meta, all: () => REGISTRY.slice() };
-  root.CompactGlassServiceDock = { mount, adopt, watch };
+  // 1.0.374 : barre des services de l'accueil (remplace les pastilles rôle/organisation) — défilement horizontal, cibles ≥ 44 px
+  function barHTML(items, active) {
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    return '<div class="h2-svcbar" role="group" aria-label="Services">' + items.map(it => {
+      const d = meta(it.key), on = it.key === active;
+      return '<button type="button" class="h2-svc' + (on ? ' on' : '') + '" data-hsvc="' + esc(it.key) + '" aria-pressed="' + on + '" style="--sg:' + d.color + '"><i>' + iconOf(d) + '</i><span>' + esc(it.label || d.short || d.name) + '</span></button>';
+    }).join('') + '</div>';
+  }
+  root.CompactGlassServiceDock = { mount, adopt, watch, barHTML };
 })(typeof window !== 'undefined' ? window : globalThis);
