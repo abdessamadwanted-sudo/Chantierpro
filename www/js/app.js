@@ -622,7 +622,7 @@ async function openDataFolder() {
   page.innerHTML = `<div class="topbar dark"><button class="iconbtn" data-a="x" aria-label="Retour">${icon('back')}</button><div class="tb-title" style="flex:1"><b>Tableaux</b><span>${esc(App.project.name || '')}</span></div></div><div class="tb-app" data-tbhost style="padding:8px 10px 14px"></div>`;
   document.body.appendChild(page);
   const unBack = pushBack(() => page.remove()), close = () => { unBack(); page.remove(); };
-  $('[data-a=x]', page).onclick = close;
+  ($('[data-a=x]', page) || {}).onclick = close;
   const go = d => { close(); openTableTool(App.project, d === 'alerts' ? 'alertes' : d); };
   if (typeof QuantumNav !== 'undefined') QuantumNav.mount($('[data-tbhost]', page), { title: 'Tableaux', nodes, icon, accent: '#42e4ff', open: go });
   else {   // repli sans le graphique
