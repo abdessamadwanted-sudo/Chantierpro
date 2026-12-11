@@ -1659,6 +1659,7 @@ const Team = (() => {
     const v = await menu(`🔒 ${msg}\nPour aller plus loin : ${up || '—'}.`, [...(isAdmin() ? [{ label: 'Voir les packs', icon: 'settings', value: 'plans' }] : []), { label: 'Fermer', icon: 'check', value: 'ok' }]);
     if (v === 'plans') openCompany('set');
   }
+  const ENVKEY = (typeof location !== 'undefined' && location.hostname) || 'app';
   const teamsOn = () => S.company && S.company.teamsVersion === 1 && taille() !== 'petite';
   const canProject = (pid) => {
     if (!S.ready) return true;
@@ -1667,7 +1668,7 @@ const Team = (() => {
     const p = (S.projectTeams || LS.get('projectTeams', {}))[pid];
     return !!p && (!p.teamEnabled || (p.teamUids || []).includes(S.user.uid));
   };
-  const noteProject = p => { S.projectTeams = S.projectTeams || LS.get('projectTeams', {}); S.projectTeams[p.id] = { teamEnabled: false, teamUids: [] }; LS.set('projectTeams', S.projectTeams); };
+  const noteProject = p => { S.projectTeams = S.projectTeams || LS.get('projectTeams', {}); S.projectTeams[p.id] = { teamEnabled: false, teamUids: [], local: true }; LS.set('projectTeams', S.projectTeams); };
   // ---------- code pack : entré par la personne, il ouvre le pack choisi par le Super Admin (création d'espace ou changement de pack) ----------
   async function readPackCode(raw) {
     const code = String(raw || '').toUpperCase().replace(/[^A-Z0-9-]/g, ''); if (!code) return null;
@@ -2021,14 +2022,14 @@ const Team = (() => {
     forget(cid) {
       if (!cid) return; let L = []; try { L = JSON.parse(WS.get('st.dbPurge') || '[]'); } catch (e) {}
       const n = WS.dbFor(cid); if (!L.includes(n)) L.push(n); WS.put('st.dbPurge', JSON.stringify(L)); WS.put('ws.' + cid, null);
-      if (WS.get('st.wsCid') === cid) { WS.keys().forEach(k => WS.put(k, null)); ['company', 'me', 'members', 'postes', 'shared', 'projectTeams'].forEach(LS.del); }
+      if (WS.get('st.wsCid') === cid) { WS.keys().forEach(k => WS.put(k, null)); ['company', 'me', 'members', 'postes', 'shared', 'projectTeams', 'projectTeamsFor'].forEach(LS.del); }
     },
     // vrai = on recharge l'application pour ouvrir la base de cet espace
     bind(cid) {
       if (!WS.get('st.wsLegacy')) { WS.put('st.wsLegacy', cid); WS.put('st.wsCid', cid); }   // 1re ouverture : les données déjà présentes appartiennent à cet espace
       const cur = WS.get('st.wsCid');
       try { const P = JSON.parse(WS.get('st.dbPurge') || '[]'), n = WS.dbFor(cid); if (P.includes(n)) WS.put('st.dbPurge', P.length > 1 ? JSON.stringify(P.filter(x => x !== n)) : null); } catch (e) {}   // espace rejoint à nouveau : on garde sa base
-      if (cur !== cid) { WS.save(cur); WS.restore(cid); WS.put('st.wsCid', cid); ['company', 'me', 'members', 'postes', 'shared', 'projectTeams'].forEach(LS.del); }
+      if (cur !== cid) { try { Overlay.closeAll('changement d\'espace'); } catch (e) {} WS.save(cur); WS.restore(cid); WS.put('st.wsCid', cid); ['company', 'me', 'members', 'postes', 'shared', 'projectTeams', 'projectTeamsFor'].forEach(LS.del); }
       const want = WS.dbFor(cid);
       if ((WS.get('st.db') || 'chantier') !== want || (typeof DB !== 'undefined' && DB.name && DB.name() !== want)) {
         WS.put('st.db', want === 'chantier' ? null : want);
@@ -2525,7 +2526,7 @@ const Team = (() => {
     if (LS.get('plansCfg')) loadPlanCfg().then(() => { try { gate(); } catch (e) {} }).catch(() => {}); else await loadPlanCfg();
     // v1.0.45 : postes, projets partagés, équipes projet et membres — depuis le cache tout de suite, puis réseau en arrière-plan
     const rest = async () => { await loadPostes(); await loadShared(); try { await projectIds(); } catch (e) { console.warn('équipes projet', e); } await refreshMembers(); await saveWorkspace(); if (!S.personalCid && !inviteOnly()) { try { await ensurePersonalHome(); } catch(e) { console.warn('espace personnel permanent',e); } } };
-    const fast = quickC && Array.isArray(LS.get('members')) && LS.get('projectTeams');
+    const fast = quickC && Array.isArray(LS.get('members')) && LS.get('projectTeams') && (LS.get('projectTeamsFor') || Access.key(ENVKEY, S.user.uid, S.cid)) === Access.key(ENVKEY, S.user.uid, S.cid);   // cache jamais partagé entre comptes / organisations
     if (fast) {
       S.members = LS.get('members'); S.projectTeams = LS.get('projectTeams'); S.shared = LS.get('shared') || [];
       const snap = () => JSON.stringify([S.projectTeams, (S.members || []).map(m => m.uid + m.role), S.company && [S.company.plan, S.company.planStatus], (S.shared || []).map(x => x.pid + x.status)]), before = snap();
@@ -2700,7 +2701,7 @@ const Team = (() => {
             <button data-a="create" style="${stVisualStyle('#22d3ee')}"><i class="st-node-icon">${icon('team')}</i><span><b>Créer une organisation</b><small>Entreprise BTP, BET, architecte, labo… services et équipe</small></span></button>`}
             <button data-a="join" style="${stVisualStyle('#60a5fa')}"><i class="st-node-icon">${icon('lock')}</i><span><b>${io ? 'Entrer mon code d\'accès' : 'Rejoindre avec un code'}</b><small>Accès donné par votre responsable</small></span></button></div>
           ${opt.add ? '<button class="linkbtn" data-a="cancel">← Retour à mon espace</button>' : `<button class="linkbtn" data-a="out">Se déconnecter (${esc(auth.currentUser.email || '')})</button>`}</div>`;
-        const out = $('[data-a=out]', el); if (out) out.onclick = async () => { await auth.signOut(); LS.del('me'); LS.del('cid'); location.reload(); };
+        const out = $('[data-a=out]', el); if (out) out.onclick = async () => { const uid0 = S.user && S.user.uid; await auth.signOut(); try { Access.clearAll(localStorage, uid0); } catch (e) {} try { Overlay.closeAll("déconnexion"); } catch (e) {} LS.del('me'); LS.del('cid'); location.reload(); };
         const cc = $('[data-a=cancel]', el); if (cc) cc.onclick = () => { el.remove(); resolve(false); };
         if (!io) { ($('[data-a=perso]', el)||{}).onclick = async () => { if(opt.add && personalCid()){ const cid=personalCid(); el.remove(); resolve(false); if(cid!==S.cid) return switchTo(cid); return openCompany('me'); } W.espace = 'perso'; W.org = 'independant'; stepPlan(); };
           ($('[data-a=create]', el)||{}).onclick = () => { W.espace = 'org'; stepPlan(); }; }
@@ -2923,28 +2924,36 @@ const Team = (() => {
     return q.docs.map(d => { const x = d.data(); return { ...x, srv: x.srv && x.srv.toMillis ? x.srv.toMillis() : 0 }; });
   }
   async function projectIds() {
+    // 1.0.382 (P0) : le résultat de cette lecture n'est plus appliqué en bloc. Réponse du cache, erreur, projet créé ici non encore envoyé
+    // ou réponse arrivée après un changement d'espace ne retirent plus l'accès à un projet ; seule une révocation confirmée le fait.
+    const tok = Access.begin(Access.key(ENVKEY, S.user && S.user.uid, S.cid)); Access.setState(typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'syncing');
+    let ok = true; const removed = new Set(), seen = s => { if (s && s.metadata && s.metadata.fromCache) ok = false; return s; };
     // Recharger aussi la politique : retrait de projet et changement de pack pris en compte à la prochaine synchro.
-    const company = await fs.collection('companies').doc(S.cid).get();
+    const company = seen(await fs.collection('companies').doc(S.cid).get());
     if (company.exists) { S.company = { id: company.id, ...company.data() }; LS.set('company', S.company); }
     const ref = fs.collection('companies').doc(S.cid).collection('projects');
     let docs = [];
-    if (isAdmin() || (S.me.allProjects && !teamsOn())) docs = (await ref.get()).docs;
+    if (isAdmin() || (S.me.allProjects && !teamsOn())) docs = seen(await ref.get()).docs;
     else if (S.me.allProjects) {
       const queries = await Promise.all([ref.where('teamEnabled', '==', false).get(), ref.where('teamUids', 'array-contains', S.user.uid).get()]);
-      docs = [...new Map(queries.flatMap(q => q.docs).map(d => [d.id, d])).values()];
+      queries.forEach(seen); docs = [...new Map(queries.flatMap(q => q.docs).map(d => [d.id, d])).values()];
     } else {
       for (const id of S.me.projects || []) {
-        try { const d = await ref.doc(id).get(); if (d.exists) docs.push(d); }
-        catch (e) { if (e.code !== 'permission-denied') throw e; }
+        try { const d = seen(await ref.doc(id).get()); if (d.exists) docs.push(d); else if (!(d.metadata && d.metadata.fromCache)) removed.add(id); }
+        catch (e) { if (e.code !== 'permission-denied') { Access.setState('transientError', e.code || 'erreur'); throw e; } removed.add(id); }     // permission-denied = retrait confirmé par le serveur
       }
     }
-    const meta = {};
-    for (const d of docs) { const x = d.data(); if (x.deleted) continue;
-      meta[d.id] = { teamEnabled: x.teamEnabled === true, teamUids: x.teamUids || [], affectations: x.affectations || [] };
-      const p = await DB.get('projects', d.id); if (p) await DB.putRaw('projects', { ...p, ...(!String(p.name || '').trim() && x.name ? { name: x.name } : {}), ...meta[d.id] });
-    }
-    S.projectTeams = meta; LS.set('projectTeams', meta);
-    return Object.keys(meta);
+    const fetched = {}, files = [];
+    for (const d of docs) { const x = d.data(); if (x.deleted) { removed.add(d.id); continue; }
+      fetched[d.id] = { teamEnabled: x.teamEnabled === true, teamUids: x.teamUids || [], affectations: x.affectations || [] }; files.push(d); }
+    if (!Access.valid(tok)) { Access.log('stale-response-ignored'); return Object.keys(S.projectTeams || {}).filter(id => !(S.projectTeams[id] || {}).local); }   // espace ou compte changé pendant la lecture
+    const prev = S.projectTeams || LS.get('projectTeams', {}) || {};
+    const r = Access.reconcile({ prev, fetched, ok, removed });
+    for (const d of files) { const m = fetched[d.id], x = d.data(); const p = await DB.get('projects', d.id); if (p) await DB.putRaw('projects', { ...p, ...(!String(p.name || '').trim() && x.name ? { name: x.name } : {}), ...m }); }
+    S.projectTeams = r.next; LS.set('projectTeams', r.next); LS.set('projectTeamsFor', Access.key(ENVKEY, S.user && S.user.uid, S.cid));
+    Access.setState(r.dropped.length ? 'accessRevoked' : !ok ? 'offline' : 'ready', r.dropped.length ? 'revocation-confirmee' : '');
+    if (r.dropped.length) Access.log('retrait-confirme', { n: r.dropped.length }); if (r.kept.length && !ok) Access.log('conserve-hors-ligne', { n: r.kept.length });
+    return Object.keys(r.next).filter(id => !r.next[id].local);
   }
   async function saveAffectations(p, list, action, who, target = null) {
     if (!isAdmin() || taille() === 'petite' || sharedOf(p.id)) throw new Error('Affectations réservées à l’administrateur de cette organisation');
@@ -3952,7 +3961,7 @@ const Team = (() => {
 
   async function logout() {
     if (!await confirmBox('Se déconnecter de SiteTeam sur ce téléphone ?', 'Se déconnecter')) return;
-    await auth.signOut(); try { sessionStorage.removeItem('st.packasked'); sessionStorage.removeItem('st.preview'); } catch (e) {} ['me', 'cid', 'company', 'members', 'profile', 'pullAt'].forEach(LS.del); location.reload();
+    const uid0 = S.user && S.user.uid; await auth.signOut(); try { Access.clearAll(localStorage, uid0); } catch (e) {} try { Overlay.closeAll("déconnexion"); } catch (e) {} try { sessionStorage.removeItem('st.packasked'); sessionStorage.removeItem('st.preview'); } catch (e) {} ['me', 'cid', 'company', 'members', 'profile', 'pullAt'].forEach(LS.del); location.reload();
   }
 
   // bandeau de lecture seule
@@ -3963,7 +3972,7 @@ const Team = (() => {
   }
 
   return {
-    boot, push, pull, resetPull, auditRead, lvl, canSection, svcLib, canProject, isAdmin, openCompany, taille, secureApply, secureOn, saveAffectations, noteProject, projectIds, inviteFlow, inviteFor, shareInvite, canInviteNow: () => canInvite(), logout, decorateSection, removeMember, refreshMembers, logAudit, openAuditLog,
+    boot, push, pull, resetPull, auditRead, lvl, canSection, svcLib, canProject, accessState: () => Access.stateNow(), accessLog: () => Access.history(), ctxKey: () => Access.key(ENVKEY, S.user && S.user.uid, S.cid), isAdmin, openCompany, taille, secureApply, secureOn, saveAffectations, noteProject, projectIds, inviteFlow, inviteFor, shareInvite, canInviteNow: () => canInvite(), logout, decorateSection, removeMember, refreshMembers, logAudit, openAuditLog,
     isSuper, superConsole, orgType, isPerso, tailleList: () => TAILLES, roleList: () => TM_ROLES.map(r => ({ k: r.k, l: r.l, perms: r.perms })), planModules: () => Object.fromEntries(['basic', 'pro', 'business', 'enterprise'].map(k => [k, planOf(k).modules])), companyServices, canInvite, checkLimit, plan: myPlan, openCatalogue, openSwitcher, openCreateSpace, personalCid, switchTo, createService, obtainAutonomeSvc, packAccounts, ensurePackAccount,
     createEntreprise, requestEntService, unlockEntService, entUnlockSuper, entSvcKeys, entHasSvc, entHasAll, ENT_ALL, attach: att, isOwner, deleteEspace, workspaces: () => S.workspaces || [], shared: () => S.shared || [], cid: () => S.cid,
     profil: () => S.profil || {}, planState: () => planStateOf(S.company), collabFlow, isCollab, canValidateForm, svcOpen,
