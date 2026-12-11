@@ -573,7 +573,7 @@ try {
   log('H mission', await H.pg.evaluate(async () => { const m = Team.members().find(x => x.name === 'Omar Technicien'); await firebase.firestore().collection('companies').doc(Team.company().id).collection('members').doc(m.uid).update({ missions: [{ t: 'Réception ferraillage pile P2', at: Date.now() }] }); return m.role; }));
   await H.pg.evaluate(() => { document.querySelectorAll('.fullpage,.sheet-bg').forEach(x => x.remove()); Team.openCompany('org'); }); await H.pg.waitForTimeout(1200); await shot(H.pg, '62_organigramme_qualite');
   log('H gérer les postes', await H.pg.evaluate(() => !!document.querySelector('.tm-page [data-a=postes]')));
-  await I.pg.evaluate(() => { document.querySelectorAll('.fullpage,.sheet-bg').forEach(x => x.remove()); location.reload(); }); await I.pg.waitForSelector('.home2', { timeout: 30000 }); await I.pg.waitForTimeout(1500);
+  await I.pg.evaluate(() => { try { leaveProject(); } catch (e) {} document.querySelectorAll('.fullpage,.sheet-bg').forEach(x => x.remove()); location.reload(); }); await I.pg.waitForSelector('.home2', { timeout: 30000 }); await I.pg.waitForTimeout(1500);
   await I.pg.evaluate(async () => { document.querySelectorAll('.sheet-bg').forEach(x => x.remove()); App.project = null; await renderHome(); ST.openDash(); }); await I.pg.waitForTimeout(800); await shot(I.pg, '63_dash_technicien');
   log('I tableau de bord', await I.pg.evaluate(() => [Team.me().role, [...document.querySelectorAll('.st-mis')].map(x => x.textContent.trim()), !!document.querySelector('[data-stq]')]));
   // PV : le technicien rédige et soumet, l'administrateur valide
@@ -721,15 +721,15 @@ try {
   log('admin utilisateurs', await SA.pg.evaluate(() => document.querySelectorAll('#ul .row').length));
   await SA.pg.fill('#q-users', 'jamal'); await SA.pg.waitForTimeout(300); await SA.pg.click('#ul .row'); await SA.pg.waitForSelector('dialog [name=why]');
   await SA.pg.fill('dialog [name=why]', 'Test du blocage'); await SA.pg.click('dialog button:has-text("Bloquer le compte")'); await SA.pg.waitForTimeout(1500);
-  await J.pg.reload(); await J.pg.waitForSelector('.st-gate, .home2', { timeout: 30000 }); await shot(J.pg, '94_compte_bloque');
+  await J.pg.evaluate(() => { try { leaveProject(); } catch (e) {} }); await J.pg.reload(); await J.pg.waitForSelector('.st-gate, .home2', { timeout: 30000 }); await shot(J.pg, '94_compte_bloque');
   log('J après blocage', await J.pg.evaluate(() => (document.querySelector('.st-gate h1') || {}).textContent || 'pas bloqué'));
   log('J données refusées', await J.pg.evaluate(async () => { try { await firebase.firestore().collection('companies').doc(JSON.parse(localStorage.getItem('team.cid'))).get(); return 'ALLOWED (BAD)'; } catch (e) { return 'denied OK: ' + e.code; } }));
   await SA.pg.fill('#q-users', 'jamal'); await SA.pg.waitForTimeout(300); await SA.pg.click('#ul .row'); await SA.pg.waitForSelector('dialog'); await SA.pg.click('dialog button:has-text("Débloquer")'); await SA.pg.waitForTimeout(1500);
-  await J.pg.reload(); await J.pg.waitForSelector('.st-gate, .home2', { timeout: 30000 }); log('J après déblocage', await J.pg.evaluate(() => !!document.querySelector('.home2') && !document.querySelector('.st-gate')));
+  await J.pg.evaluate(() => { try { leaveProject(); } catch (e) {} }); await J.pg.reload(); await J.pg.waitForSelector('.st-gate, .home2', { timeout: 30000 }); log('J après déblocage', await J.pg.evaluate(() => !!document.querySelector('.home2') && !document.querySelector('.st-gate')));
   await tabA('orgs'); await shot(SA.pg, '95_admin_organisations');
   await SA.pg.fill('#q-orgs', 'Qualité Maroc'); await SA.pg.waitForTimeout(300); await SA.pg.click('#ol .row'); await SA.pg.waitForSelector('dialog [name=st]');
   await SA.pg.selectOption('dialog [name=st]', 'suspendu'); await SA.pg.click('dialog button:has-text("Enregistrer")'); await SA.pg.waitForSelector('dialog button:has-text("Suspendre")'); await SA.pg.click('dialog button:has-text("Suspendre")'); await SA.pg.waitForTimeout(1500);
-  await H.pg.goto('http://127.0.0.1:8765/?emu=1'); await H.pg.waitForSelector('.st-gate, .home2', { timeout: 30000 }); await shot(H.pg, '96_org_suspendue');
+  await H.pg.evaluate(() => { try { leaveProject(); } catch (e) {} }); await H.pg.goto('http://127.0.0.1:8765/?emu=1'); await H.pg.waitForSelector('.st-gate, .home2', { timeout: 30000 }); await shot(H.pg, '96_org_suspendue');
   log('H organisation suspendue', await H.pg.evaluate(() => (document.querySelector('.st-gate h1') || {}).textContent || 'pas suspendue'));
   await SA.pg.fill('#q-orgs', 'Qualité Maroc'); await SA.pg.waitForTimeout(300); await SA.pg.click('#ol .row'); await SA.pg.waitForSelector('dialog [name=st]'); await SA.pg.selectOption('dialog [name=st]', 'actif'); await SA.pg.click('dialog button:has-text("Enregistrer")'); await SA.pg.waitForTimeout(1500);
   await tabA('reqs'); await shot(SA.pg, '97_admin_demandes');
@@ -804,7 +804,7 @@ try {
   await SA.pg.click('[data-a=reload]'); await SA.pg.waitForTimeout(1500); await tabA('err'); await shot(SA.pg, '100_admin_erreurs');
   log('admin erreurs', await SA.pg.evaluate(() => [...document.querySelectorAll('main .row b')].map(b => b.textContent).filter(t => /Erreur de test/.test(t))));
   await tabA('ctrl'); await SA.pg.check('[name=mon]'); await SA.pg.fill('[name=mtext]', 'Maintenance de test'); await SA.pg.click('[data-a=ver]'); await SA.pg.waitForTimeout(1200);
-  await G.pg.goto('http://127.0.0.1:8765/?emu=1'); await G.pg.waitForSelector('.st-gate, .home2', { timeout: 30000 });
+  await G.pg.evaluate(() => { try { leaveProject(); } catch (e) {} }); await G.pg.goto('http://127.0.0.1:8765/?emu=1'); await G.pg.waitForSelector('.st-gate, .home2', { timeout: 30000 });
   log('G maintenance', await G.pg.evaluate(() => (document.querySelector('.st-gate h1') || {}).textContent || 'pas de maintenance'));
   await SA.pg.uncheck('[name=mon]'); await SA.pg.click('[data-a=ver]'); await SA.pg.waitForTimeout(1000); await SA.pg.uncheck('[data-off=finance]'); await SA.pg.click('[data-a=off]'); await SA.pg.waitForTimeout(800);
   log('errors v1.0.24', [...J.errs, ...SA.errs].filter(x => !/Erreur de test|403|permission/i.test(x)));
@@ -850,7 +850,7 @@ try {
   await SA.pg.click('dialog button:has-text("Fermer")');
   log('errors v1.0.352', betaIssued ? [] : ['Émission du code bêta incomplète']);
   // le Super Admin choisit un pack fermé pour son propre espace, puis change de pack sans demande
-  await SA.pg.goto('http://127.0.0.1:8765/?emu=1'); await SA.pg.waitForSelector('.tm-choice', { timeout: 30000 });
+  await SA.pg.evaluate(() => { try { leaveProject(); } catch (e) {} }); await SA.pg.goto('http://127.0.0.1:8765/?emu=1'); await SA.pg.waitForSelector('.tm-choice', { timeout: 30000 });
   await SA.pg.click('[data-a=perso]'); await SA.pg.waitForSelector('.st-offers'); log('Super Admin : Pro choisissable', await SA.pg.evaluate(() => [!!document.querySelector('[data-p=pro]'), !!document.querySelector('[data-req]')]));
   await SA.pg.click('[data-p=pro]'); await SA.pg.waitForSelector('[name=role]'); await SA.pg.click('[data-a=go]'); await SA.pg.waitForSelector('.home2', { timeout: 30000 });
   log('Super Admin : espace en Pro', await SA.pg.evaluate(() => Team.plan().k));
@@ -1180,7 +1180,7 @@ try {
   const v36 = [];
   const bt = await A.pg.evaluate(() => [!!document.getElementById('boot'), JSON.parse(localStorage.getItem('boot.t') || 'null'), typeof window.jspdf, document.querySelectorAll('script[data-src]').length]);
   log('démarrage [écran encore là, temps mesurés, jsPDF chargé, scripts différés]', bt); if (bt[0] || !bt[1] || bt[2] !== 'object') v36.push('démarrage incorrect');
-  { const P = H.pg; const t0 = Date.now(); await P.goto('http://127.0.0.1:8765/?emu=1', { waitUntil: 'commit' }); await P.waitForSelector('#boot', { timeout: 5000 }).catch(() => {}); const first = Date.now() - t0;
+  { const P = H.pg; const t0 = Date.now(); await P.evaluate(() => { try { leaveProject(); } catch (e) {} }); await P.goto('http://127.0.0.1:8765/?emu=1', { waitUntil: 'commit' }); await P.waitForSelector('#boot', { timeout: 5000 }).catch(() => {}); const first = Date.now() - t0;
     await P.waitForSelector('.home2', { timeout: 30000 }); const t1 = Date.now(); await P.waitForTimeout(1200);
     log('démarrage mesuré (navigateur de test) [ms avant l\'écran de démarrage, ms jusqu\'à l\'accueil, écran retiré, temps enregistrés]', [first, t1 - t0, !(await P.$('#boot')), await P.evaluate(() => localStorage.getItem('boot.t'))]); await shot(P, '151_demarrage_accueil'); }
   // en-tête : pas d'oscillation (réduit / agrandi en boucle) en faisant défiler une page courte
@@ -1392,7 +1392,7 @@ try {
     const r = { mode: box.classList.contains('sel-mode'), n: box.querySelectorAll('.ph-sel').length, bar: !!document.getElementById('selBar') }; PhotoQ.endSel(); box.remove(); return r; });
   log('sélection multiple (appui long)', sel44); if (!sel44.mode || sel44.n !== 2 || !sel44.bar) v44.push('sélection multiple');
   // écran de démarrage : logo et têtes colorées
-  { const P = A.pg; await P.reload({ waitUntil: 'commit' }); await P.waitForSelector('#boot .hb', { timeout: 8000 }).catch(() => {}); await P.waitForTimeout(350); await shot(P, '186_demarrage_logo');
+  { const P = A.pg; await P.evaluate(() => { try { leaveProject(); } catch (e) {} }); await P.reload({ waitUntil: 'commit' }); await P.waitForSelector('#boot .hb', { timeout: 8000 }).catch(() => {}); await P.waitForTimeout(350); await shot(P, '186_demarrage_logo');
     const bt = await P.evaluate(() => ({ heads: document.querySelectorAll('#boot .hb').length, on: document.querySelectorAll('#bootb rect.p').length, letters: document.querySelectorAll('#boot b span').length }));
     log('démarrage : logo', bt); if (bt.heads !== 3 || bt.letters !== 8) v44.push('écran de démarrage');
     await P.waitForSelector('.home2', { timeout: 30000 }); await P.waitForTimeout(1500);
@@ -1404,14 +1404,14 @@ try {
   await E.pg.waitForSelector('.sheet [data-a=new]', { timeout: 8000 }).catch(() => {}); await E.pg.click('.sheet [data-a=new]').catch(() => {}); await E.pg.waitForSelector('.st-onb', { timeout: 8000 }).catch(() => {});
   const ob = await E.pg.evaluate(() => ({ perso: !!document.querySelector('.st-onb [data-a=perso]'), create: !!document.querySelector('.st-onb [data-a=create]'), join: !!document.querySelector('.st-onb [data-a=join]'), txt: (document.querySelector('.st-onb p') || {}).textContent }));
   log('code uniquement : choix à l\'inscription', ob); await shot(E.pg, '190_code_uniquement_inscription'); if (ob.perso || ob.create || !ob.join) v45.push('inscription sans code possible');
-  await E.pg.reload({ waitUntil: 'commit' }); await E.pg.waitForSelector('.st-gate, .home2', { timeout: 30000 }).catch(() => {}); await E.pg.waitForTimeout(800);
+  await E.pg.evaluate(() => { try { leaveProject(); } catch (e) {} }); await E.pg.reload({ waitUntil: 'commit' }); await E.pg.waitForSelector('.st-gate, .home2', { timeout: 30000 }).catch(() => {}); await E.pg.waitForTimeout(800);
   const gt = await E.pg.evaluate(() => ({ gate: !!document.querySelector('.st-gate'), title: (document.querySelector('.st-gate h1') || {}).textContent, code: !!document.querySelector('.st-gate [data-g=code]') }));
   log('code uniquement : espace personnel bloqué', gt); await shot(E.pg, '191_code_uniquement_ecran'); if (!gt.gate || !gt.code) v45.push('espace personnel non bloqué');
-  await E.pg.evaluate(() => localStorage.setItem('team.appCfg', JSON.stringify({}))); await E.pg.reload({ waitUntil: 'commit' }); await E.pg.waitForSelector('.home2', { timeout: 30000 }).catch(() => {});
+  await E.pg.evaluate(() => localStorage.setItem('team.appCfg', JSON.stringify({}))); await E.pg.evaluate(() => { try { leaveProject(); } catch (e) {} }); await E.pg.reload({ waitUntil: 'commit' }); await E.pg.waitForSelector('.home2', { timeout: 30000 }).catch(() => {});
   log('code uniquement désactivé : accès rétabli', await E.pg.evaluate(() => !!document.querySelector('.home2') && !document.querySelector('.st-gate')));
   // démarrage : l'accueil s'affiche depuis le cache même si le réseau est très lent
   { const P = A.pg; await P.route('http://127.0.0.1:8080/**', async r => { await new Promise(x => setTimeout(x, 6000)); r.continue().catch(() => {}); }).catch(() => {});
-    const t0 = Date.now(); await P.reload({ waitUntil: 'commit' }); await P.waitForSelector('.home2', { timeout: 30000 }).catch(() => {}); const ms = Date.now() - t0;
+    const t0 = Date.now(); await P.evaluate(() => { try { leaveProject(); } catch (e) {} }); await P.reload({ waitUntil: 'commit' }); await P.waitForSelector('.home2', { timeout: 30000 }).catch(() => {}); const ms = Date.now() - t0;
     log('démarrage avec réseau lent (ms jusqu\'à l\'accueil)', ms); await P.unroute('http://127.0.0.1:8080/**').catch(() => {}); await P.waitForTimeout(1500); }
   log('errors v1.0.45', v45);
   // ---- v1.0.46 : outils du projet dépliables, avancement Pro Macro (zones, saisie du jour, équipes, tableau de bord, rapports), local technique
