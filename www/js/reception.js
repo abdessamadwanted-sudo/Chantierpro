@@ -242,7 +242,7 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
 ${!scope && !isBeton(kind) ? `<button class="btn ghost small cp-bet" data-cp="${i}" title="Copier vers le bétonnage">→ Béton</button>` : ''}</div>`).join('')}</div>`
       : `<div class="empty">${mineF ? 'Aucun ouvrage dans votre périmètre (responsable ou zone affectée) · touchez « Périmètre » pour tout afficher' : 'Aucun ouvrage trouvé'}${q ? ` pour « ${esc(q)} »` : ''}${nivF ? ` au niveau ${esc(nivF)}` : ''}${zoneF ? ` en zone ${esc(zoneF)}` : ''}.</div>`;
     const rx = $('[data-a=regx]', body); if (rx) rx.onclick = () => registreCsv(p, hits, kind);
-    const rdq = $('[data-a=regdq]', body); if (rdq) rdq.onclick = () => window.QD && QD.openGenerator(p, null, kind);
+    const rdq = $('[data-a=regdq]', body); if (rdq) rdq.onclick = () => window.QD && QD.openExportCenter(p, null, kind);
     $$('[data-h]', body).forEach(el => el.onclick = async (e) => {
       const { d, r } = hits[+el.dataset.h];
       if (!scope && e.target.closest('[data-cp]')) { e.stopPropagation(); return copyToBeton(d.projectId, [r]); }
@@ -359,10 +359,10 @@ async function carryPending(projectId) {
 }
 // Même grille et mêmes colonnes pour le tableau projet et le tableau individuel.
 // Registre général collaboratif : quatre colonnes métier ajoutées au tableau historique (mêmes lignes, aucun registre parallèle).
-const REG_COLS = [['pv', 'PV (fichiers)'], ['topo', 'Fiche Topo'], ['labo', 'Fiche Labo'], ['listing', 'Listing'], ['resp', 'Responsable ouvrage']];
+const REG_COLS = [['pv', 'PV (fichiers)'], ['topo', 'Fiche Topo'], ['impl', 'Implantation'], ['labo', 'Fiche Labo'], ['listing', 'Listing'], ['resp', 'Responsable ouvrage']];
 // 1.0.376 : statut en icône (attente / validé / reporté / réserve) et pièces jointes (PDF / scan) pour Fiche Topo, Fiche Labo et Listing
-const RDOC_KEYS = ['pv', 'topo', 'labo', 'listing'];   // 1.0.380 : « PV (fichiers) » par ouvrage (photo, caméra, scan, PDF) — distinct de la colonne « PV » reçu / livré
-const RDOC_LABEL = { pv: 'PV', topo: 'Fiche Topo', labo: 'Fiche Labo', listing: 'Listing' };
+const RDOC_KEYS = ['pv', 'topo', 'impl', 'labo', 'listing'];   // 1.0.380 : « PV (fichiers) » par ouvrage (photo, caméra, scan, PDF) — distinct de la colonne « PV » reçu / livré
+const RDOC_LABEL = { pv: 'PV', topo: 'Fiche Topo', impl: 'Implantation', labo: 'Fiche Labo', listing: 'Listing' };
 const statusIcon = (K, r) => {
   let ic, color, label;
   if ((r.repFrom || r.report) && r.status !== 'ok') { ic = 'calendar'; color = '#2563eb'; label = 'Reporté'; }
@@ -395,8 +395,8 @@ async function recDocFlow(day, r, k, { save, refresh }) {
 }
 // ---- 1.0.379 : sélecteur de statut (icônes), colonnes réglables, anneau de complétude documentaire ----
 const REC_COLS = {
-  Ferraillage: [['zone', 'Zone', 1], ['niv', 'NIV', 1], ['el', 'Ouvrage', 1], ['pin', 'Plan (📍)'], ['pv', 'PV'], ['indc', 'Ind. coffrage'], ['indf', 'Ind. ferraillage'], ['st', 'Statut'], ['avec', 'Réceptionné avec'], ['ob', 'Observation'], ['ph1', 'Photo réserve'], ['ph2', 'Photo retour'], ['sk', 'Croquis'], ['pvf', 'PV (fichiers)'], ['topo', 'Fiche Topo'], ['labo', 'Fiche Labo'], ['listing', 'Listing'], ['resp', 'Responsable ouvrage']],
-  'Bétonnage': [['zone', 'Zone', 1], ['niv', 'NIV', 1], ['el', 'Ouvrage', 1], ['pin', 'Plan (📍)'], ['classe', 'Classe béton'], ['st', 'Statut'], ['ob', 'Observation'], ['ph1', 'Photo défaut'], ['ph2', 'Photo réparation'], ['sk', 'Croquis'], ['decof', 'Décoffrage'], ['pvf', 'PV (fichiers)'], ['topo', 'Fiche Topo'], ['labo', 'Fiche Labo'], ['listing', 'Listing'], ['resp', 'Responsable ouvrage']] };
+  Ferraillage: [['zone', 'Zone', 1], ['niv', 'NIV', 1], ['el', 'Ouvrage', 1], ['pin', 'Plan (📍)'], ['pv', 'PV'], ['indc', 'Ind. coffrage'], ['indf', 'Ind. ferraillage'], ['st', 'Statut'], ['avec', 'Réceptionné avec'], ['ob', 'Observation'], ['ph1', 'Photo réserve'], ['ph2', 'Photo retour'], ['sk', 'Croquis'], ['pvf', 'PV (fichiers)'], ['topo', 'Fiche Topo'], ['impl', 'Implantation'], ['labo', 'Fiche Labo'], ['listing', 'Listing'], ['resp', 'Responsable ouvrage']],
+  'Bétonnage': [['zone', 'Zone', 1], ['niv', 'NIV', 1], ['el', 'Ouvrage', 1], ['pin', 'Plan (📍)'], ['classe', 'Classe béton'], ['st', 'Statut'], ['ob', 'Observation'], ['ph1', 'Photo défaut'], ['ph2', 'Photo réparation'], ['sk', 'Croquis'], ['decof', 'Décoffrage'], ['pvf', 'PV (fichiers)'], ['topo', 'Fiche Topo'], ['impl', 'Implantation'], ['labo', 'Fiche Labo'], ['listing', 'Listing'], ['resp', 'Responsable ouvrage']] };
 const colPrefs = () => { try { return JSON.parse(localStorage.getItem('rec.cols.v1') || '{}') || {}; } catch (e) { return {}; } };
 const colSave = (o) => { try { localStorage.setItem('rec.cols.v1', JSON.stringify(o)); } catch (e) {} };
 const recColsCss = (K) => {
@@ -426,7 +426,7 @@ async function statusPicker(day, r, K, { save, refresh }) {
   if (typeof Team !== 'undefined' && Team.lvl && Team.lvl('reception') < 2) return toast('Modification non autorisée');
   const opts = isBeton(K)
     ? [{ label: 'Bétonné', icon: 'check', value: 'ok' }, { label: 'En cours', icon: 'history', value: 'progress' }, { label: 'Non bétonné', icon: 'clock', value: 'pending' }]
-    : [{ label: 'Validé', icon: 'check', value: 'ok' }, { label: 'Réserve', icon: 'alert', value: 'reserve' }, { label: 'Reporté', icon: 'calendar', value: 'report' }, { label: 'En attente', icon: 'clock', value: 'pending' }];
+    : [{ label: 'Validé', icon: 'check', value: 'ok' }, { label: 'Réserve', icon: 'alert', value: 'reserve' }, { label: 'Reporté', icon: 'calendar', value: 'report' }, { label: 'Attente', icon: 'clock', value: 'pending' }];
   const v = await menu(`Statut · ${r.element || ''}`, opts); if (!v) return;
   const by = (() => { try { const m = (Team.ready && Team.ready() && Team.me && Team.me()) || {}; return m.name || ''; } catch (e) { return ''; } })(), at = Date.now(), from = r.status;
   const log = (to, note) => { r.stHist = r.stHist || []; r.stHist.push({ from, to, by, at, note: note || '' }); if (r.stHist.length > 100) r.stHist = r.stHist.slice(-100); };
@@ -691,8 +691,8 @@ function openReceptionDay(day, opts = {}) {
       ($('[data-a=cols]', el)||{}).onclick = () => recColsSheet(K, () => { const st = $('#rec-cols-css', el); if (st) st.textContent = recColsCss(K); });
       ($('[data-a=collab]', el)||{}).onclick = () => { if (typeof CollabApp !== 'undefined') CollabApp.open(p); };
       ($('[data-a=full]', el)||{}).onclick = () => { recFull = !recFull; try { if (recFull && el.requestFullscreen) el.requestFullscreen().catch(() => {}); else if (!recFull && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {} render(); };
-      ($('[data-a=dq]', el)||{}).onclick = () => window.QD && QD.openGenerator(p, day, K);
-      ($('[data-a=ring]', el)||{}).onclick = () => window.QD && QD.openGenerator(p, day, K);
+      ($('[data-a=dq]', el)||{}).onclick = () => window.QD && QD.openExportCenter(p, day, K);
+      ($('[data-a=ring]', el)||{}).onclick = () => window.QD && QD.openExportCenter(p, day, K);
       ($('[data-a=more]', el)||{}).onclick = async () => {
         const v = await menu('Tableau', [
           ...(!isBeton(K) ? [{ label: '📝 Fiches de contrôle (PV) de tous les ouvrages du jour', icon: 'pdf', value: 'pvgday' }, { label: 'Modèles de fiches (mes PDF)…', icon: 'upload', value: 'pvgtpl' }] : []),
@@ -1099,7 +1099,7 @@ async function shareDayMenu(p, day) {
           { label: 'PDF du tableau', icon: 'report', value: 'pdf' },
           ...((day.pvIds || []).length ? [{ label: `Envoyer les PV du jour (${day.pvIds.length})`, icon: 'camera', value: 'pv' }] : []),
           ...(day.rows.some(r => (r.photoIds || []).length + (r.anomIds || []).length + (r.retourIds || []).length) ? [{ label: `Toutes les photos du jour (${day.rows.reduce((a, r) => a + (r.photoIds || []).length + (r.anomIds || []).length + (r.retourIds || []).length, 0)})`, icon: 'image', value: 'allph' }] : []),
-          { label: 'Dossier qualité complet (ZIP, PDF, Excel)…', icon: 'folder', value: 'dq' },
+          { label: 'Dossier qualité (journalier / périodique, ZIP, PDF, Excel)…', icon: 'folder', value: 'dq' },
           { label: 'Fichier Excel (CSV)', icon: 'grid', value: 'csv' },
           { label: 'Envoyer vers Google Sheets (Drive)', icon: 'drive', value: 'sheets' },
         ]);
@@ -1136,7 +1136,7 @@ async function shareDayMenu(p, day) {
         }
         if (v === 'pdf') receptionPdf(p, day);
         if (v === 'pv') { const f = day.pvPdfId && await DB.get('files', day.pvPdfId); if (f) shareBlob(f.blob, `PV_${safeName(recTitle(K))}_${day.date}.pdf`); else sharePhotos(day.pvIds, `PV — ${recTitle(K)} du ${fmtDate(day.date)}`); }
-        if (v === 'dq') { if (window.QD) QD.openGenerator(p, day, K); else toast('Module dossier indisponible'); }
+        if (v === 'dq') { if (window.QD) QD.openExportCenter(p, day, K); else toast('Module dossier indisponible'); }
         if (v === 'csv') receptionCsv(p, day);
         if (v === 'sheets') { await sendToSheets(p, day); await DB.put('receptions', day); }
       }

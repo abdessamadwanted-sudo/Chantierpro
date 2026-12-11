@@ -8,7 +8,7 @@
   if (typeof module === 'object' && module.exports) module.exports = api; else root.QD = api;
 })(typeof self !== 'undefined' ? self : this, function (QZip, root) {
   'use strict';
-  const LABEL = { photo: 'Photo réserve', retour: 'Photo retour', croquis: 'Croquis', topo: 'Fiche Topo', labo: 'Fiche Labo', listing: 'Listing', pv: 'PV' };
+  const LABEL = { photo: 'Photo réserve', retour: 'Photo retour', croquis: 'Croquis', topo: 'Fiche Topo', impl: 'Implantation', labo: 'Fiche Labo', listing: 'Listing', pv: 'PV' };
   const ALLOWED = /^(application\/pdf|image\/(jpeg|png|webp|heic|heif|gif))$/i, EXT_OK = /\.(pdf|jpe?g|png|webp|heic|heif|gif)$/i;
   const MAX_FILE = 120 * 1024 * 1024;                      // par fichier
   const STATE_TXT = { absent: 'Absent', todo: 'À contrôler', ok: 'Complet', nc: 'Non conforme', na: 'N/A', part: 'Incomplet' };
@@ -52,7 +52,7 @@
         if (!r.element || !filter(r, d)) continue;
         const docs = {};
         for (const k of Object.keys(LABEL)) { const ids = docIds(r, k); docs[k] = { state: docState(r, k), files: await loadFiles(ids, getFile) }; }
-        items.push({ id: r.id, date: d.date, zone: r.zone, niv: r.niv, element: r.element, status: statusLabel(r, d), obs: r.obs || '', classe: r.classe || '', hist: [...(r.ctlHist || []), ...(r.stHist || [])], ctl: r.ctl || {}, type: d.type, step: d.type === 'Bétonnage' ? 'Bétonnage' : 'Réception ferraillage', lot: r.lot || '', docs });
+        items.push({ id: r.id, date: d.date, zone: r.zone, niv: r.niv, element: r.element, status: statusLabel(r, d), obs: r.obs || '', classe: r.classe || '', hist: [...(r.ctlHist || []), ...(r.stHist || [])], ctl: r.ctl || {}, type: d.type, rawStatus: r.status, rep: !!(r.repFrom || r.report), resp: r.resp || '', dayId: d.id, step: d.type === 'Bétonnage' ? 'Bétonnage' : 'Réception ferraillage', lot: r.lot || '', docs });
       }
       if (withPv && ((d.pvIds && d.pvIds.length) || d.pvPdfId)) {
         const ids = [...(d.pvPdfId ? [d.pvPdfId] : []), ...(d.pvIds || [])];
@@ -328,6 +328,64 @@
     };
     draw();
   }
+    // --- Quality Export Center (1.0.381) : dossiers qualité journaliers / périodiques, sans PDF compilé, sans bloc de signature ---
+  const companyName = p => { try { return p.company || p.entreprise || p.client || ((root.Team && Team.company && Team.company()) || {}).name || ''; } catch (e) { return ''; } };
+  async function openExportCenter(p, day, K) {
+    if (!root.QR || !root.QXlsx) return alertBox('Module Export Qualité indisponible.');
+    if (lvl() < 1) return alertBox('Accès refusé : vous n’avez pas le droit d’exporter les réceptions de ce projet.');
+    const all = (await DB.byProject('receptions', p.id)).filter(d => (d.rows || []).some(r => r.element));
+    const rows = all.flatMap(d => d.rows.filter(r => r.element).map(r => ({ d, r })));
+    const uniq = f => [...new Set(rows.map(x => String(f(x) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
+    const today = QR.casaToday(), st = { mode: day ? 'day' : 'day', du: day && day.date ? day.date : today, au: day && day.date ? day.date : today, zone: '', niv: '', lot: '', type: '', statut: '', etat: '', tech: '', sel: new Set(), kind: 'zip', layout: 'date' };
+    const s = sheet('<div class="qd-g qx"></div>', { title: 'Dossier qualité' }); const box = $q('.qx', s.el); let seq = 0, last = null;
+    const per = () => st.mode === 'day' ? QR.period(st.du, st.du) : QR.period(st.du, st.au);
+    const filt = () => ({ du: st.du, au: st.mode === 'day' ? st.du : st.au, zone: st.zone, niv: st.niv, lot: st.lot, type: st.type, statut: st.statut, etat: st.etat, tech: st.tech, ouvrages: st.sel });
+    const opts = (arr, cur, all0) => `<option value="">${all0}</option>` + arr.map(v => `<option ${cur === v ? 'selected' : ''}>${E(v)}</option>`).join('');
+    const draw = () => {
+      const pr = per();
+      box.innerHTML = `<div class="seg" style="margin-bottom:8px"><button type="button" data-m="day" class="${st.mode === 'day' ? 'on' : ''}" style="${st.mode === 'day' ? 'background:#089BD0;color:#fff' : ''}">Journalier</button><button type="button" data-m="period" class="${st.mode === 'period' ? 'on' : ''}" style="${st.mode === 'period' ? 'background:#089BD0;color:#fff' : ''}">Périodique</button></div>
+        ${st.mode === 'day' ? `<div class="fld">Date de réception<input type="date" data-f="du" value="${E(st.du)}"></div>` : `<div class="qd-2"><div class="fld">Du<input type="date" data-f="du" value="${E(st.du)}"></div><div class="fld">Au<input type="date" data-f="au" value="${E(st.au)}"></div></div>`}
+        ${pr.ok ? '' : `<div class="qd-warn" role="alert">${E(pr.error)}</div>`}
+        <div class="qd-2"><div class="fld">Zone<select data-f="zone">${opts(uniq(x => x.r.zone), st.zone, 'Toutes')}</select></div><div class="fld">Niveau<select data-f="niv">${opts(uniq(x => x.r.niv), st.niv, 'Tous')}</select></div></div>
+        <div class="qd-2"><div class="fld">Type de contrôle<select data-f="type">${opts(['Ferraillage', 'Bétonnage'], st.type, 'Tous')}</select></div><div class="fld">Statut<select data-f="statut"><option value="">Tous</option>${QR.STATUS_ORDER.map(k => `<option value="${k}" ${st.statut === k ? 'selected' : ''}>${QR.STATUS[k].txt}</option>`).join('')}</select></div></div>
+        <div class="qd-2">${uniq(x => x.r.lot).length ? `<div class="fld">Lot<select data-f="lot">${opts(uniq(x => x.r.lot), st.lot, 'Tous')}</select></div>` : ''}<div class="fld">Technicien<select data-f="tech">${opts(uniq(x => x.r.resp), st.tech, 'Tous')}</select></div></div>
+        <div class="fld">Contrôles<select data-f="etat"><option value="">Réalisés et planifiés</option><option value="realise" ${st.etat === 'realise' ? 'selected' : ''}>Réalisés (Validé, Réserve)</option><option value="planifie" ${st.etat === 'planifie' ? 'selected' : ''}>Planifiés ou reportés (Attente, Reporté)</option></select></div>
+        <button class="btn ghost small" data-sel>Ouvrages : ${st.sel.size ? st.sel.size + ' choisi(s)' : 'tous'} …</button>
+        <div class="fld">Fichier à générer<select data-f="kind"><option value="zip" ${st.kind === 'zip' ? 'selected' : ''}>Dossier complet (ZIP : PDF + Excel + pièces par ouvrage)</option><option value="pdf" ${st.kind === 'pdf' ? 'selected' : ''}>PDF seul</option><option value="xlsx" ${st.kind === 'xlsx' ? 'selected' : ''}>Excel seul</option></select></div>
+        ${st.mode === 'period' && st.kind === 'zip' ? `<div class="fld">Classement des ouvrages<select data-f="layout"><option value="date" ${st.layout === 'date' ? 'selected' : ''}>Par date (un sous-dossier par jour)</option><option value="ouvrage" ${st.layout === 'ouvrage' ? 'selected' : ''}>Par ouvrage (avec les dates de contrôle)</option></select></div>` : ''}
+        <div class="qd-prev" aria-live="polite"><small>Calcul de l’aperçu…</small></div>
+        <button class="btn" data-go disabled>⬇ Générer</button>
+        <small class="qd-hint">Aucun bloc de signature. Aucun PDF global compilé. Les pièces sont copiées telles quelles. <a href="#" data-legacy>Ancien générateur (catégories)</a></small>`;
+      const mySeq = ++seq, go = $q('[data-go]', box);
+      (async () => { const pv = $q('.qd-prev', box); if (!pr.ok) { if (pv) pv.innerHTML = ''; return; }
+        try { const items = await collect(all, { getFile, filter: QR.rowFilter(filt()), withPv: st.kind === 'zip' && !st.zone && !st.niv && !st.sel.size }); if (mySeq !== seq || !box.isConnected) return;
+          const recs = QR.model(items), c = QR.counts(recs); last = { items, recs, c };
+          pv.innerHTML = `<b>${c.controles}</b> contrôle(s) · <b>${c.ouvrages}</b> ouvrage(s) distinct(s)<br>Pièces : ${c.docs['Disponible']} disponible(s) · ${c.docs['Manquant']} manquante(s) · ${c.docs['En attente']} en attente · ${c.docs['Inaccessible']} inaccessible(s) · ${c.docs['N/A']} N/A<br>Statuts : ${QR.STATUS_ORDER.map(k => `${QR.STATUS[k].txt} ${c.st[k]}`).join(' · ')}<br>${st.kind === 'zip' ? `≈ ${human(c.bytes)} de pièces (${c.files} fichier(s))` : ''}${c.controles ? '' : '<br><span class="qd-warn">Aucun contrôle sur cette période avec ces filtres</span>'}${c.bytes > 400 * 1048576 ? '<br><span class="qd-warn">Dossier volumineux : réduisez la période ou filtrez par zone / niveau (mémoire du téléphone)</span>' : ''}`;
+          go.disabled = !c.controles; } catch (e) { if (pv) pv.innerHTML = '<span class="qd-warn">Aperçu impossible : ' + E(e.message || e) + '</span>'; } })();
+      box.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { st.mode = b.dataset.m; if (st.mode === 'day') st.au = st.du; else if (st.au < st.du) st.au = st.du; draw(); });
+      box.querySelectorAll('[data-f]').forEach(el => el.onchange = () => { st[el.dataset.f] = el.value; if (el.dataset.f === 'du' && st.mode === 'day') st.au = el.value; draw(); });
+      ($q('[data-legacy]', box) || {}).onclick = e => { e.preventDefault(); s.close(); openGenerator(p, day, K); };
+      ($q('[data-sel]', box) || {}).onclick = async () => {
+        const f = filt(); f.ouvrages = null; const rf = QR.rowFilter(f), seen = new Map(); rows.forEach(({ d, r }) => { if (rf(r, d)) seen.set(QR.ouvKey(r.zone, r.niv, r.element), `${r.zone ? 'Zone ' + r.zone + ' · ' : ''}${r.niv ? r.niv + ' · ' : ''}${r.element}`); });
+        const ss = sheet(`<div class="qd-sel">${[...seen].map(([k, l]) => `<label class="selrow"><input type="checkbox" data-k="${E(k)}" ${st.sel.has(k) ? 'checked' : ''}><span>${E(l)}</span></label>`).join('') || '<div class="empty">Aucun ouvrage sur cette période</div>'}<button class="btn" data-ok>Valider</button></div>`, { title: 'Choisir les ouvrages' });
+        $q('[data-ok]', ss.el).onclick = () => { st.sel = new Set([...ss.el.querySelectorAll('input[data-k]')].filter(x => x.checked).map(x => x.dataset.k)); ss.close(); draw(); };
+      };
+      go.onclick = async () => {
+        const pr2 = per(); if (!pr2.ok || !last) return; const f = filt(), kind = st.kind; s.close();
+        const res = await guarded('Dossier qualité', async prg => {
+          let jsPDF = null, F = null; if (kind !== 'xlsx') jsPDF = await needJsPdf(); if (kind !== 'pdf') F = await needFflate();
+          prg.set(0.03, 'Lecture des pièces…');
+          const items = await collect(all, { getFile, filter: QR.rowFilter(f), withPv: kind === 'zip' && !f.zone && !f.niv && !(f.ouvrages && f.ouvrages.size) });
+          const out = await QR.build(items, { kind, jsPDF, fflate: F, project: p.name, company: companyName(p), period: pr2, layout: st.layout, filtersText: QR.filterText(f), signal: prg.signal, onProgress: o => prg.set(0.05 + 0.8 * o.done / Math.max(1, o.total), QZip.safe(String(o.path || '').split('/').pop(), 34)), warn: (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'Export hors ligne : des pièces non encore synchronisées peuvent être absentes ou en retard.' : '' });
+          prg.set(0.92, 'Remise du fichier…');
+          const blob = out.blob || new Blob([out.bytes], { type: out.mime }), d = await deliver(blob, out.name, { signal: prg.signal }); prg.set(1);
+          return { d, out };
+        }, true);
+        if (res) { report(res.d, res.out.name); if (res.d.ok && res.out.missing && res.out.missing.length) await alertBox(`${res.out.counts.controles} contrôle(s) exporté(s).\n${res.out.missing.length} pièce(s) absente(s) ou inaccessible(s) — voir Pieces_manquantes.csv dans le ZIP.`); }
+      };
+    };
+    draw();
+  }
   cleanup();
-  return Object.assign(core, { manage, openGenerator, saveOne, saveMany, deliver, progress, cleanup, generate });
+  return Object.assign(core, { manage, openGenerator, openExportCenter, saveOne, saveMany, deliver, progress, cleanup, generate });
 });

@@ -170,7 +170,7 @@ const CollabApp = (() => {
       return note + (list || '<p class="muted">Aucun ouvrage dans votre périmètre.</p>') + (rows.length > 80 ? `<p class="muted">${rows.length - 80} autres… affinez par zone.</p>` : '');
     }
     function todoList(days, zones) {
-      const t = col.todo(days, project.docMatrix, stateOf, zones), names = { pv: 'PV', topo: 'Topo / implantation', labo: 'Laboratoire', listing: 'Listing' };
+      const t = col.todo(days, project.docMatrix, stateOf, zones), names = { pv: 'PV', topo: 'Topo', impl: 'Implantation', labo: 'Laboratoire', listing: 'Listing' };
       if (!t.length) return '<p class="muted">Rien à compléter : toutes les pièces requises sont reçues et contrôlées (ou non applicables).</p>';
       return `<p class="muted">${t.length} pièce(s) à compléter ou à contrôler — une seule ligne par ouvrage et par pièce.</p>` + t.slice(0, 120).map(x => `<button class="collab-row" data-day="${esc(x.dayId)}"><span>📎</span><b>${esc([x.zone && 'Z' + x.zone, x.niv, x.element].filter(Boolean).join(' · '))}</b><i>${esc(names[x.doc] || x.doc)}</i><em>${esc(x.date)}</em></button>`).join('');
     }

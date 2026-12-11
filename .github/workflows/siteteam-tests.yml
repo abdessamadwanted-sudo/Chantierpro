@@ -26,7 +26,7 @@ jobs:
       - name: Vérification de la politique de publication
         run: node --test ci/release-version.test.mjs ci/verdict.test.mjs ci/ota-compatibility.test.mjs
       - name: SiteTeam AI Core (tests unitaires, intégration, sécurité + évaluation du corpus)
-        run: node --test ci/ai-core.test.mjs ci/service-bar.test.mjs ci/service-packs.test.mjs ci/thumbs-ui.test.mjs ci/qzip.test.mjs ci/fsmeter.test.mjs ci/collab.test.mjs && node ci/ai-eval.mjs
+        run: node --test ci/ai-core.test.mjs ci/service-bar.test.mjs ci/service-packs.test.mjs ci/thumbs-ui.test.mjs ci/qzip.test.mjs ci/fsmeter.test.mjs ci/collab.test.mjs ci/qreport.test.mjs && node ci/ai-eval.mjs
       - name: SiteTeam Voice (pilote JS, VAD Java, compilation de whisper.cpp et du pont JNI)
         run: |
           node --test ci/ai-voice.test.mjs
@@ -49,7 +49,7 @@ jobs:
       - name: Installer les lecteurs PDF et IFC utilisés en production
         run: npm run copy-libs && test -s www/lib/pdf.min.js && test -s www/lib/pdf.worker.min.js && test -s www/lib/pdf-lib.min.js
       - name: Conformité visuelle Quantum Glass (Visual Acceptance Gate)
-        run: node ci/visual-contract.mjs ci-out/visual && node ci/tableaux-radial.mjs && node ci/home-service-bar.mjs && node ci/radial-overlay.test.mjs && node ci/reception-docs.test.mjs && node ci/qdossier-ui.test.mjs && node ci/collab-ui.test.mjs
+        run: node ci/visual-contract.mjs ci-out/visual && node ci/tableaux-radial.mjs && node ci/home-service-bar.mjs && node ci/radial-overlay.test.mjs && node ci/reception-docs.test.mjs && node ci/qdossier-ui.test.mjs && node ci/collab-ui.test.mjs && node ci/qexport-ui.test.mjs
       - name: Interface SiteTeam AI (mobile, tablette, XSS, session)
         run: node ci/ai-ui-test.mjs ci-out/ai
       - name: Assistant v2 (agent, Generative UI, évaluation mesurée, matrice)

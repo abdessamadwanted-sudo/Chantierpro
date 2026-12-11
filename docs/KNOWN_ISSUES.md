@@ -237,3 +237,13 @@ Le ZIP de préparation peut être conservé par son destinataire. Ses empreintes
 - Un jour de réception reste un document unique : contention et limite de taille ; au-delà d'une centaine d'envois simultanés, des envois sont repris à la synchro suivante.
 - Le coût de lecture de la synchronisation (13 requêtes par projet toutes les 5 min) n'est pas réduit dans ce lot ; le quota réel reste à mesurer avec `FsMeter`.
 - Labo 7 j / 28 j, PV commun lié à plusieurs ouvrages, réserves comme entité, upload Storage avec reprise : non réalisés.
+
+## Quality Export Center (1.0.381, candidate)
+- Aucune validation sur appareil Android / Huawei réel : la remise du fichier (écriture par tranches + feuille de partage) est testée par simulation des plugins Capacitor seulement.
+- « En attente » (pièce) = contrôle non réalisé (Attente / Reporté) ; il n'existe pas encore de donnée « Labo 7 j / 28 j » : une pièce Labo absente sur un contrôle réalisé est « Manquant ».
+- Statut « Attente » regroupe « Non réceptionné » et « En cours » (bétonnage) ; « Reporté » = ligne reportée non validée. « Réserve » regroupe aussi « Avec défaut » (bétonnage).
+- Le PV du jour (niveau tableau, partagé) est copié dans `PV_du_jour/<date>/` et jamais attribué à un ouvrage : la colonne PV d'un ouvrage ne compte que ses propres PV.
+- Le logo est le tracé vectoriel du modèle fourni (SITE / TEAM bleu) ; le logo bitmap/SVG dégradé de l'application n'est pas repris dans les PDF.
+- Le fuseau « Africa/Casablanca » vient de la base de fuseaux de l'appareil (Intl) : la date du jour proposée et la date d'ajout des pièces suivent cette base. Les dates de réception sont des dates calendaires, indépendantes du fuseau.
+- Pas de reprise partielle d'un ZIP interrompu : l'export est recommencé (mémoire bornée, annulation propre, aucun fichier partiel remis). Pas de découpage automatique : au-delà de ≈ 400 Mo l'écran invite à réduire la période / filtrer par zone ou niveau.
+- Les exports PDF / CSV historiques du tableau gardent leurs anciens libellés de statut (non uniformisés dans ce lot).

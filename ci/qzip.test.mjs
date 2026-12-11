@@ -40,7 +40,7 @@ test('dossier : arborescence, octets identiques, collisions, manquants signalés
   for (const f of ['00_Manifeste.json', '00_Bordereau.csv', '00_Pieces_manquantes.csv', '00_Bordereau.xlsx', '00_Synthese.pdf']) assert.ok(v.names.includes(f), f);
   assert.ok(v.names.every(n => !n.includes('..') && !n.startsWith('/') && !n.includes(':')));
   const man = JSON.parse(Buffer.from(await r.blob.arrayBuffer()).toString('latin1').match(/\{\s*"genereLe"[\s\S]*?\n\}/)[0]);
-  assert.equal(man.pieces, 4); assert.equal(man.manquants.length, 11); assert.ok(man.manquants.some(m => m.cat === 'Fiche Labo'));   // chaque catégorie absente ou inaccessible est listée
+  assert.equal(man.pieces, 4); assert.equal(man.manquants.length, 13);   // 1.0.381 : la catégorie « Implantation » s'ajoute (+1 par ouvrage, 2 ouvrages) assert.ok(man.manquants.some(m => m.cat === 'Fiche Labo'));   // chaque catégorie absente ou inaccessible est listée
   const topoM = man.pieces_detail.find(p => p.categorie === 'Fiche Topo'); assert.equal(topoM.sha256, sha(pdf));
   assert.ok(r.missing.some(m => m.cat === 'Listing' && /Drive/.test(m.raison)));
   assert.ok(!v.names.some(n => n.includes('/Listing/')), 'aucun faux justificatif');
