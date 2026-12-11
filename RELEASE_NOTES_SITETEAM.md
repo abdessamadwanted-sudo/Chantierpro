@@ -1,3 +1,12 @@
+## SiteTeam : v1.0.381
+
+- **Dossier qualité journalier / périodique** : nouvel écran (Journalier ou Du/Au, fuseau Casablanca), filtres (ouvrage, zone, niveau, lot, type, statut, technicien), aperçu des pièces avant génération, sortie PDF seul, Excel seul ou ZIP complet.
+- **Rapports uniformisés** (logo, couleurs, PDF A3 paysage, fiche individuelle A4, Excel natif), sans bloc de signature et sans PDF compilé dans ce nouvel écran. Statuts uniques : ⚠️ Réserve, ✅ Validé, ⏳ Attente, ↪ Reporté (icône + texte).
+- **ZIP par ouvrage** : fiche individuelle, PV, photos d'anomalies, topo, implantation, laboratoire, listing ; manifeste avec SHA-256 ; originaux copiés tels quels ; pièces absentes listées, jamais inventées.
+- **Nouvelle colonne « Implantation »** dans les tableaux.
+- Mise à jour automatique (OTA) suffisante : pas de nouvel APK.
+- Limites : testé en automatique (Node et Chromium) ; jamais sur téléphone Android/Huawei ; les anciens exports CSV/PDF du tableau gardent leurs libellés.
+
 ## SiteTeam : v1.0.380
 
 - **Collaboration (plusieurs techniciens sur le même jour de réception)** : les modifications sont maintenant envoyées par transaction avec fusion par champ. Deux personnes qui modifient des champs différents (même ouvrage compris) ne s'écrasent plus ; le même champ modifié des deux côtés devient un conflit explicite (valeur actuelle conservée, « soumettre ma correction » avec motif, tracée dans l'audit). Un envoi rejoué ne crée ni doublon ni audit en double. Le brouillon hors ligne survit au redémarrage.
