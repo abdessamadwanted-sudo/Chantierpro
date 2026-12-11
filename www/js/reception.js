@@ -381,7 +381,7 @@ const docMark = (r, k, lab) => {
   if (st === 'absent') return `<span class="rd ${cl}" title="${lab} : ${tx}" aria-label="${lab} : ${tx}">${icon(ic)}</span>`;
   return `<span class="rd ${cl}" title="${lab} : ${tx} (${n})" aria-label="${lab} : ${tx}, ${n} fichier${n > 1 ? 's' : ''}">${icon(ic)}<b>${n}</b></span>`;
 };
-const regVal = (r, k) => RDOC_KEYS.includes(k) ? (QDo().docIds(r, k).length ? `${QDo().docIds(r, k).length} fichier(s)` : '') : (r[k] || '');   // exports : nombre de pièces (jamais les binaires)
+const recDocVal = (r, k) => RDOC_KEYS.includes(k) ? (QDo().docIds(r, k).length ? `${QDo().docIds(r, k).length} fichier(s)` : '') : (r[k] || '');   // exports : nombre de pièces (jamais les binaires)
 const docCell = (r, k, scoped) => {
   const txt = r[k] ? `<small class="rd-t">${esc(r[k])}</small>` : '';
   if (!r.element) return `<td class="c rgc">${txt}</td>`;
@@ -940,7 +940,7 @@ async function receptionPdf(p, day, { tableOnly = false } = {}) {
 async function registreCsv(p, hits, kind) {
   const B = isBeton(kind), q = (v) => { const t = String(v ?? ''); return `"${(/^[\s]*[=+@-]/.test(t) ? "'" + t : t).replace(/"/g, '""')}"`; };
   const lines = [[p.pdfTitle || p.name], ['Date', 'Zone', 'NIV', recColHead(kind), ...(B ? ['Classe béton'] : []), 'Statut', ...(B ? [] : ['PV', 'Réceptionné avec']), 'Observation', ...REG_COLS.map(([, t]) => t)],
-    ...hits.map(({ d, r }) => [recDateLabel(d.date), r.zone, r.niv, r.element, ...(B ? [r.classe || ''] : []), stLabel(kind, r.status), ...(B ? [] : [pvRec(r) ? (r.pvLivre ? 'Livré BET' : 'Reçu') : r.status !== 'pending' ? 'Non reçu' : '', r.avec || '']), r.obs, ...REG_COLS.map(([k]) => regVal(r, k))])];
+    ...hits.map(({ d, r }) => [recDateLabel(d.date), r.zone, r.niv, r.element, ...(B ? [r.classe || ''] : []), stLabel(kind, r.status), ...(B ? [] : [pvRec(r) ? (r.pvLivre ? 'Livré BET' : 'Reçu') : r.status !== 'pending' ? 'Non reçu' : '', r.avec || '']), r.obs, ...REG_COLS.map(([k]) => recDocVal(r, k))])];
   await shareBlob(new Blob(['\ufeff' + lines.map(l => l.map(q).join(';')).join('\r\n')], { type: 'text/csv' }), `${safeName(recTitle(kind))}_registre.csv`);
 }
 async function receptionCsv(p, day, { tableOnly = false } = {}) {
@@ -952,7 +952,7 @@ async function receptionCsv(p, day, { tableOnly = false } = {}) {
   const K = kindOf(day);
   const B = isBeton(K);
   const lines = [[p.pdfTitle || p.name], [recTitle(K), '', '', '', `Date ${recDateLabel(day.date)}`], ['Zone', 'NIV', recColHead(K), ...(B ? ['Classe béton'] : []), 'Statut', ...(B ? [] : ['PV', 'Réceptionné avec']), 'Observation', ...REG_COLS.map(([, t]) => t)],
-    ...reportRows(K, day.rows).map(r => [r.zone, r.niv, r.element, ...(B ? [r.classe || ''] : []), stLabel(K, r.status) + (r.status === 'reserve' && r.liftedAt ? ` (${liftLabel(K).toLowerCase()} ${recDateLabel(r.liftedAt)})` : ''), ...(B ? [] : [pvRec(r) ? (r.pvLivre ? 'Livré BET' : 'Reçu') : r.status !== 'pending' ? 'Non reçu' : '', r.avec || '']), r.obs, ...REG_COLS.map(([k]) => regVal(r, k))])];
+    ...reportRows(K, day.rows).map(r => [r.zone, r.niv, r.element, ...(B ? [r.classe || ''] : []), stLabel(K, r.status) + (r.status === 'reserve' && r.liftedAt ? ` (${liftLabel(K).toLowerCase()} ${recDateLabel(r.liftedAt)})` : ''), ...(B ? [] : [pvRec(r) ? (r.pvLivre ? 'Livré BET' : 'Reçu') : r.status !== 'pending' ? 'Non reçu' : '', r.avec || '']), r.obs, ...REG_COLS.map(([k]) => recDocVal(r, k))])];
   const csv = '﻿' + lines.map(l => l.map(q).join(';')).join('\r\n');
   const fname = `${safeName(recTitle(K))}_${day.date}.csv`;
   const P = window.Capacitor?.Plugins || {};
