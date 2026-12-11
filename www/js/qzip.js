@@ -108,7 +108,7 @@
   // ---------- Dossier qualité : arborescence, nommage, bordereau, manifeste ----------
   const CATS = [
     { key: 'photo', label: 'Photo réserve', short: 'PhotoReserve', kind: 'photo' }, { key: 'retour', label: 'Photo retour', short: 'PhotoRetour', kind: 'photo' },
-    { key: 'croquis', label: 'Croquis', short: 'Croquis', kind: 'sketch' }, { key: 'topo', label: 'Fiche Topo', short: 'FicheTopo', kind: 'doc' },
+    { key: 'croquis', label: 'Croquis', short: 'Croquis', kind: 'sketch' }, { key: 'topo', label: 'Fiche Topo', short: 'FicheTopo', kind: 'doc' }, { key: 'impl', label: 'Implantation', short: 'Implantation', kind: 'doc' },
     { key: 'labo', label: 'Fiche Labo', short: 'FicheLabo', kind: 'doc' }, { key: 'listing', label: 'Listing', short: 'Listing', kind: 'doc' }, { key: 'pv', label: 'PV', short: 'PV', kind: 'doc' }];
   const DOC_STATES = { absent: 'Absent', todo: 'À contrôler', ok: 'Complet', nc: 'Non conforme', na: 'N/A', part: 'Incomplet' };
   const ymd = d => String(d || '').replace(/-/g, '').slice(0, 8) || 'sansdate';
