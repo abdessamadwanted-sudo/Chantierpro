@@ -45,7 +45,7 @@ const ATOMIC = new Set(['report', 'reserve']);   // objets modifiés d'un bloc (
     if (same(l, b)) return clone(r);
     if (same(r, b)) return clone(l);
     const key = path[path.length - 1];
-    const atomic = ATOMIC.has(key) || path[path.length - 2] === 'ctl';   // chaque contrôle (ctl[k]) est un tout : état + empreinte + auteur
+    const atomic = ATOMIC.has(key) || path[path.length - 2] === 'ctl' || path[path.length - 2] === 'coll';   // chaque contrôle (ctl[k]) est un tout : état + empreinte + auteur
     if (isObj(l) && isObj(r) && !atomic) {
       const out = {};
       const keys = new Set([...Object.keys(l), ...Object.keys(r)]);
@@ -205,7 +205,7 @@ const ATOMIC = new Set(['report', 'reserve']);   // objets modifiés d'un bloc (
   // Rôles métier de la collaboration. Un membre peut cumuler plusieurs missions (union explicite, limitée au projet).
   const ACTIONS = ['read', 'create', 'update', 'verify', 'export', 'archive'];
   const FIELDS_TERRAIN = ['element', 'zone', 'niv', 'classe', 'status', 'repFrom', 'obs', 'resp', 'avec', 'photoIds', 'retourIds', 'anomIds', 'croquisId', 'report', 'reserve'];
-  const FIELDS_ADMIN = ['pvIds', 'pvFiles', 'pvPdfId', 'topoFiles', 'implFiles', 'laboFiles', 'listingFiles', 'pvRecu', 'ctl'];
+  const FIELDS_ADMIN = ['pvIds', 'pvFiles', 'pvPdfId', 'topoFiles', 'implFiles', 'laboFiles', 'listingFiles', 'pvRecu', 'ctl', 'coll', 'collHist'];
   const ROLE_RULES = {
     admin:        { actions: ACTIONS, fields: '*' },
     resp_terrain: { actions: ['read', 'create', 'update', 'verify', 'export'], fields: FIELDS_TERRAIN },

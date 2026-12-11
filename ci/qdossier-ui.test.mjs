@@ -97,6 +97,21 @@ ok(((await row()).pvFiles || []).length === 2, 'PV (fichiers) : photo ajoutée (
 let d4 = await dl('[data-d="0"]'); ok(sha(fs.readFileSync(d4.f)) === fx.pdf && d4.name === 'PV_P104.pdf', 'PV (fichiers) : téléchargement identique à l’original');
 const col = await p.evaluate(async () => { const day = await DB.get('receptions', __ctx.did); const items = await QD.collect([day], { getFile: id => DB.get('files', id) }); const it = items.find(x => x.id === day.rows[0].id); return { n: it.docs.pv.files.length, st: it.docs.pv.state }; });
 ok(col.n === 2 && col.st === 'todo', 'PV (fichiers) : pièces reprises dans le dossier qualité (catégorie PV, état « à contrôler »)');
+// V7 — carte de fichier : nom complet lisible, actions sur leur propre ligne, rien ne déborde (panneau PV encore ouvert, 420 px)
+const lay = await p.evaluate(() => { const f = document.querySelector('.qd-f'); const nm = f.querySelector('.qd-nm'), a = f.querySelector('.qd-a'); const fr = f.getBoundingClientRect(), ar = a.getBoundingClientRect(); return { over: f.scrollWidth > f.clientWidth + 1, below: ar.top >= fr.top + nm.getBoundingClientRect().height - 1, btnH: Math.min(...[...a.querySelectorAll('button')].map(b => b.getBoundingClientRect().height)), title: nm.title }; });
+ok(!lay.over && lay.below && lay.btnH >= 44 && lay.title === 'PV_P104.pdf', 'V7 carte fichier : pas de débordement, actions sur leur ligne, cibles ≥ 44 px, nom complet en title');
+await p.click('.qd-nm >> nth=0'); ok(await p.evaluate(() => document.querySelector('.qd-nm').getAttribute('aria-expanded') === 'true'), 'V7 carte fichier : toucher le nom le déplie (aria-expanded)');
+// Terminer / Réouvrir : tracé, bloque l’ajout et la suppression, confirme avant d’agir
+await p.click('[data-a=finish]'); await p.getByText('Annuler', { exact: true }).last().click();
+ok(((await row()).coll || {}).pv === undefined, 'V7 Terminer : annuler la confirmation ne change rien');
+await p.click('[data-a=finish]'); await p.getByRole('button', { name: /Terminer/ }).last().click();
+await p.waitForSelector('.qd-coll-closed', { timeout: 5000 });
+const rc = await row(); ok(rc.coll && rc.coll.pv && rc.coll.pv.state === 'closed' && rc.coll.pv.by && rc.collHist.length === 1, 'V7 Terminer : collecte fermée avec auteur, date et historique');
+ok(await p.evaluate(() => !document.querySelector('[data-a=add]') && !document.querySelector('[data-x]')), 'V7 Terminer : ajout et suppression masqués tant que terminé');
+ok(await state('pv') === 'todo', 'V7 Terminer : « terminé » ne rend pas la pièce conforme (état technique inchangé)');
+await p.click('[data-a=reopen]'); await p.getByRole('button', { name: /Réouvrir/ }).last().click();
+await p.waitForSelector('.qd-coll-open', { timeout: 5000 });
+const ro = await row(); ok(!(ro.coll || {}).pv && ro.collHist.length === 2 && ro.collHist[1].act === 'réouvert', 'V7 Réouvrir : tracé dans l’historique, ajout de nouveau possible');
 await p.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(e => e.remove()));
 // 9. dossier complet
 await p.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(e => e.remove()));

@@ -158,7 +158,7 @@
     doc.setFont('helvetica', 'bold'); doc.setFontSize(17); doc.setTextColor(...rgb(COL.navy)); doc.text('RAPPORT DES RÉCEPTIONS', M, y + 2); y += 8;
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...rgb(COL.text));
     doc.text(lat(meta.periodLabel + (meta.sub ? '  |  ' + meta.sub : '')), M, y); y += 4.6;
-    doc.text(lat(`Filtres : ${meta.filters}  |  Généré le ${meta.generated} (heure du Maroc)  |  Réf. ${meta.ref}`), M, y); y += 7;
+    doc.text(lat(`Filtres : ${meta.filters}  |  Édité le ${meta.generated} (heure du Maroc)  |  Réf. ${meta.ref}`), M, y); y += 7;
     stats(doc, M, y, W - 2 * M, [{ n: c.controles, label: 'Contrôles' }, { n: c.st.valide, label: 'Validés', key: 'valide' }, { n: c.st.reserve, label: 'Réserves', key: 'reserve' }, { n: c.st.attente, label: 'En attente', key: 'attente' }, { n: c.st.reporte, label: 'Reportés', key: 'reporte' }]); y += 23;
     const head = yy => { let x = M; cellFill(doc, M, yy, W - 2 * M, 7.5, COL.navy); doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(255, 255, 255); heads.forEach((h, i) => { doc.text(lat(h), x + 1.8, yy + 5); x += widths[i]; }); doc.setDrawColor(...rgb(COL.cyan)); doc.setLineWidth(0.5); doc.line(M, yy + 7.5, W - M, yy + 7.5); return yy + 7.5; };
     y = head(y); doc.setFontSize(8);
@@ -221,7 +221,7 @@
   const XW = [13, 8, 10, 26, 14, 14, 13, 13, 14, 13, 13, 40, 18, 30];
   const sheetName = (s, used) => { let n = String(s).replace(/[\\/?*\[\]:']/g, '-').slice(0, 31) || 'Feuille', k = 2; while (used.has(n.toLowerCase())) n = n.slice(0, 28) + '_' + k++; used.add(n.toLowerCase()); return n; };
   function dataSheet(name, title, recs, meta, links) {
-    const rows = [[{ v: 'SITETEAM | QUALITY MANAGEMENT', s: 'title' }], [{ v: `${title} | ${meta.project} | ${meta.periodLabel}`, s: 'sub' }], [{ v: `Filtres : ${meta.filters} | Généré le ${meta.generated} | Réf. ${meta.ref}`, s: 'meta' }], XCOLS.map(h => ({ v: h, s: 'head' }))];
+    const rows = [[{ v: 'SITETEAM | QUALITY MANAGEMENT', s: 'title' }], [{ v: `${title} | ${meta.project} | ${meta.periodLabel}`, s: 'sub' }], [{ v: `Filtres : ${meta.filters} | Édité le ${meta.generated} | Réf. ${meta.ref}`, s: 'meta' }], XCOLS.map(h => ({ v: h, s: 'head' }))];
     recs.forEach((r, i) => {
       const a = i % 2, lk = links && links[r.id + '|' + r.date];
       rows.push([{ d: r.date, s: 'd' + a }, { v: r.zone, s: 'c' + a }, { v: r.niv, s: 'c' + a }, { v: r.ouvrage, s: 't' + a }, { v: r.controle, s: 't' + a }, { v: STATUS[r.st].txt, s: 'st_' + r.st }, ...DOC_COLS.map(([k]) => ({ v: r.docs[k].state, s: 'ds_' + r.docs[k].state })), { v: r.obs, s: 't' + a }, { v: r.tech, s: 't' + a }, lk ? { f: `HYPERLINK("${lk.replace(/"/g, '')}","Ouvrir")`, v: 'Ouvrir', s: 'l' + a } : { v: '', s: 't' + a }]);
@@ -235,7 +235,7 @@
     const used = new Set(), sheets = [];
     const nm = sheetName('Réceptions', used), c = counts(recs), nS = 4 + recs.length, rg = `'${nm}'!`;
     const R = (col) => `${rg}${col}5:${col}${Math.max(5, nS)}`;
-    const syn = [[{ v: 'SITETEAM | QUALITY MANAGEMENT', s: 'title' }], [{ v: `SYNTHÈSE | ${meta.project} | ${meta.periodLabel}`, s: 'sub' }], [{ v: `Filtres : ${meta.filters} | Généré le ${meta.generated} | Réf. ${meta.ref}`, s: 'meta' }], [],
+    const syn = [[{ v: 'SITETEAM | QUALITY MANAGEMENT', s: 'title' }], [{ v: `SYNTHÈSE | ${meta.project} | ${meta.periodLabel}`, s: 'sub' }], [{ v: `Filtres : ${meta.filters} | Édité le ${meta.generated} | Réf. ${meta.ref}`, s: 'meta' }], [],
       [{ v: 'Indicateur', s: 'head' }, { v: 'Valeur', s: 'head' }],
       [{ v: 'Nombre de contrôles', s: 'kpiL' }, { f: `COUNTA(${R('D')})`, v: c.controles, s: 'kpi' }],
       ...STATUS_ORDER.map(k => [{ v: STATUS[k].txt, s: 'st_' + k }, { f: `COUNTIF(${R('F')},"*${STATUS[k].label}")`, v: c.st[k], s: 'kpi' }]),
@@ -297,7 +297,7 @@
     return { entries, manifest, missing, links, fiches, dirs };
   }
 
-  /** Génération complète. kind : 'pdf' | 'xlsx' | 'zip'. items = QD.collect. */
+  /** Génération complète. kind : 'pdf' | 'pdffull' | 'xlsx' | 'zip'. items = QD.collect. */
   async function build(items, o) {
     const recs = model(items), c = counts(recs), now = o.now || Date.now(), p = o.period;
     const label = p.du === p.au ? `Date : ${frDate(p.du)}` : `Du ${frDate(p.du)} au ${frDate(p.au)}`;
@@ -308,6 +308,23 @@
     const base = QZip.slug(o.project || 'Projet', 40) + '_Qualite_' + (p.du === p.au ? p.du : `${p.du}_au_${p.au}`);
     if (o.kind === 'pdf') { check(); return { kind: 'pdf', name: base + '.pdf', mime: 'application/pdf', bytes: reportPdf(recs, o.jsPDF, meta), recs, counts: c, meta, missing: [] }; }
     if (o.kind === 'xlsx') { check(); return { kind: 'xlsx', name: base + '.xlsx', mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', bytes: workbook(recs, meta, o.fflate), recs, counts: c, meta, missing: [] }; }
+    if (o.kind === 'pdffull') {
+      // PDF complet : synthèse + annexes originales, un chapitre par ouvrage, un séparateur par catégorie (titres exacts)
+      check(); const QF = o.QFull; if (!QF) throw new Error('Module PDF complet indisponible');
+      const cats = o.cats || ALL_CATS, chapters = [], byKey = new Map();
+      const mapF = fl => fl.map(f => ({ name: f.name, mime: f.mime || (f.blob && f.blob.type) || '', blob: f.blob || null }));
+      const dayPv = items.filter(it => String(it.id).startsWith('pv-')).map(it => ({ date: it.date, type: it.type || it.step, files: ((it.docs || {}).pv || {}).files || [] })).filter(x => x.files.length);
+      if (dayPv.length) chapters.push({ title: 'PV du jour', sub: '', sections: dayPv.map(x => ({ title: 'PV ' + (x.type || '') + ' — ' + frDate(x.date), files: mapF(x.files) })) });
+      recs.forEach(r => {
+        let ch = byKey.get(r.key);
+        if (!ch) { ch = { title: [r.ouvrage || r.id, r.niv, r.zone].filter(Boolean).join(' · '), sub: '', sections: [] }; byKey.set(r.key, ch); chapters.push(ch); }
+        cats.forEach(k => { const fl = ((r.item.docs[k] || {}).files) || []; if (!fl.length) return;
+          ch.sections.push({ title: CAT_LABEL[k] + ' — ' + frDate(r.date) + (r.controle ? ' · ' + r.controle : ''), files: mapF(fl) }); });
+      });
+      const full = chapters.filter(ch => ch.sections.length);
+      const out = await QF.build(full, { PDFLib: o.PDFLib, summaryBytes: reportPdf(recs, o.jsPDF, meta), meta, toJpeg: o.toJpeg, signal, onProgress: o.onProgress });
+      return { kind: 'pdffull', name: base + '_complet.pdf', mime: 'application/pdf', bytes: out.bytes, recs, counts: c, meta, missing: out.unreadable || [], pages: out.pages, files: out.files };
+    }
     const root = base + '/', pl = plan(recs, { period: p, layout: o.layout, cats: o.cats, dayPv: items.filter(it => String(it.id).startsWith('pv-')).map(it => ({ date: it.date, type: it.type || it.step, files: ((it.docs || {}).pv || {}).files || [] })), relPrefix: '' });
     // empreintes : une passe par fichier (mémoire bornée), comparaison avec l'empreinte d'import
     const total = pl.entries.reduce((n, e) => n + e.blob.size, 0); let done = 0; const sha = new Map();
