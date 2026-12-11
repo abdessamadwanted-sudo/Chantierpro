@@ -105,7 +105,7 @@ await A.p.evaluate(() => window.__edit(d => { d.rows[1].status = 'ok'; })); awai
 await B.p.evaluate(() => window.__edit(d => { d.rows[1].status = 'reserve'; }));
 await sync(A, pid); await sync(B, pid);
 const cfs = await B.p.evaluate(() => CollabApp.conflicts());
-ok(cfs.length === 1 && cfs[0].field === 'status' && cfs[0].mine === 'reserve' && cfs[0].theirs === 'ok', 'C02 : conflit explicite sur le même champ (ma valeur, valeur actuelle)');
+ok(cfs.length === 1 && cfs[0].field === 'Statut' && cfs[0].mine === 'reserve' && cfs[0].theirs === 'ok', 'C02 : conflit explicite sur le même champ (ma valeur, valeur actuelle)');
 ok(server(pid).rows[1].status === 'ok' && (await dayOf(B)).rows[1].status === 'ok', 'C02 : la valeur déjà enregistrée est conservée, aucune perte silencieuse');
 await B.p.evaluate(() => { document.querySelectorAll('.sheet-bg').forEach(e => e.remove()); const pr = { id: null }; });
 await B.p.evaluate(async (pid) => { const pr = await DB.get('projects', pid); window.__pr = pr; localStorage.setItem('collab.tab', 'conf'); CollabApp.open(pr); }, pid);
