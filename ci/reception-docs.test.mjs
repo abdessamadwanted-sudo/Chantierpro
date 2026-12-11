@@ -11,7 +11,9 @@ const start = src.indexOf('const RDOC_KEYS'), end = src.indexOf('async function 
 ok(start > 0 && end > start, 'bloc statut / pièces présent dans reception.js');
 vm.runInContext(src.slice(src.indexOf('const REC_STATUS'), src.indexOf('const NIVEAUX')) + '\nconst isBeton = k => k === "Bétonnage"; const stLabel = (k, s) => (REC_STATUS[s]||REC_STATUS.pending).label;\n' + src.slice(start, end) + '\nglobalThis.__t = { statusIcon, docCell, RDOC_KEYS };', ctx);
 const { statusIcon, docCell, RDOC_KEYS } = ctx.__t;
-ok(RDOC_KEYS.join() === 'topo,labo,listing', 'trois colonnes de pièces : topo, labo, listing');
+ok(RDOC_KEYS.join() === 'pv,topo,labo,listing', 'quatre colonnes de pièces : PV (fichiers), topo, labo, listing (1.0.380)');
+ok(/data-rdoc="pv"/.test(docCell({ element: 'P1', pvFiles: ['f1'] }, 'pv', false)) && /PV : à contrôler/.test(docCell({ element: 'P1', pvFiles: ['f1'] }, 'pv', false)), 'colonne PV (fichiers) : cellule cliquable, pièce importée = à contrôler');
+ok(!/data-rdoc/.test(docCell({ element: 'P1', pvFiles: [] }, 'pv', true)), 'colonne PV (fichiers) : vue partagée non modifiable');
 const ic = r => (statusIcon('Ferraillage', r).match(/data-i="(\w+)"/) || [])[1];
 ok(ic({ status: 'pending' }) === 'clock', 'statut attente → icône horloge');
 ok(ic({ status: 'ok' }) === 'check', 'statut validé → icône coche');

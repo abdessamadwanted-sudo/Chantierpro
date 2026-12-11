@@ -483,3 +483,8 @@ Voir `docs/QUALITY_PRO.md`. Cellules photo / croquis / Topo / Labo / Listing →
 - **Panneau « Collaboration »** (bouton dans la barre du tableau) : mes ouvrages par zone, à compléter (dérivé), conflits, missions et transfert de zones, historique, synchro et interrupteur de repli (`st.collab`).
 - IndexedDB v8 : `collab_base`, `collab_ops` (locaux, non synchronisés). Écouteurs Firestore désormais arrêtés au changement d'espace.
 - Détails, limites et état de la recette : `docs/QUALITY_COLLABORATION.md`.
+
+## 1.0.380 — Colonne « PV (fichiers) » du tableau Réception
+- Nouvelle colonne « PV (fichiers) » par ouvrage (Ferraillage et Bétonnage), distincte de la colonne « PV » reçu / livré : même gestionnaire que Fiche Topo / Labo / Listing (import photo ou PDF, caméra, scan en PDF, aperçu, téléchargement individuel ou groupé, contrôle, coche verte seulement après contrôle). Champ de ligne `pvFiles` (ajout, aucune donnée existante modifiée).
+- Reprise dans le dossier qualité (catégorie PV), le bordereau, les exports CSV (nombre de fichiers), l'anneau de complétude et le réglage des colonnes (masquer / largeur).
+- Testé : `ci/reception-docs.test.mjs`, `ci/qdossier-ui.test.mjs` (Chromium, fichiers réels). Non testé : Android / Huawei.

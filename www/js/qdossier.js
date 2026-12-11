@@ -51,7 +51,7 @@
       for (const r of d.rows || []) {
         if (!r.element || !filter(r, d)) continue;
         const docs = {};
-        for (const k of Object.keys(LABEL)) { if (k === 'pv') continue; const ids = docIds(r, k); docs[k] = { state: docState(r, k), files: await loadFiles(ids, getFile) }; }
+        for (const k of Object.keys(LABEL)) { const ids = docIds(r, k); docs[k] = { state: docState(r, k), files: await loadFiles(ids, getFile) }; }
         items.push({ id: r.id, date: d.date, zone: r.zone, niv: r.niv, element: r.element, status: statusLabel(r, d), obs: r.obs || '', classe: r.classe || '', hist: [...(r.ctlHist || []), ...(r.stHist || [])], ctl: r.ctl || {}, type: d.type, step: d.type === 'Bétonnage' ? 'Bétonnage' : 'Réception ferraillage', lot: r.lot || '', docs });
       }
       if (withPv && ((d.pvIds && d.pvIds.length) || d.pvPdfId)) {

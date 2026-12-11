@@ -359,10 +359,10 @@ async function carryPending(projectId) {
 }
 // Même grille et mêmes colonnes pour le tableau projet et le tableau individuel.
 // Registre général collaboratif : quatre colonnes métier ajoutées au tableau historique (mêmes lignes, aucun registre parallèle).
-const REG_COLS = [['topo', 'Fiche Topo'], ['labo', 'Fiche Labo'], ['listing', 'Listing'], ['resp', 'Responsable ouvrage']];
+const REG_COLS = [['pv', 'PV (fichiers)'], ['topo', 'Fiche Topo'], ['labo', 'Fiche Labo'], ['listing', 'Listing'], ['resp', 'Responsable ouvrage']];
 // 1.0.376 : statut en icône (attente / validé / reporté / réserve) et pièces jointes (PDF / scan) pour Fiche Topo, Fiche Labo et Listing
-const RDOC_KEYS = ['topo', 'labo', 'listing'];
-const RDOC_LABEL = { topo: 'Fiche Topo', labo: 'Fiche Labo', listing: 'Listing' };
+const RDOC_KEYS = ['pv', 'topo', 'labo', 'listing'];   // 1.0.380 : « PV (fichiers) » par ouvrage (photo, caméra, scan, PDF) — distinct de la colonne « PV » reçu / livré
+const RDOC_LABEL = { pv: 'PV', topo: 'Fiche Topo', labo: 'Fiche Labo', listing: 'Listing' };
 const statusIcon = (K, r) => {
   let ic, color, label;
   if ((r.repFrom || r.report) && r.status !== 'ok') { ic = 'calendar'; color = '#2563eb'; label = 'Reporté'; }
@@ -381,6 +381,7 @@ const docMark = (r, k, lab) => {
   if (st === 'absent') return `<span class="rd ${cl}" title="${lab} : ${tx}" aria-label="${lab} : ${tx}">${icon(ic)}</span>`;
   return `<span class="rd ${cl}" title="${lab} : ${tx} (${n})" aria-label="${lab} : ${tx}, ${n} fichier${n > 1 ? 's' : ''}">${icon(ic)}<b>${n}</b></span>`;
 };
+const regVal = (r, k) => RDOC_KEYS.includes(k) ? (QDo().docIds(r, k).length ? `${QDo().docIds(r, k).length} fichier(s)` : '') : (r[k] || '');   // exports : nombre de pièces (jamais les binaires)
 const docCell = (r, k, scoped) => {
   const txt = r[k] ? `<small class="rd-t">${esc(r[k])}</small>` : '';
   if (!r.element) return `<td class="c rgc">${txt}</td>`;
@@ -394,8 +395,8 @@ async function recDocFlow(day, r, k, { save, refresh }) {
 }
 // ---- 1.0.379 : sélecteur de statut (icônes), colonnes réglables, anneau de complétude documentaire ----
 const REC_COLS = {
-  Ferraillage: [['zone', 'Zone', 1], ['niv', 'NIV', 1], ['el', 'Ouvrage', 1], ['pin', 'Plan (📍)'], ['pv', 'PV'], ['indc', 'Ind. coffrage'], ['indf', 'Ind. ferraillage'], ['st', 'Statut'], ['avec', 'Réceptionné avec'], ['ob', 'Observation'], ['ph1', 'Photo réserve'], ['ph2', 'Photo retour'], ['sk', 'Croquis'], ['topo', 'Fiche Topo'], ['labo', 'Fiche Labo'], ['listing', 'Listing'], ['resp', 'Responsable ouvrage']],
-  'Bétonnage': [['zone', 'Zone', 1], ['niv', 'NIV', 1], ['el', 'Ouvrage', 1], ['pin', 'Plan (📍)'], ['classe', 'Classe béton'], ['st', 'Statut'], ['ob', 'Observation'], ['ph1', 'Photo défaut'], ['ph2', 'Photo réparation'], ['sk', 'Croquis'], ['decof', 'Décoffrage'], ['topo', 'Fiche Topo'], ['labo', 'Fiche Labo'], ['listing', 'Listing'], ['resp', 'Responsable ouvrage']] };
+  Ferraillage: [['zone', 'Zone', 1], ['niv', 'NIV', 1], ['el', 'Ouvrage', 1], ['pin', 'Plan (📍)'], ['pv', 'PV'], ['indc', 'Ind. coffrage'], ['indf', 'Ind. ferraillage'], ['st', 'Statut'], ['avec', 'Réceptionné avec'], ['ob', 'Observation'], ['ph1', 'Photo réserve'], ['ph2', 'Photo retour'], ['sk', 'Croquis'], ['pvf', 'PV (fichiers)'], ['topo', 'Fiche Topo'], ['labo', 'Fiche Labo'], ['listing', 'Listing'], ['resp', 'Responsable ouvrage']],
+  'Bétonnage': [['zone', 'Zone', 1], ['niv', 'NIV', 1], ['el', 'Ouvrage', 1], ['pin', 'Plan (📍)'], ['classe', 'Classe béton'], ['st', 'Statut'], ['ob', 'Observation'], ['ph1', 'Photo défaut'], ['ph2', 'Photo réparation'], ['sk', 'Croquis'], ['decof', 'Décoffrage'], ['pvf', 'PV (fichiers)'], ['topo', 'Fiche Topo'], ['labo', 'Fiche Labo'], ['listing', 'Listing'], ['resp', 'Responsable ouvrage']] };
 const colPrefs = () => { try { return JSON.parse(localStorage.getItem('rec.cols.v1') || '{}') || {}; } catch (e) { return {}; } };
 const colSave = (o) => { try { localStorage.setItem('rec.cols.v1', JSON.stringify(o)); } catch (e) {} };
 const recColsCss = (K) => {
@@ -939,7 +940,7 @@ async function receptionPdf(p, day, { tableOnly = false } = {}) {
 async function registreCsv(p, hits, kind) {
   const B = isBeton(kind), q = (v) => { const t = String(v ?? ''); return `"${(/^[\s]*[=+@-]/.test(t) ? "'" + t : t).replace(/"/g, '""')}"`; };
   const lines = [[p.pdfTitle || p.name], ['Date', 'Zone', 'NIV', recColHead(kind), ...(B ? ['Classe béton'] : []), 'Statut', ...(B ? [] : ['PV', 'Réceptionné avec']), 'Observation', ...REG_COLS.map(([, t]) => t)],
-    ...hits.map(({ d, r }) => [recDateLabel(d.date), r.zone, r.niv, r.element, ...(B ? [r.classe || ''] : []), stLabel(kind, r.status), ...(B ? [] : [pvRec(r) ? (r.pvLivre ? 'Livré BET' : 'Reçu') : r.status !== 'pending' ? 'Non reçu' : '', r.avec || '']), r.obs, ...REG_COLS.map(([k]) => r[k] || '')])];
+    ...hits.map(({ d, r }) => [recDateLabel(d.date), r.zone, r.niv, r.element, ...(B ? [r.classe || ''] : []), stLabel(kind, r.status), ...(B ? [] : [pvRec(r) ? (r.pvLivre ? 'Livré BET' : 'Reçu') : r.status !== 'pending' ? 'Non reçu' : '', r.avec || '']), r.obs, ...REG_COLS.map(([k]) => regVal(r, k))])];
   await shareBlob(new Blob(['\ufeff' + lines.map(l => l.map(q).join(';')).join('\r\n')], { type: 'text/csv' }), `${safeName(recTitle(kind))}_registre.csv`);
 }
 async function receptionCsv(p, day, { tableOnly = false } = {}) {
@@ -951,7 +952,7 @@ async function receptionCsv(p, day, { tableOnly = false } = {}) {
   const K = kindOf(day);
   const B = isBeton(K);
   const lines = [[p.pdfTitle || p.name], [recTitle(K), '', '', '', `Date ${recDateLabel(day.date)}`], ['Zone', 'NIV', recColHead(K), ...(B ? ['Classe béton'] : []), 'Statut', ...(B ? [] : ['PV', 'Réceptionné avec']), 'Observation', ...REG_COLS.map(([, t]) => t)],
-    ...reportRows(K, day.rows).map(r => [r.zone, r.niv, r.element, ...(B ? [r.classe || ''] : []), stLabel(K, r.status) + (r.status === 'reserve' && r.liftedAt ? ` (${liftLabel(K).toLowerCase()} ${recDateLabel(r.liftedAt)})` : ''), ...(B ? [] : [pvRec(r) ? (r.pvLivre ? 'Livré BET' : 'Reçu') : r.status !== 'pending' ? 'Non reçu' : '', r.avec || '']), r.obs, ...REG_COLS.map(([k]) => r[k] || '')])];
+    ...reportRows(K, day.rows).map(r => [r.zone, r.niv, r.element, ...(B ? [r.classe || ''] : []), stLabel(K, r.status) + (r.status === 'reserve' && r.liftedAt ? ` (${liftLabel(K).toLowerCase()} ${recDateLabel(r.liftedAt)})` : ''), ...(B ? [] : [pvRec(r) ? (r.pvLivre ? 'Livré BET' : 'Reçu') : r.status !== 'pending' ? 'Non reçu' : '', r.avec || '']), r.obs, ...REG_COLS.map(([k]) => regVal(r, k))])];
   const csv = '﻿' + lines.map(l => l.map(q).join(';')).join('\r\n');
   const fname = `${safeName(recTitle(K))}_${day.date}.csv`;
   const P = window.Capacitor?.Plugins || {};
