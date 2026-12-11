@@ -62,6 +62,27 @@ T('S06/S07 enregistrement atomique, lien stable, doublon ignoré, redémarrage',
   const after = await p.evaluate(async () => { await Capture.resumeAll(); const q = await DB.captureAll(); return { n: q.length, s: q[0].syncStatus, nf: (await DB.all('files')).length }; });
   assert.deepEqual(after, { n: 1, s: 'pending', nf: 1 });
 });
+T('S07 pièces existantes (saveImageFile) : lien stable + file, idempotent', async () => {
+  await boot();
+  const r = await p.evaluate(async () => {
+    window.Team = { ctxKey: () => 'localhost|u1|org9' };
+    const sc = Capture.scopeFor('p1', { source: 'PV Réception 12/12', link: { moduleId: 'reception', recordId: 'dayX', fieldId: 'pv' } });
+    const sc2 = Capture.scopeFor('p1', { source: 'Note', role: 'photo' });
+    const blob = new Blob([new Uint8Array([0xFF, 0xD8, 0xFF, 0xE0, 4, 4, 4, 4])], { type: 'image/jpeg' });
+    const rec = await DB.put('files', { projectId: 'p1', blob, mime: 'image/jpeg', name: 'a.jpg', role: 'photo', capture: sc });
+    const q1 = await Capture.trackExisting(rec), q2 = await Capture.trackExisting(rec);
+    const all = await DB.captureAll();
+    return { sc, sc2, q1: !!q1, q2, n: all.length, rid: all[0] && all[0].recordId, org: all[0] && all[0].organizationId, att: all[0] && all[0].attachmentId === rec.id };
+  });
+  assert.deepEqual([r.sc.organizationId, r.sc.projectId, r.sc.moduleId, r.sc.recordId, r.sc.fieldId], ['org9', 'p1', 'reception', 'dayX', 'pv']);
+  assert.equal(r.sc2.moduleId, 'note'); assert.equal(r.sc2.fieldId, 'photo');
+  assert.deepEqual([r.q1, r.q2, r.n, r.rid, r.org, r.att], [true, null, 1, 'dayX', 'org9', true]);
+});
+test('liens stables branchés sur les champs (source)', () => {
+  const rd = (f) => fs.readFileSync(path.join(www, 'js', f), 'utf8');
+  assert.match(rd('app.js'), /captureTrack\(await DB\.put\('files'/); assert.match(rd('app.js'), /PhotoQ\.save\(projectId, files, ex2\)/);
+  for (const [f, m] of [['reception.js', "moduleId: 'reception'"], ['suivis.js', "moduleId: 'suivis'"], ['qualite.js', "moduleId: 'qualite'"], ['pvsrv.js', "moduleId: 'pvsrv'"], ['tools.js', "moduleId: 'constats'"], ['anomalies.js', "moduleId: 'levees'"]]) assert.ok(rd(f).includes(m), f);
+});
 T('S04 PDF multipage généré à partir de pages (pdf-lib absent → test sauté proprement)', async () => {
   const lib = ['node_modules/pdf-lib/dist/pdf-lib.min.js', '/opt/npm-tools/node_modules/pdf-lib/dist/pdf-lib.min.js'].map(x => path.isAbsolute(x) ? x : path.resolve(here, '..', x)).find(fs.existsSync);
   if (!lib) return; await boot(); await p.addScriptTag({ content: fs.readFileSync(lib, 'utf8') });

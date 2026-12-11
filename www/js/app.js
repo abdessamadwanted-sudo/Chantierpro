@@ -65,11 +65,17 @@ async function fileURL(fileId) {
   const f = await DB.get('files', fileId);
   return f ? BlobURL.get(f.id, f.blob) : '';
 }
+// liens stables (Global Fix) : chaque pièce garde organisation / projet / module / enregistrement / champ ; jamais le numéro de ligne affiché
+function captureLink(projectId, role, extra) {
+  try { if (typeof Capture === 'undefined') { delete extra.link; return; }
+    if (!extra.capture) extra.capture = Capture.scopeFor(projectId, { ...extra, role }); delete extra.link; } catch (e) { delete extra.link; }
+}
+function captureTrack(rec) { try { if (typeof Capture !== 'undefined' && rec) Capture.trackExisting(rec); } catch (e) {} return rec; }
 async function saveImageFile(projectId, file, role = 'photo', extra = {}) {
-  const hq = extra.hq; delete extra.hq;
-  if (file._w && /jpe?g/i.test(file.type || '')) return DB.put('files', { projectId, blob: file, mime: 'image/jpeg', name: file.name, role, w: file._w, h: file._h, ...extra });   // déjà recadrée et compressée
+  const hq = extra.hq; delete extra.hq; captureLink(projectId, role, extra);
+  if (file._w && /jpe?g/i.test(file.type || '')) return captureTrack(await DB.put('files', { projectId, blob: file, mime: 'image/jpeg', name: file.name, role, w: file._w, h: file._h, ...extra }));   // déjà recadrée et compressée
   const { blob, w, h } = await compressImage(file, role === 'plan' ? 5000 : hq ? 2200 : 1600, role === 'plan' ? 0.93 : hq ? 0.86 : 0.82);
-  return DB.put('files', { projectId, blob, mime: 'image/jpeg', name: file.name, role, w, h, ...extra });
+  return captureTrack(await DB.put('files', { projectId, blob, mime: 'image/jpeg', name: file.name, role, w, h, ...extra }));
 }
 async function addPhotos(projectId, extra = {}) {
   const src = await pickSource(extra.scan ? 'Ajouter un PV' : 'Ajouter des photos');
@@ -79,7 +85,7 @@ async function addPhotos(projectId, extra = {}) {
   const scan = extra.scan; delete extra.scan;
   if (scan) { const sc = await scanDocuments(files); if (!sc || !sc.length) return []; files = sc; extra.hq = true; }
   // v1.0.44 : enregistrement immédiat (sans écran d'attente) ; réduction et envoi vers Drive en arrière-plan
-  if (!scan && typeof PhotoQ !== 'undefined') { const recs = await PhotoQ.save(projectId, files, { ...extra }); if (recs.length > 1) toast(`📷 ${recs.length} photos ajoutées — envoi en arrière-plan`); return recs; }
+  if (!scan && typeof PhotoQ !== 'undefined') { const ex2 = { ...extra }; captureLink(projectId, 'photo', ex2); const recs = await PhotoQ.save(projectId, files, ex2); recs.forEach(captureTrack); if (recs.length > 1) toast(`📷 ${recs.length} photos ajoutées — envoi en arrière-plan`); return recs; }
   const ld = loading('Enregistrement…');
   try {
     const out = [];

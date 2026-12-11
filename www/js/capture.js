@@ -199,5 +199,24 @@
   }
   async function status(attachmentId) { const q = (await DB.captureAll()).find(x => x.attachmentId === attachmentId); if (!q) return null; const f = await DB.get('files', q.fileId); return statusOf(q, f); }
 
-  return Object.assign(core, { entry, acquire, review, commit, add, resumeAll, status });
+  // ---- liens stables pour TOUTES les pièces passant par saveImageFile / addPhotos (champs existants) ----
+  const slug = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+  function orgId() { try { return String(Team.ctxKey().split('|')[2] || ''); } catch (e) { return ''; } }
+  // portée stable d'une pièce : identifiants d'enregistrement (jamais le numéro de ligne affiché)
+  function scopeFor(projectId, x) {
+    x = x || {}; const l = x.link || {};
+    return normScope({ organizationId: l.organizationId || orgId(), projectId, ouvrageId: l.ouvrageId || x.ouvrageId || '', moduleId: l.moduleId || x.module || slug(String(x.source || '').split(/[·#]/)[0]) || 'general', recordId: l.recordId || x.local || '', fieldId: l.fieldId || x.phCat || x.role || 'photo' });
+  }
+  // enregistre dans la file l'enregistrement de lien d'un fichier DÉJÀ sauvegardé (idempotent : id = id du fichier)
+  async function trackExisting(rec, o) {
+    try {
+      if (!rec || !rec.id || !rec.blob || !rec.capture) return null;
+      if (await DB.captureGet(rec.id)) return null;
+      const buf = await rec.blob.arrayBuffer(), mime = sniff(new Uint8Array(buf, 0, Math.min(16, buf.byteLength))) || rec.mime || rec.blob.type || '';
+      const q = makeQueueRecord(rec.capture, { attachmentId: rec.id, fileId: rec.id, mimeType: mime, size: rec.blob.size, checksum: await sha256(buf), pages: 1 }, o || {});
+      await DB.capturePut(q); return q;
+    } catch (e) { return null; }
+  }
+
+  return Object.assign(core, { entry, acquire, review, commit, add, resumeAll, status, scopeFor, trackExisting });
 });

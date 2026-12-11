@@ -216,6 +216,7 @@ const DB = (() => {
       });
       changed('files'); return { file: fileRec, q: qRec };
     },
+    async captureGet(id) { return run('captureq', 'readonly', (os) => os.get(id)); },
     async captureAll() { return run('captureq', 'readonly', (os) => os.getAll()); },
     async capturePut(q) { await run('captureq', 'readwrite', (os) => os.put(q)); return q; },
     async byProject(store, projectId) { return run(store, 'readonly', (os) => os.index('projectId').getAll(projectId)); },

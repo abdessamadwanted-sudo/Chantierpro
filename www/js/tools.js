@@ -271,7 +271,7 @@ function openConstat(id) {
         $$('[data-f]', ie).forEach(inp => inp[inp.tagName === 'SELECT' ? 'onchange' : 'oninput'] = () => { it[inp.dataset.f] = inp.value; save(); if (inp.dataset.f === 'probleme') sug(i); });
         if (!it.solution) sug(i);
       });
-      $$('[data-addph]', el).forEach(b => b.onclick = async () => { const recs = await addPhotos(pr.id, { source: `Constat ${c.ref || ''}` }); if (recs.length) { const it = c.items[+b.dataset.addph]; it.photoIds = [...(it.photoIds || []), ...recs.map(x => x.id)]; save(); draw(); } });
+      $$('[data-addph]', el).forEach(b => b.onclick = async () => { const recs = await addPhotos(pr.id, { source: `Constat ${c.ref || ''}`, link: { moduleId: 'constats', recordId: String(c.id || c.ref || ''), fieldId: 'photo' } }); if (recs.length) { const it = c.items[+b.dataset.addph]; it.photoIds = [...(it.photoIds || []), ...recs.map(x => x.id)]; save(); draw(); } });
       $$('[data-ph]', el).forEach(t => t.onclick = async (e) => {
         const fid = t.dataset.ph, it = c.items[+t.closest('.cst-item').dataset.i];
         if (e.target.closest('[data-phdel]')) { it.photoIds = it.photoIds.filter(x => x !== fid); save(); return draw(); }

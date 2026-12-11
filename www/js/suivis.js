@@ -381,7 +381,7 @@
       const v = await menu(nom, [{ label: 'Ajouter des photos', icon: 'camera', value: 'add' }, ...(nPh ? [{ label: `Voir les photos (${nPh})`, icon: 'image', value: 'see' }] : []),
         { label: d.croquisId ? 'Modifier le croquis' : 'Dessiner un croquis', icon: 'pen', value: 'sk' }, ...(d.croquisId ? [{ label: 'Voir le croquis', icon: 'image', value: 'skview' }, { label: 'Supprimer le croquis', icon: 'trash', danger: true, value: 'skdel' }] : [])]);
       if (!v) return;
-      if (v === 'add') { const recs = await addPhotos(p.id, { source: `${m.nom} ${fmtDate(jour)} · ${nom}` }); if (recs.length) { d.photoIds = [...(d.photoIds || []), ...recs.map(x => x.id)]; await sput('dsdossiers', d); toast(recs.length + ' photo(s) ajoutée(s)'); } }
+      if (v === 'add') { const recs = await addPhotos(p.id, { source: `${m.nom} ${fmtDate(jour)} · ${nom}`, link: { moduleId: 'suivis', recordId: String(m.id || m.nom) + '|' + jour, fieldId: 'photo' } }); if (recs.length) { d.photoIds = [...(d.photoIds || []), ...recs.map(x => x.id)]; await sput('dsdossiers', d); toast(recs.length + ' photo(s) ajoutée(s)'); } }
       else if (v === 'see') {
         const fs = []; for (const id of d.photoIds) { const f = await DB.get('files', id); if (f && f.blob) fs.push({ src: BlobURL.get(f.id, f.blob), caption: `${m.nom} · ${nom}`, fileId: f.id }); }
         if (fs.length) showGallery(fs, 0); else toast('Photos pas encore téléchargées');
@@ -463,7 +463,7 @@
           let files = await pickImages(src); if (!files.length) return;
           try { const sc = typeof scanDocuments === 'function' ? await scanDocuments(files) : files; if (!sc || !sc.length) return; files = sc; } catch (e) {}
           const ld = loading('Enregistrement…'); const recs = [];
-          try { for (const f of files) recs.push(await saveImageFile(p.id, f, 'photo', { source: `PV ${m.nom} ${fmtDate(jour)}`, hq: true })); await setPv(m, jour, [...ids, ...recs.map(x => x.id)]); } finally { ld.close(); }
+          try { for (const f of files) recs.push(await saveImageFile(p.id, f, 'photo', { source: `PV ${m.nom} ${fmtDate(jour)}`, hq: true, link: { moduleId: 'suivis', recordId: String(m.id || m.nom) + '|' + jour, fieldId: 'pv' } })); await setPv(m, jour, [...ids, ...recs.map(x => x.id)]); } finally { ld.close(); }
           toast(recs.length + ' PV ajouté(s) ✓'); draw();
         };
         box.querySelectorAll('[data-pv]').forEach(t => t.onclick = async (e) => {

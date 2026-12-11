@@ -586,7 +586,7 @@ function openReceptionDay(day, opts = {}) {
           // coins détectés automatiquement, à ajuster à la main si besoin (✓ pour valider)
           const sc = await scanDocuments(files); if (!sc || !sc.length) return; files = sc;
           const ld = loading('Enregistrement…'); let recs = [];
-          try { for (const f of files) recs.push(await saveImageFile(day.projectId, f, 'photo', { source: `PV ${recTitle(K)} ${recDateLabel(day.date)}`, hq: true }));
+          try { for (const f of files) recs.push(await saveImageFile(day.projectId, f, 'photo', { source: `PV ${recTitle(K)} ${recDateLabel(day.date)}`, hq: true, link: { moduleId: 'reception', recordId: String(day.id || day.date || ''), fieldId: 'pv' } }));
             day.pvIds = [...(day.pvIds || []), ...recs.map(x => x.id)]; await save(); }
           finally { ld.close(); }
           toast(`${recs.length} PV ajouté(s) ✓`); render(); mergeSoon();   // le PDF du jour se met à jour en arrière-plan
@@ -781,7 +781,7 @@ function openReceptionDay(day, opts = {}) {
         $$('[data-bet]', f).forEach(b => b.onclick = () => { r.pvLivre = b.dataset.bet === '1'; r.pvLivreAt = r.pvLivre ? todayISO() : null; draw(); });
         $$('[data-add]', f).forEach(b => b.onclick = async (e) => {
           e.preventDefault(); const sec = b.dataset.add;
-          const recs = await addPhotos(day.projectId, { source: `${sec === 'retourIds' ? 'Réparation' : sec === 'anomIds' ? 'Anomalie' : 'Réception'} ${recDateLabel(day.date)} · ${r.element || ''}` });
+          const recs = await addPhotos(day.projectId, { source: `${sec === 'retourIds' ? 'Réparation' : sec === 'anomIds' ? 'Anomalie' : 'Réception'} ${recDateLabel(day.date)} · ${r.element || ''}`, link: { moduleId: 'reception', recordId: String(r.id || day.id || day.date || ''), fieldId: String(sec) } });
           if (recs.length) {
             r[sec] = r[sec] || []; r[sec].push(...recs.map(x => x.id));
             if (sec === 'anomIds' && r.status !== 'reserve' && !isBeton(K) && await confirmBox('Passer cet ouvrage en « Avec réserve » ?', 'Oui')) r.status = 'reserve';
