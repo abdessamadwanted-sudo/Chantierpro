@@ -257,3 +257,9 @@ Le ZIP de préparation peut être conservé par son destinataire. Ses empreintes
 - Phase 2 non livrée : sous-types Topo (Implantation / coffrage / contrôle après coulage), Labo 7J/28J par prélèvement avec échéances J+7/J+28, thème « Crystal Cyan » intermédiaire, assistant d'export (sélection par pièce, logo société).
 - PDF complet : fichiers très volumineux assemblés en mémoire (risque sur appareil modeste) ; images non JPEG/PNG converties via canvas ; PDF protégés / corrompus non intégrés (signalés). Aucune validation Android / Huawei.
 - Rollback : revenir à la release précédente (OTA JS uniquement, aucun changement de schéma IndexedDB ni de règles Firestore) ; les champs `coll` / `collHist` ajoutés aux lignes sont ignorés par les anciennes versions.
+
+## Quality V7 — Phase 2
+- Non livré : thème « Crystal Cyan » intermédiaire, tableau de suivi général (filtres / colonnes / plein écran), assistant d'export étendu (sélection par pièce, logo société), scanner automatique (détection de bords).
+- Échéances Labo calculées sur dates ISO (jour calendaire, fuseau Casablanca à l'affichage) ; pas de notification de retard.
+- Pas de rattachement automatique du résultat au prélèvement : choix manuel. Pas de migration des anciens fichiers Labo (restent « Fiche Labo » sans âge).
+- Rollback : revenir à la release précédente ; `docMeta` / `prelev` sont ignorés par les anciennes versions (aucune donnée perdue).

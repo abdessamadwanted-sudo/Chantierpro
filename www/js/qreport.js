@@ -254,6 +254,14 @@
     return QXlsx.build(sheets, { fflate, styles: XSTYLES, dxfs: DXFS, title: 'Suivi qualité ' + meta.project, now: meta.now });
   }
 
+  const TOPO_SUBS = { coffrage: 'Implantation du coffrage', apres: 'Contrôle après coulage' };
+  /** Titre exact de section : catégorie, ou sous-type Topo, ou « Fiche Labo 7J · lot X » (métadonnées additives portées par l'item). */
+  function subTitle(it, k, f) {
+    const m = ((it && it.meta) || {})[f.id] || {};
+    if (k === 'topo') return TOPO_SUBS[m.sub] || CAT_LABEL.topo;
+    if (k === 'labo') { const p = m.pid && ((it.prelev || {})[m.pid]); return CAT_LABEL.labo + (m.age ? ' ' + m.age : '') + (p && p.lot ? ' · lot ' + p.lot : ''); }
+    return CAT_LABEL[k];
+  }
   // ---------- arborescence du dossier ----------
   const slug = (s, n) => QZip.slug(s, n);
   const humanSize = n => n >= 1048576 ? (n / 1048576).toFixed(1) + ' Mo' : n >= 1024 ? Math.round(n / 1024) + ' Ko' : n + ' o';
@@ -281,7 +289,7 @@
           if (!f.blob) { missing.push({ date: r.date, zone: r.zone, niv: r.niv, ouvrage: r.ouvrage, cat: CAT_LABEL[k], fichier: f.name || '', raison: f.reason || 'Fichier inaccessible sur cet appareil' }); return; }
           const ext = QZip.extOf(f.name, f.mime || f.blob.type), nm = `${SHORT[k]}_${nameOf(r)}_${String(r.date).replace(/-/g, '')}_${rev}.${ext}`, path = QZip.uniquePath(used, `${dir}/${FOLDER[k]}/${nm}`);
           entries.push({ path, blob: f.blob, expect: f.sha256 });
-          const m = { chemin: path, ouvrageId: r.id, ouvrage: r.ouvrage, zone: r.zone, niveau: r.niv, controle: r.controle, dateReception: r.date, categorie: CAT_LABEL[k], etat: r.docs[k] ? r.docs[k].state : '', revision: rev, nomOrigine: f.name || '', mime: f.mime || f.blob.type || '', taille: f.blob.size, ajouteLe: f.at ? casaYmd(f.at) : '', auteur: f.author || '' };
+          const m = { chemin: path, ouvrageId: r.id, ouvrage: r.ouvrage, zone: r.zone, niveau: r.niv, controle: r.controle, dateReception: r.date, categorie: subTitle(r.item, k, f), etat: r.docs[k] ? r.docs[k].state : '', revision: rev, nomOrigine: f.name || '', mime: f.mime || f.blob.type || '', taille: f.blob.size, ajouteLe: f.at ? casaYmd(f.at) : '', auteur: f.author || '' };
           manifest.push(m); files.push({ categorie: CAT_LABEL[k], chemin: path.slice(dir.length + 1), taille: f.blob.size, humanSize: humanSize(f.blob.size) });
         });
       });
@@ -319,7 +327,8 @@
         let ch = byKey.get(r.key);
         if (!ch) { ch = { title: [r.ouvrage || r.id, r.niv, r.zone].filter(Boolean).join(' · '), sub: '', sections: [] }; byKey.set(r.key, ch); chapters.push(ch); }
         cats.forEach(k => { const fl = ((r.item.docs[k] || {}).files) || []; if (!fl.length) return;
-          ch.sections.push({ title: CAT_LABEL[k] + ' — ' + frDate(r.date) + (r.controle ? ' · ' + r.controle : ''), files: mapF(fl) }); });
+          const groups = new Map(); fl.forEach(f => { const lb = subTitle(r.item, k, f); if (!groups.has(lb)) groups.set(lb, []); groups.get(lb).push(f); });
+          [...groups].sort((a, b) => a[0].localeCompare(b[0], 'fr')).forEach(([lb, g]) => ch.sections.push({ title: lb + ' — ' + frDate(r.date) + (r.controle ? ' · ' + r.controle : ''), files: mapF(g) })); });
       });
       const full = chapters.filter(ch => ch.sections.length);
       const out = await QF.build(full, { PDFLib: o.PDFLib, summaryBytes: reportPdf(recs, o.jsPDF, meta), meta, toJpeg: o.toJpeg, signal, onProgress: o.onProgress });
@@ -344,5 +353,5 @@
     const z = await QZip.zip(all, { signal, onProgress: o.onProgress, forceZip64: o.forceZip64, sha: false });
     return { kind: 'zip', name: base + '.zip', mime: 'application/zip', blob: z.blob, recs, counts: c, meta, missing: pl.missing, manifest: man, files: z.files, zip64: z.zip64 };
   }
-  return { TZ, COL, STATUS, STATUS_ORDER, DOC_STATE, DOC_COLS, FOLDER, CAT_LABEL, ALL_CATS, statusOf, realised, casaYmd, casaToday, casaStartMs, addDays, frDate, frDateTime, period, inPeriod, rowFilter, filterText, ouvKey, docCell, model, counts, missingRecs, reportPdf, fichePdf, workbook, plan, build, lat, humanSize };
+  return { subTitle, TZ, COL, STATUS, STATUS_ORDER, DOC_STATE, DOC_COLS, FOLDER, CAT_LABEL, ALL_CATS, statusOf, realised, casaYmd, casaToday, casaStartMs, addDays, frDate, frDateTime, period, inPeriod, rowFilter, filterText, ouvKey, docCell, model, counts, missingRecs, reportPdf, fichePdf, workbook, plan, build, lat, humanSize };
 });

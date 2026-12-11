@@ -731,3 +731,16 @@ body:has(.fullpage) .sync-pill.error { bottom: calc(92px + var(--safe-bottom, 0p
 .qd-coll { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border-radius: 12px; border: 1px solid #ffffff26; background: #ffffff10; font-weight: 700; font-size: 13px; }
 .qd-coll-closed { border-color: #7fcfdf88; background: linear-gradient(150deg, #7fdbe922, #ffffff10); }
 .qd-coll .btn { min-height: 44px; }
+
+/* V7 phase 2 — sous-types Topo / prélèvements Labo */
+.qd-sub { display: block; font-weight: 700; color: var(--accent, #089BD0); }
+.qd-sel { min-height: 44px; max-width: 100%; margin-top: 6px; border-radius: 10px; }
+.qd-ls { display: flex; flex-wrap: wrap; gap: 6px; }
+.qd-pl { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 14px; background: rgba(8,155,208,.10); border: 1px solid rgba(8,155,208,.28); }
+.qd-pl .btn { min-height: 44px; }
+.qd-plr { display: flex; flex-direction: column; gap: 6px; }
+.qd-pr { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.08); border-inline-start: 4px solid #6b7c93; overflow-wrap: anywhere; }
+.qd-pr .qd-pt { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-weight: 700; }
+.qd-pr-recu { border-inline-start-color: #1f9d55; }
+.qd-pr-avenir { border-inline-start-color: #d99a00; }
+.qd-pr-retard { border-inline-start-color: #d64545; }
