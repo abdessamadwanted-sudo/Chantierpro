@@ -88,6 +88,16 @@ const zj = JSON.parse(lst); ok(zj.bad === null && zj.h['topo_RDC.pdf'] === fx.pd
 await p.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(e => e.remove())); await open('photo'); await mk('jpg', 'IMG_001.jpg', 'image/jpeg'); await p.click('[data-a=add]'); await p.waitForSelector('.qd-f');
 ok(((await row()).photoIds || []).length === 1, 'photo réserve : import JPEG dans la cellule');
 ok(await p.$eval('.qd-th img', i => i.naturalWidth >= 0 && !!i.src), 'vignette de la photo affichée');
+// 1.0.380 : colonne « PV (fichiers) » — import, téléchargement, contrôle, intégration au dossier qualité
+await p.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(e => e.remove()));
+await open('pv'); await mk('pdf', 'PV_P104.pdf', 'application/pdf'); await p.click('[data-a=add]'); await p.waitForSelector('.qd-f', { timeout: 5000 });
+r = await row(); ok((r.pvFiles || []).length === 1 && await state('pv') === 'todo', 'PV (fichiers) : import PDF dans la cellule, « à contrôler » (pas de coche verte avant contrôle)');
+await mk('jpg', 'PV_scan.jpg', 'image/jpeg'); await p.click('[data-a=add]'); await p.waitForFunction(() => document.querySelectorAll('.qd-f').length === 2);
+ok(((await row()).pvFiles || []).length === 2, 'PV (fichiers) : photo ajoutée (même gestionnaire que caméra / scan / PDF)');
+let d4 = await dl('[data-d="0"]'); ok(sha(fs.readFileSync(d4.f)) === fx.pdf && d4.name === 'PV_P104.pdf', 'PV (fichiers) : téléchargement identique à l’original');
+const col = await p.evaluate(async () => { const day = await DB.get('receptions', __ctx.did); const items = await QD.collect([day], { getFile: id => DB.get('files', id) }); const it = items.find(x => x.id === day.rows[0].id); return { n: it.docs.pv.files.length, st: it.docs.pv.state }; });
+ok(col.n === 2 && col.st === 'todo', 'PV (fichiers) : pièces reprises dans le dossier qualité (catégorie PV, état « à contrôler »)');
+await p.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(e => e.remove()));
 // 9. dossier complet
 await p.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(e => e.remove()));
 await p.evaluate(async () => { const day = await DB.get('receptions', __ctx.did); const pr = await DB.get('projects', __ctx.pid); window.__done = QD.generate(pr, [day], { mode: 'complet', filter: () => true, compile: true, split: 'none' }); });
@@ -111,7 +121,7 @@ ok(info.man.manquants.some(m => m.cat === 'Fiche Labo'), 'dossier : pièces abse
 // PDF compilé et synthèse : ouverture réelle avec pdf-lib
 const pdfs = JSON.parse(execFileSync('python3', ['-I', '-c', 'import zipfile,sys,base64,json;z=zipfile.ZipFile(sys.argv[1]);print(json.dumps({n:base64.b64encode(z.read(n)).decode() for n in ["00_Synthese.pdf","00_Dossier_compile.pdf"]}))', zf], { encoding: 'utf8', maxBuffer: 1 << 26 }));
 const pc = await p.evaluate(async (o) => { const r = {}; for (const [k, v] of Object.entries(o)) { const d = await PDFLib.PDFDocument.load(Uint8Array.from(atob(v), c => c.charCodeAt(0))); r[k] = d.getPageCount(); } return r; }, pdfs);
-ok(pc['00_Dossier_compile.pdf'] === 4 && pc['00_Synthese.pdf'] >= 1, `dossier : PDF compilé (${pc['00_Dossier_compile.pdf']} pages = 2 + 1 + 1) et synthèse s’ouvrent`);
+ok(pc['00_Dossier_compile.pdf'] === 7 && pc['00_Synthese.pdf'] >= 1, `dossier : PDF compilé (${pc['00_Dossier_compile.pdf']} pages = 2 + 1 + 1 + PV 2 + 1) et synthèse s’ouvrent`);
 // 10. partage Android : écriture par tranches, octets identiques
 await p.evaluate(() => { window.__fs = {}; window.__shared = null; window.Capacitor = { Plugins: {
   Filesystem: { writeFile: async ({ path, data }) => { __fs[path] = [data]; }, appendFile: async ({ path, data }) => { __fs[path].push(data); }, stat: async ({ path }) => ({ size: atob(__fs[path].join('')).length }), getUri: async ({ path }) => ({ uri: 'file:///cache/' + path }), deleteFile: async ({ path }) => { delete __fs[path]; }, readdir: async () => ({ files: [] }) },
@@ -148,8 +158,9 @@ ok(cs.stText === '' && cs.icons.join() === 'Attente,Réserve,Reporté,Validé'.s
 ok(cs.marks.some(m => m.startsWith('rd-ok')) && cs.marks.some(m => m.startsWith('rd-nc:2')) && cs.marks.some(m => m.startsWith('rd-chk:1')), 'tableau : coche verte (contrôlé), non conforme (2 fichiers), à contrôler (1 fichier) — ' + cs.marks.join(' '));
 ok(/^\d+%$/.test(cs.pct), 'anneau de complétude documentaire (' + cs.pct + ')');
 await shot('01-tableau');
+ok(await p.evaluate(() => [...document.querySelectorAll('table.rec thead th')].some(x => x.textContent.trim() === 'PV (fichiers)')) && await p.evaluate(() => !!document.querySelector('table.rec td[data-rdoc="pv"]')), 'colonne « PV (fichiers) » présente dans le tableau, cellules cliquables');
 // colonnes : masquer « Observation » et élargir « Fiche Labo »
-const hid = await p.evaluate(() => { localStorage.setItem('rec.cols.v1', JSON.stringify({ Ferraillage: { hide: ['ob', 'indc'], w: { labo: 140 } } })); const st = document.createElement('style'); st.textContent = recColsCss('Ferraillage'); document.head.appendChild(st); const th = [...document.querySelectorAll('table.rec thead th')]; return { ob: getComputedStyle(th[9]).display, indc: getComputedStyle(th[5]).display, zone: getComputedStyle(th[0]).display, labo: Math.round(th[14].getBoundingClientRect().width) }; });
+const hid = await p.evaluate(() => { localStorage.setItem('rec.cols.v1', JSON.stringify({ Ferraillage: { hide: ['ob', 'indc'], w: { labo: 140 } } })); const st = document.createElement('style'); st.textContent = recColsCss('Ferraillage'); document.head.appendChild(st); const th = [...document.querySelectorAll('table.rec thead th')]; return { ob: getComputedStyle(th[9]).display, indc: getComputedStyle(th[5]).display, zone: getComputedStyle(th[0]).display, labo: Math.round(th.find(x => x.textContent.trim() === 'Fiche Labo').getBoundingClientRect().width) }; });
 ok(hid.ob === 'none' && hid.indc === 'none' && hid.zone !== 'none' && hid.labo === 140, `colonnes : masquage (Observation, Ind. coffrage) et largeur personnalisée ; colonnes figées protégées (${JSON.stringify(hid)})`);
 await p.evaluate(() => localStorage.removeItem('rec.cols.v1'));
 // sélecteur de statut : réserve avec motif / échéance / responsable, tracée
