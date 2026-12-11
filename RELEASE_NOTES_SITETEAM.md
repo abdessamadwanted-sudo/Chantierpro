@@ -1,3 +1,12 @@
+## SiteTeam : v1.0.382
+
+- **Projet actif qui disparaissait** : la liste d'accès n'est plus écrasée par un cache, une erreur réseau ou une réponse périmée ; le projet ouvert est mémorisé et rouvert au redémarrage (s'il est présent et autorisé) ; cache d'accès isolé par compte et organisation ; purge à la déconnexion.
+- **Menus derrière les tableaux** : couches centralisées (jetons de z-index, pile de couches), menus des barres collantes affichés devant et non rognés, bouton Retour / Échap ferment seulement la couche du dessus, focus et défilement restaurés.
+- **Ajout de pièces** : choix commun Photographier / Scanner / Galerie / Fichier, revue multipage (ordre, suppression, PDF multipage), file durable locale avec empreinte et sans doublon.
+- Cadre radial : hauteur stable (ne monte plus et ne descend plus).
+- Mise à jour automatique (OTA) suffisante : pas de nouvel APK.
+- Limites : testé en automatique (Node, Chromium, CI) ; jamais sur téléphone Android/Huawei ; liens stables de pièces pas encore branchés sur chaque champ ; détails dans docs/GLOBAL_FIX.md.
+
 ## SiteTeam : v1.0.381
 
 - **Dossier qualité journalier / périodique** : nouvel écran (Journalier ou Du/Au, fuseau Casablanca), filtres (ouvrage, zone, niveau, lot, type, statut, technicien), aperçu des pièces avant génération, sortie PDF seul, Excel seul ou ZIP complet.
