@@ -7,7 +7,7 @@ const DB = (() => {
   try { const L = JSON.parse(localStorage.getItem('st.dbPurge') || '[]'), keep = L.filter(n => n === NAME);
     L.filter(n => n !== NAME).forEach(n => { try { indexedDB.deleteDatabase(n); } catch (e) {} });
     keep.length ? localStorage.setItem('st.dbPurge', JSON.stringify(keep)) : localStorage.removeItem('st.dbPurge'); } catch (e) {}
-  const VERSION = 8;   // v8 : collab_base / collab_ops (collaboration : état de base de la fusion, journal des opérations et conflits — locaux, jamais synchronisés) ; v6 : tables locales Document Studio (dsmodeles, dsdossiers) — jamais synchronisées ; v5 : fflags
+  const VERSION = 9;   // v9 : captureq (file de capture de pièces : liens stables, empreinte, état d'envoi — local, jamais synchronisé) ; v8 : collab_base / collab_ops (collaboration : état de base de la fusion, journal des opérations et conflits — locaux, jamais synchronisés) ; v6 : tables locales Document Studio (dsmodeles, dsdossiers) — jamais synchronisées ; v5 : fflags
   // v5 : petite table « fflags » (drapeaux des fichiers) — le démarrage ne charge plus tous les fichiers avec leurs blobs
   const STORES = ['projects', 'folders', 'plans', 'tasks', 'links', 'files', 'forms', 'reports', 'receptions', 'items', 'tomb'];  // tomb = suppressions à synchroniser
   let dbp = null;
@@ -29,7 +29,7 @@ const DB = (() => {
         }
         if (!db.objectStoreNames.contains('fflags')) db.createObjectStore('fflags', { keyPath: 'id' });
         // v6 : Document Studio — migration additive, hors STORES donc ni synchronisé ni touché par la suppression de projet
-        for (const s of ['dsmodeles', 'dsdossiers', 'mcworkspaces', 'collab_base', 'collab_ops']) if (!db.objectStoreNames.contains(s)) db.createObjectStore(s, { keyPath: 'id' });
+        for (const s of ['dsmodeles', 'dsdossiers', 'mcworkspaces', 'collab_base', 'collab_ops', 'captureq']) if (!db.objectStoreNames.contains(s)) db.createObjectStore(s, { keyPath: 'id' });
       };
       req.onsuccess = () => {
         const db = req.result;
@@ -202,6 +202,22 @@ const DB = (() => {
         tx.onabort = () => reject(error || tx.error || new DOMException('Purge annulée', 'AbortError'));
       });
     },
+    // Capture universelle : le fichier ET son enregistrement de file sont écrits dans UNE transaction (tout ou rien)
+    async captureCommit(fileRec, qRec) {
+      const now = Date.now();
+      if (!fileRec.id) fileRec.id = uid(); if (!fileRec.createdAt) fileRec.createdAt = now; fileRec.updatedAt = now;
+      qRec.fileId = fileRec.id; if (!qRec.id) qRec.id = uid();
+      const db = await open();
+      await new Promise((res, rej) => {
+        const t = db.transaction(['files', 'fflags', 'captureq'], 'readwrite');
+        t.objectStore('files').put(fileRec); const fl = flagsOf(fileRec); if (hasFlag(fl)) t.objectStore('fflags').put(fl);
+        t.objectStore('captureq').put(qRec);
+        t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new DOMException('Transaction annulée', 'AbortError'));
+      });
+      changed('files'); return { file: fileRec, q: qRec };
+    },
+    async captureAll() { return run('captureq', 'readonly', (os) => os.getAll()); },
+    async capturePut(q) { await run('captureq', 'readwrite', (os) => os.put(q)); return q; },
     async byProject(store, projectId) { return run(store, 'readonly', (os) => os.index('projectId').getAll(projectId)); },
     async put(store, obj) {
       if (!obj.id) obj.id = uid();

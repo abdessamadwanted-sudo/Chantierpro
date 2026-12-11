@@ -438,12 +438,27 @@ async function renderHome() {
   const nb = $('[data-a=new]'); if (nb) nb.onclick = () => newProjectDialog();
 }
 
+
+// 1.0.382 (P0) : sortie VOLONTAIRE du projet = on oublie le projet actif ; une redirection technique (accès temporairement inconnu) ne l'oublie pas
+function leaveProject() { try { Access.clearActive(localStorage, Team.ctxKey()); } catch (e) {} }
+// reprise après arrière-plan / redémarrage / mise à jour OTA : rouvre automatiquement le projet actif s'il est présent ET autorisé
+async function restoreActiveProject() {
+  try {
+    if (App.project || document.querySelector('.sheet-bg, .fullpage, .viewer, .lock')) return false;
+    const k = Team.ctxKey(), ref = Access.getActive(localStorage, k); if (!ref) return false;
+    const p = await DB.get('projects', ref.pid), d = Access.canRestore(ref, p, !!p && Team.canProject(p.id), Date.now());
+    if (!d.ok) { Access.log('restauration-refusee:' + d.why); if (d.why !== 'absent' || !p) { /* référence orpheline : on la garde si le projet n'est pas encore synchronisé */ } if (d.why === 'supprimé' || d.why === 'périmé') leaveProject(); return false; }
+    Access.log('projet-actif-restaure'); await openProject(p, ref.section || undefined); return true;
+  } catch (e) { console.warn('restauration projet actif', e); return false; }
+}
+
 async function openProject(p, sec) {
   if (!p?.id || !Team.canProject(p.id)) return renderHome();
   homeRender++;
   try { App._dueS = App._dueS || new Set(); if (p && !App._dueS.has(p.id) && typeof dueSchedule === 'function') { App._dueS.add(p.id); setTimeout(() => dueSchedule(p).catch(() => {}), 4000); } } catch (e) {}   // v1.0.67 : notifications des échéances reprogrammées à l'ouverture du projet
   App.project = p; App.section = sec || 'plans';   // on arrive directement sur les plans (dossiers) App.search = ''; App.companyFilter = 'all'; App.taskFilter = 'all';
   const section = App.section;
+  try { Access.setActive(localStorage, Team.ctxKey(), p.id, section); } catch (e) {}   // 1.0.382 : référence stable (environnement, uid, organisation)
   p.updatedAt = Date.now(); await DB.put('projects', p);
   if (App.project !== p || App.section !== section) return;
   renderSection();
@@ -514,7 +529,7 @@ async function renderSection() {
   if (App.section === 'reception' && !Team.canSection('reception') && Team.canSection('beton') && sectionOn('beton')) App.section = 'beton';   // v1.0.34 : bibliothèque du service
   if (SECTIONS[App.section]?.available?.() === false) App.section = 'ptools';
   if (!SECTIONS[App.section] || !sectionOn(App.section) || !Team.canSection(App.section)) App.section = Object.keys(SECTIONS).find(k => !SECTIONS[k].hidden && sectionOn(k) && Team.canSection(k)) || 'plans';
-  pushBack(() => { if (App.fromBrief && typeof briefReopen === 'function') return briefReopen(); const home = Team.ready() ? 'ptools' : 'plans'; if (App.section !== home) { App.section = home; App.search = ''; renderSection(); } else renderHome(); });
+  pushBack(() => { if (App.fromBrief && typeof briefReopen === 'function') return briefReopen(); const home = Team.ready() ? 'ptools' : 'plans'; if (App.section !== home) { App.section = home; App.search = ''; renderSection(); } else { leaveProject(); renderHome(); } });
   // retour intelligent : chaque page du chantier retrouve sa position quand on y revient
   App.secScroll = App.secScroll || {};
   const c0 = $('#content'); if (c0 && App.lastSecKey) App.secScroll[App.lastSecKey] = [c0.scrollTop, (document.scrollingElement || {}).scrollTop || 0];
@@ -531,7 +546,7 @@ async function renderSection() {
     <div class="content" id="content"></div>`;
   ($('[data-a=drawer]')||{}).onclick = openDrawer;
   const hb = $('[data-a=home]'); if (hb) hb.onclick = renderHome;
-  const cr = $('[data-a=crumb]'); if (cr) cr.onclick = (e) => { e.stopPropagation(); renderHome(); };
+  const cr = $('[data-a=crumb]'); if (cr) cr.onclick = (e) => { e.stopPropagation(); leaveProject(); renderHome(); };
   // Application Shell : même en-tête et même barre générale sur toutes les pages du Service Qualité
   const inQualityShell = App.section !== 'ptools' && Quality360Route.decorate($('#app'));
   if (inQualityShell && $('#tbActions')) renderProjectHeader();
@@ -827,7 +842,7 @@ async function openDrawer(opts = {}) {
   };
   const te = e => { d.style.overflowY = ''; if (dir !== 'h') return; const dx = e.changedTouches[0].clientX - dsx, v = -dx / Math.max(1, Date.now() - dst); if (-dx > W() * 0.25 || v > 0.3) close(); else setP(W(), true); };
   [d, bg].forEach(x => { x.addEventListener('touchstart', ts, { passive: true }); x.addEventListener('touchmove', tm, { passive: false }); x.addEventListener('touchend', te, { passive: true }); x.addEventListener('touchcancel', te, { passive: true }); });
-  ($('[data-home]', d)||{}).onclick = () => { close(); renderHome(); };
+  ($('[data-home]', d)||{}).onclick = () => { close(); leaveProject(); renderHome(); };
   ($('[data-qclose]', d)||{}).onclick = close;
   ($('[data-qlogout]', d)||{}).onclick = () => { close(); Team.logout(); };
   const dcb = $('[data-company]', d); if (dcb) dcb.onclick = () => { close(); Team.openCompany(); };
@@ -2397,7 +2412,7 @@ async function openPlansQuick() {
   setTimeout(() => { try { const C = typeof Career !== 'undefined' && Career.get(); if (C && C.robot && C.robot.on) careerRobotNotif(C.robot); } catch (e) {} }, 4000);   // robot emploi : reprogrammé (notification datée)
   // v1.0.36 : temps de démarrage mesuré (fichiers · connexion · accueil), visible dans le menu ⋮ › Application
   const tTeam0 = Date.now();
-  Team.boot().catch(e => console.error('team', e)).finally(() => { const tTeam1 = Date.now(); Promise.resolve(renderHome()).finally(() => { try { if (typeof PackPick !== 'undefined') PackPick.maybe(); } catch (e) {} try { const t0 = window.__t0 || tTeam0, ts = window.__tScripts || tTeam0, now = Date.now();
+  Team.boot().catch(e => console.error('team', e)).finally(() => { const tTeam1 = Date.now(); Promise.resolve(renderHome()).then(() => restoreActiveProject()).then(() => { try { if (typeof Capture !== 'undefined') Capture.resumeAll(); } catch (e) {} }).finally(() => { try { if (typeof PackPick !== 'undefined') PackPick.maybe(); } catch (e) {} try { const t0 = window.__t0 || tTeam0, ts = window.__tScripts || tTeam0, now = Date.now();
       localStorage.setItem('boot.t', JSON.stringify({ total: now - t0, scripts: Math.max(0, ts - t0), team: tTeam1 - tTeam0, home: now - tTeam1, at: now })); } catch (e) {} bootTrail('accueil affiché'); if (window.__safe) setTimeout(safeModeInfo, 900); else setTimeout(storageWatch, 20000); }); if (!window.__safe) Sync.start(); setTimeout(() => checkUpdate(false).catch(() => {}), 2500); try { dwgCrashCheck(); } catch (e) {} setTimeout(showWhatsNew, 1800); setTimeout(() => otaBoot().catch(() => {}), 1200); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(false).catch(() => {}); });
   setTimeout(() => { try { cloudAutoCheck(); } catch (e) {} }, 120000);   // v1.0.74 : sauvegarde complète Drive (au plus toutes les 12 h)

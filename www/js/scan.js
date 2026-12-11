@@ -110,6 +110,7 @@ function scanFilter(d, f) {
 }
 
 function scanDocuments(files) {
+  if (files && files.length && files.every(f => f && f._scanned)) return Promise.resolve(files);   // déjà scannées (entrée « Scanner ») : pas de second passage
   return new Promise(async (resolve) => {
     const el = document.createElement('div'); el.className = 'fullpage scanpage'; document.body.appendChild(el);
     const docs = []; let i = 0, filter = localStorage.getItem('scan.filter') || 'doc';
@@ -192,7 +193,7 @@ function scanDocuments(files) {
             const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.86));
             if (!blob) throw new Error('Conversion de la page impossible');
             const nf = new File([blob], (d.f.name || 'scan').replace(/\.\w+$/, '') + '_scan.jpg', { type: 'image/jpeg' });
-            nf._w = c.width; nf._h = c.height; out.push(nf);
+            nf._w = c.width; nf._h = c.height; nf._scanned = true; out.push(nf);
           } finally { c.width = c.height = 0; }
         }
       } catch (e) { console.error(e); if (!closed) alertBox('Traitement impossible : ' + (e.message || e)); return; }

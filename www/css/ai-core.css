@@ -1,9 +1,9 @@
 /* SiteTeam AI : bouton flottant + panneau Crystal Cyan (verre cyan, jamais de blanc pur ni de bleu nuit dominant) */
-.ai-fab { position: fixed; right: 14px; bottom: calc(var(--ai-b, 14px) + var(--safe-bottom, 0px)); z-index: 9000; width: 48px; height: 48px; padding: 0; border: 1px solid #55d9f5; border-radius: 16px; background: #0b2a3a; box-shadow: 0 4px 10px -4px #000c, inset 0 1px #ffffff2e; cursor: pointer; display: grid; place-items: center; -webkit-tap-highlight-color: transparent; }
+.ai-fab { position: fixed; right: 14px; bottom: calc(var(--ai-b, 14px) + var(--safe-bottom, 0px)); z-index: var(--z-ov); width: 48px; height: 48px; padding: 0; border: 1px solid #55d9f5; border-radius: 16px; background: #0b2a3a; box-shadow: 0 4px 10px -4px #000c, inset 0 1px #ffffff2e; cursor: pointer; display: grid; place-items: center; -webkit-tap-highlight-color: transparent; }
 .ai-fab[hidden], .ai-panel[hidden], .ai-sheet[hidden], .ai-chips[hidden] { display: none !important; }
 .ai-fab svg { width: 44px; height: 44px; display: block; }
 .ai-fab.on { box-shadow: 0 0 0 3px #48d6ed66, 0 10px 26px -8px #16a9df; }
-.ai-panel { position: fixed; inset: 0; z-index: 9100; display: flex; flex-direction: column; color: #e9fbff; font: 15px/1.45 var(--font-ui, system-ui, sans-serif);
+.ai-panel { position: fixed; inset: 0; z-index: var(--z-ai); display: flex; flex-direction: column; color: #e9fbff; font: 15px/1.45 var(--font-ui, system-ui, sans-serif);
   background: radial-gradient(120% 80% at 80% -10%, #1a5f7c 0%, #0d3a50 38%, #08202e 100%); padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
 .ai-panel.open { animation: ai-in .18s ease-out; }
 @keyframes ai-in { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }

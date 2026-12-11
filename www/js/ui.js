@@ -167,10 +167,13 @@ function sheet(html, { onMount, title } = {}) {
   bg.innerHTML = `<div class="sheet"><div class="grab"></div>${title ? `<h3>${esc(title)}</h3>` : ''}${html}</div>`;
   let closed = false;
   const unBack = pushBack(() => close(true));
+  // couche centrale : pile, Échap, restauration du focus et du défilement (overlay.js)
+  const ovr = typeof Overlay !== 'undefined' ? Overlay.register({ kind: 'sheet', el: bg, close: () => close(false) }) : null;
   function close(fromBack) {
     if (closed) return; closed = true;
     if (!fromBack) unBack();
     bg.remove();
+    if (ovr) ovr.release();
     if (api.onClose) api.onClose();
   }
   const api = { el: bg.firstElementChild, close: () => close(false), onClose: null };
@@ -283,9 +286,10 @@ function pickSource(title = 'Ajouter') {
   return new Promise((resolve) => {
     let v = null;
     const s = sheet(`<div class="src-h"><b>${esc(title)}</b></div><div class="src-grid">
-      <button data-v="cam"><span class="src-ic">${icon('camera')}</span><span>Appareil photo</span></button>
-      <button data-v="gal"><span class="src-ic">${icon('image')}</span><span>Photos</span></button>
-      <button data-v="file"><span class="src-ic"><svg class="i" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 17v-6M9.5 13.5 12 11l2.5 2.5"/></svg></span><span>Fichiers</span></button></div>`, {});
+      <button data-v="cam"><span class="src-ic">${icon('camera')}</span><span>Photographier</span></button>
+      <button data-v="scan"><span class="src-ic">${icon('image')}</span><span>Scanner</span></button>
+      <button data-v="gal"><span class="src-ic">${icon('image')}</span><span>Galerie</span></button>
+      <button data-v="file"><span class="src-ic"><svg class="i" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 17v-6M9.5 13.5 12 11l2.5 2.5"/></svg></span><span>Fichier</span></button></div>`, {});
     s.el.classList.add('src-sheet');
     $$('[data-v]', s.el).forEach(b => b.onclick = () => { v = b.dataset.v; s.close(); });
     s.onClose = () => resolve(v);
@@ -293,7 +297,9 @@ function pickSource(title = 'Ajouter') {
 }
 // fichiers choisis → images (les PDF deviennent une image par page)
 async function pickImages(src) {
-  let files = await pickFiles({ accept: src === 'file' ? 'image/*,application/pdf' : 'image/*', multiple: src !== 'cam', capture: src === 'cam' });
+  let files = await pickFiles({ accept: src === 'file' ? 'image/*,application/pdf' : 'image/*', multiple: src !== 'cam' && src !== 'scan', capture: src === 'cam' || src === 'scan' });
+  // « Scanner » : détection du document, 4 coins ajustables, redressement (scan.js) — les photos « Photographier » ne sont jamais rognées d'office
+  if (src === 'scan' && files.length && typeof scanDocuments === 'function') { const sc = await scanDocuments(files); return sc || []; }
   const out = [];
   for (const f of files) {
     if (/pdf/i.test(f.type) || /\.pdf$/i.test(f.name)) { try { for (const pg of await pdfToImages(f, 2400)) out.push(new File([pg.blob], f.name.replace(/\.pdf$/i, '') + `_p${pg.page}.jpg`, { type: 'image/jpeg' })); } catch (e) { toast('PDF illisible'); } }
