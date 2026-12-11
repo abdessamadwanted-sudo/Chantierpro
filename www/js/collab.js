@@ -205,7 +205,7 @@ const ATOMIC = new Set(['report', 'reserve']);   // objets modifiés d'un bloc (
   // Rôles métier de la collaboration. Un membre peut cumuler plusieurs missions (union explicite, limitée au projet).
   const ACTIONS = ['read', 'create', 'update', 'verify', 'export', 'archive'];
   const FIELDS_TERRAIN = ['element', 'zone', 'niv', 'classe', 'status', 'repFrom', 'obs', 'resp', 'avec', 'photoIds', 'retourIds', 'anomIds', 'croquisId', 'report', 'reserve'];
-  const FIELDS_ADMIN = ['pvIds', 'pvPdfId', 'topoFiles', 'laboFiles', 'listingFiles', 'pvRecu', 'ctl'];
+  const FIELDS_ADMIN = ['pvIds', 'pvFiles', 'pvPdfId', 'topoFiles', 'laboFiles', 'listingFiles', 'pvRecu', 'ctl'];
   const ROLE_RULES = {
     admin:        { actions: ACTIONS, fields: '*' },
     resp_terrain: { actions: ['read', 'create', 'update', 'verify', 'export'], fields: FIELDS_TERRAIN },
@@ -238,8 +238,8 @@ const ATOMIC = new Set(['report', 'reserve']);   // objets modifiés d'un bloc (
     const m = matrix || DEFAULT_MATRIX, req = (m[day.type] || []).slice();
     return req.filter(k => !(row.exempt && row.exempt[k]));
   }
-  const DOC_FIELD = { pv: 'pvIds', topo: 'topoFiles', labo: 'laboFiles', listing: 'listingFiles' };
-  function docCount(day, row, k) { const v = k === 'pv' ? ((row.pvIds && row.pvIds.length) ? row.pvIds : day.pvIds || []) : row[DOC_FIELD[k]]; return Array.isArray(v) ? v.length : 0; }
+  const DOC_FIELD = { pv: 'pvFiles', topo: 'topoFiles', labo: 'laboFiles', listing: 'listingFiles' };
+  function docCount(day, row, k) { const v = k === 'pv' ? ((row.pvFiles && row.pvFiles.length) ? row.pvFiles : (row.pvIds && row.pvIds.length) ? row.pvIds : day.pvIds || []) : row[DOC_FIELD[k]]; return Array.isArray(v) ? v.length : 0; }
   // accepté = pièce présente ET contrôlée sur la même empreinte (voir QD.docState) ; zéro exigence = non applicable (jamais 100 %)
   function completeness(day, row, matrix, stateOf) {
     // « non applicable » (posé par un contrôleur habilité) sort de l'exigence ; sinon seule une pièce contrôlée conforme compte
