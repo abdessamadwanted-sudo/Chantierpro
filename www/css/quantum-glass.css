@@ -286,11 +286,11 @@ body:has(#app.q-premium-shell) .st-mc3d .mcview { border-color: #333951; box-sha
 .qg-stage { border: 1px solid var(--qg-line, #42435d); border-radius: 22px; padding: 10px 10px 12px; background: radial-gradient(ellipse at 50% 38%, color-mix(in srgb, var(--accent) 10%, #0c0f1c), #060811 78%); min-width: 0; }
 .qg-stage > .qg-views { display: flex; justify-content: center; margin: 0 0 6px; }
 .qg-stage .qg-panel { border: 0; background: transparent; box-shadow: none; padding: 0; }
-.qg-stage .qg-radial { display: block; margin-inline: auto; width: 100%; height: auto; max-height: max(280px, calc(100svh - 330px)); }
+.qg-stage .qg-radial { display: block; margin-inline: auto; width: 100%; height: auto; max-height: max(280px, calc(100svh - 470px)); }
 .qg-foot-row { justify-content: flex-start; }
 /* 1.0.364 : le cadre du graphique ne colle plus en haut (il restait sous la barre) ; il garde une hauteur stable d'un niveau à l'autre */
 .qg-stage .qg-content { display: flex; flex-direction: column; justify-content: center; }
-.qg-stage .qg-panel:has(.qg-radial) { display: grid; align-content: center; min-height: min(calc(100vw - 20px), clamp(280px, calc(100svh - 400px), 440px)); }
+.qg-stage .qg-panel:has(.qg-radial) { display: grid; align-content: center; min-height: min(calc(100vw - 20px), clamp(280px, calc(100svh - 540px), 440px)); }
 
 /* Lisibilité des nœuds radiaux (demande du propriétaire) : disque sombre, texte et pictogramme blancs comme au centre ; seule la bordure et la lueur gardent la couleur */
 .qg-disc { fill: color-mix(in srgb, var(--c) 10%, #090c18); stroke-width: 1.8; }
@@ -427,7 +427,7 @@ body:has(#app.q-premium-shell) .st-mc3d .mcview { border-color: #333951; box-sha
 .qg .sgd-cur { min-height: 40px; padding: 4px 8px 4px 10px; gap: 6px; font-size: 12.5px; }
 .qg .sgd-cur i, .qg .sgd-cur i svg { width: 20px; height: 20px; }
 .qg-has-slot .qg-title { flex: 1 1 0; justify-content: center; }
-.qg-stage .qg-radial { max-height: max(280px, calc(100svh - 400px)); }
+.qg-stage .qg-radial { max-height: max(280px, calc(100svh - 540px)); }
 #content:has(.qg), .st-ptools-p { overflow-x: hidden; overflow-x: clip; max-width: 100%; }
 .st-ptools-p > * { min-width: 0; max-width: 100%; }
 
@@ -450,12 +450,12 @@ body:has(#app.q-premium-shell) .st-mc3d .mcview { border-color: #333951; box-sha
 .qg .qg-navrow .qg-pill svg { width: 21px; height: 21px; }
 .qg .qg-navrow .qg-pill:disabled { opacity: .38; }
 .qg-navrow + .qg-find { padding: 0 0 8px; }
-.qg-stage { display: flex; flex-direction: column; min-height: min(calc(100svh - 260px), 840px); }
+.qg-stage { display: flex; flex-direction: column; min-height: min(calc(100svh - 400px), 700px); }
 .qg-stage > .qg-find { flex: none; }
 .qg-stage > .qg-views { flex: none; }
 .qg-stage .qg-content { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
 .qg-stage .qg-panel:has(.qg-radial) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: center; align-content: normal; }
-.qg-stage .qg-radial { flex: 1 1 auto; min-height: 0; width: 100%; height: 100%; max-height: max(250px, calc(100svh - 480px)); max-width: 640px; }
+.qg-stage .qg-radial { flex: 1 1 auto; min-height: 0; width: 100%; height: 100%; max-height: max(250px, calc(100svh - 620px)); max-width: 640px; }
 .qg-stage .qg-status { flex: none; justify-content: flex-end; padding: 0; min-height: 0; }
 .qg-stage .qg-foot-row { flex: none; padding-top: 8px; }
 .qg-stage .qg-pager, .qg-stage .qg-all { flex: none; }
@@ -514,8 +514,8 @@ body:has(#app.q-premium-shell) .st-mc3d .mcview { border-color: #333951; box-sha
 /* 1.0.374 — « + » et 🔔 dans le cadre ; cadre agrandi jusqu'en bas ; nœuds plus grands ; sélecteur de service retiré du cadre */
 .qg > .qg-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; padding: 0; margin: -1px; }   /* titre gardé pour les lecteurs d'écran */
 .sgd-off, .pt-bar-empty { display: none !important; }
-.qg-stage { min-height: min(calc(100svh - 200px), 740px); }
-.qg-stage .qg-radial { max-height: max(280px, calc(100svh - 490px)); max-width: 680px; }
+.qg-stage { min-height: min(calc(100svh - 340px), 600px); }
+.qg-stage .qg-radial { max-height: max(280px, calc(100svh - 630px)); max-width: 680px; }
 .qg-stage .qg-panel:has(.qg-radial) { min-height: 0; }
 
 /* 1.0.374 — chiffre clé d'une catégorie (Tableaux : Alertes 7, Photos 31…) */
@@ -536,12 +536,12 @@ body:has(#app.q-premium-shell) .st-mc3d .mcview { border-color: #333951; box-sha
 /* 1.0.376 — tablette : le cadre graphique descend jusqu'en bas de l'écran
    (la tuile d'accès rapide grandit avec la largeur : marge plus large dès 760 px) */
 @media (min-width: 600px) and (min-height: 700px) {
-  .qg-stage { min-height: calc(100svh - 60px); }
-  .qg-stage .qg-radial { max-height: max(300px, calc(100svh - 200px)); max-width: 640px; }
+  .qg-stage { min-height: calc(100svh - 200px); }
+  .qg-stage .qg-radial { max-height: max(300px, calc(100svh - 340px)); max-width: 640px; }
 }
 @media (min-width: 760px) and (min-height: 700px) {
-  .qg-stage { min-height: calc(100svh - 245px); }
-  .qg-stage .qg-radial { max-height: max(300px, calc(100svh - 380px)); }
+  .qg-stage { min-height: calc(100svh - 385px); }
+  .qg-stage .qg-radial { max-height: max(300px, calc(100svh - 520px)); }
 }
 
 /* 1.0.376 — radial épuré : halo doux (sans grille ni cercles pointillés), rayons plus nets */
