@@ -1,3 +1,12 @@
+## SiteTeam : v1.0.380
+
+- **Collaboration (plusieurs techniciens sur le même jour de réception)** : les modifications sont maintenant envoyées par transaction avec fusion par champ. Deux personnes qui modifient des champs différents (même ouvrage compris) ne s'écrasent plus ; le même champ modifié des deux côtés devient un conflit explicite (valeur actuelle conservée, « soumettre ma correction » avec motif, tracée dans l'audit). Un envoi rejoué ne crée ni doublon ni audit en double. Le brouillon hors ligne survit au redémarrage.
+- **Panneau « Collaboration »** (bouton dans la barre du tableau Réception) : mes ouvrages par zone, pièces à compléter, conflits, missions et transfert de zones, historique, état de la synchronisation et interrupteur de repli (« Fusion par champ »).
+- **Nouvelle colonne « PV (fichiers) »** dans le tableau Réception : photo, caméra, scan ou PDF par ouvrage, aperçu, téléchargement, contrôle, reprise dans le dossier qualité (ZIP, PDF, Excel).
+- Les trois écouteurs Firestore sont arrêtés au changement d'espace (évite l'accumulation de lectures). Base locale passée en version 8 (ajout de deux magasins, rien n'est supprimé).
+- Mise à jour automatique (OTA) suffisante : pas de nouvel APK.
+- Limites : testé en automatique (Chromium avec deux appareils simulés, serveur simulé) ; jamais sur un téléphone ni sur l'émulateur Firestore ; les droits par zone et par champ ne sont pas appliqués côté serveur ; le coût de lecture de la synchronisation n'est pas réduit (quota à mesurer avec le compteur des réglages de synchronisation) ; labo 7/28 jours et PV commun à plusieurs ouvrages non réalisés. Détails : docs/QUALITY_COLLABORATION.md.
+
 ## SiteTeam : v1.0.379
 
 - **Tableau de réception (Quality Pro)** : chaque cellule documentaire ouvre un gestionnaire de pièces (import PDF/photos, appareil photo, scan en PDF, aperçu, téléchargement individuel ou en ZIP, suppression). Coche verte seulement si la pièce est contrôlée (niveau d'accès suffisant) ; elle repasse en attente si les pièces changent. Statut en icône seule (✅ ⚠️ 📅 ⏳) avec sélecteur (réserve avec motif/échéance, report avec motif/date). Colonnes d'identification figées, colonnes masquables et largeur réglable, mode plein écran, anneau de progression documentaire.
