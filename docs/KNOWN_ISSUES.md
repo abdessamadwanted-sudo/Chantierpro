@@ -247,3 +247,8 @@ Le ZIP de préparation peut être conservé par son destinataire. Ses empreintes
 - Le fuseau « Africa/Casablanca » vient de la base de fuseaux de l'appareil (Intl) : la date du jour proposée et la date d'ajout des pièces suivent cette base. Les dates de réception sont des dates calendaires, indépendantes du fuseau.
 - Pas de reprise partielle d'un ZIP interrompu : l'export est recommencé (mémoire bornée, annulation propre, aucun fichier partiel remis). Pas de découpage automatique : au-delà de ≈ 400 Mo l'écran invite à réduire la période / filtrer par zone ou niveau.
 - Les exports PDF / CSV historiques du tableau gardent leurs anciens libellés de statut (non uniformisés dans ce lot).
+
+## Global Fix (candidate)
+- Aucune validation Android / Huawei réelle (persistance du projet, couches, caméra, scanner). Voir `docs/GLOBAL_FIX.md` (limites et matrice de tests).
+- Restauration du projet actif seulement au démarrage de l'application ; anciens projets sans champ `teamEnabled` toujours absents de la requête Firestore dédiée.
+- Seuls les menus `.plv-menu`, `.sgd-menu`, `.h2-svc-menu` sont portés hors des barres collantes ; `Capture.add` (liens stables) n'est pas encore branché sur chaque champ de pièces.

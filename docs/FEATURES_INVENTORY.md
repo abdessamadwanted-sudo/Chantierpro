@@ -496,3 +496,8 @@ Voir `docs/QUALITY_PRO.md`. Cellules photo / croquis / Topo / Labo / Listing →
 - Arborescence ZIP : `<Projet>_Qualite_<date>` ou `<Projet>_Qualite_<Du>_au_<Au>` → rapport + classeur généraux, `Rapports_journaliers/`, `Par_date/<date>/<Zone_Niveau_Ouvrage>/` (ou `Ouvrages/…` pour un jour ou le classement par ouvrage), dans chaque ouvrage `Fiche_individuelle.pdf` + PV, Photos_anomalies, Topo, Implantation, Laboratoire, Listing, Croquis, Levee_de_reserve (sous-dossier par événement quand un ouvrage a plusieurs contrôles), `PV_du_jour/`, `Pieces_manquantes.csv`, `00_Manifeste.json` (chemin, ID, révision, taille, SHA-256, état, date de réception, date d'ajout, intégrité ; aucune URL).
 - Nouvelle colonne **Implantation** (pièces `implFiles`, mêmes actions que Topo / Labo / Listing) dans les deux tableaux, la collaboration (champs administratifs) et l'ancien dossier ZIP.
 - Testé (Node + Chromium, fichiers réels) : `ci/qreport.test.mjs` (11), `ci/qexport-ui.test.mjs`. Non testé : Android / Huawei réels, Firebase émulateur, permissions par zone côté serveur.
+
+## Global Fix (candidate)
+- `access.js` : liste d'accès réconciliée (le cache / une erreur ne retire plus un projet), projet actif mémorisé et restauré au démarrage, cache d'accès isolé par compte et organisation.
+- `overlay.js` + jetons `--z-*` : pile de couches, popovers ancrés, Retour / Échap, focus et défilement restaurés.
+- `capture.js` : entrée Photographier / Scanner / Galerie / Fichier, revue multipage, PDF multipage, file durable `captureq` (IndexedDB v9), doublons, reprise.

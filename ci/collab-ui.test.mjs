@@ -11,7 +11,7 @@ const out = path.join(root, 'ci-out', 'collab'); fs.mkdirSync(out, { recursive: 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'collab-'));
 // db.js de la version précédente (v7) pour tester la migration réelle IndexedDB v7 → v8 (le dépôt git fournit la référence)
 const dbSrc = fs.readFileSync(path.join(www, 'js/db.js'), 'utf8');
-const oldDb = dbSrc.replace(/const VERSION = 8;/, 'const VERSION = 7;').replace(", 'collab_base', 'collab_ops'", '');   // même fichier, sans les stores v8 = base de données de la version précédente
+const oldDb = dbSrc.replace(/const VERSION = 9;/, 'const VERSION = 7;').replace(", 'collab_base', 'collab_ops', 'captureq'", '');   // même fichier, sans les stores v8 = base de données de la version précédente
 const harness = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${fs.readFileSync(path.join(www, 'styles.css'), 'utf8')}</style><style>${fs.readFileSync(path.join(www, 'css/quantum-glass.css'), 'utf8')}</style></head><body><div id="sheet-root"></div><div id="toast"></div><div id="app"></div></body></html>`;
 // ---- serveur simulé (partagé par les deux appareils)
 const docs = new Map(), ver = new Map(); let clock = 5000;
@@ -75,8 +75,8 @@ if (oldDb !== dbSrc) {
   await A.boot(false);
   const after = await A.p.evaluate(async () => { const pr = (await DB.all('projects')).length, rec = (await DB.all('receptions')).map(x => x.rows[0].element), t = (await DB.all('tasks')).length;   // première ouverture avec le nouveau db.js = mise à jour v7→v8
     const v = await new Promise(r => { const q = indexedDB.open('chantier'); q.onsuccess = () => { const v = q.result.version, n = [...q.result.objectStoreNames]; q.result.close(); r({ v, n }); }; }); return { v, pr, rec, t }; });
-  ok(after.v.v === 8 && after.pr === 1 && after.rec.join() === 'Ancien' && after.t === 1, 'migration v7→v8 : projets, réceptions et tâches conservés (aucune perte)');
-  ok(after.v.v === 8 && (await A.p.evaluate(async () => { await DB.putRaw('collab_base', { id: 'x', data: 'y' }); const here = !!(await DB.get('collab_base', 'x')); await DB.delRaw('collab_base', 'x'); return here; })), 'migration v7→v8 : nouveaux stores collab_base / collab_ops disponibles');
+  ok(after.v.v === 9 && after.pr === 1 && after.rec.join() === 'Ancien' && after.t === 1, 'migration v7→v9 : projets, réceptions et tâches conservés (aucune perte)');
+  ok(after.v.v === 9 && (await A.p.evaluate(async () => { await DB.putRaw('collab_base', { id: 'x', data: 'y' }); const here = !!(await DB.get('collab_base', 'x')); await DB.delRaw('collab_base', 'x'); return here; })), 'migration v7→v9 : nouveaux stores collab_base / collab_ops disponibles');
   await A.p.evaluate(async () => { for (const s of ['projects', 'receptions', 'tasks']) for (const o of await DB.all(s)) await DB.delRaw(s, o.id); });
 } else await A.boot(false);
 await B.boot(false);
