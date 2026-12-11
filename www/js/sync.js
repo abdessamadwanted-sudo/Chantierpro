@@ -411,10 +411,13 @@ const Sync = (() => {
       let pullFails = 0;
       for (const r of pull.records || []) {
         const store = r._store; if (!DATA.includes(store)) continue;
-        const { _store, _srv, _deleted, ...rec } = r;
+        const { _store, _srv, _deleted, _raw, ...rec } = r;
         try {
           if (store === 'files') { delete rec.bgq; delete rec.bgAt; delete rec.bgJob; delete rec.bgRev; }
+          // collaboration : un enregistrement modifié ici et pas encore envoyé est fusionné (jamais écrasé) avec la version reçue
+          if (!_deleted && _raw && typeof CollabApp !== 'undefined' && await CollabApp.pullGuard(store, rec, _raw)) { pulledCount++; continue; }
           const result = await DB.applyRemoteRecord(store, rec, _deleted);
+          if (!_deleted && _raw && typeof CollabApp !== 'undefined') await CollabApp.pulled(store, rec, _raw);
           if (result.dropBlob) BlobURL.drop(rec.id);
           if (result.applied) pulledCount++;
         } catch (e) {
