@@ -50,3 +50,9 @@ Branche `agent/global-scan-persistence-overlay`. Statut : **candidate, non valid
 
 ## Note sur `ci/st.mjs`
 Depuis la restauration du projet actif (P01), un rechargement avec un projet ouvert rouvre ce projet (comportement voulu). Les étapes de `ci/st.mjs` qui rechargent la page et attendent l'accueil (`.home2`) simulent donc d'abord un retour explicite à l'accueil (`leaveProject()`), l'assertion `.home2` elle-même est inchangée. Aucune assertion affaiblie.
+
+## Suite (1.0.383) — liens stables sur les champs existants
+- `saveImageFile` / `addPhotos` (donc toutes les pièces PV, topo, labo, listing, croquis, réserves, levées, réceptions, notes, constats, qualité, suivis, pvsrv…) enregistrent désormais `capture = {organizationId, projectId, ouvrageId, moduleId, recordId, fieldId}` dans l'enregistrement du fichier et une ligne `captureq` (attachmentId = id du fichier, empreinte SHA-256, état d'envoi). Champs avec identifiants explicites : réception (PV et anomalies/réparations), suivis (PV et photos), qualité (pièces), pvsrv, constats, levées, retours d'anomalies. Autres champs : `moduleId` déduit de la source, `recordId` vide (lien au projet seulement).
+- L'empreinte est calculée à l'enregistrement, avant la compression en arrière-plan de `PhotoQ` (elle n'est donc pas celle du fichier compressé final).
+- Export dossier : aucun nouveau bloc ; les pièces qualité restent exportées par les mécanismes existants. L'inclusion explicite des pièces `captureq` hors qualité n'est pas faite (S10 reste NOT RUN).
+- Reprise après arrière-plan : si le processus n'est pas tué, l'état en mémoire est conservé ; s'il est tué, le rechargement restaure le projet (P0).

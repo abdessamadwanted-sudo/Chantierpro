@@ -65,11 +65,11 @@ async function anRow(p, r, refresh, closeAll) {
   if (v === 'loc') return anLocate(p, r, refresh, closeAll);
   const now = todayISO();
   if (r.ref.rec) { const d = await DB.get('receptions', r.ref.rec); const row = d && (d.rows || []).find((x, i) => (x.id || i) === r.ref.row); if (!row) return toast('Ligne introuvable');
-    if (v === 'phT') { const fs = await addPhotos(p.id, { source: `Traitement · ${row.element}` }); if (!fs.length) return; row.retourIds = [...(row.retourIds || []), ...fs.map(f => f.id)]; }
+    if (v === 'phT') { const fs = await addPhotos(p.id, { source: `Traitement · ${row.element}`, link: { moduleId: 'anomalies', recordId: String(row.id || row.element || ''), fieldId: 'retour' } }); if (!fs.length) return; row.retourIds = [...(row.retourIds || []), ...fs.map(f => f.id)]; }
     if (v === 'done') row.liftedAt = now; if (v === 'reopen') row.liftedAt = null;
     await DB.put('receptions', d); await recPinSync(row); }
   else if (r.ref.task) { const t = await DB.get('tasks', r.ref.task); if (!t) return;
-    if (v === 'phT') { const fs = await addPhotos(p.id, { source: `Levée · #${t.num || ''}` }); if (!fs.length) return; t.liftPhotoIds = [...(t.liftPhotoIds || []), ...fs.map(f => f.id)]; t.photoIds = [...(t.photoIds || []), ...fs.map(f => f.id)]; if (t.status === 'open') t.status = 'progress'; }
+    if (v === 'phT') { const fs = await addPhotos(p.id, { source: `Levée · #${t.num || ''}`, link: { moduleId: 'levees', recordId: String(t.id || t.num || ''), fieldId: 'lift' } }); if (!fs.length) return; t.liftPhotoIds = [...(t.liftPhotoIds || []), ...fs.map(f => f.id)]; t.photoIds = [...(t.photoIds || []), ...fs.map(f => f.id)]; if (t.status === 'open') t.status = 'progress'; }
     if (v === 'done') { t.status = 'done'; t.liftedAt = now; } if (v === 'reopen') { t.status = 'open'; t.liftedAt = null; }
     await DB.put('tasks', t); }
   else if (r.ref.nc) { const pr = await DB.get('projects', p.id), c = (pr.constats || []).find(x => x.id === r.ref.nc), it = c && (c.items || []).find((x, i) => (x.id || i) === r.ref.item); if (!it) return;

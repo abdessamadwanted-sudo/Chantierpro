@@ -198,7 +198,7 @@
         let imgs = await pickImages(src); if (!imgs.length) return;
         try { if (typeof scanDocuments === 'function') { const sc = await scanDocuments(imgs); if (!sc || !sc.length) return; imgs = sc; } } catch (e) {}
         const ld = loading('Enregistrement…');
-        try { for (const [i, f] of imgs.entries()) { const r = await saveImageFile(p.id, f, 'doc', { ...base, name: `${rubName || part.nom} ${fmtDate(todayISO())}${imgs.length > 1 ? ' (' + (i + 1) + ')' : ''}.jpg`, hq: true }); const rec = await DB.get('files', r.id); await DB.put('files', addHist(rec, 'ajoutée', `${part.nom} › ${rubName || 'autres'}`)); n++; } } finally { ld.close(); }
+        try { for (const [i, f] of imgs.entries()) { const r = await saveImageFile(p.id, f, 'doc', { ...base, name: `${rubName || part.nom} ${fmtDate(todayISO())}${imgs.length > 1 ? ' (' + (i + 1) + ')' : ''}.jpg`, hq: true, link: { moduleId: 'qualite', recordId: String(part.id || part.nom), fieldId: String(rubName || 'autres') } }); const rec = await DB.get('files', r.id); await DB.put('files', addHist(rec, 'ajoutée', `${part.nom} › ${rubName || 'autres'}`)); n++; } } finally { ld.close(); }
       }
       toast(n + ' pièce(s) ajoutée(s) ✓'); render(root);
     });

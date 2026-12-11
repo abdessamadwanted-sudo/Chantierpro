@@ -171,7 +171,7 @@ function openPvDetail(form) {
         const r = await formSheet('Point de contrôle', [{ name: 'label', label: 'Libellé' }, { name: 'sec', label: 'Rubrique', value: secs[secs.length - 1] || '', list: secs }], { okLabel: 'Ajouter' });
         if (r && r.label) { form.items.push({ sec: r.sec || 'Points de contrôle', label: r.label, res: null, comment: '' }); save(); render(); }
       };
-      ($('[data-a=addphoto]', el)||{}).onclick = async () => { const recs = await addPhotos(form.projectId, { source: form.ref || form.title }); if (recs.length) { form.photoIds.push(...recs.map(r => r.id)); save(); render(); } };
+      ($('[data-a=addphoto]', el)||{}).onclick = async () => { const recs = await addPhotos(form.projectId, { source: form.ref || form.title, link: { moduleId: 'pvsrv', recordId: String(form.id || ''), fieldId: 'photo' } }); if (recs.length) { form.photoIds.push(...recs.map(r => r.id)); save(); render(); } };
       $$('.thumbs .t[data-id]', el).forEach(t => t.onclick = async (e) => {
         const id = t.dataset.id;
         if (e.target.closest('[data-del]')) { if (await confirmBox('Supprimer cette photo ?')) { form.photoIds = form.photoIds.filter(x => x !== id); await DB.del('files', id); save(); render(); } return; }
