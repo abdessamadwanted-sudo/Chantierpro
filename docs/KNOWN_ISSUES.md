@@ -230,3 +230,10 @@ Le ZIP de préparation peut être conservé par son destinataire. Ses empreintes
 
 ## 1.0.379 — Rotation du radial
 - Anneau et orbite ralentis sur téléphone (orbite 150 s, anneau 200 s) et tablette (200 s / 260 s), à la demande du propriétaire. Contrat visuel : anneau ≥ 72 s. Non validé sur appareil réel.
+
+## Quality Collaboration (candidate)
+- Les permissions par zone et par champ ne sont **pas** appliquées côté serveur (règles par module, contenu en chaîne JSON) : politique côté client seulement.
+- L'audit est create-only (non modifiable) mais un client peut créer de fausses entrées ; pas de Cloud Function.
+- Un jour de réception reste un document unique : contention et limite de taille ; au-delà d'une centaine d'envois simultanés, des envois sont repris à la synchro suivante.
+- Le coût de lecture de la synchronisation (13 requêtes par projet toutes les 5 min) n'est pas réduit dans ce lot ; le quota réel reste à mesurer avec `FsMeter`.
+- Labo 7 j / 28 j, PV commun lié à plusieurs ouvrages, réserves comme entité, upload Storage avec reprise : non réalisés.

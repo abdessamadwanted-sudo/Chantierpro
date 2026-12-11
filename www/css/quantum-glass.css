@@ -705,3 +705,17 @@ td[data-rdoc] { cursor: pointer; } td[data-rdoc]:active { background: #c6f0f8 !i
 /* 1.0.379 — le bandeau « Quota Firestore dépassé » ne recouvre plus le bouton + ni les raccourcis : à droite, une ligne, touchez pour le détail */
 .sync-pill.error { left: auto !important; right: 12px !important; transform: none !important; max-width: calc(100% - 96px) !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; bottom: calc(96px + var(--safe-bottom, 0px)) !important; }
 body:has(.fullpage) .sync-pill.error { bottom: calc(92px + var(--safe-bottom, 0px)) !important; }
+
+/* 1.0.380 Quality Collaboration — panneau (réutilise les variables Crystal Cyan, aucun style existant modifié) */
+.collab-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 10px; -webkit-overflow-scrolling: touch; }
+.collab-tabs button { flex: 0 0 auto; border: 1px solid rgba(120, 200, 230, .35); background: rgba(255, 255, 255, .06); color: inherit; border-radius: 999px; padding: 7px 12px; font-size: 13px; min-height: 36px; }
+.collab-tabs button.on { background: rgba(34, 211, 238, .22); border-color: #22d3ee; font-weight: 600; }
+.collab-tabs .cf { background: #f59e0b; color: #000; border-radius: 999px; padding: 0 6px; font-size: 11px; }
+.collab-pane .muted { color: var(--muted, #8aa); font-size: 12.5px; margin: 6px 0; }
+.collab-row { display: grid; grid-template-columns: 24px 1fr auto; grid-template-areas: "i t e" "i s e"; gap: 0 8px; width: 100%; text-align: left; border: 1px solid rgba(120, 200, 230, .25); background: rgba(255, 255, 255, .05); color: inherit; border-radius: 12px; padding: 8px 10px; margin: 6px 0; min-height: 44px; }
+.collab-row > span { grid-area: i; align-self: center; } .collab-row > b { grid-area: t; font-size: 13.5px; } .collab-row > i { grid-area: s; font-style: normal; font-size: 11.5px; opacity: .7; } .collab-row > em { grid-area: e; font-style: normal; align-self: center; font-size: 12px; opacity: .85; }
+.collab-cf, .collab-m, .collab-s { border: 1px solid rgba(120, 200, 230, .25); border-radius: 12px; padding: 10px; margin: 8px 0; background: rgba(255, 255, 255, .04); }
+.collab-cf .cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; font-size: 12px; } .collab-cf .cmp span { border-radius: 10px; padding: 6px 8px; background: rgba(255, 255, 255, .06); }
+.collab-cf input, .collab-m input, .collab-m select { width: 100%; box-sizing: border-box; margin: 4px 0; min-height: 40px; }
+.collab-h { font-size: 12.5px; padding: 5px 0; border-bottom: 1px solid rgba(120, 200, 230, .15); } .collab-h i { font-style: normal; opacity: .65; margin-right: 6px; }
+.collab-sw { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; margin: 8px 0; }

@@ -477,3 +477,9 @@ Le récolement du bureau individuel permet d'exporter les pièces sélectionnée
 
 ## Quality Pro — pièces et dossiers qualité (1.0.379, candidate)
 Voir `docs/QUALITY_PRO.md`. Cellules photo / croquis / Topo / Labo / Listing → gestionnaire de pièces (import, caméra, scan PDF, aperçu, téléchargement individuel et groupé, contrôle) ; statut en icône avec sélecteur ; anneau de complétude ; colonnes figées / masquables / plein écran ; générateur de dossier ZIP (+ PDF synthèse / compilé, XLSX, manifeste SHA-256) ; compteur Firestore.
+
+## Quality Collaboration (candidate, branche agent/quality-collaboration)
+- **Fusion par champ des réceptions** (`www/js/collab.js`, `collab-app.js`, câblage `team.js`/`sync.js`) : envoi en transaction avec fusion à trois voies, conflits explicites, `operationId` idempotent, audit enrichi (avant/après, motif). Testé : `ci/collab.test.mjs` (double Firestore), `ci/collab-ui.test.mjs` (2 appareils Chromium). **Non testé** : émulateur Firestore, réseau réel, Android.
+- **Panneau « Collaboration »** (bouton dans la barre du tableau) : mes ouvrages par zone, à compléter (dérivé), conflits, missions et transfert de zones, historique, synchro et interrupteur de repli (`st.collab`).
+- IndexedDB v8 : `collab_base`, `collab_ops` (locaux, non synchronisés). Écouteurs Firestore désormais arrêtés au changement d'espace.
+- Détails, limites et état de la recette : `docs/QUALITY_COLLABORATION.md`.
