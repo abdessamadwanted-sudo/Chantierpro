@@ -2442,25 +2442,28 @@ const Team = (() => {
   async function refreshMe() { try { const m = await withTimeout(fs.collection('companies').doc(S.cid).collection('members').doc(S.user.uid).get({ source: 'server' }), 15000); if (!m.exists) return false;
     S.me = { uid: S.user.uid, ...m.data() }; LS.set('me', S.me); if (!S.company) S.company = LS.get('company') || { id: S.cid, name: '' }; return true; } catch (e) { return false; } }
   // pendant que l'application est ouverte : retrait, blocage ou suspension appliqués tout de suite (pas au prochain démarrage)
-  let watched = null;
+  let watched = null, watchOff = [];
   function watchAccess() {
-    if (watched === S.cid || isSuper() || !fs.collection('users').doc(S.user.uid).onSnapshot) return; watched = S.cid;
+    if (watched === S.cid || isSuper() || !fs.collection('users').doc(S.user.uid).onSnapshot) return;
+    // changement d'espace : les 3 écouteurs de l'espace précédent sont arrêtés (sinon ils s'accumulent et consomment des lectures)
+    for (const off of watchOff.splice(0)) { try { off(); } catch (e) {} }
+    watched = S.cid;
     const cid = S.cid, uid = S.user.uid; window.__stWatch = cid;
-    fs.collection('companies').doc(cid).collection('members').doc(uid).onSnapshot(async (m) => {
+    watchOff.push(fs.collection('companies').doc(cid).collection('members').doc(uid).onSnapshot(async (m) => {
       if (m.exists && !m.metadata.fromCache && S.cid === cid) { const was = tsMs(S.me && S.me.until); S.me = { uid, ...m.data() }; LS.set('me', S.me); if (tsMs(S.me.until) !== was) gate(); Quality360Route.revalidate(); return; }
       if (m.exists || m.metadata.fromCache || S.cid !== cid || leaving) return;
       let c = null; try { c = await fs.collection('companies').doc(cid).get(); } catch (e) {}
       await leftOrg(c); location.reload();
     }, async (e) => { console.warn('accès (membre)', e && e.code);
-      if (denied(e) && S.cid === cid && !leaving && !(await stillMember(cid))) { await leftOrg(null); location.reload(); } });
+      if (denied(e) && S.cid === cid && !leaving && !(await stillMember(cid))) { await leftOrg(null); location.reload(); } }));
     // v1.0.130 : version minimale imposée par l'équipe SiteTeam (Centre de contrôle › utilisateur › Version minimale)
     const verLt = (a, b) => { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { const p = x[i] || 0, q = y[i] || 0; if (p !== q) return p < q; } return false; };
-    fs.collection('users').doc(uid).onSnapshot((d) => { if (d.metadata.fromCache || !d.exists) return; const v = d.data(); LS.set('profile', v);
+    watchOff.push(fs.collection('users').doc(uid).onSnapshot((d) => { if (d.metadata.fromCache || !d.exists) return; const v = d.data(); LS.set('profile', v);
       S.packAccounts = v.packAccounts || {}; S.homeCid = v.homeCid || '';
       if (v.blocked !== true && v.minVersion && typeof APP_VERSION === 'string' && !APP_VERSION.startsWith('__') && verLt(APP_VERSION, v.minVersion)) return gateScreen('⬆ Mise à jour requise', `Votre version (${APP_VERSION}) n'est plus autorisée. Installez la version ${v.minVersion} ou plus récente depuis les Releases GitHub.\nPour toute question : ${SUPPORT_EMAIL}`, false);
-      if (v.blocked === true) gateScreen('⛔ Compte bloqué', `Ce compte a été bloqué par SiteTeam.${v.blockedWhy ? '\nMotif : ' + v.blockedWhy : ''}\nPour toute question : ${SUPPORT_EMAIL}`, false); }, (e) => console.warn('accès (profil)', e && e.code));
-    fs.collection('companies').doc(cid).onSnapshot((c) => { if (c.metadata.fromCache || !c.exists || S.cid !== cid) return; const was = S.company && S.company.planStatus;
-      S.company = { ...(S.company || {}), id: c.id, ...c.data(), qualityV3: c.data().qualityV3 === true }; LS.set('company', S.company); if (S.company.planStatus !== was || S.company.allowed === false) gate(); Quality360Route.revalidate(); }, (e) => console.warn('accès (organisation)', e && e.code));
+      if (v.blocked === true) gateScreen('⛔ Compte bloqué', `Ce compte a été bloqué par SiteTeam.${v.blockedWhy ? '\nMotif : ' + v.blockedWhy : ''}\nPour toute question : ${SUPPORT_EMAIL}`, false); }, (e) => console.warn('accès (profil)', e && e.code)));
+    watchOff.push(fs.collection('companies').doc(cid).onSnapshot((c) => { if (c.metadata.fromCache || !c.exists || S.cid !== cid) return; const was = S.company && S.company.planStatus;
+      S.company = { ...(S.company || {}), id: c.id, ...c.data(), qualityV3: c.data().qualityV3 === true }; LS.set('company', S.company); if (S.company.planStatus !== was || S.company.allowed === false) gate(); Quality360Route.revalidate(); }, (e) => console.warn('accès (organisation)', e && e.code)));
   }
   async function loadProfile(uid) {
     const cached = LS.get('profile');
@@ -2880,6 +2883,21 @@ const Team = (() => {
       return m && lvlFor(m, pid) >= 2 && (r._store === 'projects' ? (canProject(r.id) || lvl0('projet') >= 3) : canProject(r.projectId))
       && !(r._store === 'forms' && (r.vst === 'valide' || r.vst === 'refuse') && r.vby !== S.user.uid && !canValidateForm(r)); });
     const skipped = records.length - ok.length;
+    // Quality Collaboration : les réceptions sont envoyées par transaction avec fusion par champ (voir collab.js), jamais en écriture aveugle.
+    const collab = typeof CollabApp !== 'undefined' && CollabApp.enabled();
+    if (collab) {
+      for (const r of records.filter(r => !ok.includes(r) && r._store === 'receptions' && !r._deleted)) { try { await CollabApp.quarantine(r, S.cid, S.user.uid); } catch (e) {} }
+      const own = ok.filter(r => CollabApp.handles(r._store) && !r._deleted);
+      const env = (r) => ({ fs, cid: S.cid, uid: S.user.uid, name: (S.me || {}).name || S.user.email || '', ts, pid: r.projectId,
+        doc: projRef(r.projectId).collection('m').doc(modOf(r._store, r)).collection('r').doc(`${r._store}__${r.id}`),
+        audit: (id) => projRef(r.projectId).collection('audit').doc(id), auditBase: auditOf(r, r.projectId) });
+      let busy = 0, firstErr = null, next = 0;
+      await Promise.all(Array.from({ length: Math.min(3, own.length) }, async () => {
+        while (next < own.length && !firstErr) { const r = own[next++]; try { await withTimeout(CollabApp.push(r, env(r)), 60000); } catch (e) { if (e && !firstErr) { e.ctx = 'collaboration ' + r._store + ' ' + String(r.id).slice(0, 6); firstErr = e; } } }
+      }));
+      if (firstErr) throw firstErr;
+      ok.splice(0, ok.length, ...ok.filter(r => !own.includes(r)));
+    }
     for (let i = 0; i < ok.length; i += 150) {
       const b = fs.batch();
       for (const r of ok.slice(i, i + 150)) {
@@ -2898,6 +2916,11 @@ const Team = (() => {
       catch (e) { try { const lot = ok.slice(i, i + 150); e.ctx = `projets ${[...new Set(lot.map(r => r._store === 'projects' ? r.id : r.projectId))].slice(0, 3).join(',')} · modules ${[...new Set(lot.map(r => modOf(r._store, r)))].join(',')} · ${lot.length} enreg.`; } catch (x) {} throw e; }
     }
     return { skipped };
+  }
+  // lecture du journal serveur d'un projet (administrateurs) : N dernières entrées, sans index composite
+  async function auditRead(pid, n = 30) {
+    const q = await withTimeout(projRef(pid).collection('audit').orderBy('srv', 'desc').limit(Math.min(50, n)).get(), 20000);
+    return q.docs.map(d => { const x = d.data(); return { ...x, srv: x.srv && x.srv.toMillis ? x.srv.toMillis() : 0 }; });
   }
   async function projectIds() {
     // Recharger aussi la politique : retrait de projet et changement de pack pris en compte à la prochaine synchro.
@@ -2967,7 +2990,7 @@ const Team = (() => {
       let mx = t;
       snap.forEach(d => { const x = d.data(); const s = x.srv ? x.srv.toMillis() : 0; if (s > mx) mx = s;
         if (x.deleted) out.push({ _store: x.store, id: x.id, projectId: x.projectId, kind: x.kind, _deleted: true, updatedAt: x.updatedAt });
-        else { try { out.push({ ...JSON.parse(x.data), ...(x.store === 'projects' ? (S.projectTeams || {})[x.id] || {} : {}), _store: x.store }); } catch (e) {} } });
+        else { try { out.push({ ...JSON.parse(x.data), ...(x.store === 'projects' ? (S.projectTeams || {})[x.id] || {} : {}), _store: x.store, ...(x.store === 'receptions' ? { _raw: x.data } : {}) }); } catch (e) {} } });
       since[key] = mx;
     }
     // le repère n'est enregistré qu'après l'écriture réussie des données dans le téléphone (commitPull),
@@ -3940,7 +3963,7 @@ const Team = (() => {
   }
 
   return {
-    boot, push, pull, resetPull, lvl, canSection, svcLib, canProject, isAdmin, openCompany, taille, secureApply, secureOn, saveAffectations, noteProject, projectIds, inviteFlow, inviteFor, shareInvite, canInviteNow: () => canInvite(), logout, decorateSection, removeMember, refreshMembers, logAudit, openAuditLog,
+    boot, push, pull, resetPull, auditRead, lvl, canSection, svcLib, canProject, isAdmin, openCompany, taille, secureApply, secureOn, saveAffectations, noteProject, projectIds, inviteFlow, inviteFor, shareInvite, canInviteNow: () => canInvite(), logout, decorateSection, removeMember, refreshMembers, logAudit, openAuditLog,
     isSuper, superConsole, orgType, isPerso, tailleList: () => TAILLES, roleList: () => TM_ROLES.map(r => ({ k: r.k, l: r.l, perms: r.perms })), planModules: () => Object.fromEntries(['basic', 'pro', 'business', 'enterprise'].map(k => [k, planOf(k).modules])), companyServices, canInvite, checkLimit, plan: myPlan, openCatalogue, openSwitcher, openCreateSpace, personalCid, switchTo, createService, obtainAutonomeSvc, packAccounts, ensurePackAccount,
     createEntreprise, requestEntService, unlockEntService, entUnlockSuper, entSvcKeys, entHasSvc, entHasAll, ENT_ALL, attach: att, isOwner, deleteEspace, workspaces: () => S.workspaces || [], shared: () => S.shared || [], cid: () => S.cid,
     profil: () => S.profil || {}, planState: () => planStateOf(S.company), collabFlow, isCollab, canValidateForm, svcOpen,
