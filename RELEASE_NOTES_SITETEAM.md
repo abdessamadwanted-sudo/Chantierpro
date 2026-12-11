@@ -1,3 +1,9 @@
+## SiteTeam : v1.0.384
+
+- **Qualité V7 (phase 1)** : fiche de pièce plus lisible (nom complet, actions sur leur ligne, auteur par son nom), « Terminer / Réouvrir » une collecte de pièces avec traçabilité (terminé ne veut pas dire conforme), et nouveau **PDF complet avec annexes originales** (synthèse, sommaire, signets, chapitre par ouvrage, séparateurs par catégorie). Le mot « généré » est remplacé par « Édité » dans les rapports.
+- Mise à jour automatique (OTA) suffisante : pas de nouvel APK.
+- Limites : testé en automatique (Node, Chromium, CI) ; jamais sur téléphone Android/Huawei ; phase 2 (sous-types Topo, Labo 7J/28J, thème Crystal Cyan, assistant d'export étendu) non livrée ; détails dans docs/KNOWN_ISSUES.md.
+
 ## SiteTeam : v1.0.383
 
 - **Liens stables des pièces** : chaque pièce ajoutée (PV, photos, topo, laboratoire, réserves, levées, réceptions, suivis, constats, qualité…) garde maintenant son organisation, son projet, son module, son enregistrement et son champ (jamais le numéro de ligne affiché), avec empreinte SHA-256 et état d'envoi local.
