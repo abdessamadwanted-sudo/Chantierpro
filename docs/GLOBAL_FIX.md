@@ -47,3 +47,6 @@ Branche `agent/global-scan-persistence-overlay`. Statut : **candidate, non valid
 | S11 permission caméra refusée | NOT RUN sur appareil | message + alternatives codés |
 | S12 Android 10 / Web réels, mémoire | NOT RUN | |
 | R01 suites historiques | voir PR / CI | |
+
+## Note sur `ci/st.mjs`
+Depuis la restauration du projet actif (P01), un rechargement avec un projet ouvert rouvre ce projet (comportement voulu). Les étapes de `ci/st.mjs` qui rechargent la page et attendent l'accueil (`.home2`) simulent donc d'abord un retour explicite à l'accueil (`leaveProject()`), l'assertion `.home2` elle-même est inchangée. Aucune assertion affaiblie.

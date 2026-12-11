@@ -543,7 +543,7 @@ try {
     projects: { arrayValue: {} }, zone: { stringValue: '' }, createdAt: { timestampValue: new Date().toISOString() },
   } }) });
   await fetch(FS + `users/${nUid}?updateMask.fieldPaths=companyId`, { method: 'PATCH', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { companyId: { stringValue: nCid } } }) });
-  await N.pg.reload(); await N.pg.waitForSelector('.home2', { timeout: 30000 }); await N.pg.waitForTimeout(800);
+  await N.pg.evaluate(() => { try { leaveProject(); } catch (e) {} }); await N.pg.reload(); await N.pg.waitForSelector('.home2', { timeout: 30000 }); await N.pg.waitForTimeout(800);
   const vMig = await N.pg.evaluate(() => [Team.company().kind, Team.company().svcKey, (Team.company().services || []).includes('hse')]);
   log('N migration kind:service → entreprise', vMig);
   log('errors v1.0.291', vMig[0] === 'entreprise' && vMig[1] === 'aut_1' && vMig[2] === true ? [] : ['v1.0.291 migration ' + JSON.stringify(vMig)]);
@@ -742,11 +742,11 @@ try {
   // ensuite (voir admin.js reqs()) ; le verrou par CODE (service correspondant, anti-partage par e-mail) reste
   // vérifié au niveau des règles serveur (ci/rules-test.mjs) puisqu'il ne s'applique qu'à la voie « J'ai un code ».
   await SA.pg.click('#rl .row:has-text("Travaux")'); await SA.pg.waitForSelector('dialog'); await SA.pg.click('dialog button:has-text("Accepter")'); await SA.pg.waitForTimeout(1500);
-  await L.pg.reload(); await L.pg.waitForSelector('.home2', { timeout: 20000 }); await L.pg.waitForTimeout(800); await shot(L.pg, '55c_pro_autonome_travaux_debloque');
+  await L.pg.evaluate(() => { try { leaveProject(); } catch (e) {} }); await L.pg.reload(); await L.pg.waitForSelector('.home2', { timeout: 20000 }); await L.pg.waitForTimeout(800); await shot(L.pg, '55c_pro_autonome_travaux_debloque');
   log('L service Travaux débloqué directement (Entreprise, acceptation sans code)', await L.pg.evaluate(() => [Team.plan().k, Team.company().kind, Team.company().svcKeys, !!document.querySelector('.st-bnav')]));
   log('M service Qualité toujours verrouillé (sa demande n\'est pas encore traitée)', await M.pg.evaluate(() => (Team.company().svcKeys || []).length));
   await SA.pg.click('#rl .row:has-text("Qualité")'); await SA.pg.waitForSelector('dialog'); await SA.pg.click('dialog button:has-text("Accepter")'); await SA.pg.waitForTimeout(1500);
-  await M.pg.reload(); await M.pg.waitForSelector('.home2', { timeout: 20000 }); await M.pg.waitForTimeout(800); await shot(M.pg, '55d_pro_autonome_qualite_debloque');
+  await M.pg.evaluate(() => { try { leaveProject(); } catch (e) {} }); await M.pg.reload(); await M.pg.waitForSelector('.home2', { timeout: 20000 }); await M.pg.waitForTimeout(800); await shot(M.pg, '55d_pro_autonome_qualite_debloque');
   log('M service Qualité débloqué, sans affecter les services de L', await M.pg.evaluate(() => Team.company().svcKeys));
   log('errors v1.0.3xx verrou par service', [...L.errs, ...M.errs].filter(x => !/permission/i.test(x)));
   // ---- v1.0.3xx : « Mon abonnement » pour une Organisation (kind « org », demande du propriétaire 21/11/2026) —
@@ -764,7 +764,7 @@ try {
   // dernier rechargement, lui-même déclenché par l'acceptation de la demande de M plus haut) resterait invisible.
   await SA.pg.click('[data-a=reload]'); await SA.pg.waitForTimeout(1200);
   await tabA('reqs'); await SA.pg.click('#rl .row:has-text("Qualité Maroc SA")'); await SA.pg.waitForSelector('dialog'); await SA.pg.click('dialog button:has-text("Accepter")'); await SA.pg.waitForTimeout(1500);
-  await H.pg.reload(); await H.pg.waitForSelector('.home2', { timeout: 30000 }); await H.pg.waitForTimeout(800); await shot(H.pg, '99b_abo_organisation_acceptee');
+  await H.pg.evaluate(() => { try { leaveProject(); } catch (e) {} }); await H.pg.reload(); await H.pg.waitForSelector('.home2', { timeout: 30000 }); await H.pg.waitForTimeout(800); await shot(H.pg, '99b_abo_organisation_acceptee');
   log('H pack changé, organigramme intact (demande sans svc ≠ Entreprise point17)', await H.pg.evaluate(() => [Team.plan().k, Team.company().kind, Team.company().services, Team.members().length]));
   // H sert encore plus loin dans ce scénario (bibliothèque Qualité, etc.) avec le pack Enterprise d'origine — on
   // restaure ce pack (via le Super Admin, seul à pouvoir le faire librement) pour ne pas changer ses outils disponibles
@@ -796,7 +796,7 @@ try {
   await SA.pg.check('[data-off=finance]'); await SA.pg.click('[data-a=off]'); await SA.pg.waitForTimeout(1200);
   await tabA('ann'); await SA.pg.click('[data-a=new]'); await SA.pg.waitForSelector('dialog [name=text]'); await SA.pg.fill('dialog [name=title]', 'Maintenance prévue'); await SA.pg.fill('dialog [name=text]', 'Dimanche 22 h : mise à jour de 10 minutes.');
   await SA.pg.click('dialog button:has-text("Envoyer")'); await SA.pg.waitForTimeout(1500);
-  await H.pg.goto('http://127.0.0.1:8765/?emu=1'); await H.pg.waitForSelector('.home2', { timeout: 30000 }); await H.pg.waitForTimeout(4500); await shot(H.pg, '99_message_annonce');
+  await H.pg.evaluate(() => { try { leaveProject(); } catch (e) {} }); await H.pg.goto('http://127.0.0.1:8765/?emu=1'); await H.pg.waitForSelector('.home2', { timeout: 30000 }); await H.pg.waitForTimeout(4500); await shot(H.pg, '99_message_annonce');
   log('H message accueil', await H.pg.evaluate(() => (document.querySelector('.st-msg p') || {}).textContent || 'aucun'));
   log('H annonce reçue', await H.pg.evaluate(() => [...document.querySelectorAll('.st-ann b')].map(b => b.textContent)));
   log('H fonction coupée (finance)', await H.pg.evaluate(() => [Team.isOff('finance'), Team.canSection('fin')]));
@@ -1707,7 +1707,7 @@ try {
   const den53 = await B.pg.evaluate(async () => { try { await firebase.firestore().collection('companies').doc(Team.company().id).collection('projects').get({ source: 'server' }); return 'lu'; } catch (e) { return e.code; } });
   log('accès expiré : écran, lecture de l\'organisation', [g53, den53]); if (!/Accès terminé/.test(g53) || den53 !== 'permission-denied') v53.push('accès expiré');
   await A.pg.evaluate(async (u) => firebase.firestore().collection('companies').doc(Team.company().id).collection('members').doc(u).update({ until: firebase.firestore.Timestamp.fromMillis(Date.now() + 30 * 864e5) }), bUid53);
-  await B.pg.waitForTimeout(2500); await B.pg.reload(); await B.pg.waitForSelector('.home2', { timeout: 30000 }).catch(() => v53.push('B pas revenu'));
+  await B.pg.waitForTimeout(2500); await B.pg.evaluate(() => { try { leaveProject(); } catch (e) {} }); await B.pg.reload(); await B.pg.waitForSelector('.home2', { timeout: 30000 }).catch(() => v53.push('B pas revenu'));
   log('accès prolongé : B revient', await B.pg.evaluate(() => [!!document.querySelector('.st-gate'), !!document.querySelector('.home2')]));
   // Centre de contrôle (Super Admin) : durée d'un espace personnel + journal
   await SA.pg.goto('http://127.0.0.1:8765/admin.html?emu=1#acces'); await SA.pg.waitForSelector('#ccl', { timeout: 30000 }); await SA.pg.waitForTimeout(800); await shot(SA.pg, '53_centre_controle');
@@ -1755,10 +1755,10 @@ try {
   await SA.pg.goto('http://127.0.0.1:8765/admin.html?emu=1#packs'); await SA.pg.waitForSelector('[data-a=pksave]', { timeout: 30000 }); await SA.pg.waitForTimeout(600); await shot(SA.pg, '57_packs_fonctions');
   const pk57 = await SA.pg.evaluate(() => [document.querySelectorAll('[data-f]').length, document.querySelectorAll('[data-m]').length, document.querySelectorAll('[data-tr]').length]);
   await SA.pg.evaluate(async (k) => firebase.firestore().collection('config').doc('plans').set({ [k]: { feats: ['pdf'], featTrial: 0 } }, { merge: true }), ePlan);
-  await E.pg.reload(); await E.pg.waitForSelector('.home2', { timeout: 30000 }); await E.pg.waitForTimeout(2500);
+  await E.pg.evaluate(() => { try { leaveProject(); } catch (e) {} }); await E.pg.reload(); await E.pg.waitForSelector('.home2', { timeout: 30000 }); await E.pg.waitForTimeout(2500);
   const f1 = await E.pg.evaluate(() => [Team.featInfo('cmp').ok, Team.featInfo('pdf').ok]);
   await SA.pg.evaluate(async (c) => firebase.firestore().collection('companies').doc(c).update({ featGrant: { cmp: true } }), eCid);
-  await E.pg.reload(); await E.pg.waitForSelector('.home2', { timeout: 30000 }); await E.pg.waitForTimeout(2500);
+  await E.pg.evaluate(() => { try { leaveProject(); } catch (e) {} }); await E.pg.reload(); await E.pg.waitForSelector('.home2', { timeout: 30000 }); await E.pg.waitForTimeout(2500);
   const f2 = await E.pg.evaluate(() => Team.featInfo('cmp').ok);
   await SA.pg.evaluate(async (k) => firebase.firestore().collection('config').doc('plans').set({ [k]: { feats: '*', featTrial: 0 } }, { merge: true }), ePlan);
   log('packs & fonctions [cases fonctions, outils, essai] · fermé par le pack [cmp, pdf] · offert', [pk57, f1, f2]);
