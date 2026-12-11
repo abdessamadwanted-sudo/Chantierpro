@@ -1,3 +1,9 @@
+## SiteTeam : v1.0.383
+
+- **Liens stables des pièces** : chaque pièce ajoutée (PV, photos, topo, laboratoire, réserves, levées, réceptions, suivis, constats, qualité…) garde maintenant son organisation, son projet, son module, son enregistrement et son champ (jamais le numéro de ligne affiché), avec empreinte SHA-256 et état d'envoi local.
+- Mise à jour automatique (OTA) suffisante : pas de nouvel APK.
+- Limites : testé en automatique (Node, Chromium, CI) ; jamais sur téléphone Android/Huawei ; l'export du dossier n'inclut pas de nouveau bloc pour les pièces hors qualité ; détails dans docs/GLOBAL_FIX.md.
+
 ## SiteTeam : v1.0.382
 
 - **Projet actif qui disparaissait** : la liste d'accès n'est plus écrasée par un cache, une erreur réseau ou une réponse périmée ; le projet ouvert est mémorisé et rouvert au redémarrage (s'il est présent et autorisé) ; cache d'accès isolé par compte et organisation ; purge à la déconnexion.
