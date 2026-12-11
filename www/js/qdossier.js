@@ -33,6 +33,26 @@
     return r;
   }
 
+  // ---------- Collecte « terminée / ouverte » (distincte du contrôle : terminé ≠ conforme) ----------
+  const collState = (r, k) => { const c = (r.coll || {})[k]; return c && c.state === 'closed' ? { state: 'closed', by: c.by, at: c.at } : { state: 'open' }; };
+  /** Terminer : refusé sans pièce (ni N/A justifié) ; tracé (auteur, date). */
+  function closeColl(r, k, { by = '', at = Date.now() } = {}) {
+    const na = ((r.ctl || {})[k] || {}).state === 'na';
+    if (!docIds(r, k).length && !na) return { ok: false, why: 'Aucune pièce : ajoutez un fichier ou marquez N/A avant de terminer.' };
+    if (collState(r, k).state === 'closed') return { ok: false, why: 'Déjà terminé.' };
+    r.coll = r.coll || {}; r.collHist = r.collHist || [];
+    r.coll[k] = { state: 'closed', by, at }; r.collHist.push({ k, act: 'terminé', by, at }); if (r.collHist.length > 200) r.collHist = r.collHist.slice(-200);
+    return { ok: true };
+  }
+  function reopenColl(r, k, { by = '', at = Date.now(), note = '' } = {}) {
+    if (collState(r, k).state !== 'closed') return { ok: false, why: 'Déjà ouvert.' };
+    r.coll = r.coll || {}; r.collHist = r.collHist || [];
+    delete r.coll[k]; r.collHist.push({ k, act: 'réouvert', by, at, note }); if (r.collHist.length > 200) r.collHist = r.collHist.slice(-200);
+    return { ok: true };
+  }
+  /** Topo terminé seulement si toutes les étapes requises sont terminées ou N/A. */
+  const topoDone = (r, ks = ['impl', 'topo']) => ks.every(k => collState(r, k).state === 'closed' || ((r.ctl || {})[k] || {}).state === 'na');
+
   // ---------- Collecte ----------
   async function loadFiles(ids, getFile) {
     const out = [];
@@ -116,6 +136,8 @@
     }
     return new Uint8Array(await out.save());
   }
+  /** Nom affichable : jamais l'adresse e-mail complète (partie avant @, points → espaces, majuscule). */
+  const displayAuthor = (a) => { a = String(a || '').trim(); if (!a.includes('@')) return a; const n = a.split('@')[0].replace(/[._-]+/g, ' ').replace(/\d+$/, '').trim(); return n ? n.replace(/(^|\s)(\S)/g, (m, b, c) => b + c.toUpperCase()) : a; };
   const human = n => n >= 1048576 ? (n / 1048576).toFixed(n >= 1e7 ? 0 : 1) + ' Mo' : n >= 1024 ? Math.round(n / 1024) + ' Ko' : n + ' o';
   const checkImport = f => {
     if (!f || !f.size) return 'fichier vide';
@@ -123,7 +145,7 @@
     if (f.size > MAX_FILE) return 'trop volumineux (max ' + human(MAX_FILE) + ')';
     return null;
   };
-  const core = { LABEL, STATE_TXT, docIds, docSig, docState, invalidated, setControl, collect, loadFiles, toXlsx, pdfSummary, pdfCompile, imagesToPdf, human, checkImport, MAX_FILE };
+  const core = { collState, closeColl, reopenColl, topoDone, displayAuthor, LABEL, STATE_TXT, docIds, docSig, docState, invalidated, setControl, collect, loadFiles, toXlsx, pdfSummary, pdfCompile, imagesToPdf, human, checkImport, MAX_FILE };
 
   if (!(root && root.document)) return core;
   // =====================================================  INTERFACE (navigateur / Android)  =====================================================
@@ -214,21 +236,32 @@
     const box = $q('.qd-m', s.el); let busy = false;
     const persist = async () => { await save(); refresh && refresh(); };
     async function draw() {
-      const recs = (await loadFiles(ids(), getFile)), st = docState(r, k), inv = invalidated(r, k), c = (r.ctl || {})[k];
+      const recs = (await loadFiles(ids(), getFile)), st = docState(r, k), inv = invalidated(r, k), c = (r.ctl || {})[k], coll = collState(r, k), closed = coll.state === 'closed';
       box.innerHTML = `<div class="qd-st qd-${st}">${E(STATE_TXT[st])}${inv ? ' — pièce modifiée : à recontrôler' : ''}${c && c.by && (st === 'ok' || st === 'nc') ? `<small> · ${E(c.by)} · ${new Date(c.at).toLocaleDateString('fr-FR')}${c.note ? ' · ' + E(c.note) : ''}</small>` : ''}</div>
-        ${can ? `<div class="qd-tools"><button class="btn small" data-a="add">${icon('upload')} Importer</button><button class="btn small" data-a="cam">${icon('camera')} Photo</button><button class="btn small" data-a="scan">${icon('pdf')} Scanner (PDF)</button></div>` : ''}
+        <div class="qd-coll qd-coll-${closed ? 'closed' : 'open'}"><span>${closed ? '🔒 Collecte terminée' + (coll.by ? ' · ' + E(displayAuthor(coll.by)) : '') + (coll.at ? ' · ' + new Date(coll.at).toLocaleDateString('fr-FR') : '') : 'Collecte ouverte'}</span>${can ? (closed ? '<button class="btn ghost small" data-a="reopen">↺ Réouvrir</button>' : '<button class="btn small" data-a="finish">✓ Terminer</button>') : ''}</div>
+        ${closed ? '<small class="qd-hint">Terminé ne signifie pas conforme. Réouvrez pour ajouter ou retirer une pièce.</small>' : ''}
+        ${can && !closed ? `<div class="qd-tools"><button class="btn small" data-a="add">${icon('upload')} Importer</button><button class="btn small" data-a="cam">${icon('camera')} Photo</button><button class="btn small" data-a="scan">${icon('pdf')} Scanner (PDF)</button></div>` : ''}
         <div class="qd-list">${recs.length ? recs.map((f, i) => `<div class="qd-f ${f.blob ? '' : 'qd-miss'}" data-i="${i}">
-          <span class="qd-th">${f.blob && /^image\//.test(f.mime || '') ? `<img alt="" src="${BlobURL.get(f.id, f.blob)}">` : `<b>${/pdf/i.test(f.mime || f.name || '') ? 'PDF' : '·'}</b>`}</span>
-          <span class="qd-n"><b>${E(f.name)}</b><small>${f.blob ? human(f.blob.size) + (f.author ? ' · ' + E(f.author) : '') + (f.at ? ' · ' + new Date(f.at).toLocaleDateString('fr-FR') : '') : E(f.reason)}</small></span>
-          <span class="qd-a">${f.blob ? `<button class="iconbtn sm" data-o="${i}" title="Aperçu">${icon('eye')}</button><button class="iconbtn sm" data-d="${i}" title="Télécharger l’original">⬇</button>` : ''}${can ? `<button class="iconbtn sm" data-x="${i}" title="Supprimer">${icon('trash')}</button>` : ''}</span></div>`).join('') : '<div class="empty">Aucune pièce</div>'}</div>
+          <div class="qd-fr"><span class="qd-th">${f.blob && /^image\//.test(f.mime || '') ? `<img alt="" src="${BlobURL.get(f.id, f.blob)}">` : `<b>${/pdf/i.test(f.mime || f.name || '') ? 'PDF' : '·'}</b>`}</span>
+          <span class="qd-fn"><b class="qd-nm" data-nm="${i}" role="button" tabindex="0" aria-expanded="false" title="${E(f.name)}">${E(f.name)}</b>${f.blob ? `<small class="qd-m1">${human(f.blob.size)}${f.at ? ' · ' + new Date(f.at).toLocaleDateString('fr-FR') : ''}</small>${f.author ? `<small class="qd-m2">${E(displayAuthor(f.author))}</small>` : ''}` : `<small class="qd-m1">${E(f.reason)}</small>`}</span></div>
+          <div class="qd-a">${f.blob ? `<button class="iconbtn sm" data-o="${i}" title="Aperçu" aria-label="Aperçu">${icon('eye')}</button><button class="iconbtn sm" data-d="${i}" title="Télécharger l’original" aria-label="Télécharger">⬇</button>` : ''}${can && !closed ? `<button class="iconbtn sm" data-x="${i}" title="Supprimer" aria-label="Supprimer">${icon('trash')}</button>` : ''}</div></div>`).join('') : '<div class="empty">Aucune pièce</div>'}</div>
         ${recs.filter(f => f.blob).length > 1 ? `<div class="qd-tools"><button class="btn ghost small" data-a="all">⬇ Tout télécharger (ZIP)</button></div>` : ''}
         ${validator && recs.length ? `<div class="qd-ctl"><small>Contrôle (autorisé) :</small><button class="btn small" data-c="ok">✓ Conforme</button><button class="btn ghost small" data-c="nc">⚠ Non conforme</button><button class="btn ghost small" data-c="na">N/A</button><button class="btn ghost small" data-c="todo">↺ À contrôler</button></div>` : ''}
         ${!validator && recs.length ? '<small class="qd-hint">Le contrôle (coche verte) est réservé aux personnes autorisées.</small>' : ''}
         ${validator && !recs.length ? `<div class="qd-ctl"><button class="btn ghost small" data-c="na">Marquer N/A</button>${st === 'na' ? '<button class="btn ghost small" data-c="todo">Retirer N/A</button>' : ''}</div>` : ''}`;
       const by = (sel, fn) => box.querySelectorAll(sel).forEach(b => b.onclick = () => fn(b));
+      by('[data-nm]', b => { const o = b.classList.toggle('open'); b.setAttribute('aria-expanded', o ? 'true' : 'false'); });
+      box.querySelectorAll('[data-nm]').forEach(b => b.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); b.click(); } });
+      by('[data-a=finish]', async () => {
+        const res0 = closeColl(JSON.parse(JSON.stringify(r)), k, { by: who() }); if (!res0.ok) return toast(res0.why);
+        if (!await confirmBox(`Terminer « ${lab} » pour cet ouvrage ? Les pièces ne pourront plus être ajoutées ni retirées sans réouverture.`, 'Terminer')) return;
+        const res = closeColl(r, k, { by: who() }); if (!res.ok) return toast(res.why); await persist(); toast('Collecte terminée ✓'); draw(); });
+      by('[data-a=reopen]', async () => {
+        if (!await confirmBox('Réouvrir la collecte ? La réouverture est enregistrée (auteur et date).', 'Réouvrir')) return;
+        const res = reopenColl(r, k, { by: who() }); if (!res.ok) return toast(res.why); await persist(); toast('Collecte réouverte'); draw(); });
       by('[data-o]', async b => { const f = recs[+b.dataset.o]; if (f.blob) openFileRecord({ id: f.id, blob: f.blob, name: f.name, mime: f.mime }, f.name); });
       by('[data-d]', async b => saveOne(recs[+b.dataset.d]));
-      by('[data-x]', async b => { const f = recs[+b.dataset.x]; if (!await confirmBox(`Supprimer « ${f.name} » ?`, 'Supprimer')) return; setIds(ids().filter(x => x !== f.id)); await DB.del('files', f.id).catch(() => {}); await persist(); draw(); });
+      by('[data-x]', async b => { if (collState(r, k).state === 'closed') return toast('Collecte terminée : réouvrez pour retirer une pièce'); const f = recs[+b.dataset.x]; if (!await confirmBox(`Supprimer « ${f.name} » ?`, 'Supprimer')) return; setIds(ids().filter(x => x !== f.id)); await DB.del('files', f.id).catch(() => {}); await persist(); draw(); });
       by('[data-a=all]', () => saveMany(recs, fname(`${lab}_${r.element || 'ouvrage'}_${stamp()}`)));
       by('[data-c]', async b => { const v = b.dataset.c; if (lvl() < 3) return toast('Contrôle réservé aux personnes autorisées'); let note = ''; if (v === 'nc') { const x = await formSheet('Motif de non-conformité', [{ name: 'n', label: 'Motif', value: '' }], { okLabel: 'Enregistrer' }); if (!x) return; note = x.n || ''; } setControl(r, k, v, { by: who(), note }); await persist(); draw(); });
       by('[data-a=add]', () => importFiles(false)); by('[data-a=cam]', () => importFiles(true)); by('[data-a=scan]', scan);
@@ -243,9 +276,9 @@
       }
       if (n) await persist(); if (bad.length) await alertBox('Fichier(s) refusé(s) :\n' + bad.join('\n')); if (n) toast(`${lab} : ${n} fichier${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''} ✓`); draw();
     }
-    async function importFiles(cam) { if (busy || lvl() < 2) return; busy = true; try { const f = await pickFiles(cam ? { accept: 'image/*', multiple: true, capture: true } : { accept: 'application/pdf,image/*', multiple: true }); if (f.length) await addRecs(f); } finally { busy = false; } }
+    async function importFiles(cam) { if (busy || lvl() < 2 || collState(r, k).state === 'closed') return; busy = true; try { const f = await pickFiles(cam ? { accept: 'image/*', multiple: true, capture: true } : { accept: 'application/pdf,image/*', multiple: true }); if (f.length) await addRecs(f); } finally { busy = false; } }
     async function scan() {
-      if (busy || lvl() < 2) return; busy = true;
+      if (busy || lvl() < 2 || collState(r, k).state === 'closed') return; busy = true;
       try {
         const pages = [];
         for (;;) {
@@ -351,14 +384,14 @@
         <div class="qd-2">${uniq(x => x.r.lot).length ? `<div class="fld">Lot<select data-f="lot">${opts(uniq(x => x.r.lot), st.lot, 'Tous')}</select></div>` : ''}<div class="fld">Technicien<select data-f="tech">${opts(uniq(x => x.r.resp), st.tech, 'Tous')}</select></div></div>
         <div class="fld">Contrôles<select data-f="etat"><option value="">Réalisés et planifiés</option><option value="realise" ${st.etat === 'realise' ? 'selected' : ''}>Réalisés (Validé, Réserve)</option><option value="planifie" ${st.etat === 'planifie' ? 'selected' : ''}>Planifiés ou reportés (Attente, Reporté)</option></select></div>
         <button class="btn ghost small" data-sel>Ouvrages : ${st.sel.size ? st.sel.size + ' choisi(s)' : 'tous'} …</button>
-        <div class="fld">Fichier à générer<select data-f="kind"><option value="zip" ${st.kind === 'zip' ? 'selected' : ''}>Dossier complet (ZIP : PDF + Excel + pièces par ouvrage)</option><option value="pdf" ${st.kind === 'pdf' ? 'selected' : ''}>PDF seul</option><option value="xlsx" ${st.kind === 'xlsx' ? 'selected' : ''}>Excel seul</option></select></div>
+        <div class="fld">Fichier à générer<select data-f="kind"><option value="zip" ${st.kind === 'zip' ? 'selected' : ''}>Dossier complet (ZIP : PDF + Excel + pièces par ouvrage)</option><option value="pdf" ${st.kind === 'pdf' ? 'selected' : ''}>PDF seul</option><option value="pdffull" ${st.kind === 'pdffull' ? 'selected' : ''}>PDF complet (synthèse + annexes originales)</option><option value="xlsx" ${st.kind === 'xlsx' ? 'selected' : ''}>Excel seul</option></select></div>
         ${st.mode === 'period' && st.kind === 'zip' ? `<div class="fld">Classement des ouvrages<select data-f="layout"><option value="date" ${st.layout === 'date' ? 'selected' : ''}>Par date (un sous-dossier par jour)</option><option value="ouvrage" ${st.layout === 'ouvrage' ? 'selected' : ''}>Par ouvrage (avec les dates de contrôle)</option></select></div>` : ''}
         <div class="qd-prev" aria-live="polite"><small>Calcul de l’aperçu…</small></div>
         <button class="btn" data-go disabled>⬇ Générer</button>
         <small class="qd-hint">Aucun bloc de signature. Aucun PDF global compilé. Les pièces sont copiées telles quelles. <a href="#" data-legacy>Ancien générateur (catégories)</a></small>`;
       const mySeq = ++seq, go = $q('[data-go]', box);
       (async () => { const pv = $q('.qd-prev', box); if (!pr.ok) { if (pv) pv.innerHTML = ''; return; }
-        try { const items = await collect(all, { getFile, filter: QR.rowFilter(filt()), withPv: st.kind === 'zip' && !st.zone && !st.niv && !st.sel.size }); if (mySeq !== seq || !box.isConnected) return;
+        try { const items = await collect(all, { getFile, filter: QR.rowFilter(filt()), withPv: (st.kind === 'zip' || st.kind === 'pdffull') && !st.zone && !st.niv && !st.sel.size }); if (mySeq !== seq || !box.isConnected) return;
           const recs = QR.model(items), c = QR.counts(recs); last = { items, recs, c };
           pv.innerHTML = `<b>${c.controles}</b> contrôle(s) · <b>${c.ouvrages}</b> ouvrage(s) distinct(s)<br>Pièces : ${c.docs['Disponible']} disponible(s) · ${c.docs['Manquant']} manquante(s) · ${c.docs['En attente']} en attente · ${c.docs['Inaccessible']} inaccessible(s) · ${c.docs['N/A']} N/A<br>Statuts : ${QR.STATUS_ORDER.map(k => `${QR.STATUS[k].txt} ${c.st[k]}`).join(' · ')}<br>${st.kind === 'zip' ? `≈ ${human(c.bytes)} de pièces (${c.files} fichier(s))` : ''}${c.controles ? '' : '<br><span class="qd-warn">Aucun contrôle sur cette période avec ces filtres</span>'}${c.bytes > 400 * 1048576 ? '<br><span class="qd-warn">Dossier volumineux : réduisez la période ou filtrez par zone / niveau (mémoire du téléphone)</span>' : ''}`;
           go.disabled = !c.controles; } catch (e) { if (pv) pv.innerHTML = '<span class="qd-warn">Aperçu impossible : ' + E(e.message || e) + '</span>'; } })();
@@ -373,10 +406,10 @@
       go.onclick = async () => {
         const pr2 = per(); if (!pr2.ok || !last) return; const f = filt(), kind = st.kind; s.close();
         const res = await guarded('Dossier qualité', async prg => {
-          let jsPDF = null, F = null; if (kind !== 'xlsx') jsPDF = await needJsPdf(); if (kind !== 'pdf') F = await needFflate();
+          let jsPDF = null, F = null; if (kind !== 'xlsx') jsPDF = await needJsPdf(); if (kind !== 'pdf' && kind !== 'pdffull') F = await needFflate(); let PL = null; if (kind === 'pdffull') PL = await needPdfLibQ();
           prg.set(0.03, 'Lecture des pièces…');
-          const items = await collect(all, { getFile, filter: QR.rowFilter(f), withPv: kind === 'zip' && !f.zone && !f.niv && !(f.ouvrages && f.ouvrages.size) });
-          const out = await QR.build(items, { kind, jsPDF, fflate: F, project: p.name, company: companyName(p), period: pr2, layout: st.layout, filtersText: QR.filterText(f), signal: prg.signal, onProgress: o => prg.set(0.05 + 0.8 * o.done / Math.max(1, o.total), QZip.safe(String(o.path || '').split('/').pop(), 34)), warn: (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'Export hors ligne : des pièces non encore synchronisées peuvent être absentes ou en retard.' : '' });
+          const items = await collect(all, { getFile, filter: QR.rowFilter(f), withPv: (kind === 'zip' || kind === 'pdffull') && !f.zone && !f.niv && !(f.ouvrages && f.ouvrages.size) });
+          const out = await QR.build(items, { kind, jsPDF, fflate: F, PDFLib: PL, QFull: root.QFull, toJpeg, project: p.name, company: companyName(p), period: pr2, layout: st.layout, filtersText: QR.filterText(f), signal: prg.signal, onProgress: o => prg.set(0.05 + 0.8 * o.done / Math.max(1, o.total), QZip.safe(String(o.path || '').split('/').pop(), 34)), warn: (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'Export hors ligne : des pièces non encore synchronisées peuvent être absentes ou en retard.' : '' });
           prg.set(0.92, 'Remise du fichier…');
           const blob = out.blob || new Blob([out.bytes], { type: out.mime }), d = await deliver(blob, out.name, { signal: prg.signal }); prg.set(1);
           return { d, out };

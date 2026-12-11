@@ -501,3 +501,9 @@ Voir `docs/QUALITY_PRO.md`. Cellules photo / croquis / Topo / Labo / Listing →
 - `access.js` : liste d'accès réconciliée (le cache / une erreur ne retire plus un projet), projet actif mémorisé et restauré au démarrage, cache d'accès isolé par compte et organisation.
 - `overlay.js` + jetons `--z-*` : pile de couches, popovers ancrés, Retour / Échap, focus et défilement restaurés.
 - `capture.js` : entrée Photographier / Scanner / Galerie / Fichier, revue multipage, PDF multipage, file durable `captureq` (IndexedDB v9), doublons, reprise.
+
+## Quality V7 — Phase 1 (candidate)
+- Carte de fichier du gestionnaire de pièces : nom complet (déplié au toucher), taille · date · auteur lisible (e-mail réduit au nom), actions sur leur propre ligne (cibles 44 px, safe-area).
+- Collecte « Terminer / Réouvrir » par catégorie et par ouvrage (`QD.closeColl / reopenColl / collState / topoDone`) : refusée sans pièce (sauf N/A), confirmée, tracée (auteur, date, historique plafonné à 200), ajout / suppression bloqués tant que terminé ; « terminé » ≠ « conforme » (états séparés). Fusion collab : `coll` atomique, champs `coll`/`collHist` réservés administrateur.
+- PDF complet avec annexes (`www/js/qfullpdf.js`, option « PDF complet » du Centre d'export) : synthèse, sommaire paginé, signets, un chapitre par ouvrage, séparateur par catégorie, pages originales intactes (taille d'origine + bandeau de pied), pièces illisibles / absentes signalées par une page « non intégrée ». Mot « généré » supprimé des rapports (« Édité le »).
+- Testé (Node + Chromium) : `ci/qfullpdf.test.mjs` (3), `ci/qcollect.test.mjs` (5), `ci/qdossier-ui.test.mjs` (+7). Non testé : Android / Huawei réels, gros PDF (mémoire) sur appareil.

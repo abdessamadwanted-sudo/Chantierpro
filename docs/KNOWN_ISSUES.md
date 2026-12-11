@@ -252,3 +252,8 @@ Le ZIP de préparation peut être conservé par son destinataire. Ses empreintes
 - Aucune validation Android / Huawei réelle (persistance du projet, couches, caméra, scanner). Voir `docs/GLOBAL_FIX.md` (limites et matrice de tests).
 - Restauration du projet actif seulement au démarrage de l'application ; anciens projets sans champ `teamEnabled` toujours absents de la requête Firestore dédiée.
 - Seuls les menus `.plv-menu`, `.sgd-menu`, `.h2-svc-menu` sont portés hors des barres collantes ; `Capture.add` (liens stables) n'est pas encore branché sur chaque champ de pièces.
+
+## Quality V7 — Phase 1
+- Phase 2 non livrée : sous-types Topo (Implantation / coffrage / contrôle après coulage), Labo 7J/28J par prélèvement avec échéances J+7/J+28, thème « Crystal Cyan » intermédiaire, assistant d'export (sélection par pièce, logo société).
+- PDF complet : fichiers très volumineux assemblés en mémoire (risque sur appareil modeste) ; images non JPEG/PNG converties via canvas ; PDF protégés / corrompus non intégrés (signalés). Aucune validation Android / Huawei.
+- Rollback : revenir à la release précédente (OTA JS uniquement, aucun changement de schéma IndexedDB ni de règles Firestore) ; les champs `coll` / `collHist` ajoutés aux lignes sont ignorés par les anciennes versions.
