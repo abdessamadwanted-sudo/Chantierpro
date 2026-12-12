@@ -273,3 +273,10 @@ Le ZIP de préparation peut être conservé par son destinataire. Ses empreintes
 - Tri actif uniquement dans la vue du jour (pas dans le tableau partagé en lecture seule) ; remis à l'ordre d'origine à chaque ouverture. Les déplacements de ligne ↑↓ agissent sur l'ordre d'origine, pas sur l'ordre trié.
 - Non livré : sélection multiple de lignes, logo société dans les exports, sélection fichier par fichier, scanner à détection automatique des bords.
 - Rollback : release précédente (JS / CSS seulement).
+
+## Quality V7 — Lot final
+- Étapes Topo : « Implantation » = pièces de la catégorie Implantation ; « Impl. coffrage » / « Après coulage » = fiches Topo étiquetées ; les fiches Topo non étiquetées restent visibles dans la colonne historique « Fiche Topo » et ne comptent pas dans les 3 étapes.
+- Statuts Attente / Reporté suivent la spec écrite (⏳ / ↪ rouge) ; la capture de direction utilise un calendrier bleu : à trancher par le propriétaire.
+- Logo société : stocké au niveau du projet (`qLogoId`), affiché dans les PDF ; absent de l'Excel / du ZIP. Pas de rendu validé sur téléphone.
+- Sélection multiple : statut seulement (pas de suppression en lot). Tri : vue du jour uniquement.
+- Rollback : release précédente (JS / CSS ; `docMeta`, `prelev`, `qLogoId` ignorés par les anciennes versions).

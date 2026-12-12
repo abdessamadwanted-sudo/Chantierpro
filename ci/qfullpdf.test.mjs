@@ -66,3 +66,22 @@ T('QR.build pdffull : la sélection de catégories exclut les autres pièces', a
   const txt = execFileSync('pdftotext', ['-layout', tmp, '-'], { encoding: 'utf8' }); fs.unlinkSync(tmp);
   assert.match(txt, /Fiche Topo/); assert.doesNotMatch(txt, /Fiche Labo — /);
 });
+
+T('excludeFiles : retire les pièces choisies, pièce entièrement retirée → N/A, originaux non modifiés', async () => {
+  const QR = req('../www/js/qreport.js');
+  const items = [{ id: 'a', docs: { topo: { state: 'ok', files: [{ id: 'f1', name: 'a.pdf' }, { id: 'f2', name: 'b.pdf' }] }, labo: { state: 'ok', files: [{ id: 'f3', name: 'c.pdf' }] }, pv: { state: 'absent', files: [] } } }];
+  const out = QR.excludeFiles(items, new Set(['f2', 'f3']));
+  assert.deepEqual(out[0].docs.topo.files.map(f => f.id), ['f1']); assert.equal(out[0].docs.topo.state, 'ok');
+  assert.deepEqual(out[0].docs.labo.files, []); assert.equal(out[0].docs.labo.state, 'na');
+  assert.equal(out[0].docs.pv.state, 'absent');
+  assert.equal(items[0].docs.topo.files.length, 2); assert.equal(QR.excludeFiles(items, new Set()), items);
+});
+
+T('logo société : le PDF de synthèse l’intègre (image) et un logo illisible ne bloque pas', async () => {
+  const QR = req('../www/js/qreport.js'); const { jsPDF } = req('../www/vendor/jspdf.umd.min.js');
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const it = [{ id: 'a1', date: '2026-12-10', zone: 'A', niv: 'RDC', element: 'P1', rawStatus: 'Validé', rep: '', resp: '', obs: '', type: 'Ferraillage', docs: Object.fromEntries(QR.ALL_CATS.map(k => [k, { state: 'absent', files: [] }])) }];
+  const run = logo => QR.build(it, { kind: 'pdf', jsPDF, project: 'P', company: 'ACME', period: QR.period('2026-12-10', '2026-12-10'), logo, now: Date.UTC(2026, 11, 11, 12, 0) });
+  const a = await run(null), b = await run({ dataUrl: png, fmt: 'PNG', ratio: 2 }), c = await run({ dataUrl: 'data:image/png;base64,AAAA', fmt: 'PNG', ratio: 1 });
+  assert.ok(b.bytes.length > a.bytes.length, 'image ajoutée'); assert.ok(c.bytes.length > 1000, 'logo invalide ignoré');
+});

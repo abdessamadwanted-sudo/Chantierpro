@@ -527,3 +527,11 @@ Voir `docs/QUALITY_PRO.md`. Cellules photo / croquis / Topo / Labo / Listing →
 - Tri d'affichage par clic sur l'en-tête Zone / NIV / Ouvrage / Statut (croissant → décroissant → ordre d'origine), `www/js/tablesort.js` : tri naturel (2 < 10), niveaux dans l'ordre du bâtiment, statuts Réserve → Attente → Validé, lignes vides toujours en dernier, `aria-sort`, clavier Entrée / Espace. Seuls les `<tr>` sont réordonnés : données et index inchangés.
 - Recherche, filtres (niveau, zone, statut, responsable, date, périmètre), Colonnes et Plein écran existaient déjà.
 - Testé : `ci/tablesort.test.mjs` (6), `ci/qdossier-ui.test.mjs` (+4). Non testé : Android / Huawei.
+
+## Quality V7 — Lot final (candidate)
+- Tableau de réception (Ferraillage) refondu selon la référence : Zone · NIV · Ouvrage · **Statut · PV · Topo · Labo 7J · Labo 28J**, puis toutes les colonnes historiques conservées (Plan, Ind. coff./fer., Réceptionné avec, Observation, photos, croquis, Fiche Topo, Implantation, Fiche Labo, Listing, Responsable). Choix / largeur des colonnes inchangés (clés `vtopo`, `vlab7`, `vlab28` ajoutées). Bétonnage : ordre inchangé.
+- Topo : pastille ○ 0/3 / ✓ 3/3 ou liste des 3 étapes (Implantation, Impl. coffrage, Après coulage) selon les pièces déposées (le dépôt n'indique pas la conformité). Labo 7J / 28J : flacon gris (rien), bleu (à venir), ambre ! (en retard), vert (reçu), calculé depuis les prélèvements réels ; cellules cliquables → panneau de pièces.
+- Icône **Réserve** = triangle ⚠ ambre (tableau, sélecteurs) ; Attente = sablier ; Reporté = ↪ rouge ; Validé = coche verte.
+- Sélection multiple (feuille « Sélection » : tout sélectionner, statut en lot avec motif commun pour Réserve / Reporté, confirmation, historique par ligne) ; tri d'affichage ; logo société dans l'en-tête des PDF (Centre d'export) ; choix des pièces fichier par fichier (pièce entièrement retirée → N/A).
+- Scanner : détection automatique des bords, perspective, rotation, filtres existaient déjà (`scan.js`).
+- Testé : Node (70), Chromium (suites existantes + nouveaux tests). Non testé : Android / Huawei, rendu réel sur téléphone.
