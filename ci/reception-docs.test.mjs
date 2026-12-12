@@ -16,7 +16,8 @@ ok(/data-rdoc="pv"/.test(docCell({ element: 'P1', pvFiles: ['f1'] }, 'pv', false
 ok(!/data-rdoc/.test(docCell({ element: 'P1', pvFiles: [] }, 'pv', true)), 'colonne PV (fichiers) : vue partagée non modifiable');
 const ic = r => (statusIcon('Ferraillage', r).match(/data-i="(\w+)"/) || [])[1];
 ok(ic({ status: 'pending' }) === 'st_wait', 'statut attente → icône sablier (V7)');
-ok(/--c:#DC2626/i.test(statusIcon('Ferraillage', { status: 'pending', report: true })), 'statut reporté → rouge (V7)');
+ok(/--c:#7952D6/i.test(statusIcon('Ferraillage', { status: 'pending', report: true })), 'statut reporté → violet (V9 : rouge réservé aux anomalies)');
+ok(/--c:#0875D1/i.test(statusIcon('Ferraillage', { status: 'pending' })) && /--c:#00865D/i.test(statusIcon('Ferraillage', { status: 'ok' })) && /--c:#B46C00/i.test(statusIcon('Ferraillage', { status: 'reserve' })), 'statuts V9 : bleu attente, vert validé, ambre réserve');
 ok(ic({ status: 'ok' }) === 'check', 'statut validé → icône coche');
 ok(ic({ status: 'reserve' }) === 'st_warn', 'statut réserve → triangle ⚠ (V7)');
 ok(ic({ status: 'pending', repFrom: 'x' }) === 'st_rep' && ic({ status: 'pending', report: { date: '2026-12-12' } }) === 'st_rep', 'statut reporté → icône ↪ (V7)');
