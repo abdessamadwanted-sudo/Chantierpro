@@ -1,3 +1,9 @@
+## SiteTeam : v1.0.386
+
+- **Qualité V7 (phase 3)** : le Centre d'export permet de choisir les catégories de pièces à inclure (PV, Topo, Implantation, Labo, Listing, photos, retours, croquis) pour le ZIP et le PDF complet, avec le nombre de pièces par catégorie ; thème « Crystal Cyan » (verre cyan, repli sans flou) sur les écrans Qualité.
+- Mise à jour automatique (OTA) suffisante : pas de nouvel APK. Aucune donnée modifiée.
+- Limites : testé en automatique (Node, Chromium, CI) ; jamais sur téléphone Android/Huawei ; tableau de suivi général, logo société dans les exports et scanner à détection automatique non livrés ; détails dans docs/KNOWN_ISSUES.md.
+
 ## SiteTeam : v1.0.385
 
 - **Qualité V7 (phase 2)** : fiches Topo par sous-type (Fiche Topo, Implantation du coffrage, Contrôle après coulage) ; prélèvements béton (lot + date) avec échéances à 7 et 28 jours (J+7 / J+28) et état Reçu / À venir / En retard ; résultats Labo rattachés à un prélèvement ; export (PDF complet, manifeste) classé par sous-type.
