@@ -268,3 +268,8 @@ Le ZIP de préparation peut être conservé par son destinataire. Ses empreintes
 - Non livré : tableau de suivi général partagé (filtres / recherche / tri / colonnes / plein écran), logo société dans les exports, sélection fichier par fichier, scanner à détection automatique des bords.
 - Crystal Cyan non étendu au reste de l'application (évite de casser `visual-contract`) ; contraste vérifié par conception, pas mesuré par outil.
 - Rollback : release précédente (CSS / JS uniquement, aucune donnée touchée).
+
+## Quality V7 — Tri du tableau
+- Tri actif uniquement dans la vue du jour (pas dans le tableau partagé en lecture seule) ; remis à l'ordre d'origine à chaque ouverture. Les déplacements de ligne ↑↓ agissent sur l'ordre d'origine, pas sur l'ordre trié.
+- Non livré : sélection multiple de lignes, logo société dans les exports, sélection fichier par fichier, scanner à détection automatique des bords.
+- Rollback : release précédente (JS / CSS seulement).

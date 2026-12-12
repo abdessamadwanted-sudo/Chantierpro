@@ -522,3 +522,8 @@ Voir `docs/QUALITY_PRO.md`. Cellules photo / croquis / Topo / Labo / Listing →
 ## Quality V7 — Icônes de statut (candidate)
 - Tableau de réception / qualité : quatre statuts, quatre icônes distinctes et cohérentes avec les rapports PDF / Excel : ✅ Validé (coche) · ⚠️ Réserve (alerte) · ⏳ Attente (sablier) · ↪ Reporté (flèche, rouge). Le calendrier bleu et l'horloge disparaissent pour le programme de réception (le bétonnage garde son horloge « Non bétonné »).
 - Testé : `ci/reception-docs.test.mjs` (attentes mises à jour volontairement), `ci/qdossier-ui.test.mjs` (+3).
+
+## Quality V7 — Tri du tableau de réception (candidate)
+- Tri d'affichage par clic sur l'en-tête Zone / NIV / Ouvrage / Statut (croissant → décroissant → ordre d'origine), `www/js/tablesort.js` : tri naturel (2 < 10), niveaux dans l'ordre du bâtiment, statuts Réserve → Attente → Validé, lignes vides toujours en dernier, `aria-sort`, clavier Entrée / Espace. Seuls les `<tr>` sont réordonnés : données et index inchangés.
+- Recherche, filtres (niveau, zone, statut, responsable, date, périmètre), Colonnes et Plein écran existaient déjà.
+- Testé : `ci/tablesort.test.mjs` (6), `ci/qdossier-ui.test.mjs` (+4). Non testé : Android / Huawei.
