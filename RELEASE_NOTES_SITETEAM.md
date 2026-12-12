@@ -1,3 +1,9 @@
+## SiteTeam : v1.0.387
+
+- **Icônes de statut** (tableau de réception / qualité) : ⏳ Attente passe au sablier et ↪ Reporté devient une flèche rouge, en cohérence avec les rapports PDF / Excel ; ✅ Validé et ⚠️ Réserve inchangés.
+- Mise à jour automatique (OTA) suffisante : pas de nouvel APK. Aucune donnée modifiée.
+- Limites : testé en automatique (Node, Chromium, CI) ; jamais sur téléphone Android/Huawei ; recherche / tri / plein écran / colonnes du tableau général, logo société dans les exports et scanner à détection automatique non livrés.
+
 ## SiteTeam : v1.0.386
 
 - **Qualité V7 (phase 3)** : le Centre d'export permet de choisir les catégories de pièces à inclure (PV, Topo, Implantation, Labo, Listing, photos, retours, croquis) pour le ZIP et le PDF complet, avec le nombre de pièces par catégorie ; thème « Crystal Cyan » (verre cyan, repli sans flou) sur les écrans Qualité.
