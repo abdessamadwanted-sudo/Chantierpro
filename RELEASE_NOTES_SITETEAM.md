@@ -1,4 +1,8 @@
-## SiteTeam : v1.0.390
+## SiteTeam : v1.0.391
+
+- **V7 One Release — Crystal Cyan Premium** : tableau de réception compact en cinq groupes (Ouvrage avec Zone · Niveau · Partie, Statut, PV, Topo n/3, Labo 7J + 28J dans une seule cellule) ; vue détaillée avec toutes les colonnes historiques et la nouvelle colonne Partie.
+- **Bouton + en bas** : ajouter une ligne, coller un texte, **importer Excel / CSV** (aperçu, choix des colonnes, erreurs, annulation). Plus rien au-dessus des lignes.
+- **Zoom 75–125 ## SiteTeam : v1.0.390
 
 - **Excel avec logo société** : le logo du projet (déjà présent dans les PDF) apparaît maintenant en haut de la feuille Synthèse du classeur Excel. Sans logo : classeur inchangé.
 - Mise à jour automatique (OTA) suffisante : pas de nouvel APK.
