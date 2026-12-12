@@ -160,9 +160,16 @@ try {
   await baseline.locator('#recBody .mcard .prow').first().click();
   const standardGrid = baseline.locator('.fullpage table.rec');
   await standardGrid.waitFor();
-  const standardHeaders = await standardGrid.locator('th').allTextContents();
-  assert.ok(standardHeaders.includes('Observation'));
-  assert.equal(await standardGrid.locator('[data-a=paste]').count(), 1);
+  // V7 One Release (demande du propriétaire) : vue compacte « 5 groupes » par défaut ; « Ajouter une ligne / Coller un texte » quittent le haut du tableau pour le bouton + inférieur
+  const standardHeaders = (await standardGrid.locator('thead th').allTextContents()).map(t => t.trim());
+  assert.deepEqual(standardHeaders, ['Ouvrage', 'Statut', 'PV', 'Topo', 'Labo']);
+  assert.equal(await standardGrid.locator('[data-a=paste], [data-a=add]').count(), 0, 'aucun bouton ajout / coller au-dessus des lignes');
+  await baseline.locator('.fullpage [data-a=plus]').click();
+  for (const label of ['Ajouter une ligne', 'Coller un texte', 'Importer Excel / CSV']) assert.equal(await baseline.locator('.sheet .opt', { hasText: label }).count(), 1, label);
+  await baseline.keyboard.press('Escape'); await baseline.locator('.sheet .opt', { hasText: 'Importer Excel / CSV' }).waitFor({ state: 'detached' });
+  await baseline.locator('.fullpage [data-a=cols]').click(); await baseline.locator('.sheet .opt', { hasText: 'Vue détaillée' }).click();
+  assert.ok((await baseline.locator('.fullpage table.rec thead th').allTextContents()).includes('Observation'), 'vue détaillée : colonnes historiques conservées');
+  await baseline.locator('.fullpage [data-a=cols]').click(); await baseline.locator('.sheet .opt', { hasText: 'Vue compacte' }).click();
 
   const standardQuality = await openWorkspace(accounts[0], 390);
   await standardQuality.evaluate(async () => { App.section = 'ptools'; await renderSection(); });

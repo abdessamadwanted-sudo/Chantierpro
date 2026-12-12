@@ -121,7 +121,7 @@
         if (!r.element || !filter(r, d)) continue;
         const docs = {};
         for (const k of Object.keys(LABEL)) { const ids = docIds(r, k); docs[k] = { state: docState(r, k), files: await loadFiles(ids, getFile) }; }
-        items.push({ id: r.id, date: d.date, zone: r.zone, niv: r.niv, element: r.element, status: statusLabel(r, d), obs: r.obs || '', classe: r.classe || '', hist: [...(r.ctlHist || []), ...(r.stHist || [])], ctl: r.ctl || {}, meta: r.docMeta || {}, prelev: r.prelev || {}, type: d.type, rawStatus: r.status, rep: !!(r.repFrom || r.report), resp: r.resp || '', dayId: d.id, step: d.type === 'Bétonnage' ? 'Bétonnage' : 'Réception ferraillage', lot: r.lot || '', docs });
+        items.push({ id: r.id, date: d.date, zone: r.zone, niv: r.niv, partie: r.partie || '', element: r.element, status: statusLabel(r, d), obs: r.obs || '', classe: r.classe || '', hist: [...(r.ctlHist || []), ...(r.stHist || [])], ctl: r.ctl || {}, meta: r.docMeta || {}, prelev: r.prelev || {}, type: d.type, rawStatus: r.status, rep: !!(r.repFrom || r.report), resp: r.resp || '', dayId: d.id, step: d.type === 'Bétonnage' ? 'Bétonnage' : 'Réception ferraillage', lot: r.lot || '', docs });
       }
       if (withPv && ((d.pvIds && d.pvIds.length) || d.pvPdfId)) {
         const ids = [...(d.pvPdfId ? [d.pvPdfId] : []), ...(d.pvIds || [])];
@@ -200,8 +200,8 @@
   // =====================================================  INTERFACE (navigateur / Android)  =====================================================
   const $q = (s, el) => (el || document).querySelector(s);
   const g = n => root[n] !== undefined ? root[n] : undefined;
-  const lvl = () => { try { return root.Team && Team.lvl ? Team.lvl('reception') : 4; } catch (e) { return 4; } };
-  const who = () => { try { const m = (root.Team && Team.ready && Team.ready() && Team.me && Team.me()) || {}; return m.name || ((root.firebase && firebase.auth().currentUser) || {}).email || 'Moi'; } catch (e) { return 'Moi'; } };
+  const lvl = () => { try { return typeof Team !== 'undefined' && Team.lvl ? Team.lvl('reception') : 4; } catch (e) { return 4; } };
+  const who = () => { try { const m = (typeof Team !== 'undefined' && Team.ready && Team.ready() && Team.me && Team.me()) || {}; return m.name || ((root.firebase && firebase.auth().currentUser) || {}).email || 'Moi'; } catch (e) { return 'Moi'; } };
   const E = s => (typeof esc === 'function' ? esc(s) : String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])));
   const stamp = () => new Date().toISOString().slice(0, 10).replace(/-/g, '');
   const fname = s => QZip.safe(s, 100).replace(/\s+/g, '_');
@@ -421,7 +421,7 @@
     draw();
   }
     // --- Quality Export Center (1.0.381) : dossiers qualité journaliers / périodiques, sans PDF compilé, sans bloc de signature ---
-  const companyName = p => { try { return p.company || p.entreprise || p.client || ((root.Team && Team.company && Team.company()) || {}).name || ''; } catch (e) { return ''; } };
+  const companyName = p => { try { return p.company || p.entreprise || p.client || ((typeof Team !== 'undefined' && Team.company && Team.company()) || {}).name || ''; } catch (e) { return ''; } };
   async function openExportCenter(p, day, K) {
     if (!root.QR || !root.QXlsx) return alertBox('Module Export Qualité indisponible.');
     if (lvl() < 1) return alertBox('Accès refusé : vous n’avez pas le droit d’exporter les réceptions de ce projet.');
@@ -479,7 +479,7 @@
           let jsPDF = null, F = null; if (kind !== 'xlsx') jsPDF = await needJsPdf(); if (kind !== 'pdf' && kind !== 'pdffull') F = await needFflate(); let PL = null; if (kind === 'pdffull') PL = await needPdfLibQ();
           prg.set(0.03, 'Lecture des pièces…');
           const items = await collect(all, { getFile, filter: QR.rowFilter(f), withPv: (kind === 'zip' || kind === 'pdffull') && !f.zone && !f.niv && !(f.ouvrages && f.ouvrages.size) });
-          const out = await QR.build(QR.excludeFiles(items, st.excl), { logo: await logoMeta(), kind, jsPDF, fflate: F, PDFLib: PL, QFull: root.QFull, toJpeg, cats: st.cats.size < QR.ALL_CATS.length ? [...st.cats] : null, project: p.name, company: companyName(p), period: pr2, layout: st.layout, filtersText: QR.filterText(f), signal: prg.signal, onProgress: o => prg.set(0.05 + 0.8 * o.done / Math.max(1, o.total), QZip.safe(String(o.path || '').split('/').pop(), 34)), warn: (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'Export hors ligne : des pièces non encore synchronisées peuvent être absentes ou en retard.' : '' });
+          const out = await QR.build(QR.excludeFiles(items, st.excl), { logo: await logoMeta(), user: (() => { try { const m = (typeof Team !== 'undefined' && Team.ready && Team.ready() && Team.me && Team.me()) || {}; return displayAuthor(m.name || m.email || ''); } catch (e) { return ''; } })(), kind, jsPDF, fflate: F, PDFLib: PL, QFull: root.QFull, toJpeg, cats: st.cats.size < QR.ALL_CATS.length ? [...st.cats] : null, project: p.name, company: companyName(p), period: pr2, layout: st.layout, filtersText: QR.filterText(f), signal: prg.signal, onProgress: o => prg.set(0.05 + 0.8 * o.done / Math.max(1, o.total), QZip.safe(String(o.path || '').split('/').pop(), 34)), warn: (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'Export hors ligne : des pièces non encore synchronisées peuvent être absentes ou en retard.' : '' });
           prg.set(0.92, 'Remise du fichier…');
           const blob = out.blob || new Blob([out.bytes], { type: out.mime }), d = await deliver(blob, out.name, { signal: prg.signal }); prg.set(1);
           return { d, out };

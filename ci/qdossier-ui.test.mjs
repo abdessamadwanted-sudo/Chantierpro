@@ -194,20 +194,29 @@ ok(/^\d+%$/.test(cs.pct), 'anneau de complétude documentaire (' + cs.pct + ')')
   await p.click('[data-all]'); const b1 = await p.evaluate(() => ({ cnt: document.querySelector('[data-cnt]').textContent, dis: document.querySelector('[data-go]').disabled }));
   ok(b1.cnt === '(2)' && !b1.dis, 'V7 sélection : « Tout sélectionner » → (2), bouton activé');
   await p.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(e => e.remove())); }
-// V7 : structure du tableau selon la référence — Zone · NIV · Ouvrage · Statut · PV · Topo · Labo 7J · Labo 28J, puis les colonnes historiques conservées
-{ const t = await p.evaluate(() => { const hd = [...document.querySelectorAll('table.rec thead th')].map(x => x.textContent.replace(/\s+/g, ' ').trim());
+// V7 One Release : vue compacte « 5 groupes » (Ouvrage · Statut · PV · Topo · Labo) et vue détaillée (Labo en une seule colonne, Partie indépendante, colonnes historiques conservées)
+{ const t = await p.evaluate(() => {
     const day = { id: 'vd', projectId: 'p', type: 'Ferraillage', date: '2026-12-11', rows: [
-      { id: 'a', element: 'Poteau A', status: 'reserve', impFiles: [], implFiles: [], topoFiles: [], laboFiles: [] },
-      { id: 'b', element: 'Poteau B', status: 'ok', implFiles: ['i1'], topoFiles: ['t1', 't2'], laboFiles: ['l1'], docMeta: { t1: { sub: 'coffrage' }, t2: { sub: 'apres' }, l1: { age: '7J' } } },
+      { id: 'a', element: 'Poteau A', zone: '12', niv: 'R+6', status: 'reserve', implFiles: [], topoFiles: [], laboFiles: [] },
+      { id: 'b', element: 'Poteau B', zone: '', niv: 'RDC', partie: 'A', status: 'ok', implFiles: ['i1'], topoFiles: ['t1', 't2'], laboFiles: ['l1'], docMeta: { t1: { sub: 'coffrage' }, t2: { sub: 'apres' }, l1: { age: '7J' } } },
       { id: 'c', element: 'Poteau C', status: 'pending', implFiles: ['i2'], topoFiles: ['t3'], docMeta: { t3: { sub: 'coffrage' } } }] };
-    const box = document.createElement('div'); box.innerHTML = receptionGrid({ id: 'p', name: 'P' }, day, { scoped: true }); const rows = [...box.querySelectorAll('tbody tr[data-i]')];
-    const cell = (i, c) => rows[i].querySelectorAll('td')[c];
-    return { hd, warn: /M12 3\.2/.test(cell(0, 3).innerHTML), a: cell(0, 5).textContent.trim(), b: cell(1, 5).textContent.trim(), c: [...cell(2, 5).querySelectorAll('li.on')].length + '/' + cell(2, 5).querySelectorAll('li').length, l7: cell(1, 6).querySelector('.vl-i').className, l28: cell(1, 7).querySelector('.vl-i').className, an: cell(0, 6).querySelector('.vl-i').className }; });
-  ok(t.hd.slice(0, 8).join('|') === 'Zone|NIV|' + t.hd[2] + '|Statut|PV|Topo|Labo 7J|Labo 28J', 'V7 tableau : ordre Zone · NIV · Ouvrage · Statut · PV · Topo · Labo 7J · Labo 28J (' + t.hd.slice(0, 9).join('|') + ')');
+    const grid = (view) => { const box = document.createElement('div'); box.innerHTML = receptionGrid({ id: 'p', name: 'P' }, day, { scoped: true, view }); return box; };
+    const D = grid('detail'), C = grid('compact'), hd = b => [...b.querySelectorAll('thead th')].map(x => x.textContent.replace(/\s+/g, ' ').trim());
+    const rowsD = [...D.querySelectorAll('tbody tr[data-i]')], rowsC = [...C.querySelectorAll('tbody tr[data-i]')], cell = (rows, i, c) => rows[i].querySelectorAll('td')[c];
+    return { hd: hd(D), hc: hd(C), warn: /M12 3\.2/.test(cell(rowsD, 0, 4).innerHTML), a: cell(rowsD, 0, 6).textContent.trim(), b: cell(rowsD, 1, 6).textContent.trim(), c: [...cell(rowsD, 2, 6).querySelectorAll('li.on')].length + '/' + cell(rowsD, 2, 6).querySelectorAll('li').length,
+      lab: [...cell(rowsD, 1, 7).querySelectorAll('.vl-i')].map(x => x.className), part: cell(rowsD, 1, 2).textContent.trim(),
+      oc0: [...cell(rowsC, 0, 0).children].map(x => x.textContent.trim()).join(' | '), oc1: [...cell(rowsC, 1, 0).children].map(x => x.textContent.trim()).join(' | '), tc: [...cell(rowsC, 2, 3).children].map(x => x.textContent.trim()).join(' | '), tb: [...cell(rowsC, 1, 3).children].map(x => x.textContent.trim()).join(' | '),
+      lc: [...cell(rowsC, 1, 4).querySelectorAll('.vl2')].map(x => x.textContent.trim() + ':' + x.querySelector('.vl-i').className.split(' ').pop()), c5: C.querySelector('table').classList.contains('rec-c5'), nc: rowsC[0].querySelectorAll('td').length }; });
+  ok(t.hc.join('|') === 'Ouvrage|Statut|PV|Topo|Labo' && t.c5 && t.nc === 5, 'V7 vue compacte : cinq groupes Ouvrage · Statut · PV · Topo · Labo (' + t.hc.join('|') + ')');
+  ok(t.oc0 === 'Poteau A | Zone 12 · R+6 · Partie —' && t.oc1 === 'Poteau B | Zone — · RDC · Partie A', 'V7 identité composite : désignation + Zone · Niveau · Partie, valeur absente « — » (' + t.oc0 + ' / ' + t.oc1 + ')');
+  ok(t.tc === '○ 2/3 | 2 fiches' && t.tb === '✓ 3/3 | 3 fiches', 'V7 Topo compact : collecte n/3 et nombre de fiches (' + t.tc + ' ; ' + t.tb + ')');
+  ok(t.lc.length === 2 && /^7J:vl-recu$/.test(t.lc[0]) && /^28J:vl-none$/.test(t.lc[1]), 'V7 Labo : 7J et 28J dans la même cellule (' + t.lc.join(' ; ') + ')');
+  ok(t.hd.slice(0, 8).join('|') === 'Zone|NIV|Partie|' + t.hd[3] + '|Statut|PV|Topo|Labo' && !t.hd.some(x => /Labo 7J|Labo 28J/.test(x)), 'V7 vue détaillée : une seule colonne Topo et une seule colonne Labo (' + t.hd.slice(0, 9).join('|') + ')');
+  ok(t.part === 'A', 'V7 vue détaillée : Partie indépendante');
   ok(['Observation', 'Ind. coff.', 'Réceptionné avec', 'Fiche Topo', 'Implantation', 'Fiche Labo', 'Listing'].every(x => t.hd.includes(x)), 'V7 tableau : toutes les colonnes historiques conservées');
   ok(t.warn, 'V7 statut Réserve : triangle ⚠');
-  ok(t.a === '○ 0/3' && t.b === '✓ 3/3' && t.c === '2/3', 'V7 Topo : pastille 0/3, pastille 3/3, liste des étapes quand partiel (' + [t.a, t.b, t.c].join(' ; ') + ')');
-  ok(/vl-recu/.test(t.l7) && /vl-none/.test(t.l28) && /vl-none/.test(t.an), 'V7 Labo : 7J reçu (vert), 28J sans prélèvement (gris)'); }
+  ok(t.a === '○ 0/3' && t.b === '✓ 3/3' && t.c === '2/3', 'V7 Topo (vue détaillée) : pastille 0/3, pastille 3/3, liste des étapes quand partiel (' + [t.a, t.b, t.c].join(' ; ') + ')');
+  ok(t.lab.length === 2 && /vl-recu/.test(t.lab[0]) && /vl-none/.test(t.lab[1]), 'V7 Labo (vue détaillée) : 7J reçu (vert), 28J sans prélèvement (gris)'); }
 await shot('01-tableau');
 ok(await p.evaluate(() => [...document.querySelectorAll('table.rec thead th')].some(x => x.textContent.trim() === 'PV (fichiers)')) && await p.evaluate(() => !!document.querySelector('table.rec td[data-rdoc="pv"]')), 'colonne « PV (fichiers) » présente dans le tableau, cellules cliquables');
 // colonnes : masquer « Observation » et élargir « Fiche Labo »

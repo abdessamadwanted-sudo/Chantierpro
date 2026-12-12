@@ -13,6 +13,7 @@
       return c ? c * d : a.n - b.n;
     }).map(o => o.r.i);
   }
+  // vue compacte : le tri « Ouvrage » lit la désignation seule (<b>), sans la ligne Zone · Niveau
   const KEYS = [['Zone', 'zone'], ['NIV', 'niv'], [null, 'el'], ['Statut', 'st']];
   /** Branche le tri sur un <table class="rec"> ; état conservé dans `state` {key, dir} (objet fourni par l'appelant). */
   function attach(table, state, niveaux, onChange) {
@@ -21,7 +22,7 @@
     const idx = { zone: ths.findIndex(t => t.textContent.trim() === 'Zone'), niv: ths.findIndex(t => t.textContent.trim() === 'NIV'), el: ths.findIndex(t => t.classList.contains('el')), st: ths.findIndex(t => t.textContent.trim() === 'Statut') };
     const trs = () => [...tb.querySelectorAll(':scope > tr[data-i]')];
     const apply = () => {
-      const list = trs(); const rows = list.map(tr => { const c = tr.children; const el = idx.el >= 0 ? (c[idx.el].textContent || '').trim() : ''; return { i: +tr.dataset.i, zone: idx.zone >= 0 ? c[idx.zone].textContent : '', niv: idx.niv >= 0 ? c[idx.niv].textContent : '', el, st: (tr.className.match(/\bst-(\w+)/) || [])[1] || 'pending', empty: !el }; });
+      const list = trs(); const rows = list.map(tr => { const c = tr.children; const el = idx.el >= 0 ? ((c[idx.el].querySelector('b') || c[idx.el]).textContent || '').trim() : ''; return { i: +tr.dataset.i, zone: idx.zone >= 0 ? c[idx.zone].textContent : '', niv: idx.niv >= 0 ? c[idx.niv].textContent : '', el, st: (tr.className.match(/\bst-(\w+)/) || [])[1] || 'pending', empty: !el }; });
       const ord = state.key ? order(rows, state.key, state.dir, niveaux) : rows.map(r => r.i).sort((a, b) => a - b), by = new Map(list.map(tr => [+tr.dataset.i, tr]));
       ord.forEach(i => tb.appendChild(by.get(i)));
       ths.forEach((th, n) => { const k = Object.keys(idx).find(k => idx[k] === n); th.removeAttribute('aria-sort'); th.classList.remove('ts-asc', 'ts-desc'); if (k && k === state.key) { th.setAttribute('aria-sort', state.dir > 0 ? 'ascending' : 'descending'); th.classList.add(state.dir > 0 ? 'ts-asc' : 'ts-desc'); } });
