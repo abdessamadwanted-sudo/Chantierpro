@@ -1,3 +1,9 @@
+## SiteTeam : v1.0.388
+
+- **Tri du tableau de réception** : clic sur l'en-tête Zone, NIV, Ouvrage ou Statut (croissant, décroissant, ordre d'origine). Tri naturel, niveaux dans l'ordre du bâtiment, statuts Réserve → Attente → Validé. Affichage seulement : les données ne changent pas.
+- Mise à jour automatique (OTA) suffisante : pas de nouvel APK.
+- Limites : testé en automatique (Node, Chromium, CI) ; jamais sur téléphone Android/Huawei ; tri non disponible dans le tableau partagé en lecture seule ; sélection multiple, logo société dans les exports et scanner à détection automatique non livrés.
+
 ## SiteTeam : v1.0.387
 
 - **Icônes de statut** (tableau de réception / qualité) : ⏳ Attente passe au sablier et ↪ Reporté devient une flèche rouge, en cohérence avec les rapports PDF / Excel ; ✅ Validé et ⚠️ Réserve inchangés.
