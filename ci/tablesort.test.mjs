@@ -21,3 +21,26 @@ test('câblage : reception.js branche le tri, index.html charge le module avant 
   assert.match(src, /TableSort\.attach\(\$\('table\.rec', el\), recSort, NIVEAUX\)/);
   assert.ok(html.indexOf('js/tablesort.js') > 0 && html.indexOf('js/tablesort.js') < html.indexOf('js/reception.js'));
 });
+
+const { applyStatus } = createRequire(import.meta.url)('../www/js/tablesort.js');
+const mkRows = () => [{ id: 'a', status: 'pending', element: 'P1' }, { id: 'b', status: 'reserve', element: 'P2', reserve: { motif: 'x' } }, { id: 'c', status: 'ok', element: 'P3' }];
+test('lot : Validé direct, historique par ligne, report effacé', () => {
+  const R = mkRows(); R[0].report = { motif: 'm', date: '2026-12-20' };
+  const r = applyStatus(R, 'ok', {}, { by: 'Sara', at: 5 }); assert.deepEqual(r, { ok: true, n: 3 });
+  assert.ok(R.every(x => x.status === 'ok') && R[0].report === undefined);
+  assert.deepEqual(R[1].stHist[0], { from: 'reserve', to: 'ok', by: 'Sara', at: 5, note: '' });
+});
+test('lot : Réserve exige un motif ; Report exige motif + date valide ; rien n’est modifié en cas de refus', () => {
+  const R = mkRows(), snap = JSON.stringify(R);
+  assert.equal(applyStatus(R, 'reserve', { motif: ' ' }, {}).ok, false);
+  assert.equal(applyStatus(R, 'report', { motif: 'pluie', date: '12/12/2026' }, {}).ok, false);
+  assert.equal(applyStatus(R, 'report', { motif: '', date: '2026-12-20' }, {}).ok, false);
+  assert.equal(applyStatus(R, 'bidon', {}, {}).ok, false); assert.equal(applyStatus([], 'ok', {}, {}).ok, false);
+  assert.equal(JSON.stringify(R), snap);
+});
+test('lot : Réserve et Report appliqués à toutes les lignes avec le motif commun', () => {
+  const R = mkRows(); applyStatus(R, 'reserve', { motif: 'fissure', echeance: '2026-12-30' }, { by: 'A', at: 1 });
+  assert.ok(R.every(x => x.status === 'reserve' && x.reserve.motif === 'fissure' && x.liftedAt === null)); assert.equal(R[0].obs, 'fissure');
+  const S = mkRows(); applyStatus(S, 'report', { motif: 'pluie', date: '2026-12-20' }, { by: 'A', at: 1 });
+  assert.ok(S.every(x => x.status === 'pending' && x.report.date === '2026-12-20'));
+});

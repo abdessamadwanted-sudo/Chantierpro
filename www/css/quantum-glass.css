@@ -774,3 +774,41 @@ table.rec th.ts-h::after { content: ' ⇅'; opacity: .35; font-size: .85em; }
 table.rec th.ts-asc::after { content: ' ▲'; opacity: 1; color: var(--glass-cyan, #42e4ff); }
 table.rec th.ts-desc::after { content: ' ▼'; opacity: 1; color: var(--glass-cyan, #42e4ff); }
 table.rec th.ts-h:focus-visible { outline: 2px solid var(--glass-cyan, #42e4ff); outline-offset: -2px; }
+
+/* V7 — logo société et choix pièce par pièce (Centre d'export) */
+.qx .qd-logo { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.qx .qd-logo .btn { min-height: 44px; }
+.qx .qd-pcs { margin: 8px 0; border-radius: 14px; background: var(--cc-chip, rgba(6,78,102,.72)); border: 1px solid var(--cc-line, rgba(125,226,245,.55)); }
+.qx .qd-pcs > summary { min-height: 44px; display: flex; align-items: center; padding: 0 12px; cursor: pointer; font-weight: 700; }
+.qx .qd-pcl { max-height: 40vh; overflow: auto; display: flex; flex-direction: column; gap: 2px; padding: 4px 8px 8px; }
+.qx .qd-pc { display: flex; align-items: center; gap: 10px; min-height: 44px; overflow-wrap: anywhere; }
+.qx .qd-pc input { width: 22px; height: 22px; flex: none; }
+.qx .qd-pc small { display: block; opacity: .85; }
+
+/* V7 — sélection multiple de lignes */
+.bulk-h .selrow, .bulk-l .selrow { min-height: 44px; display: flex; align-items: center; gap: 10px; overflow-wrap: anywhere; }
+.bulk-h input, .bulk-l input { width: 22px; height: 22px; flex: none; }
+.bulk-l { max-height: 52vh; overflow: auto; margin: 6px 0; }
+
+/* V7 — colonnes composites : Topo (3 étapes) et Labo 7J / 28J, icône Réserve en triangle */
+table.rec td.vt, table.rec th.vth { min-width: 118px; }
+table.rec td.vl, table.rec th.vlh { min-width: 54px; width: 54px; }
+table.rec td.vt, table.rec td.vl { cursor: pointer; }
+.vt-pill { display: inline-block; min-width: 64px; padding: 4px 10px; border-radius: 999px; font-weight: 800; font-size: 13px; background: #cfe4ea; color: #2c5663; }
+.vt-pill.vt-3 { background: #bdecd0; color: #0c6b3a; }
+.vt-l { list-style: none; margin: 0; padding: 0; text-align: left; font-size: 12.5px; font-weight: 700; color: #123744; line-height: 1.35; }
+.vt-l li { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.vt-l li i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #5a7f8c; flex: none; box-sizing: border-box; }
+.vt-l li.on i { background: #12a15a; border-color: #12a15a; }
+.vl-i { position: relative; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: #5b7480; background: #d0dde1; }
+.vl-i svg.i { width: 19px; height: 19px; }
+.vl-i.vl-recu { color: #0c8a4a; background: #c5eed7; }
+.vl-i.vl-avenir { color: #0a6fb3; background: #c4e2f6; }
+.vl-i.vl-retard { color: #a35b00; background: #ffe2a8; }
+.vl-w { position: absolute; right: -3px; bottom: -3px; width: 15px; height: 15px; border-radius: 50%; background: #e8890c; color: #fff; font-size: 11px; line-height: 15px; text-align: center; }
+table.rec .rs-i svg.i { overflow: visible; }
+
+/* V7 — colonne PV compacte (les deux pastilles s'empilent) pour que Topo / Labo 7J / Labo 28J restent visibles sur mobile */
+table.rec td.pvc { min-width: 92px; width: 92px; }
+table.rec td.pvc .pvq { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+table.rec td.pvc .pvq-b { min-width: 74px; min-height: 28px; }

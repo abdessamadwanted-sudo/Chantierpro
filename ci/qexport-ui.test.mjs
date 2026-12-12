@@ -16,11 +16,11 @@ const srv = http.createServer((q, s) => {
 });
 await new Promise(r => srv.listen(0, '127.0.0.1', r)); const base = 'http://127.0.0.1:' + srv.address().port + '/';
 const b = await chromium.launch(); const ctx = await b.newContext({ acceptDownloads: true, viewport: { width: 420, height: 900 } }); const p = await ctx.newPage();
-const errs = []; p.on('pageerror', e => errs.push(String(e)));
+const errs = []; p.on('pageerror', e => { errs.push(String(e)); console.log('PAGEERR', String(e).slice(0, 300)); });
 await p.goto(base);
 for (const f of ['js/ui.js', 'js/db.js']) await p.addScriptTag({ url: base + f });
 await p.addScriptTag({ content: 'function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement("script");s.src=src;s.onload=res;s.onerror=()=>rej(new Error("chargement "+src));document.head.appendChild(s);});}' });
-for (const f of ['js/qzip.js', 'js/qdossier.js', 'js/qxlsx.js', 'js/qreport.js', 'js/reception.js']) await p.addScriptTag({ url: base + f });
+for (const f of ['js/qzip.js', 'js/qdossier.js', 'js/qxlsx.js', 'js/qreport.js', 'js/tablesort.js', 'js/reception.js']) await p.addScriptTag({ url: base + f });
 
 // --- fixtures : deux projets, trois jours, vrais fichiers (PDF, JPEG)
 const fx = await p.evaluate(async () => {
@@ -67,6 +67,12 @@ ok(!/Ouvrage autre société/.test(t) && /3 contrôle/.test(t), 'isolation : les
   await p.selectOption('.qx [data-f=kind]', 'zip'); await waitPrev();
   const css = await p.evaluate(() => { const f = document.querySelector('.qx .qd-cats'), c = getComputedStyle(f); const w = document.documentElement.scrollWidth > innerWidth + 1; return { bg: c.backgroundImage !== 'none' || c.backgroundColor !== 'rgba(0, 0, 0, 0)', over: w, h: Math.min(...[...document.querySelectorAll('.qx .qd-cat')].map(x => x.getBoundingClientRect().height)) }; });
   ok(css.bg && !css.over && css.h >= 44, 'V7 export : verre cyan appliqué, aucun débordement, cibles ≥ 44 px'); }
+// V7 final : choix pièce par pièce + logo société dans le Centre d'export
+{ ok(!!(await p.$('.qx .qd-pcs')) && !!(await p.$('.qx [data-a=logo]')), 'V7 export : liste « Choisir les pièces » et bouton logo présents');
+  await p.click('.qx .qd-pcs > summary'); const n0 = await p.$$eval('.qx [data-fx]', e => e.length);
+  await p.evaluate(() => { const c = document.querySelector('.qx [data-fx]'); c.checked = false; c.dispatchEvent(new Event('change')); });
+  ok(n0 > 0 && /\b(\d+)\/(\d+)\b/.test(await p.textContent('.qx .qd-pcs summary')) && (await p.textContent('.qx .qd-pcs summary')).includes((n0 - 1) + '/' + n0), 'V7 export : décocher une pièce met le compteur à jour (' + (n0 - 1) + '/' + n0 + ')');
+  const tgt = await p.evaluate(() => { const c = document.querySelector('.qx [data-fx]'); return getComputedStyle(c.closest('label')).minHeight; }); ok(parseInt(tgt) >= 44, 'V7 export : cible de sélection ≥ 44 px'); }
 // 3. plage inversée refusée
 await p.click('.qx [data-m=period]'); await waitPrev(); await setF('du', '2026-12-11'); await setF('au', '2026-12-09');
 ok(!!(await p.$('.qx [role=alert]')) && await p.evaluate(() => document.querySelector('.qx [data-go]').disabled), 'période inversée : message + génération bloquée');

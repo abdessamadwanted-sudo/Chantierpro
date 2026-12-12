@@ -31,5 +31,21 @@
       th.onclick = go; th.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
     apply();
   }
-  return { order, attach };
+  /** Changement de statut en lot (même règles que le sélecteur ligne à ligne) : ok / pending / progress directs ; reserve (motif obligatoire) ;
+   *  report (motif + nouvelle date obligatoires). Chaque ligne garde son historique stHist. Retourne {ok, n} ou {ok:false, why}. */
+  function applyStatus(rows, v, f, ctx) {
+    const by = (ctx && ctx.by) || '', at = (ctx && ctx.at) || Date.now(); f = f || {};
+    if (!rows || !rows.length) return { ok: false, why: 'Aucune ligne sélectionnée' };
+    if (v === 'reserve' && !String(f.motif || '').trim()) return { ok: false, why: 'Le motif de la réserve est obligatoire' };
+    if (v === 'report' && (!String(f.motif || '').trim() || !/^\d{4}-\d{2}-\d{2}$/.test(String(f.date || '')))) return { ok: false, why: 'Motif et nouvelle date obligatoires' };
+    if (!['ok', 'pending', 'progress', 'reserve', 'report'].includes(v)) return { ok: false, why: 'Statut inconnu' };
+    rows.forEach(r => {
+      const from = r.status, log = (to, note) => { r.stHist = r.stHist || []; r.stHist.push({ from, to, by, at, note: note || '' }); if (r.stHist.length > 100) r.stHist = r.stHist.slice(-100); };
+      if (v === 'reserve') { r.status = 'reserve'; r.liftedAt = null; r.reserve = { motif: f.motif, echeance: f.echeance || '', resp: f.resp || '', by, at }; if (!r.obs) r.obs = f.motif; if (f.resp && !r.resp) r.resp = f.resp; log('reserve', f.motif); }
+      else if (v === 'report') { r.status = 'pending'; r.report = { motif: f.motif, date: f.date, by, at }; log('report', f.motif + ' → ' + f.date); }
+      else { r.status = v; if (v === 'ok' || v === 'pending') delete r.report; if (v === 'ok') r.liftedAt = r.liftedAt || null; log(v); }
+    });
+    return { ok: true, n: rows.length };
+  }
+  return { order, attach, applyStatus };
 });
