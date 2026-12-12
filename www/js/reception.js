@@ -540,6 +540,7 @@ function openReceptionDay(day, opts = {}) {
     const redo = async () => { if (hpos >= hist.length - 1) return toast('Rien à rétablir'); hpos++; await restore(hist[hpos]); toast('↷ Rétabli'); };
     let resetScroll = false;
     let recFull = false;
+    const recSort = { key: null, dir: 1 };   // V7 : tri d'affichage (ne change pas l'ordre des données)
     function render() {
       track();
       el.classList.toggle('rec-full', recFull);
@@ -689,6 +690,7 @@ function openReceptionDay(day, opts = {}) {
       const shb = $('[data-a=share]', el); if (shb) shb.onclick = async () => { await save(); await shareDayMenu(p, day); render(); };
       const dpl = $('[data-a=dayplans]', el); if (dpl) dpl.onclick = () => openRecBox(day.projectId);   // v1.0.47 : plans des ouvrages du jour, sous le tableau
       const dps = $('[data-a=dpshow]', el); if (dps) dps.onchange = () => { try { localStorage.setItem('plans.daybox', dps.checked ? '1' : '0'); } catch (e) {} toast(dps.checked ? 'Affiché aussi en haut de Plans (les jours avec ouvrages)' : 'Retiré de Plans'); };
+      if (typeof TableSort !== 'undefined') TableSort.attach($('table.rec', el), recSort, NIVEAUX);
       ($('[data-a=cols]', el)||{}).onclick = () => recColsSheet(K, () => { const st = $('#rec-cols-css', el); if (st) st.textContent = recColsCss(K); });
       ($('[data-a=collab]', el)||{}).onclick = () => { if (typeof CollabApp !== 'undefined') CollabApp.open(p); };
       ($('[data-a=full]', el)||{}).onclick = () => { recFull = !recFull; try { if (recFull && el.requestFullscreen) el.requestFullscreen().catch(() => {}); else if (!recFull && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {} render(); };

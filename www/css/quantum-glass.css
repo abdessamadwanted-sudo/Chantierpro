@@ -767,3 +767,10 @@ body:has(.fullpage) .sync-pill.error { bottom: calc(92px + var(--safe-bottom, 0p
 .qx .qd-cats { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px; border-radius: 14px; margin: 8px 0; }
 .qx .qd-cat { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border-radius: 12px; background: var(--cc-chip); }
 .qx .qd-cat input { width: 22px; height: 22px; }
+
+/* V7 — tri d'affichage des tableaux de réception */
+table.rec th.ts-h { cursor: pointer; user-select: none; }
+table.rec th.ts-h::after { content: ' ⇅'; opacity: .35; font-size: .85em; }
+table.rec th.ts-asc::after { content: ' ▲'; opacity: 1; color: var(--glass-cyan, #42e4ff); }
+table.rec th.ts-desc::after { content: ' ▼'; opacity: 1; color: var(--glass-cyan, #42e4ff); }
+table.rec th.ts-h:focus-visible { outline: 2px solid var(--glass-cyan, #42e4ff); outline-offset: -2px; }

@@ -22,7 +22,7 @@ const boot = async () => {
   await p.goto(base);
   for (const f of ['js/ui.js', 'js/db.js']) await p.addScriptTag({ url: base + f });
   await p.addScriptTag({ content: 'function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement("script");s.src=src;s.onload=res;s.onerror=()=>rej(new Error("chargement "+src));document.head.appendChild(s);});} window.loadScript=loadScript; window.Team={lvl:()=>window.__lvl??4,ready:()=>true,me:()=>({name:"Contrôleur Test"})}; window.openFileRecord=(f,t)=>{window.__opened=(window.__opened||[]).concat([t+":"+f.blob.size]);}; window.photoLabels=()=>["Photo réserve","Photo retour"];' });
-  for (const f of ['js/qzip.js', 'js/qdossier.js', 'js/reception.js']) await p.addScriptTag({ url: base + f });
+  for (const f of ['js/qzip.js', 'js/qdossier.js', 'js/tablesort.js', 'js/reception.js']) await p.addScriptTag({ url: base + f });
 };
 await boot();
 // --- fixtures réelles (créées dans le navigateur : vrai PDF pdf-lib, vraie photo JPEG)
@@ -177,6 +177,15 @@ ok(cs.pos === 'sticky' && cs.pos3 === 'sticky' && cs.left3 === '104px', 'tableau
 ok(cs.stText === '' && cs.icons.join() === 'Attente,Réserve,Reporté,Validé'.split(',').length ? true : cs.icons.length === 4, 'tableau : cellule Statut = icône seule (' + cs.icons.join('|') + ')');
 ok(cs.marks.some(m => m.startsWith('rd-ok')) && cs.marks.some(m => m.startsWith('rd-nc:2')) && cs.marks.some(m => m.startsWith('rd-chk:1')), 'tableau : coche verte (contrôlé), non conforme (2 fichiers), à contrôler (1 fichier) — ' + cs.marks.join(' '));
 ok(/^\d+%$/.test(cs.pct), 'anneau de complétude documentaire (' + cs.pct + ')');
+// V7 : tri d'affichage par en-tête (Statut) — réordonne seulement les lignes, data-i inchangés, 3e clic = ordre d'origine
+{ const rowsSt = () => p.evaluate(() => [...document.querySelectorAll('table.rec tbody > tr[data-i]')].map(t => ({ i: +t.dataset.i, st: (t.className.match(/\bst-(\w+)/) || [])[1], el: !!t.querySelector('td.el').textContent.trim() })));
+  await p.evaluate(() => TableSort.attach(document.querySelector('table.rec'), window.__ts = { key: null, dir: 1 }, NIVEAUX));
+  const orig = (await rowsSt()).map(r => r.i);
+  await p.click('table.rec th.ts-h:text-is("Statut")'); const a = await rowsSt(); const rk = { reserve: 0, pending: 1, progress: 2, ok: 3 }; const filled = a.filter(r => r.el).map(r => rk[r.st] ?? 9);
+  ok(filled.every((v, k) => !k || filled[k - 1] <= v) && await p.evaluate(() => document.querySelector('table.rec th.ts-asc')?.getAttribute('aria-sort') === 'ascending'), 'V7 tri : clic sur Statut → Réserve, Attente, Validé (aria-sort ascending)');
+  ok([...a.map(r => r.i)].sort((x, y) => x - y).join() === [...orig].sort((x, y) => x - y).join(), 'V7 tri : mêmes lignes, index de données inchangés');
+  await p.click('table.rec th.ts-h:text-is("Statut")'); const d = (await rowsSt()).filter(r => r.el).map(r => rk[r.st] ?? 9); ok(d.every((v, k) => !k || d[k - 1] >= v), 'V7 tri : 2e clic = ordre inverse');
+  await p.click('table.rec th.ts-h:text-is("Statut")'); ok((await rowsSt()).map(r => r.i).join() === orig.join(), 'V7 tri : 3e clic = ordre d’origine'); }
 await shot('01-tableau');
 ok(await p.evaluate(() => [...document.querySelectorAll('table.rec thead th')].some(x => x.textContent.trim() === 'PV (fichiers)')) && await p.evaluate(() => !!document.querySelector('table.rec td[data-rdoc="pv"]')), 'colonne « PV (fichiers) » présente dans le tableau, cellules cliquables');
 // colonnes : masquer « Observation » et élargir « Fiche Labo »
