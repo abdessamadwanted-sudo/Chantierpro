@@ -521,6 +521,7 @@ Voir `docs/QUALITY_PRO.md`. Cellules photo / croquis / Topo / Labo / Listing →
 
 ## Quality V7 — Icônes de statut (candidate)
 - Tableau de réception / qualité : quatre statuts, quatre icônes distinctes et cohérentes avec les rapports PDF / Excel : ✅ Validé (coche) · ⚠️ Réserve (alerte) · ⏳ Attente (sablier) · ↪ Reporté (flèche, rouge). Le calendrier bleu et l'horloge disparaissent pour le programme de réception (le bétonnage garde son horloge « Non bétonné »).
+- Export Excel : le logo société du projet (champ `qLogoId`, déjà utilisé dans le PDF) est intégré en image dans la feuille Synthèse (`qxlsx.js` option `logo`, drawing OOXML). Sans logo ou logo illisible : classeur inchangé. Testé : structure du zip (Node) et ouverture/rendu LibreOffice ; non testé : Excel Windows/Android.
 - Testé : `ci/reception-docs.test.mjs` (attentes mises à jour volontairement), `ci/qdossier-ui.test.mjs` (+3).
 
 ## Quality V7 — Tri du tableau de réception (candidate)

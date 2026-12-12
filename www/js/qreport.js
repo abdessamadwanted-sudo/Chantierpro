@@ -238,6 +238,15 @@
     return { name, tab: COL.cyan, rows, widths: XW, freeze: { row: 4 }, filter: `A4:${QXlsx.colName(XCOLS.length - 1)}${last}`, merges: ['A1:N1', 'A2:N2', 'A3:N3'], titleRows: '$4:$4', cf, heights: { 1: 22, 2: 18, 4: 28 }, footer: `&LSiteTeam / Quality Management - ${meta.ref}&RPage &P / &N` };
   }
   const DXFS = [...STATUS_ORDER.map(k => ({ fill: STATUS[k].fill, color: STATUS[k].color })), ...Object.keys(DOC_STATE).map(k => ({ fill: DOC_STATE[k].fill, color: DOC_STATE[k].color }))];
+  /** logo (dataUrl PNG/JPEG) → octets pour l'image Excel ; null si absent/illisible */
+  function logoBytes(lg) {
+    try {
+      const m = lg && /^data:image\/(png|jpe?g);base64,(.+)$/i.exec(lg.dataUrl || ''); if (!m) return null;
+      const bin = typeof atob === 'function' ? atob(m[2]) : Buffer.from(m[2], 'base64').toString('binary');
+      const b = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+      return { bytes: b, ext: /jp/i.test(m[1]) ? 'jpeg' : 'png', ratio: lg.ratio || 1 };
+    } catch (e) { return null; }
+  }
   function workbook(recs, meta, fflate, { links, perDay = true } = {}) {
     const used = new Set(), sheets = [];
     const nm = sheetName('Réceptions', used), c = counts(recs), nS = 4 + recs.length, rg = `'${nm}'!`;
@@ -258,7 +267,7 @@
     sheets.push({ ...dataSheet(nm, 'RÉCEPTIONS', recs, meta, links), name: nm }); used.add(nm.toLowerCase());
     const miss = missingRecs(recs); sheets.push(dataSheet(sheetName('Pièces manquantes', used), 'PIÈCES MANQUANTES', miss, meta, links));
     if (perDay && meta.period && meta.period.days > 1 && meta.period.days <= 31) [...new Set(recs.map(r => r.date))].forEach(d => sheets.push(dataSheet(sheetName('Jour ' + d, used), 'JOURNALIER ' + frDate(d), recs.filter(r => r.date === d), meta, links)));
-    return QXlsx.build(sheets, { fflate, styles: XSTYLES, dxfs: DXFS, title: 'Suivi qualité ' + meta.project, now: meta.now });
+    return QXlsx.build(sheets, { fflate, logo: logoBytes(meta.logo), styles: XSTYLES, dxfs: DXFS, title: 'Suivi qualité ' + meta.project, now: meta.now });
   }
 
   const TOPO_SUBS = { coffrage: 'Implantation du coffrage', apres: 'Contrôle après coulage' };
