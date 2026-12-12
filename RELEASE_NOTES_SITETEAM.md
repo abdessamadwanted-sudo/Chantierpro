@@ -1,3 +1,11 @@
+## SiteTeam : v1.0.389
+
+- **Tableau de réception refondu selon la référence V7** : Zone · NIV · Ouvrage · Statut · PV · **Topo** (3 étapes : Implantation, Impl. coffrage, Après coulage) · **Labo 7J** · **Labo 28J** ; toutes les colonnes historiques sont conservées après. Labo : flacon gris / bleu (à venir) / ambre (en retard) / vert (reçu), calculé depuis les prélèvements réels.
+- **Icônes de statut** : Réserve = triangle ⚠, Attente = sablier, Reporté = flèche rouge, Validé = coche verte.
+- **Sélection multiple** (statut en lot avec motif commun), **choix des pièces fichier par fichier** et **logo société** dans les PDF du Centre d'export.
+- Mise à jour automatique (OTA) suffisante : pas de nouvel APK.
+- Limites : testé en automatique (Node, Chromium, CI) ; jamais sur téléphone Android/Huawei ; logo absent de l'Excel et du ZIP ; sélection multiple limitée au statut.
+
 ## SiteTeam : v1.0.388
 
 - **Tri du tableau de réception** : clic sur l'en-tête Zone, NIV, Ouvrage ou Statut (croissant, décroissant, ordre d'origine). Tri naturel, niveaux dans l'ordre du bâtiment, statuts Réserve → Attente → Validé. Affichage seulement : les données ne changent pas.
