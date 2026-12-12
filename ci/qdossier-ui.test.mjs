@@ -169,7 +169,7 @@ await p.evaluate(async () => {
 });
 // V7 : les quatre statuts ont leur propre icône ; Reporté = ↪ rouge, Attente = sablier (plus de calendrier bleu)
 { const si = await p.evaluate(() => { const mk = r => { const d = document.createElement('div'); d.innerHTML = statusIcon('Réception', r); const e = d.firstChild; return { t: e.title, c: e.style.getPropertyValue('--c'), d: e.querySelector('svg').innerHTML }; }; return { ok: mk({ status: 'ok' }), res: mk({ status: 'reserve' }), att: mk({ status: 'pending' }), rep: mk({ status: 'pending', report: true }) }; });
-  ok(si.rep.t === 'Reporté' && /DC2626/i.test(si.rep.c) && /M15 14l5-5/.test(si.rep.d), 'V7 statut Reporté : icône ↪ rouge');
+  ok(si.rep.t === 'Reporté' && /7952D6/i.test(si.rep.c) && /M15 14l5-5/.test(si.rep.d), 'V9 statut Reporté : icône ↪ violet');
   ok(si.att.t === 'Attente' && /M6 2h12/.test(si.att.d), 'V7 statut Attente : icône sablier');
   ok(new Set([si.ok.d, si.res.d, si.att.d, si.rep.d]).size === 4, 'V7 statuts : quatre icônes distinctes (Validé · Réserve · Attente · Reporté)'); }
 const cs = await p.evaluate(() => { const g = s => getComputedStyle(document.querySelector(s)); return { pos: g('table.rec tbody tr td:nth-child(1)').position, pos3: g('table.rec tbody tr td:nth-child(3)').position, left3: g('table.rec tbody tr td:nth-child(3)').left, headBg: g('table.rec thead th').backgroundImage.slice(0, 20), stText: document.querySelector('td.st-c').textContent.trim(), icons: [...document.querySelectorAll('td.st-c .rs-i')].map(x => x.getAttribute('aria-label')), pct: document.querySelector('.rec-ring b').textContent, marks: [...document.querySelectorAll('tbody tr:first-child .rd')].map(x => x.className.replace('rd ', '') + ':' + x.textContent.trim()) }; });
@@ -203,16 +203,17 @@ ok(/^\d+%$/.test(cs.pct), 'anneau de complétude documentaire (' + cs.pct + ')')
     const grid = (view) => { const box = document.createElement('div'); box.innerHTML = receptionGrid({ id: 'p', name: 'P' }, day, { scoped: true, view }); return box; };
     const D = grid('detail'), C = grid('compact'), hd = b => [...b.querySelectorAll('thead th')].map(x => x.textContent.replace(/\s+/g, ' ').trim());
     const rowsD = [...D.querySelectorAll('tbody tr[data-i]')], rowsC = [...C.querySelectorAll('tbody tr[data-i]')], cell = (rows, i, c) => rows[i].querySelectorAll('td')[c];
-    return { hd: hd(D), hc: hd(C), warn: /M12 3\.2/.test(cell(rowsD, 0, 4).innerHTML), a: cell(rowsD, 0, 6).textContent.trim(), b: cell(rowsD, 1, 6).textContent.trim(), c: [...cell(rowsD, 2, 6).querySelectorAll('li.on')].length + '/' + cell(rowsD, 2, 6).querySelectorAll('li').length,
-      lab: [...cell(rowsD, 1, 7).querySelectorAll('.vl-i')].map(x => x.className), part: cell(rowsD, 1, 2).textContent.trim(),
+    return { hd: hd(D), hc: hd(C), warn: /M12 3\.2/.test(cell(rowsD, 0, 3).innerHTML), a: cell(rowsD, 0, 5).textContent.trim(), b: cell(rowsD, 1, 5).textContent.trim(), c: [...cell(rowsD, 2, 5).querySelectorAll('li.on')].length + '/' + cell(rowsD, 2, 5).querySelectorAll('li').length,
+      lab: [...cell(rowsD, 1, 6).querySelectorAll('.vl-i')].map(x => x.className), hv: hd(grid('complete')), part: grid('complete').querySelectorAll('tbody tr[data-i]')[1].querySelectorAll('td')[4].textContent.trim(),
       oc0: [...cell(rowsC, 0, 0).children].map(x => x.textContent.trim()).join(' | '), oc1: [...cell(rowsC, 1, 0).children].map(x => x.textContent.trim()).join(' | '), tc: [...cell(rowsC, 2, 3).children].map(x => x.textContent.trim()).join(' | '), tb: [...cell(rowsC, 1, 3).children].map(x => x.textContent.trim()).join(' | '),
       lc: [...cell(rowsC, 1, 4).querySelectorAll('.vl2')].map(x => x.textContent.trim() + ':' + x.querySelector('.vl-i').className.split(' ').pop()), c5: C.querySelector('table').classList.contains('rec-c5'), nc: rowsC[0].querySelectorAll('td').length }; });
   ok(t.hc.join('|') === 'Ouvrage|Statut|PV|Topo|Labo' && t.c5 && t.nc === 5, 'V7 vue compacte : cinq groupes Ouvrage · Statut · PV · Topo · Labo (' + t.hc.join('|') + ')');
   ok(t.oc0 === 'Poteau A | Zone 12 · R+6 · Partie —' && t.oc1 === 'Poteau B | Zone — · RDC · Partie A', 'V7 identité composite : désignation + Zone · Niveau · Partie, valeur absente « — » (' + t.oc0 + ' / ' + t.oc1 + ')');
   ok(t.tc === '○ 2/3 | 2 fiches' && t.tb === '✓ 3/3 | 3 fiches', 'V7 Topo compact : collecte n/3 et nombre de fiches (' + t.tc + ' ; ' + t.tb + ')');
   ok(t.lc.length === 2 && /^7J:vl-recu$/.test(t.lc[0]) && /^28J:vl-none$/.test(t.lc[1]), 'V7 Labo : 7J et 28J dans la même cellule (' + t.lc.join(' ; ') + ')');
-  ok(t.hd.slice(0, 8).join('|') === 'Zone|NIV|Partie|' + t.hd[3] + '|Statut|PV|Topo|Labo' && !t.hd.some(x => /Labo 7J|Labo 28J/.test(x)), 'V7 vue détaillée : une seule colonne Topo et une seule colonne Labo (' + t.hd.slice(0, 9).join('|') + ')');
-  ok(t.part === 'A', 'V7 vue détaillée : Partie indépendante');
+  ok(t.hd.slice(0, 7).join('|') === 'Zone|NIV|' + t.hd[2] + '|Statut|PV|Topo|Labo', 'vue détaillée historique (Bétonnage / appels existants) : colonnes figées Zone · NIV · Ouvrage (' + t.hd.slice(0, 8).join('|') + ')');
+  ok(['Date', 'Zone', 'Niveau', 'Partie', 'Statut', 'PV réception', 'Fiche Topo', 'Labo 7J', 'Labo 28J', 'Listing', 'Photos', 'Réserves', 'Retours', 'Croquis', 'Observation', 'Responsable', 'Complétude', 'Dossier ouvrage'].join('|') === t.hv.slice(1, 19).join('|'), 'V9 vue complète : colonnes du contrat, Labo 7J et 28J distincts (' + t.hv.slice(0, 19).join('|') + ')');
+  ok(t.part === 'A', 'V9 vue complète : Partie indépendante');
   ok(['Observation', 'Ind. coff.', 'Réceptionné avec', 'Fiche Topo', 'Implantation', 'Fiche Labo', 'Listing'].every(x => t.hd.includes(x)), 'V7 tableau : toutes les colonnes historiques conservées');
   ok(t.warn, 'V7 statut Réserve : triangle ⚠');
   ok(t.a === '○ 0/3' && t.b === '✓ 3/3' && t.c === '2/3', 'V7 Topo (vue détaillée) : pastille 0/3, pastille 3/3, liste des étapes quand partiel (' + [t.a, t.b, t.c].join(' ; ') + ')');

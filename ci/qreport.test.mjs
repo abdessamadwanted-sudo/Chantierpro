@@ -59,7 +59,8 @@ test('recette 11/12/2026 : validés, réserve, reporté, pièces présentes / ab
   assert.ok(names.every(n => n.startsWith(root)), 'racine unique');
   for (const n of ['Rapport_Qualite_2026-12-11.pdf', 'Suivi_Qualite_2026-12-11.xlsx', 'Pieces_manquantes.csv', '00_Manifeste.json']) assert.ok(z[root + n], n);
   assert.ok(!names.some(n => /Dossier_compile|compil/i.test(n)), 'aucun PDF global compilé');
-  const ov = n => root + 'Ouvrages/' + n + '/';
+  // V9 : le dossier ouvrage se termine par l'identifiant (…_<ID>) — on retrouve le dossier réel à partir de zone / niveau / ouvrage
+  const ov = n => { const pre = root + 'Ouvrages/' + n + '_', k = names.find(x => x.startsWith(pre)); return k ? k.slice(0, k.indexOf('/', pre.length) + 1) : pre + '?/'; };
   assert.ok(z[ov('Z12_R+6_Corbeau_CR27') + 'Fiche_individuelle.pdf'], 'fiche individuelle par ouvrage');
   assert.ok(names.some(n => n.startsWith(ov('Z12_R+6_Corbeau_CR27') + '05_Photos_Reserves/')) && names.some(n => n.startsWith(ov('Z12_R+6_Plancher_D3-D4') + '01_PV_Reception/')) && names.some(n => n.startsWith(ov('Z12_R+6_Plancher_D3-D4') + '02_Topographie/Implantation/')));
   // fichiers originaux : octet pour octet
@@ -94,7 +95,7 @@ test('XLSX natif : dates réelles, filtre auto, volets figés, titres répétés
   const wb = dec('xl/workbook.xml'); ['Synthèse', 'Réceptions', 'Pièces manquantes', 'Jour 2026-12-09', 'Jour 2026-12-11'].forEach(n => assert.ok(wb.includes(`name="${n}"`), n));
   assert.match(wb, /_xlnm\.Print_Titles[^<]*<\/definedName>/);
   const s = dec('xl/worksheets/sheet2.xml');
-  assert.match(s, /<pane [^>]*state="frozen"/); assert.match(s, /<autoFilter ref="A4:N/); assert.match(s, /orientation="landscape"/); assert.match(s, /conditionalFormatting/);
+  assert.match(s, /<pane [^>]*state="frozen"/); assert.match(s, /<autoFilter ref="A4:V/); assert.match(s, /orientation="landscape"/); assert.match(s, /conditionalFormatting/);
   assert.match(s, /<c r="A5"[^>]*><v>46365<\/v>/, 'date réelle 09/12/2026 = série 46365');
   assert.match(dec('xl/worksheets/sheet1.xml'), /<f>COUNTIF\(/); assert.match(dec('xl/styles.xml'), /dd\/mm\/yyyy/);
   assert.equal(QXlsx.serial('2026-12-09'), 46365);
@@ -122,10 +123,10 @@ test('plusieurs contrôles du même ouvrage : sous-dossier par événement, regr
   const items = [item('c1', '2026-12-09', '12', 'R+6', 'Corbeau CR27', 'reserve', false, { pv: { state: 'ok', files: [f1] } }), item('c2', '2026-12-10', '12', 'R+6', 'Corbeau CR27', 'ok', false, { pv: { state: 'ok', files: [f2] } }), item('c3', '2026-12-10', '12', 'R+7', 'Corbeau CR27', 'ok', false)];   // changement de niveau = autre ouvrage
   const p = QR.period('2026-12-09', '2026-12-11');
   const byO = Object.keys(await unzipBlob((await QR.build(items, { ...base, kind: 'zip', period: p, layout: 'ouvrage' })).blob));
-  assert.ok(byO.some(n => /Ouvrages\/Z12_R\+6_Corbeau_CR27\/2026-12-09_Ferraillage\/01_PV_Reception\//.test(n)) && byO.some(n => /Ouvrages\/Z12_R\+6_Corbeau_CR27\/2026-12-10_Ferraillage\/01_PV_Reception\//.test(n)), 'événements datés');
-  assert.ok(byO.some(n => /Ouvrages\/Z12_R\+7_Corbeau_CR27\/Fiche_individuelle\.pdf/.test(n)), 'niveau différent = ouvrage distinct');
+  assert.ok(byO.some(n => /Ouvrages\/Z12_R\+6_Corbeau_CR27_c1\/2026-12-09_Ferraillage\/01_PV_Reception\//.test(n)) && byO.some(n => /Ouvrages\/Z12_R\+6_Corbeau_CR27_c1\/2026-12-10_Ferraillage\/01_PV_Reception\//.test(n)), 'événements datés');
+  assert.ok(byO.some(n => /Ouvrages\/Z12_R\+7_Corbeau_CR27_c3\/Fiche_individuelle\.pdf/.test(n)), 'niveau différent = ouvrage distinct');
   const byD = Object.keys(await unzipBlob((await QR.build(items, { ...base, kind: 'zip', period: p, layout: 'date' })).blob));
-  assert.ok(byD.some(n => /Par_date\/2026-12-09\/Z12_R\+6_Corbeau_CR27\/01_PV_Reception\//.test(n)) && byD.some(n => /Rapports_journaliers\/Rapport_2026-12-10\.pdf/.test(n)));
+  assert.ok(byD.some(n => /Par_date\/2026-12-09\/Z12_R\+6_Corbeau_CR27_c1\/01_PV_Reception\//.test(n)) && byD.some(n => /Rapports_journaliers\/Rapport_2026-12-10\.pdf/.test(n)));
   assert.ok(!byD.some(n => /Rapports_journaliers\/Rapport_2026-12-11/.test(n)), 'pas de rapport pour un jour sans contrôle');
 });
 
@@ -178,7 +179,7 @@ test('V7 One Release : arborescence ZIP par ouvrage — 01 PV · 02 Topographie/
   const it = item('z1', '2026-12-11', '12', 'R+6', 'Plancher D3-D4', 'ok', false, { pv: { state: 'ok', files: [pv] }, impl: { state: 'todo', files: [t1] }, topo: { state: 'todo', files: [t2, t3] }, labo: { state: 'todo', files: [l7, l28] } },
     { partie: 'A', meta: { [t2.id]: { sub: 'coffrage' }, [t3.id]: { sub: 'apres' }, [l7.id]: { pid: 'p1', age: '7J' }, [l28.id]: { pid: 'p1', age: '28J' } }, prelev: { p1: { lot: 'L1', date: '2026-12-04' } } });
   const z = await unzipBlob((await QR.build([it], { ...base, kind: 'zip', period: day('2026-12-11') })).blob), names = Object.keys(z);
-  const dir = names.find(n => /Ouvrages\/Z12_R\+6_Partie_A_Plancher_D3-D4\//.test(n)); assert.ok(dir, 'dossier ouvrage avec la partie : ' + names.join(' | '));
+  const dir = names.find(n => /Ouvrages\/Z12_R\+6_Partie_A_Plancher_D3-D4_z1\//.test(n)); assert.ok(dir, 'dossier ouvrage avec la partie : ' + names.join(' | '));
   for (const [re, src] of [[/\/01_PV_Reception\//, pv], [/\/02_Topographie\/Implantation\//, t1], [/\/02_Topographie\/Implantation_Coffrage\//, t2], [/\/02_Topographie\/Apres_Coulage\//, t3], [/\/03_Laboratoire\/Lot_L1_Prelevement_20261204\/7J\//, l7], [/\/03_Laboratoire\/Lot_L1_Prelevement_20261204\/28J\//, l28]]) {
     const n = names.find(x => re.test(x)); assert.ok(n, String(re)); assert.equal(sha(z[n]), sha(src._u8), 'original intact ' + n); }
   const only = Object.keys(await unzipBlob((await QR.build([it], { ...base, kind: 'zip', period: day('2026-12-11'), cats: ['labo'] })).blob));
@@ -190,4 +191,14 @@ test('V7 One Release : nom réel de l’utilisateur dans l’en-tête PDF (jamai
   const a = pdfText((await QR.build(items, { ...base, kind: 'pdf', period: day('2026-12-11'), user: 'Abdessamad' })).bytes);
   assert.ok(/tabli par : Abdessamad/.test(a), 'nom affiché'); assert.ok(!/G[ée]n[ée]r[ée]/i.test(a), 'aucune mention généré');
   const b = pdfText((await QR.build(items, { ...base, kind: 'pdf', period: day('2026-12-11') })).bytes); assert.ok(!/tabli par/.test(b), 'aucun nom inventé');
+});
+
+test('V9 : Excel avec toutes les colonnes de premier niveau (Partie, Labo 7J/28J, Photos, Réserves, Retours, Croquis, Responsable, Complétude), Reporté violet, injection neutralisée', async () => {
+  const l7 = file('l7.pdf', '%PDF-7'), items = [item('x1', '2026-12-11', '12', 'R+6', '=HYPERLINK("http://x")', 'ok', false, { pv: { state: 'ok', files: [file('p.pdf', '%PDF')] }, labo: { state: 'todo', files: [l7] } }, { partie: 'A', meta: { [l7.id]: { age: '7J' } }, counts: { photos: 2, reserves: 1, retours: 0, croquis: 1 } }), item('x2', '2026-12-11', '12', 'R+6', 'P2', 'pending', true)];
+  const z = fflate.unzipSync((await QR.build(items, { ...base, kind: 'xlsx', period: day('2026-12-11') })).bytes), s = new TextDecoder().decode(z['xl/worksheets/sheet2.xml']);
+  for (const h of ['Partie', 'Labo 7J', 'Labo 28J', 'Photos', 'Réserves', 'Retours', 'Croquis', 'Responsable', 'Complétude', 'Dossier ouvrage', 'Listing', 'Observation']) assert.ok(s.includes('>' + h + '<'), h);
+  assert.match(s, /<autoFilter ref="A4:V\d+"/); assert.ok(!/<f>HYPERLINK\(&quot;http:\/\/x/.test(s) && s.includes("'=HYPERLINK"), 'formule saisie neutralisée');
+  assert.equal(QR.STATUS.reporte.draw, '7952D6', 'Reporté violet');
+  const row5 = (s.match(/<row r="5"[\s\S]*?<\/row>/) || [''])[0];
+  assert.ok(/<c r="P5"[^>]*><v>1<\/v>/.test(row5) && /<c r="Q5"[^>]*><v>0<\/v>/.test(row5) && /<c r="R5"[^>]*><v>2<\/v>/.test(row5) && /<c r="S5"[^>]*><v>1<\/v>/.test(row5), 'Labo 7J = 1, Labo 28J = 0, Photos = 2, Réserves = 1');
 });

@@ -19,7 +19,7 @@
     reserve: { key: 'reserve', label: 'Réserve', icon: '⚠️', txt: '⚠️ Réserve', fill: 'FEF3C7', color: 'B45309', draw: 'FBBF24' },
     valide: { key: 'valide', label: 'Validé', icon: '✅', txt: '✅ Validé', fill: 'D1FAE5', color: '047857', draw: '16A34A' },
     attente: { key: 'attente', label: 'Attente', icon: '⏳', txt: '⏳ Attente', fill: 'DBEAFE', color: '1D4ED8', draw: '2563EB' },
-    reporte: { key: 'reporte', label: 'Reporté', icon: '↪', txt: '↪ Reporté', fill: 'FEE2E2', color: 'B91C1C', draw: 'DC2626' },
+    reporte: { key: 'reporte', label: 'Reporté', icon: '↪', txt: '↪ Reporté', fill: 'EDE5FC', color: '6741C2', draw: '7952D6' },   // V9 : violet (le rouge est réservé aux anomalies)
   };
   const STATUS_ORDER = ['reserve', 'valide', 'attente', 'reporte'];
   const DOC_STATE = {
@@ -233,18 +233,23 @@
     Object.keys(DOC_STATE).forEach(k => { s['ds_' + k] = { sz: 10, color: DOC_STATE[k].color, fill: DOC_STATE[k].fill, border: COL.line, h: 'center' }; });
     return s;
   })();
-  const XCOLS = ['Date', 'Zone', 'Niveau', 'Ouvrage', 'Contrôle', 'Statut', 'PV', 'Topo', 'Implantation', 'Labo', 'Listing', 'Observation', 'Technicien', 'Dossier ouvrage'];
-  const XW = [13, 8, 10, 26, 14, 14, 13, 13, 14, 13, 13, 40, 18, 30];
+  const XCOLS = ['Date', 'Zone', 'Niveau', 'Ouvrage', 'Contrôle', 'Statut', 'PV', 'Topo', 'Implantation', 'Labo', 'Listing', 'Observation', 'Responsable', 'Dossier ouvrage', 'Partie', 'Labo 7J', 'Labo 28J', 'Photos', 'Réserves', 'Retours', 'Croquis', 'Complétude'];
+  const XW = [13, 8, 10, 26, 14, 14, 13, 13, 14, 13, 13, 40, 18, 30, 10, 10, 10, 9, 9, 9, 9, 12];
+  // V9 : colonnes de premier niveau ajoutées en fin de tableau (les colonnes historiques gardent leur position)
+  const XLAST = () => QXlsx.colName(XCOLS.length - 1);
+  const ageN = (it, age) => { const m = it.meta || {}; return ((it.docs && it.docs.labo && it.docs.labo.files) || []).filter(f => (m[f.id] || {}).age === age).length; };
+  const complOf = r => { const req = DOC_COLS.map(([k]) => r.docs[k].state).filter(x => x !== 'N/A' && x !== 'En attente'); if (!req.length) return 'N/A'; return Math.round(req.filter(x => x === 'Disponible').length / req.length * 100) + ' %'; };
   const sheetName = (s, used) => { let n = String(s).replace(/[\\/?*\[\]:']/g, '-').slice(0, 31) || 'Feuille', k = 2; while (used.has(n.toLowerCase())) n = n.slice(0, 28) + '_' + k++; used.add(n.toLowerCase()); return n; };
   function dataSheet(name, title, recs, meta, links) {
     const rows = [[{ v: 'SITETEAM | QUALITY MANAGEMENT', s: 'title' }], [{ v: `${title} | ${meta.project} | ${meta.periodLabel}`, s: 'sub' }], [{ v: `Filtres : ${meta.filters} | Édité le ${meta.generated} | Réf. ${meta.ref}`, s: 'meta' }], XCOLS.map(h => ({ v: h, s: 'head' }))];
     recs.forEach((r, i) => {
       const a = i % 2, lk = links && links[r.id + '|' + r.date];
-      rows.push([{ d: r.date, s: 'd' + a }, { v: r.zone, s: 'c' + a }, { v: r.niv, s: 'c' + a }, { v: r.ouvrage, s: 't' + a }, { v: r.controle, s: 't' + a }, { v: STATUS[r.st].txt, s: 'st_' + r.st }, ...DOC_COLS.map(([k]) => ({ v: r.docs[k].state, s: 'ds_' + r.docs[k].state })), { v: r.obs, s: 't' + a }, { v: r.tech, s: 't' + a }, lk ? { f: `HYPERLINK("${lk.replace(/"/g, '')}","Ouvrir")`, v: 'Ouvrir', s: 'l' + a } : { v: '', s: 't' + a }]);
+      rows.push([{ d: r.date, s: 'd' + a }, { v: r.zone, s: 'c' + a }, { v: r.niv, s: 'c' + a }, { v: r.ouvrage, s: 't' + a }, { v: r.controle, s: 't' + a }, { v: STATUS[r.st].txt, s: 'st_' + r.st }, ...DOC_COLS.map(([k]) => ({ v: r.docs[k].state, s: 'ds_' + r.docs[k].state })), { v: r.obs, s: 't' + a }, { v: r.tech, s: 't' + a }, lk ? { f: `HYPERLINK("${lk.replace(/"/g, '')}","Ouvrir")`, v: 'Ouvrir', s: 'l' + a } : { v: '', s: 't' + a },
+        { v: (r.item && r.item.partie) || '', s: 'c' + a }, { v: ageN(r.item || {}, '7J'), s: 'c' + a }, { v: ageN(r.item || {}, '28J'), s: 'c' + a }, ...['photos', 'reserves', 'retours', 'croquis'].map(k => ({ v: ((r.item && r.item.counts) || {})[k] || 0, s: 'c' + a })), { v: complOf(r), s: 'c' + a }]);
     });
     const n = 4 + recs.length, last = Math.max(5, n);
     const cf = [{ sqref: `F5:F${last}`, p0: 1, rules: STATUS_ORDER.map((k, i) => ({ text: STATUS[k].label, dxf: i })) }, { sqref: `G5:K${last}`, p0: 10, rules: Object.keys(DOC_STATE).map((k, i) => ({ text: k, dxf: 4 + i })) }];
-    return { name, tab: COL.cyan, rows, widths: XW, freeze: { row: 4 }, filter: `A4:${QXlsx.colName(XCOLS.length - 1)}${last}`, merges: ['A1:N1', 'A2:N2', 'A3:N3'], titleRows: '$4:$4', cf, heights: { 1: 22, 2: 18, 4: 28 }, footer: `&LSiteTeam / Quality Management - ${meta.ref}&RPage &P / &N` };
+    return { name, tab: COL.cyan, rows, widths: XW, freeze: { row: 4 }, filter: `A4:${XLAST()}${last}`, merges: [`A1:${XLAST()}1`, `A2:${XLAST()}2`, `A3:${XLAST()}3`], titleRows: '$4:$4', cf, heights: { 1: 22, 2: 18, 4: 28 }, footer: `&LSiteTeam / Quality Management - ${meta.ref}&RPage &P / &N` };
   }
   const DXFS = [...STATUS_ORDER.map(k => ({ fill: STATUS[k].fill, color: STATUS[k].color })), ...Object.keys(DOC_STATE).map(k => ({ fill: DOC_STATE[k].fill, color: DOC_STATE[k].color }))];
   /** logo (dataUrl PNG/JPEG) → octets pour l'image Excel ; null si absent/illisible */
@@ -296,7 +301,7 @@
     const per = opt.period && opt.period.days > 1, byDate = per && opt.layout !== 'ouvrage';
     const scopeKey = r => (byDate ? r.date + '|' : '') + r.key;
     const cnt = new Map(); recs.forEach(r => cnt.set(scopeKey(r), (cnt.get(scopeKey(r)) || 0) + 1));
-    const nameOf = r => `${QZip.zoneTag(r.zone)}_${slug(r.niv || 'SansNiveau', 14)}_${r.item && r.item.partie ? 'Partie_' + slug(r.item.partie, 10) + '_' : ''}${slug(r.ouvrage || r.id, 34)}`;
+    const nameOf = r => `${QZip.zoneTag(r.zone)}_${slug(r.niv || 'SansNiveau', 14)}_${r.item && r.item.partie ? 'Partie_' + slug(r.item.partie, 10) + '_' : ''}${slug(r.ouvrage || r.id, 34)}_${slug(String(r.id || '').replace(/[^A-Za-z0-9]/g, '').slice(-6) || 'ID', 8)}`;   // V9 : dossier identifié (zone / niveau / ouvrage / ID)
     const ovFolder = new Map();
     recs.forEach(r => {
       const base = (byDate ? `Par_date/${r.date}/` : 'Ouvrages/'), sk = scopeKey(r);

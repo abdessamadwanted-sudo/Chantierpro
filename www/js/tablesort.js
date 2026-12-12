@@ -19,7 +19,7 @@
   function attach(table, state, niveaux, onChange) {
     const tb = table && table.tBodies[0]; if (!tb) return;
     const ths = [...table.querySelectorAll('thead tr:first-child th')];
-    const idx = { zone: ths.findIndex(t => t.textContent.trim() === 'Zone'), niv: ths.findIndex(t => t.textContent.trim() === 'NIV'), el: ths.findIndex(t => t.classList.contains('el')), st: ths.findIndex(t => t.textContent.trim() === 'Statut') };
+    const idx = { zone: ths.findIndex(t => t.textContent.trim() === 'Zone'), niv: ths.findIndex(t => ['NIV', 'Niveau'].includes(t.textContent.trim())), el: ths.findIndex(t => t.classList.contains('el')), st: ths.findIndex(t => t.textContent.trim() === 'Statut') };
     const trs = () => [...tb.querySelectorAll(':scope > tr[data-i]')];
     const apply = () => {
       const list = trs(); const rows = list.map(tr => { const c = tr.children; const el = idx.el >= 0 ? ((c[idx.el].querySelector('b') || c[idx.el]).textContent || '').trim() : ''; return { i: +tr.dataset.i, zone: idx.zone >= 0 ? c[idx.zone].textContent : '', niv: idx.niv >= 0 ? c[idx.niv].textContent : '', el, st: (tr.className.match(/\bst-(\w+)/) || [])[1] || 'pending', empty: !el }; });

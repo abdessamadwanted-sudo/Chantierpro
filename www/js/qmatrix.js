@@ -9,7 +9,10 @@
   if (typeof module === 'object' && module.exports) module.exports = api; else root.QM = api;
 })(typeof self !== 'undefined' ? self : this, function (root) {
   'use strict';
-  const CATS = ['PV', 'Topo', 'Labo'];
+  const CATS = ['PV', 'Topo', 'Labo', 'Listing'];
+  // V9 : affichage et statistiques avec Labo 7J et Labo 28J distincts
+  const VCATS = ['PV', 'Topo', 'Labo 7J', 'Labo 28J', 'Listing'];
+  const catOf = o => o.cat === 'Labo' ? 'Labo ' + o.age : o.cat;
   const TOPO = [['impl', 'Implantation'], ['coffrage', 'Implantation du coffrage'], ['apres', 'Contrôle après coulage']];
   const AGES = { '7J': 7, '28J': 28 };
   const DIMS = { zone: 'Zone', niv: 'Niveau', partie: 'Partie', element: 'Ouvrage', resp: 'Responsable', tech: 'Réceptionné avec', cat: 'Catégorie' };
@@ -92,6 +95,10 @@
           push(Object.assign({}, base, { id: `${r.id}|${d.date}|topo:${k}`, cat: 'Topo', sub: label, key: 'topo:' + k, ids, due: due && due < d.date ? d.date : due, na: ctlOf(r, cat).state === 'na', received: ids.length > 0, receivedAt: ids.length ? firstAt(ids) : null,
             ctl: ctlState(r, cat, ids), closed: closedOf(r, cat) }, delivery(r, 'topo:' + k, ids)));
         });
+        // Listing (V9) : dû quand le contrôle est réalisé, comme le PV ; plusieurs fichiers = une obligation
+        { const ids = docIds(r, 'listing');
+          push(Object.assign({}, base, { id: `${r.id}|${d.date}|listing`, cat: 'Listing', sub: 'Listing', key: 'listing', ids, due: real ? d.date : null, na: ctlOf(r, 'listing').state === 'na', received: ids.length > 0, receivedAt: ids.length ? firstAt(ids) : null,
+            ctl: ctlState(r, 'listing', ids), closed: closedOf(r, 'listing') }, delivery(r, 'listing', ids))); }
         // Laboratoire : une obligation par prélèvement réel et par âge (7J, 28J) — jamais déduite d'un simple PDF
         const lab = new Set(docIds(r, 'labo'));
         Object.entries(r.prelev || {}).sort((a, b) => String(a[1].date).localeCompare(String(b[1].date)) || a[0].localeCompare(b[0])).forEach(([pid, p]) => {
@@ -146,8 +153,8 @@
   /** Matrice : une ligne par valeur de dimension ; valeur absente = « — » (jamais inventée). */
   function group(list, dim) {
     const m = new Map();
-    list.forEach(o => { const k = dim === 'cat' ? o.cat : (o[dim] || '—'); (m.get(k) || m.set(k, []).get(k)).push(o); });
-    return [...m.entries()].map(([k, l]) => ({ key: k, all: calc(l), cats: Object.fromEntries(CATS.map(c => [c, calc(l.filter(o => o.cat === c))])) }))
+    list.forEach(o => { const k = dim === 'cat' ? catOf(o) : (o[dim] || '—'); (m.get(k) || m.set(k, []).get(k)).push(o); });
+    return [...m.entries()].map(([k, l]) => ({ key: k, all: calc(l), cats: Object.fromEntries(VCATS.map(c => [c, calc(l.filter(o => catOf(o) === c))])) }))
       .sort((a, b) => String(a.key).localeCompare(String(b.key), 'fr', { numeric: true }));
   }
   /** Courbes : événements datés réels (réception, livraison) ; les réceptions sans date connue sont comptées à part (couverture). */
@@ -179,7 +186,13 @@
     all: () => true, recu: o => !o.na && o.received, nonrecu: o => !o.na && !o.received, livre: o => !o.na && o.received && o.delivered,
     nonlivre: o => !o.na && o.received && !o.delivered, actl: o => !o.na && o.received && o.ctl === 'todo', ok: o => o.ctl === 'ok', nc: o => o.ctl === 'nc', na: o => o.na, retard: o => o.late
   };
-  const core = { CATS, TOPO, AGES, DIMS, FILTERS, okYmd, addDays, obligations, period, scope, calc, group, curve, pct, listRows, addTransmission, delivery, sig };
+  /** Complétude d'une ligne (V9) : pièces requises reçues ÷ pièces requises applicables et échues à « today » ; null si aucune (affiché N/A). */
+  function rowCompletion(day, r, today, others) {
+    const l = obligations([Object.assign({}, day, { rows: [r] }), ...((others || []).filter(d => d && d.type === 'Bétonnage'))]).filter(o => o.rowId === r.id && !o.na && o.due && (!today || o.due <= today));
+    const n = l.length, got = l.filter(o => o.received).length;
+    return { n, r: got, rate: n ? got / n : null, futur: obligations([Object.assign({}, day, { rows: [r] })]).filter(o => !o.na && o.due && today && o.due > today).length };
+  }
+  const core = { rowCompletion, VCATS, catOf, CATS, TOPO, AGES, DIMS, FILTERS, okYmd, addDays, obligations, period, scope, calc, group, curve, pct, listRows, addTransmission, delivery, sig };
   if (!(root && root.document)) return core;
 
   // =====================================================  INTERFACE  =====================================================
@@ -193,8 +206,8 @@
     const R1 = 40, R2 = 28, C1 = 2 * Math.PI * R1, C2 = 2 * Math.PI * R2, a = c.rRate || 0, b = c.lRate || 0;
     return `<button type="button" class="qm-ring" data-drill="${cat}|all" aria-label="${E(label)} : ${c.r} reçues sur ${c.n} attendues, ${c.l} livrées">
       <b class="qm-rt">${E(label)}</b>
-      <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="${R1}" class="qm-r-no"/>${c.n ? `<circle cx="50" cy="50" r="${R1}" class="qm-r-ok" stroke-dasharray="${(C1 * a).toFixed(1)} ${C1.toFixed(1)}" transform="rotate(-90 50 50)"/>` : ''}
-        <circle cx="50" cy="50" r="${R2}" class="qm-r-bg"/>${c.n ? `<circle cx="50" cy="50" r="${R2}" class="qm-r-liv" stroke-dasharray="${(C2 * b).toFixed(1)} ${C2.toFixed(1)}" transform="rotate(-90 50 50)"/>` : ''}
+      <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="${R1}" class="qm-r-no"/>${c.n && a > 0 ? `<circle cx="50" cy="50" r="${R1}" class="qm-r-ok" stroke-dasharray="${(C1 * a).toFixed(1)} ${C1.toFixed(1)}" transform="rotate(-90 50 50)"/>` : ''}
+        <circle cx="50" cy="50" r="${R2}" class="qm-r-bg"/>${c.n && b > 0 ? `<circle cx="50" cy="50" r="${R2}" class="qm-r-liv" stroke-dasharray="${(C2 * b).toFixed(1)} ${C2.toFixed(1)}" transform="rotate(-90 50 50)"/>` : ''}
         <text x="50" y="55" text-anchor="middle">${c.n ? Math.round(a * 100) + '%' : '—'}</text></svg>
       <span class="qm-rl"><i class="qm-d-ok"></i>Reçus <b>${c.r}/${c.n}</b></span><span class="qm-rl"><i class="qm-d-no"></i>Non reçus <b>${c.missing}</b></span><span class="qm-rl"><i class="qm-d-liv"></i>Livrés <b>${c.l}</b></span><span class="qm-rl"><i class="qm-d-nl"></i>Reçus non livrés <b>${c.notDelivered}</b></span></button>`;
   }
@@ -224,7 +237,7 @@
     const compute = () => {
       const per = period(st.view, st.view === 'total' ? today() : st.ref, st.from, st.to); if (!per.ok) return { err: per.why };
       const obls = obligations(days, { fileAt: id => fat.get(id) || null, ymd: ymdP }), sc = scope(obls, per, { mode: st.view === 'total' ? 'cumul' : st.mode, today: today() });
-      return { per, obls, sc, all: calc(sc.list), cats: Object.fromEntries(CATS.map(c => [c, calc(sc.list.filter(o => o.cat === c))])), futur: sc.futur.filter(o => !o.na && o.due).length, undated: sc.futur.filter(o => !o.na && !o.due).length };
+      return { per, obls, sc, all: calc(sc.list), cats: Object.fromEntries(VCATS.map(c => [c, calc(sc.list.filter(o => catOf(o) === c))])), futur: sc.futur.filter(o => !o.na && o.due).length, undated: sc.futur.filter(o => !o.na && !o.due).length };
     };
     const draw = () => {
       const R = last = compute();
@@ -234,18 +247,18 @@
           ${st.view === 'total' ? '' : `<label>Mode<select data-f="mode"><option value="cohorte" ${st.mode === 'cohorte' ? 'selected' : ''}>Cohorte (dues sur la période)</option><option value="cumul" ${st.mode === 'cumul' ? 'selected' : ''}>Cumul (état à la date de fin)</option></select></label>`}</div>
         ${R.err ? `<p class="qm-err">${E(R.err)}</p>` : `<div class="qm-g"><b>${R.all.n} attendue(s)</b> · ${pct(R.all.rRate)} reçues · ${pct(R.all.lRate)} livrées · ${pct(R.all.missRate)} non reçues · ${pct(R.all.ndRate)} reçues non livrées<small>${perTxt} · conformité ${pct(R.all.conf)} (sur contrôlées) · ${R.futur} non échue(s) hors périmètre · ${R.undated} en attente du contrôle ou du coulage${R.obls.dups ? ` · ${R.obls.dups} doublon(s) ignoré(s)` : ''}</small></div>
         <div class="qm-leg"><span><i class="qm-d-ok"></i>Reçu</span><span><i class="qm-d-no"></i>Non reçu</span><span><i class="qm-d-liv"></i>Livré (anneau intérieur, inclus dans reçu)</span><span><i class="qm-d-nl"></i>Reçu non livré</span></div>
-        <div class="qm-rings">${CATS.map(c => ring(R.cats[c], c === 'Topo' ? 'Topo (3 étapes)' : c === 'Labo' ? 'Labo 7J / 28J' : 'PV', c)).join('')}</div>
-        <div class="qm-kpi" role="table" aria-label="Indicateurs par catégorie"><div class="qm-kr qm-kh" role="row"><span role="columnheader">Indicateur</span>${CATS.map(c => `<span role="columnheader">${c}</span>`).join('')}<span role="columnheader">Total</span></div>
-          ${KPI.map(([k, l, f]) => `<div class="qm-kr" role="row"><span role="rowheader">${l}</span>${CATS.map(c => `<button type="button" role="cell" data-drill="${c}|${f}">${R.cats[c][k]}</button>`).join('')}<button type="button" role="cell" data-drill="*|${f}">${R.all[k]}</button></div>`).join('')}</div>
+        <div class="qm-rings">${VCATS.map(c => ring(R.cats[c], c === 'Topo' ? 'Topo (3 étapes)' : c, c)).join('')}</div>
+        <div class="qm-kpi" role="table" aria-label="Indicateurs par catégorie"><div class="qm-kr qm-kh" role="row"><span role="columnheader">Indicateur</span>${VCATS.map(c => `<span role="columnheader">${c}</span>`).join('')}<span role="columnheader">Total</span></div>
+          ${KPI.map(([k, l, f]) => `<div class="qm-kr" role="row"><span role="rowheader">${l}</span>${VCATS.map(c => `<button type="button" role="cell" data-drill="${c}|${f}">${R.cats[c][k]}</button>`).join('')}<button type="button" role="cell" data-drill="*|${f}">${R.all[k]}</button></div>`).join('')}</div>
         <div class="qm-h"><b>Matrice</b><label><select data-f="dim">${Object.entries(DIMS).map(([k, l]) => `<option value="${k}" ${st.dim === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label><select data-f="metric"><option value="r" ${st.metric === 'r' ? 'selected' : ''}>Réception</option><option value="l" ${st.metric === 'l' ? 'selected' : ''}>Livraison</option></select></label></div>
-        <div class="qm-hw"><table class="qm-heat"><thead><tr><th>${E(DIMS[st.dim])}</th>${CATS.map(c => `<th>${c}</th>`).join('')}<th>Total</th></tr></thead><tbody>${group(R.sc.list, st.dim).map((g, gi) => `<tr><th scope="row">${E(g.key)}</th>${[...CATS, '*'].map(c => { const q = c === '*' ? g.all : g.cats[c], v = st.metric === 'r' ? q.rRate : q.lRate; return `<td><button type="button" data-hm="${gi}|${c}" class="qm-hc" style="--v:${v == null ? 0 : v.toFixed(2)}" ${v == null ? 'data-na' : ''}>${pct(v)}<small>${st.metric === 'r' ? q.r : q.l}/${q.n}</small></button></td>`; }).join('')}</tr>`).join('') || `<tr><td colspan="5" class="qm-empty">Aucune obligation due sur ce périmètre.</td></tr>`}</tbody></table></div>
+        <div class="qm-hw"><table class="qm-heat"><thead><tr><th>${E(DIMS[st.dim])}</th>${VCATS.map(c => `<th>${c}</th>`).join('')}<th>Total</th></tr></thead><tbody>${group(R.sc.list, st.dim).map((g, gi) => `<tr><th scope="row">${E(g.key)}</th>${[...VCATS, '*'].map(c => { const q = c === '*' ? g.all : g.cats[c], v = st.metric === 'r' ? q.rRate : q.lRate; return `<td><button type="button" data-hm="${gi}|${c}" class="qm-hc" style="--v:${v == null ? 0 : v.toFixed(2)}" ${v == null ? 'data-na' : ''}>${pct(v)}<small>${st.metric === 'r' ? q.r : q.l}/${q.n}</small></button></td>`; }).join('')}</tr>`).join('') || `<tr><td colspan="5" class="qm-empty">Aucune obligation due sur ce périmètre.</td></tr>`}</tbody></table></div>
         <div class="qm-h"><b>Évolution</b></div>${(() => { const cv = curve(R.sc.list, R.per.from, R.per.to, ymdP); return svgCurve(cv) + `<small class="qm-note">Barres : réceptions datées par jour · ligne : livraisons cumulées. ${cv.unknown ? `${cv.unknown} réception(s) sans date d’événement connue (historique incomplet, non reconstitué).` : 'Toutes les réceptions affichées ont une date d’événement.'}</small>`; })()}
         <div class="btnrow"><button type="button" class="btn ghost" data-a="xlsx">Exporter Excel (même périmètre)</button></div>`}`;
       box.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { st.view = b.dataset.v; draw(); });
       box.querySelectorAll('[data-f]').forEach(i => i.onchange = () => { st[i.dataset.f] = i.value; draw(); });
-      box.querySelectorAll('[data-drill]').forEach(b => b.onclick = () => { const [c, f] = b.dataset.drill.split('|'); drill(R.sc.list.filter(o => (c === '*' || o.cat === c) && FILTERS[f](o)), `${c === '*' ? 'Toutes catégories' : c} · ${b.closest('.qm-kr') ? b.closest('.qm-kr').firstElementChild.textContent : 'Tout'}`); });
+      box.querySelectorAll('[data-drill]').forEach(b => b.onclick = () => { const [c, f] = b.dataset.drill.split('|'); drill(R.sc.list.filter(o => (c === '*' || catOf(o) === c) && FILTERS[f](o)), `${c === '*' ? 'Toutes catégories' : c} · ${b.closest('.qm-kr') ? b.closest('.qm-kr').firstElementChild.textContent : 'Tout'}`); });
       const groups = R.err ? [] : group(R.sc.list, st.dim);
-      box.querySelectorAll('[data-hm]').forEach(b => b.onclick = () => { const [gi, c] = b.dataset.hm.split('|'), g = groups[+gi]; drill(R.sc.list.filter(o => (st.dim === 'cat' ? o.cat : (o[st.dim] || '—')) === g.key && (c === '*' || o.cat === c)), `${DIMS[st.dim]} ${g.key} · ${c === '*' ? 'Total' : c}`); });
+      box.querySelectorAll('[data-hm]').forEach(b => b.onclick = () => { const [gi, c] = b.dataset.hm.split('|'), g = groups[+gi]; drill(R.sc.list.filter(o => (st.dim === 'cat' ? catOf(o) : (o[st.dim] || '—')) === g.key && (c === '*' || catOf(o) === c)), `${DIMS[st.dim]} ${g.key} · ${c === '*' ? 'Total' : c}`); });
       const xb = box.querySelector('[data-a=xlsx]'); if (xb) xb.onclick = () => exportXlsx(R.sc.list, `Matrix_360_${perTxt.replace(/[^\w-]+/g, '_')}`, R);
     };
     function drill(list, title) {
@@ -274,7 +287,7 @@
       const meta = [{ v: 'SITETEAM | QUALITY MATRIX 360°', s: 'title' }], info = [{ v: `${p.pdfTitle || p.name || ''} · ${R && !R.err ? (R.per.from ? `${frD(R.per.from)} → ${frD(R.per.to)}` : `jusqu’au ${frD(R.per.to)}`) : ''} · ${R && !R.err ? `${R.all.n} attendues, ${pct(R.all.rRate)} reçues, ${pct(R.all.lRate)} livrées` : ''}` }];
       const keys = ['date', 'zone', 'niv', 'partie', 'ouvrage', 'cat', 'sub', 'due', 'recu', 'recuLe', 'livre', 'dest', 'controle', 'cloture', 'fichiers'];
       const sheets = [{ name: 'Liste', rows: [meta, info, [], H.map(v => ({ v, s: 'head' })), ...rows.map(x => keys.map(k => ({ v: x[k], s: 'cell' })))], widths: [11, 7, 8, 8, 30, 8, 26, 11, 18, 11, 18, 16, 13, 10, 8], freeze: { row: 4 }, filter: `A4:O${Math.max(4, rows.length + 4)}`, titleRows: '$4:$4' }];
-      if (R && !R.err) sheets.unshift({ name: 'Synthèse', portrait: true, rows: [meta, info, [], ['Indicateur', ...CATS, 'Total'].map(v => ({ v, s: 'head' })), ...KPI.map(([k, l]) => [{ v: l, s: 'cell' }, ...CATS.map(c => ({ v: R.cats[c][k], s: 'cell' })), { v: R.all[k], s: 'cell' }]), [{ v: 'Taux de réception', s: 'cell' }, ...CATS.map(c => ({ v: pct(R.cats[c].rRate), s: 'cell' })), { v: pct(R.all.rRate), s: 'cell' }], [{ v: 'Taux de livraison', s: 'cell' }, ...CATS.map(c => ({ v: pct(R.cats[c].lRate), s: 'cell' })), { v: pct(R.all.lRate), s: 'cell' }]], widths: [34, 12, 12, 12, 12] });
+      if (R && !R.err) sheets.unshift({ name: 'Synthèse', portrait: true, rows: [meta, info, [], ['Indicateur', ...VCATS, 'Total'].map(v => ({ v, s: 'head' })), ...KPI.map(([k, l]) => [{ v: l, s: 'cell' }, ...VCATS.map(c => ({ v: R.cats[c][k], s: 'cell' })), { v: R.all[k], s: 'cell' }]), [{ v: 'Taux de réception', s: 'cell' }, ...VCATS.map(c => ({ v: pct(R.cats[c].rRate), s: 'cell' })), { v: pct(R.all.rRate), s: 'cell' }], [{ v: 'Taux de livraison', s: 'cell' }, ...VCATS.map(c => ({ v: pct(R.cats[c].lRate), s: 'cell' })), { v: pct(R.all.lRate), s: 'cell' }]], widths: [34, 12, 12, 12, 12] });
       try { const bytes = QXlsx.build(sheets, { fflate, styles: S, title: 'Quality Matrix 360°' }); await shareBlob(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), name + '.xlsx'); }
       catch (e) { console.warn('matrix xlsx', e); toast('Export Excel impossible : ' + (e.message || e)); }
     }

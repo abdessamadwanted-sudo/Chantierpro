@@ -91,3 +91,15 @@ test('Import : vrai classeur .xlsx (chaînes partagées et nombres) relu ligne �
   assert.deepEqual(t.rows.map(r => [r.zone, r.niv, r.element, r.classe]), [['12', 'R+6', 'Plancher R6 entre D3-D4', 'B30'], ['', 'RDC', 'Poteau P1', '']]);
   assert.throws(() => QI.readXlsx(new Uint8Array([1, 2, 3]), fflate), /illisible/);
 });
+test('V9 : Listing obligatoire après contrôle, Labo 7J / 28J distincts, complétude par ligne (N/A si rien d’exigible, futur exclu)', () => {
+  const r = { id: 'a', element: 'P', status: 'ok', pvFiles: ['p'], listingFiles: [], laboFiles: ['l'], prelev: { p1: { date: '2026-12-05' } }, docMeta: { l: { pid: 'p1', age: '7J' } } };
+  const d = { id: 'd', type: 'Ferraillage', date: '2026-12-10', rows: [r] }, o = QM.obligations([d]);
+  assert.ok(o.some(x => x.cat === 'Listing' && x.due === '2026-12-10' && !x.received));
+  assert.deepEqual(QM.VCATS, ['PV', 'Topo', 'Labo 7J', 'Labo 28J', 'Listing']);
+  assert.deepEqual(o.filter(x => x.cat === 'Labo').map(QM.catOf), ['Labo 7J', 'Labo 28J']);
+  const c = QM.rowCompletion(d, r, '2026-12-12');   // PV reçu, Listing non, Topo impl + coffrage non, Labo 7J reçu (échu 12/12), 28J futur
+  assert.deepEqual([c.r, c.n, c.futur], [2, 5, 1]);
+  assert.equal(QM.rowCompletion(d, { id: 'b', element: 'Q', status: 'pending' }, '2026-12-12').rate, null, 'attente : rien d’exigible → N/A');
+  const g = QM.group(QM.scope(o, QM.period('total', '2026-12-12'), { mode: 'cumul', today: '2026-12-12' }).list, 'cat');
+  assert.deepEqual(g.map(x => x.key).sort(), ['Labo 7J', 'Listing', 'PV', 'Topo'].sort());
+});

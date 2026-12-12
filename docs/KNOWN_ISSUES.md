@@ -1,3 +1,11 @@
+## V9 Réception — limites
+- Jamais testé sur téléphone Android / Huawei réel : Chromium 360 / 390 / 412 px, paysage 844×390, tablette 768, bureau 1280, Node et CI.
+- Colonnes « Photos » et « Réserves » ouvrent le même gestionnaire de pièces (photos + photos d'anomalie, catégorie historique unique) ; les compteurs restent séparés.
+- Préférences de colonnes mémorisées par utilisateur **sur l'appareil** (pas synchronisées entre appareils).
+- Scanner (bords, perspective, rotation) inchangé ; aucun SDK natif ajouté → OTA.
+- Undo/redo : historique local de l'écran (pas d'opérations compensatoires serveur en cas de modification concurrente) ; la fusion collaborative existante (collab.js) reste le garde-fou.
+- ZIP d'un seul jour : racine datée puis `Ouvrages/` ; sur une période, « Par date » reste le classement par défaut.
+
 ## V7 One Release — limites
 - Jamais testé sur téléphone Android / Huawei réel : seulement Chromium (360 / 390 / 412 px, paysage 844×390), Node et CI. Rendu WebView, pinch et performances de défilement à vérifier sur l'appareil.
 - Vue compacte réservée à la réception ferraillage ; le bétonnage garde sa grille détaillée.

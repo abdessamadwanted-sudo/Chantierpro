@@ -121,7 +121,7 @@
         if (!r.element || !filter(r, d)) continue;
         const docs = {};
         for (const k of Object.keys(LABEL)) { const ids = docIds(r, k); docs[k] = { state: docState(r, k), files: await loadFiles(ids, getFile) }; }
-        items.push({ id: r.id, date: d.date, zone: r.zone, niv: r.niv, partie: r.partie || '', element: r.element, status: statusLabel(r, d), obs: r.obs || '', classe: r.classe || '', hist: [...(r.ctlHist || []), ...(r.stHist || [])], ctl: r.ctl || {}, meta: r.docMeta || {}, prelev: r.prelev || {}, type: d.type, rawStatus: r.status, rep: !!(r.repFrom || r.report), resp: r.resp || '', dayId: d.id, step: d.type === 'Bétonnage' ? 'Bétonnage' : 'Réception ferraillage', lot: r.lot || '', docs });
+        items.push({ id: r.id, date: d.date, zone: r.zone, niv: r.niv, partie: r.partie || '', counts: { photos: (r.photoIds || []).length, reserves: (r.anomIds || []).length, retours: (r.retourIds || []).length, croquis: r.croquisId ? 1 : 0 }, element: r.element, status: statusLabel(r, d), obs: r.obs || '', classe: r.classe || '', hist: [...(r.ctlHist || []), ...(r.stHist || [])], ctl: r.ctl || {}, meta: r.docMeta || {}, prelev: r.prelev || {}, type: d.type, rawStatus: r.status, rep: !!(r.repFrom || r.report), resp: r.resp || '', dayId: d.id, step: d.type === 'Bétonnage' ? 'Bétonnage' : 'Réception ferraillage', lot: r.lot || '', docs });
       }
       if (withPv && ((d.pvIds && d.pvIds.length) || d.pvPdfId)) {
         const ids = [...(d.pvPdfId ? [d.pvPdfId] : []), ...(d.pvIds || [])];
