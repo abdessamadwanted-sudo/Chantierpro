@@ -1,3 +1,6 @@
+## Excel avec logo
+- Le logo n'apparaît que sur la feuille Synthèse (pas sur les feuilles Réceptions / Jour). Rendu vérifié sous LibreOffice uniquement, pas sur Excel ni appareil Android.
+
 ## Limites de la 1.0.365
 
 - Catégories personnalisées enregistrées sur l'appareil uniquement (pas de synchronisation entre appareils ni utilisateurs).

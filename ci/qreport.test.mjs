@@ -158,3 +158,17 @@ test('Du/Au : la période périodique ne mélange pas date de réception et date
   const out = await QR.build([item('d1', '2026-12-11', '1', 'RDC', 'P', 'ok', false, { pv: { state: 'ok', files: [f] } })], { ...base, kind: 'zip', period: day('2026-12-11') });
   const m = out.manifest.fichiers[0]; assert.equal(m.dateReception, '2026-12-11'); assert.equal(m.ajouteLe, '2026-12-20');
 });
+
+test('XLSX : logo société intégré (image + drawing sur la Synthèse), absent sans logo', async () => {
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const items = [item('a1', '2026-12-11', '1', 'RDC', 'P1', 'ok', false)];
+  const dec = (z, k) => new TextDecoder().decode(z[k]);
+  const w = fflate.unzipSync((await QR.build(items, { ...base, kind: 'xlsx', period: day('2026-12-11'), logo: { dataUrl: 'data:image/png;base64,' + png, fmt: 'PNG', ratio: 2 } })).bytes);
+  assert.ok(w['xl/media/logo.png'] && w['xl/media/logo.png'].length > 20, 'image intégrée');
+  assert.match(dec(w, 'xl/drawings/drawing1.xml'), /r:embed="rId1"/); assert.match(dec(w, 'xl/worksheets/sheet1.xml'), /<drawing r:id="rId1"\/>/);
+  assert.match(dec(w, '[Content_Types].xml'), /Extension="png"/); assert.match(dec(w, '[Content_Types].xml'), /drawing1\.xml/);
+  const n = fflate.unzipSync((await QR.build(items, { ...base, kind: 'xlsx', period: day('2026-12-11') })).bytes);
+  assert.ok(!n['xl/media/logo.png'] && !/<drawing /.test(dec(n, 'xl/worksheets/sheet1.xml')), 'sans logo : aucun drawing');
+  const bad = fflate.unzipSync((await QR.build(items, { ...base, kind: 'xlsx', period: day('2026-12-11'), logo: { dataUrl: 'data:text/html;base64,AAAA' } })).bytes);
+  assert.ok(!bad['xl/drawings/drawing1.xml'], 'logo invalide ignoré');
+});
