@@ -1,3 +1,14 @@
+## SiteTeam : v1.0.391
+
+- **V7 One Release — Crystal Cyan Premium** : tableau de réception compact en cinq groupes (Ouvrage avec Zone · Niveau · Partie, Statut, PV, Topo n/3, Labo 7J + 28J dans une seule cellule) ; vue détaillée avec toutes les colonnes historiques et la nouvelle colonne Partie.
+- **Bouton + en bas** : ajouter une ligne, coller un texte, **importer Excel / CSV** (aperçu, choix des colonnes, erreurs, annulation). Plus rien au-dessus des lignes.
+- **Zoom 75–125 %** (−, 100 %, +, ajuster à la largeur), mémorisé ; compteurs avec Reporté séparé ; statuts vert / ambre / bleu / rouge.
+- **Quality Matrix 360°** : PV, Topo (3 étapes) et Labo (par prélèvement, J+7 / J+28) calculés sur les données réelles ; Jour, Semaine, Mois, Période, Total ; reçus / livrés / à contrôler / en retard ; matrice par zone, niveau… ; clic = liste exacte ; enregistrement des transmissions ; export Excel.
+- **Dossier ZIP** rangé par ouvrage : 01 PV de réception, 02 Topographie (Implantation, Coffrage, Après coulage), 03 Laboratoire (prélèvement / 7J / 28J), 04 à 07. Nom de l'utilisateur dans l'en-tête du PDF.
+- Projet actif : reprise dans la même rubrique, y compris après la première synchronisation.
+- Mise à jour automatique (OTA) suffisante : pas de nouvel APK.
+- Limites : testé en automatique (Node, Chromium 360 / 390 / 412 px et paysage, CI) ; jamais sur téléphone Android / Huawei réel.
+
 ## SiteTeam : v1.0.390
 
 - **Excel avec logo société** : le logo du projet (déjà présent dans les PDF) apparaît maintenant en haut de la feuille Synthèse du classeur Excel. Sans logo : classeur inchangé.
