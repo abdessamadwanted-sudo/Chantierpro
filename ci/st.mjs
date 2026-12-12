@@ -3743,8 +3743,9 @@ try {
   // ---- v1.0.393 : Quality Collaboration — une source commune par projet, rôles et zones appliqués par le serveur
   // A Responsable (administrateur), B Terrain zones 1-2, C Administratif zones 1-2, D 4e collaborateur (zone 3). Tout passe par l'application
   // (invitations, synchronisation, fusion) ; les refus sont vérifiés par des écritures directes, que seules les règles Firestore arrêtent.
-  const qcOut = {}, qcErr = [];
-  const QA = await newUser('QA'); await signup(QA.pg, 'Amina Responsable', 'amina.qc@test.ma');
+  const qcOut = {}, qcErr = []; let QA, QB, QC, QD;
+  try {
+  QA = await newUser('QA'); await signup(QA.pg, 'Amina Responsable', 'amina.qc@test.ma');
   await QA.pg.click('[data-a=create]'); await QA.pg.waitForSelector('.st-offers'); await QA.pg.click('[data-p=enterprise]'); await QA.pg.waitForSelector('.st-ent-trigger'); if (await QA.pg.locator('#st-ent-options').isHidden()) await QA.pg.click('[data-a=orgmenu]');
   await QA.pg.click('[data-o=entreprise]'); await QA.pg.click('[data-a=orgnext]'); await QA.pg.waitForSelector('.st-svcs');
   await QA.pg.fill('[name=cname]', 'Collab Qualité SA'); await QA.pg.click('[data-a=go]'); await QA.pg.waitForSelector('.home2', { timeout: 20000 }); await QA.pg.waitForTimeout(800);
@@ -3759,7 +3760,7 @@ try {
   const qcJoin = async (tag, name, email, code) => { const U = await newUser(tag); await signup(U.pg, name, email);
     await U.pg.click('[data-a=join]'); await U.pg.fill('[name=code]', code); await U.pg.click('.sheet [data-a=ok]');
     await U.pg.waitForSelector('[data-a=join-ok]', { timeout: 15000 }); await U.pg.click('[data-a=join-ok]'); await U.pg.waitForSelector('.home2', { timeout: 20000 }); await U.pg.waitForTimeout(800); return U; };
-  const QB = await qcJoin('QB', 'Badr Terrain', 'badr.qc@test.ma', codeQB), QC = await qcJoin('QC', 'Chama Admin', 'chama.qc@test.ma', codeQC);
+  QB = await qcJoin('QB', 'Badr Terrain', 'badr.qc@test.ma', codeQB); QC = await qcJoin('QC', 'Chama Admin', 'chama.qc@test.ma', codeQC);
   // 1. invitations acceptées → l'administrateur ouvre « Missions » : la pré-affectation (rôle + zones) devient une mission du projet
   const qcPanel = async () => { await QA.pg.evaluate(async pid => { await Team.refreshMembers(); document.querySelectorAll('.fullpage,.sheet-bg').forEach(x => x.remove()); localStorage.setItem('collab.tab', 'team'); CollabApp.open(await DB.get('projects', pid)); }, qcPid);
     await QA.pg.waitForSelector('.collab-tabs', { timeout: 15000 }); if (!(await QA.pg.locator('.collab-tabs [data-tab=team].on').count())) await QA.pg.click('.collab-tabs [data-tab=team]'); await QA.pg.waitForTimeout(3500); };
@@ -3810,7 +3811,7 @@ try {
   qcOut.refusCol = [await qcTry(QB, qcUpd('qc-b1', 'a.pvRecu', 'false')), await qcTry(QC, qcUpd('qc-b1', 't.status', "'reserve'")), await qcTry(QB, qcUpd('qc-b1', 't.pvRecu', 'false'))];
   qcOut.refus = [...qcOut.refusZone, ...qcOut.refusCol].every(x => /^denied permission-denied/.test(x));
   // 9. 4e collaborateur (zone 3), invité puis pré-affecté
-  const codeQD = await qcInv('Driss Terrain', 'terrain', ['3']); const QD = await qcJoin('QD', 'Driss Terrain', 'driss.qc@test.ma', codeQD);
+  const codeQD = await qcInv('Driss Terrain', 'terrain', ['3']); QD = await qcJoin('QD', 'Driss Terrain', 'driss.qc@test.ma', codeQD);
   await qcPanel(); await qcSync(QD);
   qcOut.d4 = [await okTry(QD, qcNew('qc-d3', '3')), await qcTry(QD, qcNew('qc-d1', '1'))];
   qcOut.quatrieme = qcOut.d4[0] === 'ok' && /^denied/.test(qcOut.d4[1]);
@@ -3851,8 +3852,9 @@ try {
   log('Quality Collaboration', qcOut);
   for (const k of ['invitation', 'historique', 'creation', 'visible', 'docs', 'simultane', 'refus', 'quatrieme', 'transfert', 'horsLigne', 'revocation', 'exportOk', 'uiOk']) if (!qcOut[k]) qcErr.push('QC ' + k);
   if (qcOut.rights !== 'terrain|true|false|true|1,2 / administratif|false|true|false|1,2') qcErr.push('QC droits ' + qcOut.rights);
-  log('errors v1.0.393', [...qcErr, ...QA.errs, ...QB.errs, ...QC.errs, ...QD.errs]);
-  for (const U of [QA, QB, QC, QD]) await U.ctx.close();
+  } catch (e) { qcErr.push('QC exception : ' + String(e.message || e).slice(0, 300)); }
+  log('errors v1.0.393', [...qcErr, ...[QA, QB, QC, QD].flatMap(U => U ? U.errs : [])]);
+  for (const U of [QA, QB, QC, QD]) if (U) await U.ctx.close().catch(() => {});
   // ---- suppression de compte (exigence Google Play) : le topographe D supprime son compte
   await D.pg.evaluate(() => { document.querySelectorAll('.fullpage,.es-page,.sheet-bg,.firebase-emulator-warning').forEach(x => x.remove()); Team.openCompany('me'); }); await D.pg.waitForTimeout(1500);
   await D.pg.$eval('[data-a=delacc]', (b) => { b.scrollIntoView(); b.click(); }); await D.pg.waitForTimeout(400); await shot(D.pg, '25_delete_confirm');
