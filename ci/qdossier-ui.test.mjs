@@ -167,6 +167,11 @@ await p.evaluate(async () => {
   window.__pr = pr; window.__day2 = day;
   document.getElementById('app').innerHTML = `<div class="rec-ring-host">${docRing(day)}</div><div class="rec-tools"><button>Colonnes</button><button>Plein écran</button><button>Dossier qualité</button></div><div class="rec-wrap" style="overflow:auto;height:420px;max-width:412px">${receptionGrid(pr, day, {})}</div>`;
 });
+// V7 : les quatre statuts ont leur propre icône ; Reporté = ↪ rouge, Attente = sablier (plus de calendrier bleu)
+{ const si = await p.evaluate(() => { const mk = r => { const d = document.createElement('div'); d.innerHTML = statusIcon('Réception', r); const e = d.firstChild; return { t: e.title, c: e.style.getPropertyValue('--c'), d: e.querySelector('svg').innerHTML }; }; return { ok: mk({ status: 'ok' }), res: mk({ status: 'reserve' }), att: mk({ status: 'pending' }), rep: mk({ status: 'pending', report: true }) }; });
+  ok(si.rep.t === 'Reporté' && /DC2626/i.test(si.rep.c) && /M15 14l5-5/.test(si.rep.d), 'V7 statut Reporté : icône ↪ rouge');
+  ok(si.att.t === 'Attente' && /M6 2h12/.test(si.att.d), 'V7 statut Attente : icône sablier');
+  ok(new Set([si.ok.d, si.res.d, si.att.d, si.rep.d]).size === 4, 'V7 statuts : quatre icônes distinctes (Validé · Réserve · Attente · Reporté)'); }
 const cs = await p.evaluate(() => { const g = s => getComputedStyle(document.querySelector(s)); return { pos: g('table.rec tbody tr td:nth-child(1)').position, pos3: g('table.rec tbody tr td:nth-child(3)').position, left3: g('table.rec tbody tr td:nth-child(3)').left, headBg: g('table.rec thead th').backgroundImage.slice(0, 20), stText: document.querySelector('td.st-c').textContent.trim(), icons: [...document.querySelectorAll('td.st-c .rs-i')].map(x => x.getAttribute('aria-label')), pct: document.querySelector('.rec-ring b').textContent, marks: [...document.querySelectorAll('tbody tr:first-child .rd')].map(x => x.className.replace('rd ', '') + ':' + x.textContent.trim()) }; });
 ok(cs.pos === 'sticky' && cs.pos3 === 'sticky' && cs.left3 === '104px', 'tableau : colonnes Zone / NIV / Ouvrage figées (sticky)');
 ok(cs.stText === '' && cs.icons.join() === 'Attente,Réserve,Reporté,Validé'.split(',').length ? true : cs.icons.length === 4, 'tableau : cellule Statut = icône seule (' + cs.icons.join('|') + ')');

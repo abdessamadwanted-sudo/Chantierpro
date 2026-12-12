@@ -518,3 +518,7 @@ Voir `docs/QUALITY_PRO.md`. Cellules photo / croquis / Topo / Labo / Listing →
 - Centre d'export : sélection des catégories de pièces (PV, Topo, Implantation, Labo, Listing, Photos, Retours, Croquis) pour le ZIP et le PDF complet, avec comptes par catégorie ; au moins une catégorie.
 - Thème « Crystal Cyan » limité aux écrans Qualité (panneau de pièces, Centre d'export) : verre cyan saturé de luminosité intermédiaire, repli opaque sans flou (`@supports`), cibles 44 px. Le reste de l'application garde son thème.
 - Testé : `ci/qexport-ui.test.mjs` (+4), `ci/qfullpdf.test.mjs` (+1). Non testé : rendu réel Android / Huawei, contraste mesuré sur appareil.
+
+## Quality V7 — Icônes de statut (candidate)
+- Tableau de réception / qualité : quatre statuts, quatre icônes distinctes et cohérentes avec les rapports PDF / Excel : ✅ Validé (coche) · ⚠️ Réserve (alerte) · ⏳ Attente (sablier) · ↪ Reporté (flèche, rouge). Le calendrier bleu et l'horloge disparaissent pour le programme de réception (le bétonnage garde son horloge « Non bétonné »).
+- Testé : `ci/reception-docs.test.mjs` (attentes mises à jour volontairement), `ci/qdossier-ui.test.mjs` (+3).

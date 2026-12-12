@@ -15,10 +15,11 @@ ok(RDOC_KEYS.join() === 'pv,topo,impl,labo,listing', 'cinq colonnes de pièces :
 ok(/data-rdoc="pv"/.test(docCell({ element: 'P1', pvFiles: ['f1'] }, 'pv', false)) && /PV : à contrôler/.test(docCell({ element: 'P1', pvFiles: ['f1'] }, 'pv', false)), 'colonne PV (fichiers) : cellule cliquable, pièce importée = à contrôler');
 ok(!/data-rdoc/.test(docCell({ element: 'P1', pvFiles: [] }, 'pv', true)), 'colonne PV (fichiers) : vue partagée non modifiable');
 const ic = r => (statusIcon('Ferraillage', r).match(/data-i="(\w+)"/) || [])[1];
-ok(ic({ status: 'pending' }) === 'clock', 'statut attente → icône horloge');
+ok(ic({ status: 'pending' }) === 'st_wait', 'statut attente → icône sablier (V7)');
+ok(/--c:#DC2626/i.test(statusIcon('Ferraillage', { status: 'pending', report: true })), 'statut reporté → rouge (V7)');
 ok(ic({ status: 'ok' }) === 'check', 'statut validé → icône coche');
 ok(ic({ status: 'reserve' }) === 'alert', 'statut réserve → icône alerte');
-ok(ic({ status: 'pending', repFrom: 'x' }) === 'calendar' && ic({ status: 'pending', report: { date: '2026-12-12' } }) === 'calendar', 'statut reporté → icône calendrier');
+ok(ic({ status: 'pending', repFrom: 'x' }) === 'st_rep' && ic({ status: 'pending', report: { date: '2026-12-12' } }) === 'st_rep', 'statut reporté → icône ↪ (V7)');
 ok(/aria-label="Attente"/.test(statusIcon('Ferraillage', { status: 'pending' })), 'icône accessible (libellé)');
 const todo = docCell({ element: 'Voile', topoFiles: [] }, 'topo', false), chk = docCell({ element: 'Voile', laboFiles: ['a', 'b'] }, 'labo', false);
 const ctrl = QDmod.setControl({ element: 'Voile', laboFiles: ['a', 'b'] }, 'labo', 'ok', { by: 'Chef' });
