@@ -60,6 +60,13 @@ await setF('du', '2026-12-11'); let t = await prevText();
 ok(/3 contrôle\(s\)/.test(t) && /3 ouvrage\(s\) distinct/.test(t) && /manquante/.test(t), 'journalier 11/12 : 3 contrôles, 3 ouvrages distincts, pièces manquantes comptées (' + t.slice(0, 160) + ')');
 ok(/Réserve 1/.test(t) && /Validé 1/.test(t) && /Attente 0/.test(t) && /Reporté 1/.test(t), 'journalier : statuts ⚠️ Réserve 1 · ✅ Validé 1 · ⏳ Attente 0 · ↪ Reporté 1');
 ok(!/Ouvrage autre société/.test(t) && /3 contrôle/.test(t), 'isolation : les réceptions d’un autre projet ne sont jamais comptées');
+// V7 phase 3 : sélection des catégories de pièces (zip / PDF complet), repli sans flou et lisibilité
+{ const cats = await p.$$eval('.qx [data-cat]', e => e.map(x => x.dataset.cat)); ok(cats.length === 8 && cats.includes('labo') && cats.includes('topo'), 'V7 export : 8 catégories de pièces proposées (' + cats.join(',') + ')');
+  await p.selectOption('.qx [data-f=kind]', 'pdffull'); await waitPrev(); ok(!!(await p.$('.qx [data-cat]')) && (await p.$$eval('.qx [data-f=kind] option', o => o.map(x => x.value))).includes('pdffull'), 'V7 export : option « PDF complet » + catégories visibles');
+  await p.selectOption('.qx [data-f=kind]', 'xlsx'); await waitPrev(); ok(!(await p.$('.qx [data-cat]')), 'V7 export : catégories masquées pour Excel seul');
+  await p.selectOption('.qx [data-f=kind]', 'zip'); await waitPrev();
+  const css = await p.evaluate(() => { const f = document.querySelector('.qx .qd-cats'), c = getComputedStyle(f); const w = document.documentElement.scrollWidth > innerWidth + 1; return { bg: c.backgroundImage !== 'none' || c.backgroundColor !== 'rgba(0, 0, 0, 0)', over: w, h: Math.min(...[...document.querySelectorAll('.qx .qd-cat')].map(x => x.getBoundingClientRect().height)) }; });
+  ok(css.bg && !css.over && css.h >= 44, 'V7 export : verre cyan appliqué, aucun débordement, cibles ≥ 44 px'); }
 // 3. plage inversée refusée
 await p.click('.qx [data-m=period]'); await waitPrev(); await setF('du', '2026-12-11'); await setF('au', '2026-12-09');
 ok(!!(await p.$('.qx [role=alert]')) && await p.evaluate(() => document.querySelector('.qx [data-go]').disabled), 'période inversée : message + génération bloquée');

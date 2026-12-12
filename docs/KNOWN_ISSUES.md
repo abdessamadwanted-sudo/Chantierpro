@@ -263,3 +263,8 @@ Le ZIP de préparation peut être conservé par son destinataire. Ses empreintes
 - Échéances Labo calculées sur dates ISO (jour calendaire, fuseau Casablanca à l'affichage) ; pas de notification de retard.
 - Pas de rattachement automatique du résultat au prélèvement : choix manuel. Pas de migration des anciens fichiers Labo (restent « Fiche Labo » sans âge).
 - Rollback : revenir à la release précédente ; `docMeta` / `prelev` sont ignorés par les anciennes versions (aucune donnée perdue).
+
+## Quality V7 — Phase 3
+- Non livré : tableau de suivi général partagé (filtres / recherche / tri / colonnes / plein écran), logo société dans les exports, sélection fichier par fichier, scanner à détection automatique des bords.
+- Crystal Cyan non étendu au reste de l'application (évite de casser `visual-contract`) ; contraste vérifié par conception, pas mesuré par outil.
+- Rollback : release précédente (CSS / JS uniquement, aucune donnée touchée).

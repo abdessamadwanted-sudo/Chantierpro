@@ -744,3 +744,26 @@ body:has(.fullpage) .sync-pill.error { bottom: calc(92px + var(--safe-bottom, 0p
 .qd-pr-recu { border-inline-start-color: #1f9d55; }
 .qd-pr-avenir { border-inline-start-color: #d99a00; }
 .qd-pr-retard { border-inline-start-color: #d64545; }
+
+/* V7 phase 3 — « Crystal Cyan » (limité aux écrans Qualité : panneau de pièces et Centre d'export).
+   Luminosité intermédiaire : verre cyan saturé, ni noir ni blanc dominant ; texte sombre sur verre clair / clair sur verre foncé
+   (contraste ≥ 4,5:1). Sans flou : repli sur un aplat opaque de même teinte. */
+.qd-m, .qx {
+  --cc-bg: rgba(14, 116, 144, .55); --cc-bg2: rgba(34, 168, 196, .38); --cc-line: rgba(125, 226, 245, .55); --cc-ink: #f4fdff;
+  --cc-chip: rgba(6, 78, 102, .72);
+  color: var(--cc-ink);
+}
+.qd-m .qd-f, .qx .qd-cats, .qd-m .qd-pl, .qd-m .qd-coll {
+  background: linear-gradient(145deg, var(--cc-bg2), var(--cc-bg)); border: 1px solid var(--cc-line);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5);
+  box-shadow: 0 6px 22px rgba(4, 60, 80, .28), inset 0 1px 0 rgba(255, 255, 255, .35);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .qd-m .qd-f, .qx .qd-cats, .qd-m .qd-pl, .qd-m .qd-coll { background: #0f6f8a; }
+}
+.qd-m .qd-sub, .qx legend { color: #aef1ff; }
+.qd-m .qd-hint, .qx .qd-hint { opacity: .88; }
+.qd-m .qd-pr { background: var(--cc-chip); color: var(--cc-ink); }
+.qx .qd-cats { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px; border-radius: 14px; margin: 8px 0; }
+.qx .qd-cat { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border-radius: 12px; background: var(--cc-chip); }
+.qx .qd-cat input { width: 22px; height: 22px; }

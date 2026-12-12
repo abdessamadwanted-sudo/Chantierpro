@@ -428,7 +428,7 @@
     const all = (await DB.byProject('receptions', p.id)).filter(d => (d.rows || []).some(r => r.element));
     const rows = all.flatMap(d => d.rows.filter(r => r.element).map(r => ({ d, r })));
     const uniq = f => [...new Set(rows.map(x => String(f(x) || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
-    const today = QR.casaToday(), st = { mode: day ? 'day' : 'day', du: day && day.date ? day.date : today, au: day && day.date ? day.date : today, zone: '', niv: '', lot: '', type: '', statut: '', etat: '', tech: '', sel: new Set(), kind: 'zip', layout: 'date' };
+    const today = QR.casaToday(), st = { mode: day ? 'day' : 'day', du: day && day.date ? day.date : today, au: day && day.date ? day.date : today, zone: '', niv: '', lot: '', type: '', statut: '', etat: '', tech: '', sel: new Set(), kind: 'zip', layout: 'date', cats: new Set(QR.ALL_CATS) };
     const s = sheet('<div class="qd-g qx"></div>', { title: 'Dossier qualité' }); const box = $q('.qx', s.el); let seq = 0, last = null;
     const per = () => st.mode === 'day' ? QR.period(st.du, st.du) : QR.period(st.du, st.au);
     const filt = () => ({ du: st.du, au: st.mode === 'day' ? st.du : st.au, zone: st.zone, niv: st.niv, lot: st.lot, type: st.type, statut: st.statut, etat: st.etat, tech: st.tech, ouvrages: st.sel });
@@ -445,6 +445,7 @@
         <button class="btn ghost small" data-sel>Ouvrages : ${st.sel.size ? st.sel.size + ' choisi(s)' : 'tous'} …</button>
         <div class="fld">Fichier à générer<select data-f="kind"><option value="zip" ${st.kind === 'zip' ? 'selected' : ''}>Dossier complet (ZIP : PDF + Excel + pièces par ouvrage)</option><option value="pdf" ${st.kind === 'pdf' ? 'selected' : ''}>PDF seul</option><option value="pdffull" ${st.kind === 'pdffull' ? 'selected' : ''}>PDF complet (synthèse + annexes originales)</option><option value="xlsx" ${st.kind === 'xlsx' ? 'selected' : ''}>Excel seul</option></select></div>
         ${st.mode === 'period' && st.kind === 'zip' ? `<div class="fld">Classement des ouvrages<select data-f="layout"><option value="date" ${st.layout === 'date' ? 'selected' : ''}>Par date (un sous-dossier par jour)</option><option value="ouvrage" ${st.layout === 'ouvrage' ? 'selected' : ''}>Par ouvrage (avec les dates de contrôle)</option></select></div>` : ''}
+        ${st.kind === 'zip' || st.kind === 'pdffull' ? `<fieldset class="qd-cats"><legend>Pièces à inclure</legend>${QR.ALL_CATS.map(k => `<label class="qd-cat"><input type="checkbox" data-cat="${k}" ${st.cats.has(k) ? 'checked' : ''}><span>${E(QR.CAT_LABEL[k])}${last ? ` <small>(${last.recs.reduce((n, x) => n + (((x.item.docs[k] || {}).files) || []).length, 0)})</small>` : ''}</span></label>`).join('')}</fieldset>` : ''}
         <div class="qd-prev" aria-live="polite"><small>Calcul de l’aperçu…</small></div>
         <button class="btn" data-go disabled>⬇ Générer</button>
         <small class="qd-hint">Aucun bloc de signature. Aucun PDF global compilé. Les pièces sont copiées telles quelles. <a href="#" data-legacy>Ancien générateur (catégories)</a></small>`;
@@ -454,6 +455,7 @@
           const recs = QR.model(items), c = QR.counts(recs); last = { items, recs, c };
           pv.innerHTML = `<b>${c.controles}</b> contrôle(s) · <b>${c.ouvrages}</b> ouvrage(s) distinct(s)<br>Pièces : ${c.docs['Disponible']} disponible(s) · ${c.docs['Manquant']} manquante(s) · ${c.docs['En attente']} en attente · ${c.docs['Inaccessible']} inaccessible(s) · ${c.docs['N/A']} N/A<br>Statuts : ${QR.STATUS_ORDER.map(k => `${QR.STATUS[k].txt} ${c.st[k]}`).join(' · ')}<br>${st.kind === 'zip' ? `≈ ${human(c.bytes)} de pièces (${c.files} fichier(s))` : ''}${c.controles ? '' : '<br><span class="qd-warn">Aucun contrôle sur cette période avec ces filtres</span>'}${c.bytes > 400 * 1048576 ? '<br><span class="qd-warn">Dossier volumineux : réduisez la période ou filtrez par zone / niveau (mémoire du téléphone)</span>' : ''}`;
           go.disabled = !c.controles; } catch (e) { if (pv) pv.innerHTML = '<span class="qd-warn">Aperçu impossible : ' + E(e.message || e) + '</span>'; } })();
+      box.querySelectorAll('[data-cat]').forEach(el => el.onchange = () => { if (el.checked) st.cats.add(el.dataset.cat); else if (st.cats.size > 1) st.cats.delete(el.dataset.cat); else { el.checked = true; toast('Au moins une catégorie de pièces'); } });
       box.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { st.mode = b.dataset.m; if (st.mode === 'day') st.au = st.du; else if (st.au < st.du) st.au = st.du; draw(); });
       box.querySelectorAll('[data-f]').forEach(el => el.onchange = () => { st[el.dataset.f] = el.value; if (el.dataset.f === 'du' && st.mode === 'day') st.au = el.value; draw(); });
       ($q('[data-legacy]', box) || {}).onclick = e => { e.preventDefault(); s.close(); openGenerator(p, day, K); };
@@ -468,7 +470,7 @@
           let jsPDF = null, F = null; if (kind !== 'xlsx') jsPDF = await needJsPdf(); if (kind !== 'pdf' && kind !== 'pdffull') F = await needFflate(); let PL = null; if (kind === 'pdffull') PL = await needPdfLibQ();
           prg.set(0.03, 'Lecture des pièces…');
           const items = await collect(all, { getFile, filter: QR.rowFilter(f), withPv: (kind === 'zip' || kind === 'pdffull') && !f.zone && !f.niv && !(f.ouvrages && f.ouvrages.size) });
-          const out = await QR.build(items, { kind, jsPDF, fflate: F, PDFLib: PL, QFull: root.QFull, toJpeg, project: p.name, company: companyName(p), period: pr2, layout: st.layout, filtersText: QR.filterText(f), signal: prg.signal, onProgress: o => prg.set(0.05 + 0.8 * o.done / Math.max(1, o.total), QZip.safe(String(o.path || '').split('/').pop(), 34)), warn: (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'Export hors ligne : des pièces non encore synchronisées peuvent être absentes ou en retard.' : '' });
+          const out = await QR.build(items, { kind, jsPDF, fflate: F, PDFLib: PL, QFull: root.QFull, toJpeg, cats: st.cats.size < QR.ALL_CATS.length ? [...st.cats] : null, project: p.name, company: companyName(p), period: pr2, layout: st.layout, filtersText: QR.filterText(f), signal: prg.signal, onProgress: o => prg.set(0.05 + 0.8 * o.done / Math.max(1, o.total), QZip.safe(String(o.path || '').split('/').pop(), 34)), warn: (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'Export hors ligne : des pièces non encore synchronisées peuvent être absentes ou en retard.' : '' });
           prg.set(0.92, 'Remise du fichier…');
           const blob = out.blob || new Blob([out.bytes], { type: out.mime }), d = await deliver(blob, out.name, { signal: prg.signal }); prg.set(1);
           return { d, out };
