@@ -1,3 +1,9 @@
+## SiteTeam : v1.0.385
+
+- **Qualité V7 (phase 2)** : fiches Topo par sous-type (Fiche Topo, Implantation du coffrage, Contrôle après coulage) ; prélèvements béton (lot + date) avec échéances à 7 et 28 jours (J+7 / J+28) et état Reçu / À venir / En retard ; résultats Labo rattachés à un prélèvement ; export (PDF complet, manifeste) classé par sous-type.
+- Mise à jour automatique (OTA) suffisante : pas de nouvel APK. Aucune migration : les données existantes sont inchangées.
+- Limites : testé en automatique (Node, Chromium, CI) ; jamais sur téléphone Android/Huawei ; thème Crystal Cyan, tableau de suivi général et assistant d'export étendu non livrés ; détails dans docs/KNOWN_ISSUES.md.
+
 ## SiteTeam : v1.0.384
 
 - **Qualité V7 (phase 1)** : fiche de pièce plus lisible (nom complet, actions sur leur ligne, auteur par son nom), « Terminer / Réouvrir » une collecte de pièces avec traçabilité (terminé ne veut pas dire conforme), et nouveau **PDF complet avec annexes originales** (synthèse, sommaire, signets, chapitre par ouvrage, séparateurs par catégorie). Le mot « généré » est remplacé par « Édité » dans les rapports.
