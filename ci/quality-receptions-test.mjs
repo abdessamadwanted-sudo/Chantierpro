@@ -440,8 +440,11 @@ try {
   await t2.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await t2.getByText('Poteau personnel T02', { exact: true }).click();
   await t2.getByLabel('Observation', { exact: true }).fill('Contrôle fictif');
+  // V7 One Release : l'observation est une colonne de la vue détaillée (la vue compacte n'affiche que les cinq groupes)
+  await t2.evaluate(() => localStorage.setItem('rec.view', 'detail'));
   await t2.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await t2.locator('.qr-reception table.rec').getByText('Contrôle fictif', { exact: true }).waitFor();
+  await t2.evaluate(() => localStorage.setItem('rec.view', 'compact'));
   await t2.screenshot({ path: screenshots + '/02b-tableau-personnel-T02.png' });
   for (const [button, filename] of [['PV du jour', 'PV fictif du jour.pdf'], ['Photos du jour', 'Pièce justificative fictive.png']]) {
     await t2.getByRole('button', { name: button, exact: true }).click();
@@ -504,7 +507,7 @@ try {
   await terrain.getByRole('cell', { name: 'Finition fictive' }).waitFor();
   await t2.screenshot({ path: screenshots + '/14-suivi-terrain-personnalise.png' });
   await t2.getByRole('button', { name: 'Retour au Suivi technique', exact: true }).click();
-  await terrain.getByText('Contrôle fictif', { exact: true }).waitFor();
+  await terrain.getByText('Poteau personnel T02', { exact: true }).waitFor();   // vue compacte : la ligne (l'observation n'est affichée qu'en vue détaillée)
   assert.deepEqual(await terrain.locator('table.rec th').allTextContents(), standardHeaders);
   await terrain.getByRole('button', { name: 'Tableaux', exact: true }).click();
   await terrain.getByRole('button', { name: 'Bétonnage', exact: true }).click();
