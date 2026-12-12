@@ -1,5 +1,7 @@
 // Outils d'interface partagés
 const ICONS = {
+  st_wait: '<path d="M6 2h12M6 22h12M7 2v4.5L12 12l-5 5.5V22M17 2v4.5L12 12l5 5.5V22"/>',
+  st_rep: '<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
   st_subcontract: "<path d=\"m2 9 5-4 5 3 5-3 5 4-4 7-4 4-3-1-3 1-6-7zM7 5l4 5 2-2 5 6M5 14l3-3m0 6 3-3m0 5 3-3\"/>",
   st_training: "<path fill=\"currentColor\" stroke=\"none\" d=\"m12 2 12 6-12 6L0 8zM5 12l7 4 7-4v6q-7 6-14 0z\"/><path d=\"M23 9v9\"/>",
   st_property: "<path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M1 12 8 5l7 7v10H1z M5 15h5v7H5z M15 7l4-4 5 5v14h-7V11z M19 12h2v3h-2z M19 17h2v3h-2z\"/>",

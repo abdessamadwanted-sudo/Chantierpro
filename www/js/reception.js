@@ -363,13 +363,14 @@ const REG_COLS = [['pv', 'PV (fichiers)'], ['topo', 'Fiche Topo'], ['impl', 'Imp
 // 1.0.376 : statut en icône (attente / validé / reporté / réserve) et pièces jointes (PDF / scan) pour Fiche Topo, Fiche Labo et Listing
 const RDOC_KEYS = ['pv', 'topo', 'impl', 'labo', 'listing'];   // 1.0.380 : « PV (fichiers) » par ouvrage (photo, caméra, scan, PDF) — distinct de la colonne « PV » reçu / livré
 const RDOC_LABEL = { pv: 'PV', topo: 'Fiche Topo', impl: 'Implantation', labo: 'Fiche Labo', listing: 'Listing' };
+const REPORT_COLOR = '#DC2626';   // V7 : ↪ Reporté en rouge, comme les rapports PDF / Excel
 const statusIcon = (K, r) => {
   let ic, color, label;
-  if ((r.repFrom || r.report) && r.status !== 'ok') { ic = 'calendar'; color = '#2563eb'; label = 'Reporté'; }
+  if ((r.repFrom || r.report) && r.status !== 'ok') { ic = 'st_rep'; color = REPORT_COLOR; label = 'Reporté'; }
   else if (r.status === 'ok') { ic = 'check'; color = REC_STATUS.ok.color; label = stLabel(K, 'ok'); }
   else if (r.status === 'reserve') { ic = 'alert'; color = REC_STATUS.reserve.color; label = resLabel(K); }
   else if (r.status === 'progress') { ic = 'history'; color = REC_STATUS.progress.color; label = 'En cours'; }
-  else { ic = 'clock'; color = REC_STATUS.pending.color; label = 'Attente'; }
+  else { ic = isBeton(K) ? 'clock' : 'st_wait'; color = REC_STATUS.pending.color; label = 'Attente'; }
   return `<span class="rs-i" style="--c:${color}" title="${esc(label)}" role="img" aria-label="${esc(label)}">${icon(ic)}</span>`;
 };
 const QDo = () => window.QD || { docIds: (r, k) => (r[k + 'Files'] || []), docState: (r, k) => ((r[k + 'Files'] || []).length ? 'todo' : 'absent') };
@@ -426,7 +427,7 @@ async function statusPicker(day, r, K, { save, refresh }) {
   if (typeof Team !== 'undefined' && Team.lvl && Team.lvl('reception') < 2) return toast('Modification non autorisée');
   const opts = isBeton(K)
     ? [{ label: 'Bétonné', icon: 'check', value: 'ok' }, { label: 'En cours', icon: 'history', value: 'progress' }, { label: 'Non bétonné', icon: 'clock', value: 'pending' }]
-    : [{ label: 'Validé', icon: 'check', value: 'ok' }, { label: 'Réserve', icon: 'alert', value: 'reserve' }, { label: 'Reporté', icon: 'calendar', value: 'report' }, { label: 'Attente', icon: 'clock', value: 'pending' }];
+    : [{ label: 'Validé', icon: 'check', value: 'ok' }, { label: 'Réserve', icon: 'alert', value: 'reserve' }, { label: 'Reporté', icon: 'st_rep', value: 'report' }, { label: 'Attente', icon: 'st_wait', value: 'pending' }];
   const v = await menu(`Statut · ${r.element || ''}`, opts); if (!v) return;
   const by = (() => { try { const m = (Team.ready && Team.ready() && Team.me && Team.me()) || {}; return m.name || ''; } catch (e) { return ''; } })(), at = Date.now(), from = r.status;
   const log = (to, note) => { r.stHist = r.stHist || []; r.stHist.push({ from, to, by, at, note: note || '' }); if (r.stHist.length > 100) r.stHist = r.stHist.slice(-100); };
