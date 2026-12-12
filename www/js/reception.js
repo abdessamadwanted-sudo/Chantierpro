@@ -136,12 +136,20 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
   const months = [...new Set(all.map(regMonth).filter(Boolean))];
   // « Mes ouvrages » : périmètre du technicien (ouvrages dont il est responsable ou zones de son affectation) ; la direction voit tout par défaut
   const me = typeof Team !== 'undefined' && Team.me ? Team.me() : null, myName = String(me?.name || '').trim().toLowerCase();
-  const myZones = String(me?.zone || '').split(/[,;\s]+/).map(z => z.replace(/^zone/i, '').trim()).filter(Boolean);
-  view.recMine = view.recMine || {}; const mineF = !scope && !!view.recMine[kind] && !!(myName || myZones.length);
-  const nFilt = [nivF, zoneF, ...(scope ? [] : [stF, respF, monF, mineF])].filter(Boolean).length;   // le pilote Qualité à périmètres garde ses deux filtres   // le pilote Qualité à périmètres garde ses deux filtres
+  // Quality Collaboration : dans un projet collaboratif, « Mon suivi technique » = zones de la mission (serveur) ; « Matrice générale » = tout ce qui est autorisé
+  const qst = !scope && typeof Team !== 'undefined' && Team.qcState ? Team.qcState(p.id) : null;
+  const myZones = qst && qst.restricted ? qst.zones.slice() : String(me?.zone || '').split(/[,;\s]+/).map(z => z.replace(/^zone/i, '').trim()).filter(Boolean);
+  view.recMine = view.recMine || {};
+  if (qst && App.recScope) { view.recMine[kind] = App.recScope === 'mine'; App.recScope = null; }
+  const mineF = !scope && !!view.recMine[kind] && !!(myName || myZones.length || (qst && qst.restricted));
+  view.recTech = view.recTech || {}; const techF = qst ? (view.recTech[kind] || '') : '';
+  const techs = qst ? [...new Set(all.flatMap(d => d.rows.map(r => r.qcCreatedBy).filter(Boolean)))] : [];
+  const techName = uid => ((typeof Team !== 'undefined' && Team.members ? Team.members() : []).find(m => m.uid === uid) || {}).name || 'Collaborateur';
+  const nFilt = [nivF, zoneF, ...(scope ? [] : [stF, respF, monF, mineF, techF])].filter(Boolean).length;   // le pilote Qualité à périmètres garde ses deux filtres   // le pilote Qualité à périmètres garde ses deux filtres
   const match = (r, d) => (!nivF || (r.niv || '').trim() === nivF) && (!zoneF || String(r.zone || '').trim() === zoneF) && (!stF || r.status === stF) &&
     (!respF || String(r.resp || '').trim() === respF) && (!monF || !d || regMonth(d) === monF) &&
-    (!mineF || (myName && String(r.resp || '').trim().toLowerCase() === myName) || myZones.includes(String(r.zone || '').trim()));
+    (!mineF || (qst && qst.restricted ? (!myZones.length || myZones.includes(String(r.zone || '').trim())) : ((myName && String(r.resp || '').trim().toLowerCase() === myName) || myZones.includes(String(r.zone || '').trim())))) &&
+    (!techF || r.qcCreatedBy === techF);
   view.recPv = view.recPv || {}; const pvF = !isBeton(kind) && view.recPv[kind];
   const nMiss = isBeton(kind) ? 0 : all.reduce((a, d) => a + d.rows.filter(pvMissing).length, 0);
   const tba = scope ? null : $('#tbActions');
@@ -156,7 +164,8 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
       <button class="fsel ${nivF ? 'on' : ''}" data-f="niv"><small>Niveau</small><b>${esc(nivF || 'Tous')}</b>${icon('chevdown')}</button>
       <button class="fsel ${zoneF ? 'on' : ''}" data-f="zone"><small>Zone</small><b>${esc(zoneF ? 'Zone ' + zoneF : 'Toutes')}</b>${icon('chevdown')}</button>
       ${scope ? '' : `
-      ${myName || myZones.length ? `<button class="fsel ${mineF ? 'on' : ''}" data-f="mine"><small>Périmètre</small><b>${mineF ? 'Mes ouvrages' : 'Tous'}</b>${icon('chevdown')}</button>` : ''}
+      ${myName || myZones.length || qst ? `<button class="fsel ${mineF ? 'on' : ''}" data-f="mine"><small>${qst ? 'Vue' : 'Périmètre'}</small><b>${qst ? (mineF ? 'Mon suivi technique' : 'Matrice générale') : (mineF ? 'Mes ouvrages' : 'Tous')}</b>${icon('chevdown')}</button>` : ''}
+      ${qst && techs.length ? `<button class="fsel ${techF ? 'on' : ''}" data-f="tech"><small>Technicien</small><b>${esc(techF ? techName(techF) : 'Tous')}</b>${icon('chevdown')}</button>` : ''}
       <button class="fsel ${stF ? 'on' : ''}" data-f="st"><small>Statut</small><b>${esc(stF ? stLabel(kind, stF) : 'Tous')}</b>${icon('chevdown')}</button>
       <button class="fsel ${respF ? 'on' : ''}" data-f="resp"><small>Responsable</small><b>${esc(respF || 'Tous')}</b>${icon('chevdown')}</button>
       <button class="fsel ${monF ? 'on' : ''}" data-f="mon"><small>Date</small><b>${esc(monF ? monF.split('-').reverse().join('/') : 'Toutes')}</b>${icon('chevdown')}</button>`}
@@ -183,11 +192,12 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
   $$('[data-f]', root).forEach(b => b.onclick = async () => {
     const f = b.dataset.f;
     if (f === 'mine') { view.recMine[kind] = !view.recMine[kind]; return redraw(); }
-    if (f === 'clear') { view.recMine[kind] = false; view.recNiv[kind] = ''; view.recZone[kind] = ''; view.recSt[kind] = ''; view.recResp[kind] = ''; view.recMonth[kind] = ''; return redraw(); }
-    if (f === 'st' || f === 'resp' || f === 'mon') {
+    if (f === 'clear') { view.recMine[kind] = false; view.recNiv[kind] = ''; view.recZone[kind] = ''; view.recSt[kind] = ''; view.recResp[kind] = ''; view.recMonth[kind] = ''; view.recTech[kind] = ''; return redraw(); }
+    if (f === 'st' || f === 'resp' || f === 'mon' || f === 'tech') {
       const cfg = { st: [view.recSt, stF, 'Filtrer par statut', 'Tous les statuts', statusesFor(kind).map(k => [k, stLabel(kind, k)])],
         resp: [view.recResp, respF, 'Filtrer par responsable', 'Tous les responsables', resps.map(x => [x, x])],
-        mon: [view.recMonth, monF, 'Filtrer par mois', 'Toutes les dates', months.map(x => [x, x.split('-').reverse().join('/')])] }[f];
+        mon: [view.recMonth, monF, 'Filtrer par mois', 'Toutes les dates', months.map(x => [x, x.split('-').reverse().join('/')])],
+        tech: [view.recTech, techF, 'Filtrer par technicien (créateur)', 'Tous les techniciens', techs.map(u => [u, techName(u)])] }[f];
       const v2 = await menu(cfg[2], [{ label: cfg[3], icon: cfg[1] ? 'layers' : 'check', value: '__all' }, ...cfg[4].map(([val, lab]) => ({ label: lab, icon: cfg[1] === val ? 'check' : 'layers', value: val }))], { quality: glass });
       if (v2 == null) return;
       cfg[0][kind] = v2 === '__all' ? '' : v2; return redraw();
@@ -440,8 +450,25 @@ const vPvCompact = (r, scoped) => {
 };
 // Identité composite : désignation en gras, puis Zone · Niveau · Partie (valeur absente « — », jamais inventée)
 const ouvCell = (r, withPart) => !r.element ? '<td class="el oc"></td>' : `<td class="el oc"><b>${esc(r.element)}</b><small>Zone ${esc(String(r.zone || '').trim() || '—')} · ${esc(String(r.niv || '').trim() || '—')}${withPart ? ` · Partie ${esc(String(r.partie || '').trim() || '—')}` : ''}</small></td>`;
+// ---- Quality Collaboration : droits de la mission dans un projet collaboratif (null = fonctionnement historique) ----
+// L'interface ne fait qu'éviter des refus : c'est le serveur (règles qualityRows) qui applique les rôles et les zones.
+const qcRights = (day) => { try { const st = typeof Team !== 'undefined' && Team.qcState ? Team.qcState(day.projectId) : null; return st && st.restricted ? st : null; } catch (e) { return null; } };
+const QC_TERRAIN_DOCS = ['photo', 'retour', 'croquis'];
+const QC_ROLE_FR = { terrain: 'Technicien terrain', administratif: 'Technicien administratif', mixte: 'Mixte', consultation: 'Consultation', revoked: 'Mission révoquée', suspended: 'Mission suspendue' };
+/** motif du refus (texte) ou '' si l'action est permise ; need = 't' (terrain) | 'a' (administratif) | 'create' */
+function qcDeny(day, need, zone) {
+  const st = qcRights(day); if (!st) return '';
+  if (st.none) return `${QC_ROLE_FR[st.role] || 'Mission inactive'} : lecture seule`;
+  if (zone != null && typeof QCollab !== 'undefined' && !QCollab.inZone(st, zone)) return 'Zone non attribuée à votre mission';
+  if (need === 'create' && !st.create) return `${QC_ROLE_FR[st.role] || st.role} : création d’ouvrage réservée au terrain`;
+  if (need === 't' && !st.t) return `${QC_ROLE_FR[st.role] || st.role} : colonne réservée au technicien terrain`;
+  if (need === 'a' && !st.a) return `${QC_ROLE_FR[st.role] || st.role} : colonne réservée au technicien administratif`;
+  return '';
+}
 async function recDocFlow(day, r, k, { save, refresh }) {
-  if (window.QD && QD.manage) return QD.manage(day, r, k, { save, refresh, K: kindOf(day) });   // 1.0.379 : gestionnaire de pièces complet
+  const why = qcDeny(day, QC_TERRAIN_DOCS.includes(k) ? 't' : 'a', r.zone);
+  if (why) toast(why + ' — consultation des pièces');
+  if (window.QD && QD.manage) return QD.manage(day, r, k, { save, refresh, K: kindOf(day), readOnly: !!why });   // 1.0.379 : gestionnaire de pièces complet
   toast('Gestionnaire de pièces indisponible');
 }
 // ---- 1.0.379 : sélecteur de statut (icônes), colonnes réglables, anneau de complétude documentaire ----
@@ -747,7 +774,7 @@ function openReceptionDay(day, opts = {}) {
           <div class="dnav"><button data-dn="-1" ${sib(-1) ? '' : 'disabled'}>‹</button><h1>${fmtDate(day.date)}</h1><button data-dn="1" ${sib(1) ? '' : 'disabled'}>›</button></div>
           ${isBeton(K) ? '' : `<button class="iconbtn" data-a="share">${icon('share')}</button>`}<button class="iconbtn" data-a="more">${icon('more')}</button></div>
         <div class="rec-sum"><span><b>${n}</b> éléments</span><span class="rs-ok" ${isBeton(K) ? '' : 'data-fst="ok" role="button" tabindex="0"'}><b>${ok}</b> ${isBeton(K) ? 'bétonnés' : 'validés'}</span><span class="${isBeton(K) ? 'rs-prog' : 'rs-res'}" ${isBeton(K) ? '' : 'data-fst="reserve" role="button" tabindex="0"'}><b>${rs2}</b> ${isBeton(K) ? 'en cours' : 'réserves'}</span>${nW > 0 ? `<span class="rs-wait" ${isBeton(K) ? '' : 'data-fst="pending" role="button" tabindex="0"'}><b>${nW}</b> ${isBeton(K) ? 'non bétonné(s)' : 'en attente'}</span>` : ''}${nRep ? `<span class="rs-rep" data-fst="report" role="button" tabindex="0"><b>${nRep}</b> reportés</span>` : ''}${!isBeton(K) && day.rows.some(pvMissing) ? `<span class="rs-pvm"><b>${day.rows.filter(pvMissing).length}</b> PV non reçu(s)</span>` : ''}${!isBeton(K) && day.rows.some(x => x.element && x.status !== 'pending' && !x.pvLivre) ? `<span class="rs-res"><b>${day.rows.filter(x => x.element && x.status !== 'pending' && !x.pvLivre).length}</b> non livré(s)</span>` : ''}</div>
-        <div class="rec-info"><span class="rp">${esc(p.pdfTitle || p.name)}</span><span class="rt">${recTitle(K)} (post jour)</span>${day.date !== todayISO() ? `<button class="kswitch ktoday" data-a="today">📅 Aujourd'hui</button>` : ''}<button class="kswitch kur" data-a="undo" title="Annuler" ${hpos > 0 ? '' : 'disabled'}>↶</button><button class="kswitch kur" data-a="redo" title="Rétablir" ${hpos < hist.length - 1 ? '' : 'disabled'}>↷</button><button class="kswitch ksort" data-a="sort">⇅ Trier</button><button class="kswitch" data-ks>${icon(isBeton(K) ? 'layers' : 'calendar')} ${isBeton(K) ? 'Réception' : 'Bétonnage'} du ${fmtDate(day.date).slice(0, 5)}</button></div>
+        <div class="rec-info">${(() => { const st = qcRights(day); return st ? `<span class="qc-badge" title="Mission appliquée par le serveur">🤝 ${esc(QC_ROLE_FR[st.role] || st.role)}${st.zones && st.zones.length ? ' · zones ' + esc(st.zones.join(', ')) : ''}</span>` : ''; })()}<span class="rp">${esc(p.pdfTitle || p.name)}</span><span class="rt">${recTitle(K)} (post jour)</span>${day.date !== todayISO() ? `<button class="kswitch ktoday" data-a="today">📅 Aujourd'hui</button>` : ''}<button class="kswitch kur" data-a="undo" title="Annuler" ${hpos > 0 ? '' : 'disabled'}>↶</button><button class="kswitch kur" data-a="redo" title="Rétablir" ${hpos < hist.length - 1 ? '' : 'disabled'}>↷</button><button class="kswitch ksort" data-a="sort">⇅ Trier</button><button class="kswitch" data-ks>${icon(isBeton(K) ? 'layers' : 'calendar')} ${isBeton(K) ? 'Réception' : 'Bétonnage'} du ${fmtDate(day.date).slice(0, 5)}</button></div>
         ${isBeton(K) ? docRing(day) : dayStats(day, ALLD, ringOpen)}
         <div class="rec-tools"><button data-a="multi" title="Sélection multiple">${icon('check')} Sélection</button><button data-a="cols" title="Vue et colonnes">${icon('layers')} Colonnes</button>${isBeton(K) ? '' : `<button data-a="flt" class="${Object.values(flt).some(Boolean) ? 'on' : ''}" aria-expanded="${fltOpen}" title="Filtres">${icon('search')} Filtres</button>`}<button data-a="full" title="Plein écran">${icon('expand')} ${recFull ? 'Quitter' : 'Plein écran'}</button><button data-a="dq" title="Dossier qualité">${icon('folder')} Dossier qualité</button>${typeof CollabApp !== 'undefined' ? `<button data-a="collab" title="Collaboration">${icon('team') || ''} Collaboration</button>` : ''}</div>
         ${!isBeton(K) && fltOpen ? fltBar() : ''}
@@ -824,6 +851,7 @@ function openReceptionDay(day, opts = {}) {
       ($('[data-a=plus]', el)||{}).onclick = async () => {
         const v = await menu('Ajouter', [{ label: 'Ajouter une ligne', icon: 'plus', value: 'row' }, { label: 'Coller un texte', icon: 'edit', value: 'paste' }, { label: 'Importer Excel / CSV', icon: 'upload', value: 'xlsx' }, { label: 'Déplacer la ligne sélectionnée (comme l’appui long)', icon: 'layers', value: 'move' }]);
         if (!v || !canEdit()) return;
+        { const w = qcDeny(day, v === 'move' ? 't' : 'create'); if (w) return toast(w); }
         if (v === 'row') return editRow(null);
         if (v === 'paste') return pasteFlow();
         if (v === 'xlsx') return importFlow();
@@ -907,11 +935,12 @@ function openReceptionDay(day, opts = {}) {
         ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => tr.addEventListener(ev, () => clearTimeout(t)));
         tr.addEventListener('pointermove', (e) => { if (Math.abs(e.movementY) + Math.abs(e.movementX) > 3) clearTimeout(t); });
         tr.onclick = async (e) => { if (lp) return;
-          const rp = e.target.closest('[data-rpin]'); if (rp) { e.stopPropagation(); const r0 = day.rows[+rp.dataset.rpin]; if (r0) await recPinFlow(day, r0, K, { save, refresh: () => render() }); return; }   // v1.0.71 : 📍 directement dans le tableau
-          const sp = e.target.closest('[data-stp]'); if (sp) { e.stopPropagation(); const r2 = day.rows[+tr.dataset.i]; if (r2) await statusPicker(day, r2, K, { save, refresh: () => render() }); return; }   // 1.0.379 : icône de statut → sélecteur
+          const qr = day.rows[+tr.dataset.i] || {}, qdeny = need => { const w = qcDeny(day, need, qr.zone); if (w) { e.stopPropagation(); toast(w); } return !!w; };   // Quality Collaboration
+          const rp = e.target.closest('[data-rpin]'); if (rp) { e.stopPropagation(); if (qdeny('t')) return; const r0 = day.rows[+rp.dataset.rpin]; if (r0) await recPinFlow(day, r0, K, { save, refresh: () => render() }); return; }   // v1.0.71 : 📍 directement dans le tableau
+          const sp = e.target.closest('[data-stp]'); if (sp) { e.stopPropagation(); if (qdeny('t')) return; const r2 = day.rows[+tr.dataset.i]; if (r2) await statusPicker(day, r2, K, { save, refresh: () => render() }); return; }   // 1.0.379 : icône de statut → sélecteur
           const dz = e.target.closest('[data-dos]'); if (dz) { e.stopPropagation(); const r3 = day.rows[+dz.dataset.dos]; if (r3) await dossierFlow(day, r3, K, { save, refresh: () => render() }); return; }
           const dc = e.target.closest('[data-rdoc]'); if (dc) { e.stopPropagation(); const r1 = day.rows[+tr.dataset.i]; if (r1) await recDocFlow(day, r1, dc.dataset.rdoc, { save, refresh: () => render() }); return; }   // 1.0.376 : PDF / scan dans Fiche Topo, Labo, Listing
-          const pq = e.target.closest('[data-pvq]'); if (pq) { const [ix, w] = pq.dataset.pvq.split('|'), r = day.rows[+ix];
+          const pq = e.target.closest('[data-pvq]'); if (pq) { if (qdeny('a')) return; const [ix, w] = pq.dataset.pvq.split('|'), r = day.rows[+ix];
             if (w === 'r') { const on = !pvRec(r); r.pvRecu = on; r.pvExist = false; r.pvRecuAt = on ? todayISO() : null; }   // reçu et livré sont indépendants
             else { r.pvLivre = !r.pvLivre; r.pvLivreAt = r.pvLivre ? todayISO() : null; }
             try { navigator.vibrate && navigator.vibrate(12); } catch (x) {} await save(); if (w === 'r' && pvRec(r) && typeof avFromReception === 'function') setTimeout(() => avFromReception(p, r, K, day.date), 900); toast(w === 'r' ? (pvRec(r) ? `PV reçu ✓ · ${r.element}` : `PV non reçu · ${r.element}`) : (r.pvLivre ? `PV livré au BET ✓ · ${r.element}` : `PV non livré · ${r.element}`)); return render(); } if (moveSel >= 0) { moveSel = +tr.dataset.i; return render(); }
@@ -1064,6 +1093,12 @@ function openReceptionDay(day, opts = {}) {
         });
         const commit = async () => {
           if (!r.element.trim()) { toast('Écrivez l\'élément'); return false; }
+          { const st = qcRights(day); if (st && typeof QCollab !== 'undefined') {   // Quality Collaboration : colonnes et zones de la mission
+            const o = isNew ? null : day.rows[i];
+            const why = isNew ? qcDeny(day, 'create', r.zone) : (() => { const so = QCollab.split(o), sn = QCollab.split(r);
+              if (so.zone !== sn.zone) return 'Changement de zone réservé au responsable (transfert)';
+              if (!QCollab.same(so.t, sn.t) && !st.t) return qcDeny(day, 't'); if (!QCollab.same(so.a, sn.a) && !st.a) return qcDeny(day, 'a'); return qcDeny(day, null, o.zone); })();
+            if (why) { toast(why); return false; } } }
           if (isNew) day.rows.push(r); else day.rows[i] = r;
           await save();
           await recPinSync(r);

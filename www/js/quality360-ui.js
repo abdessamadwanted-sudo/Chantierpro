@@ -80,6 +80,7 @@
       if (!live()) return;
       // Suivi technique : ouvre directement les tableaux (plus de page intermédiaire), sauf le registre de supervision de la direction (pilote V6)
       if (target === 'technical' && caps && !(caps.v6 && (caps.director || moduleReturn === 'office'))) {
+        if (typeof App !== 'undefined') App.recScope = 'mine';   // Quality Collaboration : le radial ouvre « Mon suivi technique » (zones de la mission)
         if (open(caps.historical?.ferraillage === 'available' ? 'reception' : 'beton')) return;
       }
       page = target;

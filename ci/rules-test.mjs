@@ -1277,6 +1277,107 @@ await t('Supervision Qualité : une adhésion expirée ferme les lectures délé
   } finally { await setExpiry(firebase.firestore.FieldValue.delete()); }
   await assertSucceeds(officeFiles(qDirector).get({ source: 'server' }));
 });
+
+// ---- Quality Collaboration : source commune structurée par ouvrage (qualityRows), rôles et zones appliqués par le serveur ----
+{
+  const ST = () => firebase.firestore.FieldValue.serverTimestamp();
+  const QCO = 'qc-org', QCP = 'qcp';
+  const qcA = env.authenticatedContext('qcA').firestore(), qcB = env.authenticatedContext('qcB').firestore(), qcC = env.authenticatedContext('qcC').firestore();
+  const qcD = env.authenticatedContext('qcD').firestore(), qcR = env.authenticatedContext('qcR').firestore(), qcZ = env.authenticatedContext('qcZ').firestore();
+  const proj = (db, pid = QCP, cid = QCO) => db.collection('companies').doc(cid).collection('projects').doc(pid);
+  const row = (db, id, pid = QCP, cid = QCO) => proj(db, pid, cid).collection('qualityRows').doc(id);
+  const opaque = (db, id) => proj(db).collection('m').doc('reception').collection('r').doc(id);
+  const missions = { qcB: { role: 'terrain', zones: ['1', '2'], state: 'active' }, qcC: { role: 'administratif', zones: ['1', '2'], state: 'active' }, qcR: { role: 'consultation', zones: [], state: 'revoked' } };
+  await env.withSecurityRulesDisabled(async c => {
+    const db = c.firestore();
+    await db.collection('companies').doc(QCO).set({ name: 'Org QC', plan: 'business', planStatus: 'actif' });
+    await db.collection('companies').doc('qc-org2').set({ name: 'Autre org', plan: 'business', planStatus: 'actif' });
+    for (const [uid, admin, cid] of [['qcA', true, QCO], ['qcB', false, QCO], ['qcC', false, QCO], ['qcD', false, QCO], ['qcR', false, QCO], ['qcZ', true, 'qc-org2']]) {
+      await db.collection('users').doc(uid).set({ companyId: cid });
+      await db.collection('companies').doc(cid).collection('members').doc(uid).set({ name: uid, admin, perms: { projet: admin ? 4 : 1, reception: admin ? 4 : 2 }, allProjects: admin, projects: admin ? [] : [QCP], service: 'qualite' });
+    }
+    await proj(db).set({ name: 'Projet QC', teamEnabled: false, teamUids: [], qcollabOn: true, qcollab: missions });
+    await proj(db, 'qcp2').set({ name: 'Projet QC 2', teamEnabled: false, teamUids: [], qcollabOn: true, qcollab: {} });
+    await proj(db, 'qcp-off').set({ name: 'Projet historique', teamEnabled: false, teamUids: [], qcollabOn: false });
+    await proj(db, 'zp', 'qc-org2').set({ name: 'Projet autre org', teamEnabled: false, teamUids: [], qcollabOn: true, qcollab: {} });
+    await row(db, 'z3').set({ id: 'z3', dayId: 'd1', date: '2026-12-12', type: 'Ferraillage', zone: '3', t: { element: 'Voile zone 3', status: 'pending' }, a: {}, rev: 1, by: 'qcA', at: new Date(), createdBy: 'qcA', createdAt: new Date(), deleted: false });
+    await opaque(db, 'receptions__d1').set({ store: 'receptions', id: 'd1', projectId: QCP, data: '{"rows":[]}', srv: new Date(), updatedAt: 1 });
+    await opaque(db, 'dsmodeles__m1').set({ store: 'dsmodeles', id: 'm1', projectId: QCP, data: '{}', srv: new Date(), updatedAt: 1 });
+  });
+  const created = (id, zone, t, a = {}, by = 'qcB') => ({ id, dayId: 'dB', date: '2026-12-12', type: 'Ferraillage', zone, t, a, rev: 1, by, at: ST(), createdBy: by, createdAt: ST(), deleted: false });
+  await t('QC 2 : B (terrain zones 1-2) crée un ouvrage en zone 1 (champs terrain seulement)', () => assertSucceeds(row(qcB, 'r1').set(created('r1', '1', { element: 'Poteau P1', status: 'pending', obs: '' }))));
+  await t('QC 7 : REFUS de créer en zone non attribuée (zone 3)', () => assertFails(row(qcB, 'r3').set(created('r3', '3', { element: 'X' }))));
+  await t('QC 8 : REFUS à B (terrain) de créer avec un champ administratif (PV)', () => assertFails(row(qcB, 'r2').set(created('r2', '1', { element: 'X' }, { pvFiles: ['pv1'] }))));
+  await t('QC 8 : REFUS de cacher un champ administratif dans les champs terrain', () => assertFails(row(qcB, 'r2').set(created('r2', '1', { element: 'X', pvRecu: true }))));
+  await t('QC 8 : REFUS à C (administratif) de créer un ouvrage', () => assertFails(row(qcC, 'r4').set(created('r4', '1', { element: 'X' }, {}, 'qcC'))));
+  await t('QC 3 : l’ouvrage de B apparaît chez C et chez A', async () => { await assertSucceeds(row(qcC, 'r1').get({ source: 'server' })); await assertSucceeds(row(qcA, 'r1').get({ source: 'server' })); });
+  const upd = async (db, id, change, by) => { const cur = (await row(db, id).get({ source: 'server' })).data(); return row(db, id).set({ ...cur, ...change(cur), rev: cur.rev + 1, by, at: ST() }); };
+  await t('QC 4 : C ajoute PV (fichiers + reçu) et Listing — structures complètes', () => assertSucceeds(upd(qcC, 'r1', cur => ({ a: { ...cur.a, pvFiles: ['pv1'], pvRecu: true, listingFiles: ['l1'], ctl: { pv: { state: 'todo' } } } }), 'qcC')));
+  await t('QC 5 : B et A consultent les documents de C', async () => { const d = await assertSucceeds(row(qcB, 'r1').get({ source: 'server' })); if (!(d.data().a.pvFiles || []).includes('pv1')) throw new Error('PV absent'); await assertSucceeds(row(qcA, 'r1').get({ source: 'server' })); });
+  await t('QC 8 : REFUS à C de modifier un champ terrain (statut)', () => assertFails(upd(qcC, 'r1', cur => ({ t: { ...cur.t, status: 'ok' } }), 'qcC')));
+  await t('QC 8 : REFUS à B de modifier un champ administratif (PV)', () => assertFails(upd(qcB, 'r1', cur => ({ a: { ...cur.a, pvRecu: false } }), 'qcB')));
+  await t('QC 6 : B modifie le statut (révision suivante) avec historique dans la même écriture', async () => {
+    const cur = (await row(qcB, 'r1').get({ source: 'server' })).data(), b = qcB.batch();
+    b.set(row(qcB, 'r1'), { ...cur, t: { ...cur.t, status: 'ok' }, rev: cur.rev + 1, by: 'qcB', at: ST() });
+    b.set(row(qcB, 'r1').collection('h').doc('h' + (cur.rev + 1)), { rev: cur.rev + 1, by: 'qcB', at: ST(), fields: ['t.status'], conflicts: 0, motif: '' });
+    await assertSucceeds(b.commit());
+  });
+  await t('QC 6 : REFUS d’une écriture aveugle (même révision : modification concurrente perdue sinon)', async () => {
+    const cur = (await row(qcB, 'r1').get({ source: 'server' })).data();
+    await assertFails(row(qcB, 'r1').set({ ...cur, t: { ...cur.t, obs: 'écrase' }, rev: cur.rev, by: 'qcB', at: ST() }));
+  });
+  await t('QC : REFUS d’usurper l’auteur ou l’heure', async () => {
+    const cur = (await row(qcB, 'r1').get({ source: 'server' })).data();
+    await assertFails(row(qcB, 'r1').set({ ...cur, t: { ...cur.t, obs: 'x' }, rev: cur.rev + 1, by: 'qcC', at: ST() }));
+    await assertFails(row(qcB, 'r1').set({ ...cur, t: { ...cur.t, obs: 'x' }, rev: cur.rev + 1, by: 'qcB', at: new Date(0) }));
+  });
+  await t('QC : REFUS d’un historique au nom d’un autre', () => assertFails(row(qcB, 'r1').collection('h').doc('faux').set({ rev: 99, by: 'qcC', at: ST(), fields: [], conflicts: 0, motif: '' })));
+  await t('QC 7 : REFUS de lire une zone non attribuée (zone 3) ; liste filtrée par zones autorisée, liste complète refusée', async () => {
+    await assertFails(row(qcB, 'z3').get({ source: 'server' }));
+    await assertSucceeds(proj(qcB).collection('qualityRows').where('zone', 'in', ['1', '2']).get({ source: 'server' }));
+    await assertFails(proj(qcB).collection('qualityRows').get({ source: 'server' }));
+    await assertSucceeds(proj(qcA).collection('qualityRows').get({ source: 'server' }));
+  });
+  await t('QC 7 : REFUS au terrain de déplacer un ouvrage vers une autre zone ; REFUS de supprimer (même responsable)', async () => {
+    await assertFails(upd(qcB, 'r1', () => ({ zone: '2' }), 'qcB'));
+    await assertFails(row(qcA, 'r1').delete());
+  });
+  await t('QC 7 : les jours de réception opaques (toutes zones) sont refusés aux missions restreintes, pas les autres enregistrements du module', async () => {
+    await assertFails(opaque(qcB, 'receptions__d1').get({ source: 'server' }));
+    await assertFails(opaque(qcB, 'receptions__d2').set({ store: 'receptions', id: 'd2', projectId: QCP, data: '{}', srv: ST(), updatedAt: 2 }));
+    await assertSucceeds(opaque(qcB, 'dsmodeles__m1').get({ source: 'server' }));
+    await assertSucceeds(proj(qcB).collection('m').doc('reception').collection('r').where('store', 'in', ['dsmodeles', 'dsdossiers']).get({ source: 'server' }));
+    await assertSucceeds(opaque(qcA, 'receptions__d1').get({ source: 'server' }));
+  });
+  await t('QC : le rôle n’est jamais transmis par le client (REFUS qu’un membre écrive sa propre mission)', async () => {
+    await assertFails(proj(qcB).update({ qcollab: { ...missions, qcB: { role: 'responsable', zones: [], state: 'active' } } }));
+    await assertFails(proj(qcB).update({ qcollabOn: false }));
+  });
+  await t('QC 9 : ajout d’un quatrième collaborateur (D, terrain zone 3) par l’administrateur, D crée en zone 3', async () => {
+    await assertSucceeds(proj(qcA).update({ qcollab: { ...missions, qcD: { role: 'terrain', zones: ['3'], state: 'active' } } }));
+    await assertSucceeds(row(qcD, 'r5').set(created('r5', '3', { element: 'Dalle D3' }, {}, 'qcD')));
+    await assertFails(row(qcD, 'r1').get({ source: 'server' }));
+  });
+  await t('QC 10 : transfert de zone par le responsable, historique conservé', async () => {
+    await assertSucceeds(upd(qcA, 'r1', () => ({ zone: '3' }), 'qcA'));
+    await assertSucceeds(row(qcD, 'r1').get({ source: 'server' }));
+    await assertSucceeds(row(qcA, 'r1').collection('h').doc('h3').get({ source: 'server' }));
+  });
+  await t('QC 11 : révocation — membre révoqué refusé en lecture et en écriture, même dans ses anciennes zones', async () => {
+    await assertFails(row(qcR, 'r5').get({ source: 'server' }));
+    await assertFails(row(qcR, 'r6').set(created('r6', '1', { element: 'X' }, {}, 'qcR')));
+    await assertFails(opaque(qcR, 'receptions__d1').get({ source: 'server' }));
+    await assertSucceeds(proj(qcA).update({ qcollab: { ...missions, qcB: { role: 'consultation', zones: [], state: 'revoked' }, qcD: { role: 'terrain', zones: ['3'], state: 'active' } } }));
+    await assertFails(row(qcB, 'r7').set(created('r7', '1', { element: 'Après révocation' })));
+  });
+  await t('QC 15 : isolation entre projets et organisations ; projet non collaboratif fermé à qualityRows', async () => {
+    await assertFails(row(qcC, 'x1', 'qcp2').set(created('x1', '1', { element: 'X' }, {}, 'qcC')));
+    await assertFails(row(qcZ, 'r1').get({ source: 'server' }));
+    await assertFails(row(qcA, 'y1', 'zp', 'qc-org2').get({ source: 'server' }));
+    await assertFails(row(qcA, 'o1', 'qcp-off').set(created('o1', '1', { element: 'X' }, {}, 'qcA')));
+  });
+  await t('QC : un membre non administrateur ne peut pas créer un projet déjà « collaboratif »', () => assertFails(proj(qcC, 'qcp-new').set({ name: 'X', teamEnabled: false, teamUids: [], affectations: [], qcollabOn: true, qcollab: {} })));
+}
 log(`\n${fails ? fails + ' ÉCHEC(S)' : 'TOUT OK'} — ${out.length} vérifications`);
 fs.writeFileSync(O + '/rules-test.txt', out.join('\n') + '\n');
 

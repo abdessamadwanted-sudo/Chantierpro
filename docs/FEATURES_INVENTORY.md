@@ -2,6 +2,12 @@
 
 - L'écran « Ouverture… » ne reste plus bloqué sans fin : lecture du compte limitée à 15 s (puis compte en mémoire, sinon écran « Démarrage bloqué » avec Réessayer), ouverture de la base locale limitée à 12 s, accueil impossible → écran « Ouverture impossible » avec Réessayer (jamais d'effacement des données).
 - Rapport de blocage au démarrage enrichi : dernières étapes du démarrage et espace de stockage utilisé / disponible.
+## Quality Collaboration 1.0.393 (candidat)
+
+- Service Qualité multi-utilisateur : une source commune par projet (`qualityRows`, ID stable par ouvrage, révision + historique serveur), missions Responsable / Mixte / Terrain / Administratif / Consultation par zones, appliquées par les règles Firestore.
+- Panneau Collaboration → Missions : activation projet par projet avec migration non destructive et idempotente, ajout de collaborateur (membre ou invitation 7 jours / usage unique avec proposition de mission), suspension, révocation, transfert de zones, liste des invitations, historique des affectations.
+- Synchronisation par ligne en transaction (fusion par champ, conflits conservés), hors ligne inchangé ; « Mon suivi technique » (radial) / « Matrice générale » (barre du haut) ; filtre Technicien ; badge de mission ; droits terrain / administratif dans le tableau (ligne, statut, PV, pièces).
+- Détails, règles à publier, migration et recette : `docs/QUALITY_COLLABORATION.md`.
 
 ## Interface 1.0.365
 
