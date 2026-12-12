@@ -391,10 +391,11 @@ service cloud.firestore {
         allow get: if (isMem(cid) && baseProj(cid, pid) && (resource == null || teamAllowed(cid, resource.data))) || pOk(cid, pid, 'projet', 1);
         // liste : la requête doit elle-même se limiter aux projets ouverts ou à ceux où l'on est affecté (sinon refus)
         allow list: if isMem(cid) && live(cid) && (isAdmin(cid) || (mem(cid).allProjects == true && (!teamsOn(cid) || resource.data.teamEnabled == false || request.auth.uid in resource.data.teamUids)));
-        allow create: if isMem(cid) && lvl(cid, 'projet') >= 3 && (isAdmin(cid) || (request.resource.data.get('teamEnabled', false) == false && request.resource.data.get('teamUids', []).size() == 0 && request.resource.data.get('affectations', []).size() == 0));
+        allow create: if isMem(cid) && lvl(cid, 'projet') >= 3 && (isAdmin(cid) || (request.resource.data.get('teamEnabled', false) == false && request.resource.data.get('teamUids', []).size() == 0 && request.resource.data.get('affectations', []).size() == 0
+          && !request.resource.data.keys().hasAny(['qcollab', 'qcollabOn'])));
         // le groupement (jv : nom, mandataire) ne change que par l'administrateur de l'organisation titulaire du projet
         allow update: if isMem(cid) && canProj(cid, pid) && lvl(cid, 'projet') >= 2
-          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['jv', 'teamEnabled', 'teamUids', 'affectations']) || isAdmin(cid));
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['jv', 'teamEnabled', 'teamUids', 'affectations', 'qcollab', 'qcollabOn']) || isAdmin(cid));
         allow delete: if isAdmin(cid);
         match /m/{mod}/r/{rid} {
           // Une décision de synchronisation réutilise l'adhésion au lieu de relancer
@@ -413,9 +414,68 @@ service cloud.firestore {
           function moduleAccess(level) {
             return signed() && ((exists(memPath(cid)) && okUser() && moduleMember(level)) || pOk(cid, pid, mod, level));
           }
-          allow read: if moduleAccess(1);
-          allow create, update: if moduleAccess(2) && (mod != 'forms' || vOk(cid));
-          allow delete: if moduleAccess(2);
+          // Quality Collaboration : dans un projet collaboratif, un membre à mission restreinte (non responsable) ne lit ni n'écrit
+          // les jours de réception opaques (toutes zones confondues) : il passe par qualityRows, filtré par zone et par champ.
+          function qcRestrictedEntry(e) { return e != null && !(e.get('state', '') == 'active' && e.get('role', '') == 'responsable'); }
+          function qcBlocked(data) {
+            let path = /databases/$(db)/documents/companies/$(cid)/projects/$(pid);
+            return mod == 'reception' && data.store == 'receptions' && exists(path) && get(path).data.get('qcollabOn', false) == true
+              && qcRestrictedEntry(get(path).data.get('qcollab', {}).get(request.auth.uid, null)) && !isAdmin(cid);
+          }
+          allow read: if moduleAccess(1) && !qcBlocked(resource.data);
+          allow create, update: if moduleAccess(2) && (mod != 'forms' || vOk(cid)) && !qcBlocked(request.resource.data) && (resource == null || !qcBlocked(resource.data));
+          allow delete: if moduleAccess(2) && !qcBlocked(resource.data);
+        }
+        // Quality Collaboration : source commune structurée par ouvrage (une ligne de réception = un document).
+        // Rôle et zones lus dans project.qcollab (écrit seulement par l'administrateur, à partir des affectations) — jamais transmis par le client.
+        // t = champs terrain, a = champs administratifs ; révision obligatoire (rev + 1) : aucune écriture aveugle ; aucune suppression.
+        match /qualityRows/{rowId} {
+          function qcP() { return get(/databases/$(db)/documents/companies/$(cid)/projects/$(pid)).data; }
+          function qcE() { return qcP().get('qcollab', {}).get(request.auth.uid, null); }
+          function qcOn(level) {
+            let member = mem(cid);
+            let project = qcP();
+            return signed() && exists(memPath(cid)) && okUser() && live(cid)
+              && (member.get('until', null) == null || member.until > request.time)
+              && member.perms.get('reception', 0) >= level
+              && (member.admin == true || member.allProjects == true || pid in member.projects)
+              && project.get('deleted', false) == false && project.get('qcollabOn', false) == true
+              && (!teamsOn(cid) || member.admin == true || project.get('teamEnabled', false) == false || request.auth.uid in project.get('teamUids', []));
+          }
+          function qcFull() { let e = qcE(); return isAdmin(cid) || e == null || (e.get('state', '') == 'active' && e.get('role', '') == 'responsable'); }
+          function qcLive() { let e = qcE(); return e != null && e.get('state', '') == 'active'; }
+          function qcZone(z) { let e = qcE(); return qcFull() || (qcLive() && (e.zones.size() == 0 || z in e.zones)); }
+          function qcT() { return qcFull() || (qcLive() && qcE().role in ['terrain', 'mixte']); }
+          function qcA() { return qcFull() || (qcLive() && qcE().role in ['administratif', 'mixte']); }
+          function qcAdminKeys() { return ['pvIds', 'pvFiles', 'pvPdfId', 'topoFiles', 'implFiles', 'laboFiles', 'listingFiles', 'pvRecu', 'pvRecuAt', 'pvExist', 'pvLivre', 'pvLivreAt', 'ctl', 'coll', 'collHist', 'docMeta', 'prelev', 'livr', 'livrHist', 'topo', 'labo', 'listing']; }
+          function qcShape(d) {
+            return d.keys().hasOnly(['id', 'dayId', 'date', 'type', 'zone', 't', 'a', 'rev', 'by', 'at', 'createdBy', 'createdAt', 'deleted'])
+              && d.id == rowId && d.dayId is string && d.dayId.size() > 0 && d.dayId.size() <= 120
+              && d.date is string && d.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && d.type in ['Ferraillage', 'Bétonnage']
+              && d.zone is string && d.zone.size() <= 80 && d.t is map && d.a is map && d.rev is int && d.deleted is bool
+              && !d.t.keys().hasAny(qcAdminKeys()) && d.a.keys().hasOnly(qcAdminKeys())
+              && d.by == request.auth.uid && d.at == request.time;
+          }
+          allow get, list: if qcOn(1) && qcZone(resource.data.zone);
+          allow create: if qcOn(2) && qcT() && qcShape(request.resource.data) && qcZone(request.resource.data.zone)
+            && request.resource.data.rev == 1 && request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time
+            && request.resource.data.deleted == false && (qcA() || request.resource.data.a.size() == 0);
+          allow update: if qcOn(2) && qcShape(request.resource.data) && qcZone(resource.data.zone) && qcZone(request.resource.data.zone)
+            && request.resource.data.rev == resource.data.rev + 1
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['t', 'a', 'zone', 'rev', 'by', 'at', 'deleted'])
+            && (request.resource.data.t == resource.data.t || qcT()) && (request.resource.data.a == resource.data.a || qcA())
+            && (request.resource.data.zone == resource.data.zone || qcFull()) && (request.resource.data.deleted == resource.data.deleted || qcFull());
+          allow delete: if false;
+          // historique : une entrée par écriture, créée dans la même transaction que la ligne (auteur et heure du serveur)
+          match /h/{hid} {
+            function qcRow() { return /databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityRows/$(rowId); }
+            allow get, list: if qcOn(1) && qcZone(get(qcRow()).data.zone);
+            allow create: if qcOn(2) && request.resource.data.keys().hasOnly(['rev', 'by', 'at', 'fields', 'conflicts', 'motif'])
+              && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time
+              && request.resource.data.rev is int && request.resource.data.fields is list && request.resource.data.fields.size() <= 80
+              && getAfter(qcRow()).data.rev == request.resource.data.rev && getAfter(qcRow()).data.by == request.auth.uid;
+            allow update, delete: if false;
+          }
         }
         // Qualité V3 : affectations nominatives et validation tracée des réceptions.
         function qualityProjectMember(mod) {

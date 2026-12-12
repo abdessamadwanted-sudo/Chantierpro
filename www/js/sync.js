@@ -428,6 +428,8 @@ const Sync = (() => {
       }
       if (pullFails) fails.push(`${pullFails} élément(s) reçu(s) non enregistré(s) — nouvel essai à la prochaine synchro`);
       else if (pull.commit) pull.commit(); else LS.set('pullAt', pull.now);
+      // Quality Collaboration : lignes de la source commune (zones autorisées) projetées dans les tableaux locaux
+      if (teamOn() && Team.qcAfterPull) { try { pulledCount += await Team.qcAfterPull(); } catch (e) { console.warn('qualityRows', e); fails.push('Collaboration Qualité : lignes non reçues (' + ((e && (e.code || e.message)) || 'erreur') + ')'); } }
       // 4) télécharger les fichiers manquants (plans d'abord)
       const missing = (!hasDrive() && !cloudOn()) ? [] : (await DB.fileSyncRecords()).filter(({record:f,hasLocal}) => ((hasDrive() && f.driveId) || inCloud(f)) && !hasLocal && wantLocal(f)).map(({record:f}) => f).sort((a, b) => (b.role === 'plan') - (a.role === 'plan'));
       let j = 0; if (missing.length) tr(`téléchargement de ${missing.length} fichier(s)`);

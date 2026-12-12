@@ -1,4 +1,70 @@
-# Quality Collaboration — rapport d'intégration (candidate, non publiée)
+# Quality Collaboration — Service Qualité multi-utilisateur
+
+## v1.0.393 (candidat) — source commune serveur, rôles et zones appliqués par les règles
+
+> Cette section complète le rapport du lot précédent (plus bas) : **cette fois les règles Firestore sont modifiées et doivent être publiées.**
+
+### Principe
+- **Une seule source par projet** : chaque ouvrage (ligne de réception) devient un document serveur
+  `companies/{cid}/projects/{pid}/qualityRows/{rowId}` : `{ id, dayId, date, type, zone, t: {champs terrain}, a: {champs administratifs}, rev, by, at, createdBy, createdAt, deleted }`.
+  L'identifiant est l'ID stable de la ligne (jamais recréé) ; aucune duplication par technicien.
+- **Historique** : sous-collection `h/{hid}` (révision, auteur, heure serveur, champs modifiés, conflits) — ajout seul, jamais modifié ni supprimé.
+- **Missions côté serveur** : `project.qcollab = { uid: { role, zones[], state } }`, dérivé des affectations (`Team.saveAffectations`, transaction).
+  Rôles : `responsable`, `mixte`, `terrain`, `administratif`, `consultation` ; états `active`, `suspended`, `revoked`. Une mission terminée reste listée `revoked`.
+- **Activation projet par projet** (`project.qcollabOn`, administrateur seulement) : sans activation, le fonctionnement historique est inchangé.
+
+### Champs
+- Administratifs (`a`) : `pvIds pvFiles pvPdfId topoFiles implFiles laboFiles listingFiles pvRecu pvRecuAt pvExist pvLivre pvLivreAt ctl coll collHist docMeta prelev livr livrHist topo labo listing` — structures complètes, jamais réduites à des booléens.
+- Terrain (`t`) : toutes les autres colonnes de ligne (ouvrage, niveau, partie, statut, observation, responsable, photos, réserves, retours, croquis…).
+- La zone n'est modifiable que par un responsable / administrateur (transfert).
+
+### Ce que le serveur impose (règles Firestore)
+- Lecture / liste : membre actif, droit Réception ≥ Voir, accès au projet, et zone dans la mission (ou mission sans zone, ou responsable).
+- Création : rôle avec terrain (`terrain`, `mixte`, `responsable`), zone autorisée, `rev == 1`, auteur = soi, heure = serveur, aucun champ administratif sauf si le rôle les autorise.
+- Mise à jour : `rev` + 1 obligatoire (pas d'écriture à l'aveugle), seuls `t, a, zone, rev, by, at, deleted` changent, `t` seulement si rôle terrain, `a` seulement si rôle administratif, `zone`/`deleted` seulement responsable ; suppression interdite.
+- Mission suspendue ou révoquée : toute lecture/écriture de lignes refusée par le serveur.
+- `qcollab` / `qcollabOn` : modifiables par l'administrateur seulement ; un non-administrateur ne peut pas créer un projet collaboratif.
+- Utilisateur restreint : les jours de réception « opaques » (`m/reception/r/receptions__…`) lui sont refusés dans un projet collaboratif (il ne lit que ses zones via `qualityRows`) ; modèles et dossiers (`dsmodeles`, `dsdossiers`) restent lisibles.
+- Isolation : chemins sous `companies/{cid}/projects/{pid}` ; aucune lecture inter-projets ni inter-organisations.
+
+### Synchronisation (hors ligne conservé)
+- Les modifications restent locales (IndexedDB `chantier`, magasin `receptions`) ; à la synchro, chaque ligne modifiée part dans une **transaction** :
+  lecture serveur → fusion par champ à trois voies (base = dernier état serveur connu, magasin `collab_base`) → écriture `rev + 1` + historique.
+- Même champ modifié des deux côtés avec des valeurs différentes : la valeur serveur est gardée, la mienne est placée dans « Conflits » (panneau Collaboration) ; listes d'identifiants de pièces fusionnées sans perte.
+- Après chaque réception (pull), les lignes autorisées sont projetées dans les tableaux locaux ; les lignes avec une modification locale en attente ne sont pas écrasées.
+- Les responsables écrivent aussi le jour opaque (copie historique) ; les utilisateurs restreints n'écrivent que `qualityRows`.
+
+### Migration (non destructive, idempotente)
+- « Activer la collaboration » (Collaboration → Missions) : chaque ligne existante du projet est reprise en document `rev 1` (historique « migration ») si elle n'existe pas encore ; relancer ne crée rien de plus.
+- Rien n'est supprimé : les jours opaques restent sur le serveur et sur les téléphones. Désactiver remet le fonctionnement historique sans perte.
+- Journal : `companies/{cid}/audit` (`qcollab_activation`, compteurs).
+
+### Navigation
+- Barre du haut « Suivi technique » → **Matrice générale** (tout ce qui est autorisé, filtre Technicien en plus des filtres existants).
+- Radial « Suivi technique » → **Mon suivi technique** (zones de la mission) ; badge de mission dans la vue du jour.
+- Panneau Collaboration (en-tête des tableaux) → onglet Missions : source commune, collaborateurs, rôle/zones, Transférer, Suspendre/Reprendre, Révoquer, Ajouter un collaborateur (membre existant ou code d'invitation : 7 jours, usage unique, identité du compte qui l'utilise), liste des invitations (en attente / acceptée / expirée / révoquée).
+  Une invitation porte une **proposition** de mission ; elle n'accorde aucun droit : l'administrateur l'applique (une seule fois) à l'ouverture de l'onglet.
+
+### À faire par le propriétaire avant la recette
+1. **Publier les règles Firestore** de cette version (`ci/firestore.rules`, générées depuis `FIRESTORE_RULES` dans `www/js/team.js`) dans la console Firebase. Sans cela, l'activation est refusée (« publiez les règles »).
+2. Storage : règles inchangées dans cette version.
+3. Installer le candidat (Développement) sur les téléphones de recette, puis activer la collaboration sur **un projet de test**.
+
+### Recette multi-téléphones (A Responsable, B Terrain zones 1-2, C Administratif zones 1-2)
+1. A : Collaboration → Missions → Ajouter un collaborateur → « Nouvelle personne » (B terrain, zones 1, 2) ; idem C (administratif, zones 1, 2). Envoyer les codes.
+2. B et C : Rejoindre avec un code. A : rouvrir Missions → les missions sont appliquées. A : « Activer la collaboration ».
+3. B crée un ouvrage zone 1 → synchro → il apparaît chez C et A.
+4. C ajoute PV + Listing → B et A les voient.
+5. B change le statut pendant que C marque le PV livré → aucune perte.
+6. B tente une ligne zone 3 / un champ PV : refus (interface et serveur).
+7. Ajouter D (zone 3) ; transférer la zone 2 de B vers D ; vérifier l'historique.
+8. Révoquer C : ses écritures sont refusées ; ses pièces restent.
+9. Mode avion chez B, modifier, se reconnecter → fusion.
+10. Export Excel et PDF depuis A ; vérifier l'isolation avec un 2e projet et une 2e organisation.
+
+---
+
+## Lot précédent — rapport d'intégration (fusion à trois voies, panneau Collaboration)
 
 Lot : `SiteTeam_Quality_Collaboration.zip` (ARCHITECTURE.md, RECETTE.md, PROMPT_CLAUDE.md). Branche `agent/quality-collaboration`.
 **Rien n'est publié ni activé par OTA officielle. Aucune règle Firestore/Storage n'est modifiée (donc rien à publier dans la console).**
