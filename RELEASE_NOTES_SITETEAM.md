@@ -1,3 +1,17 @@
+## SiteTeam : v1.0.392
+
+- **V9 Réception ferraillage — Mineral Silver** : tableau complet par défaut avec toutes les colonnes directement accessibles (Ouvrage figé, Date, Zone, Niveau, Partie, Statut, PV réception, Fiche Topo, Labo 7J, Labo 28J, Listing, Photos, Réserves, Retours, Croquis, Observation, Responsable, Complétude, Dossier ouvrage) ; vue compacte au choix.
+- Colonnes à réordonner, masquer et élargir (mémorisé pour votre compte) ; filtres combinés (recherche, zone, niveau, statut, responsable, documents manquants) ; compteurs cliquables ; tri par niveau.
+- Statistiques réelles du jour : complétude des pièces requises, pièces à échéance future, retards, détail PV / Topo / Labo 7J / Labo 28J / Listing.
+- Statuts : vert Validé, ambre Réserve, bleu Attente, **violet Reporté** (rouge seulement pour les anomalies), aussi dans PDF et Excel.
+- Quality Matrix 360° seulement sur l'écran Suivi technique, avec Listing et Labo 7J / 28J séparés. « Dossier qualité » n'est plus en double.
+- Zoom 75–150 %, plein écran avec bouton « Quitter », tableau toujours visible.
+- Excel avec toutes les colonnes ; ZIP : dossier de chaque ouvrage avec son identifiant.
+- Corrigé : colonne « Statut » coupée en vue détaillée ; le projet n'est plus rouvert automatiquement après une synchronisation (un accès retiré n'est jamais rétabli).
+- Bétonnage et décoffrage inchangés.
+- Mise à jour automatique (OTA) suffisante : pas de nouvel APK.
+- Limites : testé en automatique (Node, Chromium 360 / 390 / 412 px, paysage, tablette, bureau, CI) ; jamais sur téléphone Android / Huawei réel.
+
 ## SiteTeam : v1.0.391
 
 - **V7 One Release — Crystal Cyan Premium** : tableau de réception compact en cinq groupes (Ouvrage avec Zone · Niveau · Partie, Statut, PV, Topo n/3, Labo 7J + 28J dans une seule cellule) ; vue détaillée avec toutes les colonnes historiques et la nouvelle colonne Partie.
