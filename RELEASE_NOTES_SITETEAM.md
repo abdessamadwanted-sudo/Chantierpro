@@ -1,3 +1,9 @@
+## SiteTeam : v1.0.390
+
+- **Excel avec logo société** : le logo du projet (déjà présent dans les PDF) apparaît maintenant en haut de la feuille Synthèse du classeur Excel. Sans logo : classeur inchangé.
+- Mise à jour automatique (OTA) suffisante : pas de nouvel APK.
+- Limites : testé en automatique (Node, CI) et rendu LibreOffice ; jamais sur Excel ni sur téléphone Android/Huawei ; logo seulement sur la feuille Synthèse.
+
 ## SiteTeam : v1.0.389
 
 - **Tableau de réception refondu selon la référence V7** : Zone · NIV · Ouvrage · Statut · PV · **Topo** (3 étapes : Implantation, Impl. coffrage, Après coulage) · **Labo 7J** · **Labo 28J** ; toutes les colonnes historiques sont conservées après. Labo : flacon gris / bleu (à venir) / ambre (en retard) / vert (reçu), calculé depuis les prélèvements réels.
