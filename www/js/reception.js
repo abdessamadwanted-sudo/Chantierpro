@@ -368,7 +368,7 @@ const statusIcon = (K, r) => {
   let ic, color, label;
   if ((r.repFrom || r.report) && r.status !== 'ok') { ic = 'st_rep'; color = REPORT_COLOR; label = 'Reporté'; }
   else if (r.status === 'ok') { ic = 'check'; color = REC_STATUS.ok.color; label = stLabel(K, 'ok'); }
-  else if (r.status === 'reserve') { ic = 'alert'; color = REC_STATUS.reserve.color; label = resLabel(K); }
+  else if (r.status === 'reserve') { ic = 'st_warn'; color = REC_STATUS.reserve.color; label = resLabel(K); }
   else if (r.status === 'progress') { ic = 'history'; color = REC_STATUS.progress.color; label = 'En cours'; }
   else { ic = isBeton(K) ? 'clock' : 'st_wait'; color = REC_STATUS.pending.color; label = 'Attente'; }
   return `<span class="rs-i" style="--c:${color}" title="${esc(label)}" role="img" aria-label="${esc(label)}">${icon(ic)}</span>`;
@@ -390,13 +390,32 @@ const docCell = (r, k, scoped) => {
 };
 // colonnes photo / croquis : même gestionnaire de pièces
 const phCell = (r, k, scoped, inner, cls = '') => `<td class="c ph ${cls}" ${scoped || !r.element ? '' : `data-rdoc="${k}" role="button" tabindex="0"`}>${inner}${r.element && QDo().docIds(r, k).length ? `<i class="rd-dot ${(DOC_STATE_ICON[QDo().docState(r, k)] || [])[1] || ''}"></i>` : ''}</td>`;
+// V7 : colonnes composites du tableau (Topo en 3 étapes, Labo 7J / 28J). Lecture seule des pièces existantes : aucune donnée créée ni conclue.
+const TOPO_STEPS = [['impl', 'Implantation'], ['coffrage', 'Impl. coffrage'], ['apres', 'Après coulage']];
+const topoStepsOf = (r) => { const Q = QDo(), meta = r.docMeta || {}, topo = Q.docIds(r, 'topo');
+  return TOPO_STEPS.map(([k, l]) => [l, k === 'impl' ? Q.docIds(r, 'impl').length > 0 : topo.some(id => (meta[id] || {}).sub === k)]); };
+const vTopoCell = (r, scoped) => {
+  if (!r.element) return '<td class="c vt"></td>';
+  const st = topoStepsOf(r), n = st.filter(x => x[1]).length, attr = scoped ? '' : 'data-rdoc="topo" role="button" tabindex="0"';
+  const inner = n === 0 ? `<span class="vt-pill vt-0">○ 0/3</span>` : n === 3 ? `<span class="vt-pill vt-3">✓ 3/3</span>` : `<ul class="vt-l">${st.map(([l, ok]) => `<li class="${ok ? 'on' : ''}"><i></i>${l}</li>`).join('')}</ul>`;
+  return `<td class="c vt" ${attr} title="Pièces déposées par étape (le dépôt n’indique pas la conformité)" aria-label="Topo : ${n} étape(s) sur 3 avec pièces">${inner}</td>`;
+};
+const vLaboState = (r, age) => { const Q = QDo(); if (!Q.laboRows) return 'none'; const today = (window.QR && QR.casaToday) ? QR.casaToday() : new Date().toISOString().slice(0, 10), rows = Q.laboRows(r, today).filter(x => x.age === age);
+  if (rows.length) return rows.some(x => x.state === 'retard') ? 'retard' : rows.every(x => x.state === 'recu') ? 'recu' : 'avenir';
+  const ids = new Set(Q.docIds(r, 'labo')); return Object.keys(r.docMeta || {}).some(id => ids.has(id) && r.docMeta[id].age === age) ? 'recu' : 'none'; };
+const VLAB_TXT = { none: 'aucun prélèvement ni résultat', avenir: 'à venir', retard: 'en retard', recu: 'reçu' };
+const vLaboCell = (r, age, scoped) => {
+  if (!r.element) return '<td class="c vl"></td>';
+  const s = vLaboState(r, age), attr = scoped ? '' : 'data-rdoc="labo" role="button" tabindex="0"';
+  return `<td class="c vl" ${attr} title="Labo ${age} : ${VLAB_TXT[s]}" aria-label="Labo ${age} : ${VLAB_TXT[s]}"><span class="vl-i vl-${s}">${icon('st_flask')}${s === 'retard' ? '<b class="vl-w">!</b>' : ''}</span></td>`;
+};
 async function recDocFlow(day, r, k, { save, refresh }) {
   if (window.QD && QD.manage) return QD.manage(day, r, k, { save, refresh, K: kindOf(day) });   // 1.0.379 : gestionnaire de pièces complet
   toast('Gestionnaire de pièces indisponible');
 }
 // ---- 1.0.379 : sélecteur de statut (icônes), colonnes réglables, anneau de complétude documentaire ----
 const REC_COLS = {
-  Ferraillage: [['zone', 'Zone', 1], ['niv', 'NIV', 1], ['el', 'Ouvrage', 1], ['pin', 'Plan (📍)'], ['pv', 'PV'], ['indc', 'Ind. coffrage'], ['indf', 'Ind. ferraillage'], ['st', 'Statut'], ['avec', 'Réceptionné avec'], ['ob', 'Observation'], ['ph1', 'Photo réserve'], ['ph2', 'Photo retour'], ['sk', 'Croquis'], ['pvf', 'PV (fichiers)'], ['topo', 'Fiche Topo'], ['impl', 'Implantation'], ['labo', 'Fiche Labo'], ['listing', 'Listing'], ['resp', 'Responsable ouvrage']],
+  Ferraillage: [['zone', 'Zone', 1], ['niv', 'NIV', 1], ['el', 'Ouvrage', 1], ['st', 'Statut'], ['pv', 'PV'], ['vtopo', 'Topo (3 étapes)'], ['vlab7', 'Labo 7J'], ['vlab28', 'Labo 28J'], ['pin', 'Plan (📍)'], ['indc', 'Ind. coffrage'], ['indf', 'Ind. ferraillage'], ['avec', 'Réceptionné avec'], ['ob', 'Observation'], ['ph1', 'Photo réserve'], ['ph2', 'Photo retour'], ['sk', 'Croquis'], ['pvf', 'PV (fichiers)'], ['topo', 'Fiche Topo'], ['impl', 'Implantation'], ['labo', 'Fiche Labo'], ['listing', 'Listing'], ['resp', 'Responsable ouvrage']],
   'Bétonnage': [['zone', 'Zone', 1], ['niv', 'NIV', 1], ['el', 'Ouvrage', 1], ['pin', 'Plan (📍)'], ['classe', 'Classe béton'], ['st', 'Statut'], ['ob', 'Observation'], ['ph1', 'Photo défaut'], ['ph2', 'Photo réparation'], ['sk', 'Croquis'], ['decof', 'Décoffrage'], ['pvf', 'PV (fichiers)'], ['topo', 'Fiche Topo'], ['impl', 'Implantation'], ['labo', 'Fiche Labo'], ['listing', 'Listing'], ['resp', 'Responsable ouvrage']] };
 const colPrefs = () => { try { return JSON.parse(localStorage.getItem('rec.cols.v1') || '{}') || {}; } catch (e) { return {}; } };
 const colSave = (o) => { try { localStorage.setItem('rec.cols.v1', JSON.stringify(o)); } catch (e) {} };
@@ -423,11 +442,34 @@ function recColsSheet(K, done) {
   };
   draw();
 }
+async function bulkStatusFlow(day, K, { save, refresh }) {
+  if (typeof Team !== 'undefined' && Team.lvl && Team.lvl('reception') < 2) return toast('Modification non autorisée');
+  const list = day.rows.map((r, i) => ({ r, i })).filter(x => x.r.element);
+  if (!list.length) return toast('Aucun ouvrage dans ce tableau');
+  const sh = sheet(`<div class="bulk-h"><label class="selrow"><input type="checkbox" data-all> <b>Tout sélectionner</b> <span data-cnt></span></label></div><div class="bulk-l">${list.map(({ r, i }) => `<label class="selrow"><input type="checkbox" data-j="${i}"><span>${(REC_STATUS[r.status] || REC_STATUS.pending).mark} ${esc([r.zone && 'Zone ' + r.zone, r.niv, r.element].filter(Boolean).join(' · '))}</span></label>`).join('')}</div><button class="btn" data-go disabled>Changer le statut…</button>`, { title: 'Sélection multiple' });
+  const el = sh.el, boxes = () => [...el.querySelectorAll('[data-j]')], sel = () => boxes().filter(b => b.checked).map(b => day.rows[+b.dataset.j]);
+  const upd = () => { const n = sel().length; el.querySelector('[data-cnt]').textContent = n ? `(${n})` : ''; el.querySelector('[data-go]').disabled = !n; };
+  el.querySelector('[data-all]').onchange = e => { boxes().forEach(b => b.checked = e.target.checked); upd(); };
+  boxes().forEach(b => b.onchange = upd);
+  el.querySelector('[data-go]').onclick = async () => {
+    const rows = sel(); if (!rows.length) return;
+    const opts = isBeton(K) ? [{ label: 'Bétonné', icon: 'check', value: 'ok' }, { label: 'En cours', icon: 'history', value: 'progress' }, { label: 'Non bétonné', icon: 'clock', value: 'pending' }]
+      : [{ label: 'Validé', icon: 'check', value: 'ok' }, { label: 'Réserve', icon: 'st_warn', value: 'reserve' }, { label: 'Reporté', icon: 'st_rep', value: 'report' }, { label: 'Attente', icon: 'st_wait', value: 'pending' }];
+    const v = await menu(`Statut pour ${rows.length} ouvrage(s)`, opts); if (!v) return;
+    let f = {};
+    if (v === 'reserve') { f = await formSheet('Réserve (commune)', [{ name: 'motif', label: 'Motif de la réserve', type: 'textarea', value: '' }, { name: 'echeance', label: 'Échéance de levée', type: 'date', value: '' }], { okLabel: 'Appliquer' }); if (!f) return; }
+    if (v === 'report') { f = await formSheet('Report (commun)', [{ name: 'motif', label: 'Motif du report', type: 'textarea', value: '' }, { name: 'date', label: 'Nouvelle date', type: 'date', value: '' }], { okLabel: 'Reporter' }); if (!f) return; }
+    if (!(await confirmBox(`Appliquer ce statut à ${rows.length} ouvrage(s) ?`, 'Appliquer'))) return;
+    const by = (() => { try { const m = (Team.ready && Team.ready() && Team.me && Team.me()) || {}; return m.name || ''; } catch (e) { return ''; } })();
+    const res = TableSort.applyStatus(rows, v, f, { by, at: Date.now() }); if (!res.ok) return toast(res.why);
+    await save(); sh.close(); toast(`Statut mis à jour pour ${res.n} ouvrage(s) ✓`); refresh();
+  };
+}
 async function statusPicker(day, r, K, { save, refresh }) {
   if (typeof Team !== 'undefined' && Team.lvl && Team.lvl('reception') < 2) return toast('Modification non autorisée');
   const opts = isBeton(K)
     ? [{ label: 'Bétonné', icon: 'check', value: 'ok' }, { label: 'En cours', icon: 'history', value: 'progress' }, { label: 'Non bétonné', icon: 'clock', value: 'pending' }]
-    : [{ label: 'Validé', icon: 'check', value: 'ok' }, { label: 'Réserve', icon: 'alert', value: 'reserve' }, { label: 'Reporté', icon: 'st_rep', value: 'report' }, { label: 'Attente', icon: 'st_wait', value: 'pending' }];
+    : [{ label: 'Validé', icon: 'check', value: 'ok' }, { label: 'Réserve', icon: 'st_warn', value: 'reserve' }, { label: 'Reporté', icon: 'st_rep', value: 'report' }, { label: 'Attente', icon: 'st_wait', value: 'pending' }];
   const v = await menu(`Statut · ${r.element || ''}`, opts); if (!v) return;
   const by = (() => { try { const m = (Team.ready && Team.ready() && Team.me && Team.me()) || {}; return m.name || ''; } catch (e) { return ''; } })(), at = Date.now(), from = r.status;
   const log = (to, note) => { r.stHist = r.stHist || []; r.stHist.push({ from, to, by, at, note: note || '' }); if (r.stHist.length > 100) r.stHist = r.stHist.slice(-100); };
@@ -455,16 +497,14 @@ const regMonth = (d) => String(d?.date || '').slice(0, 7);
 function receptionGrid(p, day, { moveSel = -1, selId = null, scoped = false, editable = false } = {}) {
   const K = kindOf(day);
   const [PH1, PH2] = photoLabels(K);
-  const NC = (isBeton(K) ? 11 : 13) + REG_COLS.length;
+  const NC = (isBeton(K) ? 11 : 16) + REG_COLS.length;
   return `<table class="rec">
     <thead>
-      <tr><th>Zone</th><th>NIV</th><th class="el">${recColHead(K)}</th><th class="pinh" title="Placer sur le plan">📍</th>${isBeton(K) ? '<th>Classe béton</th>' : '<th class="pvh">PV</th><th class="ix">Ind. coff.</th><th class="ix">Ind. fer.</th>'}<th>Statut</th>${isBeton(K) ? '' : '<th>Réceptionné avec</th>'}<th class="ob">Observation</th><th>${PH1}</th><th>${PH2}</th><th>Croquis</th>${isBeton(K) ? '<th>Décoffrage</th>' : ''}${REG_COLS.map(([, t]) => `<th class="rgc">${t}</th>`).join('')}</tr>
+      <tr><th>Zone</th><th>NIV</th><th class="el">${recColHead(K)}</th>${isBeton(K) ? '<th class="pinh" title="Placer sur le plan">📍</th><th>Classe béton</th><th>Statut</th>' : '<th>Statut</th><th class="pvh">PV</th><th class="vth">Topo</th><th class="vlh">Labo <br>7J</th><th class="vlh">Labo <br>28J</th><th class="pinh" title="Placer sur le plan">📍</th><th class="ix">Ind. coff.</th><th class="ix">Ind. fer.</th><th>Réceptionné avec</th>'}<th class="ob">Observation</th><th>${PH1}</th><th>${PH2}</th><th>Croquis</th>${isBeton(K) ? '<th>Décoffrage</th>' : ''}${REG_COLS.map(([, t]) => `<th class="rgc">${t}</th>`).join('')}</tr>
     </thead>
     <tbody>
       ${day.rows.map((r, i) => `<tr data-i="${i}" class="st-${esc(r.status)} ${moveSel === i ? 'moving' : ''} ${selId && r.id === selId ? 'sel' : ''} ${!isBeton(K) && r.element && r.status !== 'pending' && !r.pvLivre ? 'pv-nl' : ''}">
-        <td class="c">${esc(r.zone)}</td><td class="c">${esc(r.niv)}</td><td class="el">${esc(r.element)}</td><td class="c pinc">${!scoped && r.element ? `<button class="rc-pin ${r.pinId ? 'on' : ''}" data-rpin="${i}" title="${r.pinId ? 'Lié au plan — voir sur le plan' : 'Pas encore lié à un plan — placer sur le plan'}" aria-label="${r.pinId ? 'Lié au plan' : 'Non lié au plan'}">${icon('pin')}</button>` : ''}</td>${isBeton(K) ? `<td class="c">${esc(r.classe || '')}</td>` : `<td class="c pvc">${scoped ? (r.element && r.status !== 'pending' ? (pvRec(r) ? 'Reçu' : 'Non reçu') : '') : pvCell(r, i)}</td><td class="c ix">${r.repFrom ? '<span class="rep-b">✗ Reporté</span>' : ''}${indCell(r.indCof, r.indCofD)}</td><td class="c ix">${indCell(r.indFer, r.indFerD)}</td>`}
-        <td class="c st-c" ${scoped || !r.element ? '' : 'data-stp role="button" tabindex="0" aria-haspopup="dialog"'}>${statusIcon(K, r)}${r.status === 'reserve' && r.liftedAt ? `<br><span class="rs" style="background:#16a34a;margin-top:4px">${liftLabel(K)} ${recDateLabel(r.liftedAt).slice(0, 5)}</span>` : ''}</td>
-${isBeton(K) ? '' : `<td class="c">${esc(r.avec || '')}</td>`}
+        <td class="c">${esc(r.zone)}</td><td class="c">${esc(r.niv)}</td><td class="el">${esc(r.element)}</td>${isBeton(K) ? `<td class="c pinc">${!scoped && r.element ? `<button class="rc-pin ${r.pinId ? 'on' : ''}" data-rpin="${i}" title="${r.pinId ? 'Lié au plan — voir sur le plan' : 'Pas encore lié à un plan — placer sur le plan'}" aria-label="${r.pinId ? 'Lié au plan' : 'Non lié au plan'}">${icon('pin')}</button>` : ''}</td><td class="c">${esc(r.classe || '')}</td>` + `<td class="c st-c" ${scoped || !r.element ? '' : 'data-stp role="button" tabindex="0" aria-haspopup="dialog"'}>${statusIcon(K, r)}${r.status === 'reserve' && r.liftedAt ? `<br><span class="rs" style="background:#16a34a;margin-top:4px">${liftLabel(K)} ${recDateLabel(r.liftedAt).slice(0, 5)}</span>` : ''}</td>` : `<td class="c st-c" ${scoped || !r.element ? '' : 'data-stp role="button" tabindex="0" aria-haspopup="dialog"'}>${statusIcon(K, r)}${r.status === 'reserve' && r.liftedAt ? `<br><span class="rs" style="background:#16a34a;margin-top:4px">${liftLabel(K)} ${recDateLabel(r.liftedAt).slice(0, 5)}</span>` : ''}</td><td class="c pvc">${scoped ? (r.element && r.status !== 'pending' ? (pvRec(r) ? 'Reçu' : 'Non reçu') : '') : pvCell(r, i)}</td>${vTopoCell(r, scoped)}${vLaboCell(r, '7J', scoped)}${vLaboCell(r, '28J', scoped)}<td class="c pinc">${!scoped && r.element ? `<button class="rc-pin ${r.pinId ? 'on' : ''}" data-rpin="${i}" title="${r.pinId ? 'Lié au plan — voir sur le plan' : 'Pas encore lié à un plan — placer sur le plan'}" aria-label="${r.pinId ? 'Lié au plan' : 'Non lié au plan'}">${icon('pin')}</button>` : ''}</td><td class="c ix">${r.repFrom ? '<span class="rep-b">✗ Reporté</span>' : ''}${indCell(r.indCof, r.indCofD)}</td><td class="c ix">${indCell(r.indFer, r.indFerD)}</td><td class="c">${esc(r.avec || '')}</td>`}
         <td class="ob">${esc(r.obs)}</td>
         ${phCell(r, 'photo', scoped, `${(r.photoIds || []).length ? `📷 ${r.photoIds.length}` : ''}${(r.anomIds || []).length ? ` <span class="an">⚠ ${r.anomIds.length}</span>` : ''}`)}
         ${phCell(r, 'retour', scoped, (r.retourIds || []).length ? `📷 ${r.retourIds.length}` : '')}
@@ -554,7 +594,7 @@ function openReceptionDay(day, opts = {}) {
         <div class="rec-sum"><span><b>${n}</b> éléments</span><span style="color:#22c55e"><b>${ok}</b> ${isBeton(K) ? 'bétonnés' : 'réceptionnés'}</span><span style="color:${isBeton(K) ? '#60a5fa' : '#f59e0b'}"><b>${rs}</b> ${isBeton(K) ? 'en cours' : 'réserves'}</span>${n - ok - rs ? `<span style="color:var(--muted)"><b>${n - ok - rs}</b> ${isBeton(K) ? 'non bétonné(s)' : 'en attente'}</span>` : ''}${!isBeton(K) && day.rows.some(pvMissing) ? `<span style="color:#ef4444"><b>${day.rows.filter(pvMissing).length}</b> PV non reçu(s)</span>` : ''}${!isBeton(K) && day.rows.some(x => x.element && x.status !== 'pending' && !x.pvLivre) ? `<span style="color:#f59e0b"><b>${day.rows.filter(x => x.element && x.status !== 'pending' && !x.pvLivre).length}</b> non livré(s)</span>` : ''}</div>
         <div class="rec-info"><b>${fmtDate(day.date)}</b><span class="rp">${esc(p.pdfTitle || p.name)}</span><span class="rt">${recTitle(K)} (post jour)</span>${day.date !== todayISO() ? `<button class="kswitch ktoday" data-a="today">📅 Aujourd'hui</button>` : ''}<button class="kswitch kur" data-a="undo" title="Annuler" ${hpos > 0 ? '' : 'disabled'}>↶</button><button class="kswitch kur" data-a="redo" title="Rétablir" ${hpos < hist.length - 1 ? '' : 'disabled'}>↷</button><button class="kswitch ksort" data-a="sort">⇅ Trier</button><button class="kswitch" data-ks>${icon(isBeton(K) ? 'layers' : 'calendar')} ${isBeton(K) ? 'Réception' : 'Bétonnage'} du ${fmtDate(day.date).slice(0, 5)}</button></div>
         ${docRing(day)}
-        <div class="rec-tools"><button data-a="cols" title="Colonnes">${icon('layers')} Colonnes</button><button data-a="full" title="Plein écran">${icon('expand')} ${recFull ? 'Quitter' : 'Plein écran'}</button><button data-a="dq" title="Dossier qualité">${icon('folder')} Dossier qualité</button>${typeof CollabApp !== 'undefined' ? `<button data-a="collab" title="Collaboration">${icon('team') || ''} Collaboration</button>` : ''}</div>
+        <div class="rec-tools"><button data-a="multi" title="Sélection multiple">${icon('check')} Sélection</button><button data-a="cols" title="Colonnes">${icon('layers')} Colonnes</button><button data-a="full" title="Plein écran">${icon('expand')} ${recFull ? 'Quitter' : 'Plein écran'}</button><button data-a="dq" title="Dossier qualité">${icon('folder')} Dossier qualité</button>${typeof CollabApp !== 'undefined' ? `<button data-a="collab" title="Collaboration">${icon('team') || ''} Collaboration</button>` : ''}</div>
         <style id="rec-cols-css">${recColsCss(K)}</style>
         <div class="rec-wrap">
           ${receptionGrid(p, day, { moveSel, selId })}
@@ -691,6 +731,7 @@ function openReceptionDay(day, opts = {}) {
       const dpl = $('[data-a=dayplans]', el); if (dpl) dpl.onclick = () => openRecBox(day.projectId);   // v1.0.47 : plans des ouvrages du jour, sous le tableau
       const dps = $('[data-a=dpshow]', el); if (dps) dps.onchange = () => { try { localStorage.setItem('plans.daybox', dps.checked ? '1' : '0'); } catch (e) {} toast(dps.checked ? 'Affiché aussi en haut de Plans (les jours avec ouvrages)' : 'Retiré de Plans'); };
       if (typeof TableSort !== 'undefined') TableSort.attach($('table.rec', el), recSort, NIVEAUX);
+      ($('[data-a=multi]', el)||{}).onclick = () => bulkStatusFlow(day, K, { save, refresh: () => render() });
       ($('[data-a=cols]', el)||{}).onclick = () => recColsSheet(K, () => { const st = $('#rec-cols-css', el); if (st) st.textContent = recColsCss(K); });
       ($('[data-a=collab]', el)||{}).onclick = () => { if (typeof CollabApp !== 'undefined') CollabApp.open(p); };
       ($('[data-a=full]', el)||{}).onclick = () => { recFull = !recFull; try { if (recFull && el.requestFullscreen) el.requestFullscreen().catch(() => {}); else if (!recFull && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {} render(); };

@@ -107,6 +107,11 @@
   }
   const missingRecs = recs => recs.filter(r => DOC_COLS.some(([k]) => r.docs[k].state === 'Manquant' || r.docs[k].state === 'Inaccessible'));
 
+  /** Retire des items les fichiers dont l'id est dans `ids` (sélection fichier par fichier) ; une pièce entièrement retirée passe en N/A (exclue du calcul de complétude). */
+  function excludeFiles(items, ids) {
+    if (!ids || !(ids.size || ids.length)) return items; const S = ids instanceof Set ? ids : new Set(ids);
+    return items.map(it => { const docs = {}; Object.keys(it.docs || {}).forEach(k => { const d = it.docs[k] || {}, fl = d.files || [], keep = fl.filter(f => !S.has(f.id)); docs[k] = keep.length === fl.length ? d : Object.assign({}, d, { files: keep, state: keep.length ? d.state : 'na' }); }); return Object.assign({}, it, { docs }); });
+  }
   // ---------- dessin PDF ----------
   const lat = s => String(s == null ? '' : s).normalize('NFC').replace(/œ/g, 'oe').replace(/Œ/g, 'OE').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/ /g, ' ').replace(/[^\x20-\xff]/g, '?').replace(/[\x00-\x08\x0b-\x1f]/g, ' ');
   function logo(doc, x, y, s) {
@@ -130,7 +135,9 @@
     const s = compact ? 8 : 11; logo(doc, M, 8, s);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(compact ? 7 : 8); doc.setTextColor(...rgb(COL.text));
     const L = [`SERVICE QUALITÉ`, meta.company ? lat(meta.company) : '', 'Projet : ' + lat(meta.project || '')].filter(Boolean);
-    L.forEach((t, i) => doc.text(lat(t), W - M, 10 + i * 3.6, { align: 'right' }));
+    const lg = meta.logo, lw = lg ? Math.min(26, 11 * (lg.ratio || 1)) : 0;
+    if (lg) { try { doc.addImage(lg.dataUrl, lg.fmt || 'PNG', W - M - lw, 6, lw, lw / (lg.ratio || 1), undefined, 'FAST'); } catch (e) { /* logo illisible : en-tête sans logo */ } }
+    L.forEach((t, i) => doc.text(lat(t), W - M - (lg ? lw + 3 : 0), 10 + i * 3.6, { align: 'right' }));
     doc.setDrawColor(...rgb(COL.cyan)); doc.setLineWidth(0.6); doc.line(M, 8 + s + 3, W - M, 8 + s + 3);
     return 8 + s + 8;
   }
@@ -310,7 +317,7 @@
     const recs = model(items), c = counts(recs), now = o.now || Date.now(), p = o.period;
     const label = p.du === p.au ? `Date : ${frDate(p.du)}` : `Du ${frDate(p.du)} au ${frDate(p.au)}`;
     const ref = o.ref || ('QX-' + p.du.replace(/-/g, '') + (p.du === p.au ? '' : '-' + p.au.replace(/-/g, '')) + '-' + (now % 46656).toString(36).toUpperCase().padStart(3, '0'));
-    const meta = { project: o.project || 'Projet', company: o.company || '', periodLabel: label, sub: o.sub || '', filters: o.filtersText || 'Aucun filtre', generated: frDateTime(now), ref, period: p, now };
+    const meta = { logo: o.logo || null, project: o.project || 'Projet', company: o.company || '', periodLabel: label, sub: o.sub || '', filters: o.filtersText || 'Aucun filtre', generated: frDateTime(now), ref, period: p, now };
     if (!recs.length && !o.allowEmpty) { const e = new Error('Aucun contrôle sur cette période avec ces filtres'); e.code = 'EMPTY'; throw e; }
     const signal = o.signal, check = () => { if (signal && signal.aborted) throw QZip.abortError(); };
     const base = QZip.slug(o.project || 'Projet', 40) + '_Qualite_' + (p.du === p.au ? p.du : `${p.du}_au_${p.au}`);
@@ -353,5 +360,5 @@
     const z = await QZip.zip(all, { signal, onProgress: o.onProgress, forceZip64: o.forceZip64, sha: false });
     return { kind: 'zip', name: base + '.zip', mime: 'application/zip', blob: z.blob, recs, counts: c, meta, missing: pl.missing, manifest: man, files: z.files, zip64: z.zip64 };
   }
-  return { subTitle, TZ, COL, STATUS, STATUS_ORDER, DOC_STATE, DOC_COLS, FOLDER, CAT_LABEL, ALL_CATS, statusOf, realised, casaYmd, casaToday, casaStartMs, addDays, frDate, frDateTime, period, inPeriod, rowFilter, filterText, ouvKey, docCell, model, counts, missingRecs, reportPdf, fichePdf, workbook, plan, build, lat, humanSize };
+  return { excludeFiles, subTitle, TZ, COL, STATUS, STATUS_ORDER, DOC_STATE, DOC_COLS, FOLDER, CAT_LABEL, ALL_CATS, statusOf, realised, casaYmd, casaToday, casaStartMs, addDays, frDate, frDateTime, period, inPeriod, rowFilter, filterText, ouvKey, docCell, model, counts, missingRecs, reportPdf, fichePdf, workbook, plan, build, lat, humanSize };
 });
