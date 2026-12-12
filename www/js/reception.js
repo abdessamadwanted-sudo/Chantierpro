@@ -522,6 +522,8 @@ const docRing = (day) => { const d = docProgress(day), R = 30, C = 2 * Math.PI *
   return `<button class="rec-ring" data-a="ring" aria-label="Complétude documentaire ${d.pct} %, ${d.done} sur ${d.total} pièces contrôlées. Ouvrir le dossier qualité"><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="${R}" class="rg-bg"/><circle cx="36" cy="36" r="${R}" class="rg-fg" stroke-dasharray="${(C * d.pct / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 36 36)"/></svg><b>${d.pct}%</b><span><strong>Complétude documentaire</strong><small>${d.done} / ${d.total} pièces contrôlées · ${d.files} fichier${d.files > 1 ? 's' : ''}</small></span></button>`; };
 
 const regMonth = (d) => String(d?.date || '').slice(0, 7);
+// V7 One Release : même vue (compacte / détaillée) pour le tableau projet et les tableaux partagés / individuels
+const recViewPref = (day) => { if (isBeton(kindOf(day))) return 'detail'; try { return localStorage.getItem('rec.view') === 'detail' ? 'detail' : 'compact'; } catch (e) { return 'compact'; } };
 function receptionGrid(p, day, { moveSel = -1, selId = null, scoped = false, editable = false, view = 'detail' } = {}) {
   const K = kindOf(day);
   const [PH1, PH2] = photoLabels(K);

@@ -333,7 +333,7 @@ const QualityReceptions = (() => {
       };
       if (!fresh || fresh.deleted || fresh.sharing?.last?.uid !== ctx.uid || !same() || !navigator.onLine) throw new Error('Partage indisponible');
       const panel = sheet(`<div class="qr-panel"><p>${esc(recDateLabel(fresh.date))} · ${esc(zone)}</p>
-        <div class="rec-wrap">${receptionGrid(project, fresh, { scoped: true })}</div></div>`, { title: 'Tableau partagé · Lecture seule' });
+        <div class="rec-wrap">${receptionGrid(project, fresh, { scoped: true, view: typeof recViewPref === 'function' ? recViewPref(fresh) : 'detail' })}</div></div>`, { title: 'Tableau partagé · Lecture seule' });
       const close = () => panel.close();
       const onVisibility = () => { if (document.hidden) close(); };
       const interval = setInterval(async () => {
@@ -608,7 +608,7 @@ const QualityReceptions = (() => {
         const actions = [];
         content.innerHTML = `<button type="button" class="btn ghost" data-qr-back>${icon('back')} Tableaux</button>
           <h4>${esc(recTitle(kindOf(day.data)))} · ${esc(recDateLabel(day.data.date))}</h4>
-          <div class="rec-wrap">${receptionGrid(project, day.data, { scoped: true, editable })}</div>
+          <div class="rec-wrap">${receptionGrid(project, day.data, { scoped: true, editable, view: typeof recViewPref === 'function' ? recViewPref(day.data) : 'detail' })}</div>
           ${workflowHTML(day, table, ctx.uid, actions)}
           <button type="button" class="btn small ghost" data-a="quality-references">${icon('file')} Plans et pièces</button>
           ${Team.lvl('files') >= 1 ? Object.entries(dayEvidence).map(([key, item]) =>
