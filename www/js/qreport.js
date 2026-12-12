@@ -28,6 +28,15 @@
   };
   const DOC_COLS = [['pv', 'PV'], ['topo', 'Topo'], ['impl', 'Implantation'], ['labo', 'Labo'], ['listing', 'Listing']];
   const FOLDER = { pv: 'PV', topo: 'Topo', impl: 'Implantation', labo: 'Laboratoire', listing: 'Listing', photo: 'Photos_anomalies', retour: 'Levee_de_reserve', croquis: 'Croquis' };
+  // V7 One Release : arborescence du dossier par ouvrage (01 PV · 02 Topographie/étape · 03 Laboratoire/prélèvement/âge · 04… pièces complémentaires)
+  function zipFolder(k, r, f) {
+    const m = ((r.item && r.item.meta) || {})[f.id] || {};
+    if (k === 'pv') return '01_PV_Reception';
+    if (k === 'impl') return '02_Topographie/Implantation';
+    if (k === 'topo') return '02_Topographie/' + (m.sub === 'coffrage' ? 'Implantation_Coffrage' : m.sub === 'apres' ? 'Apres_Coulage' : 'Fiche_Topo');
+    if (k === 'labo') { const p = m.pid && ((r.item && r.item.prelev) || {})[m.pid]; const pl = p ? slug((p.lot ? 'Lot_' + p.lot + '_' : '') + 'Prelevement_' + String(p.date || '').replace(/-/g, ''), 40) : 'Sans_prelevement'; return '03_Laboratoire/' + pl + '/' + (m.age === '7J' || m.age === '28J' ? m.age : 'Sans_echeance'); }
+    return { listing: '04_Listing', photo: '05_Photos_Reserves', retour: '06_Retours', croquis: '07_Croquis' }[k] || FOLDER[k];
+  }
   const SHORT = { pv: 'PV', topo: 'Topo', impl: 'Implantation', labo: 'Laboratoire', listing: 'Listing', photo: 'PhotoAnomalie', retour: 'LeveeReserve', croquis: 'Croquis' };
   const CAT_LABEL = { pv: 'PV', topo: 'Fiche Topo', impl: 'Implantation', labo: 'Fiche Labo', listing: 'Listing', photo: 'Photo anomalie', retour: 'Levée de réserve', croquis: 'Croquis' };
   const ALL_CATS = ['pv', 'topo', 'impl', 'labo', 'listing', 'photo', 'retour', 'croquis'];
@@ -134,7 +143,7 @@
   function pageHead(doc, W, M, meta, compact) {
     const s = compact ? 8 : 11; logo(doc, M, 8, s);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(compact ? 7 : 8); doc.setTextColor(...rgb(COL.text));
-    const L = [`SERVICE QUALITÉ`, meta.company ? lat(meta.company) : '', 'Projet : ' + lat(meta.project || '')].filter(Boolean);
+    const L = [`SERVICE QUALITÉ`, meta.company ? lat(meta.company) : '', 'Projet : ' + lat(meta.project || ''), meta.user ? 'Établi par : ' + lat(meta.user) : ''].filter(Boolean);
     const lg = meta.logo, lw = lg ? Math.min(26, 11 * (lg.ratio || 1)) : 0;
     if (lg) { try { doc.addImage(lg.dataUrl, lg.fmt || 'PNG', W - M - lw, 6, lw, lw / (lg.ratio || 1), undefined, 'FAST'); } catch (e) { /* logo illisible : en-tête sans logo */ } }
     L.forEach((t, i) => doc.text(lat(t), W - M - (lg ? lw + 3 : 0), 10 + i * 3.6, { align: 'right' }));
@@ -287,7 +296,7 @@
     const per = opt.period && opt.period.days > 1, byDate = per && opt.layout !== 'ouvrage';
     const scopeKey = r => (byDate ? r.date + '|' : '') + r.key;
     const cnt = new Map(); recs.forEach(r => cnt.set(scopeKey(r), (cnt.get(scopeKey(r)) || 0) + 1));
-    const nameOf = r => `${QZip.zoneTag(r.zone)}_${slug(r.niv || 'SansNiveau', 14)}_${slug(r.ouvrage || r.id, 34)}`;
+    const nameOf = r => `${QZip.zoneTag(r.zone)}_${slug(r.niv || 'SansNiveau', 14)}_${r.item && r.item.partie ? 'Partie_' + slug(r.item.partie, 10) + '_' : ''}${slug(r.ouvrage || r.id, 34)}`;
     const ovFolder = new Map();
     recs.forEach(r => {
       const base = (byDate ? `Par_date/${r.date}/` : 'Ouvrages/'), sk = scopeKey(r);
@@ -303,7 +312,7 @@
         (d.files || []).forEach((f, i) => {
           const rev = 'R' + String(i + 1).padStart(2, '0');
           if (!f.blob) { missing.push({ date: r.date, zone: r.zone, niv: r.niv, ouvrage: r.ouvrage, cat: CAT_LABEL[k], fichier: f.name || '', raison: f.reason || 'Fichier inaccessible sur cet appareil' }); return; }
-          const ext = QZip.extOf(f.name, f.mime || f.blob.type), nm = `${SHORT[k]}_${nameOf(r)}_${String(r.date).replace(/-/g, '')}_${rev}.${ext}`, path = QZip.uniquePath(used, `${dir}/${FOLDER[k]}/${nm}`);
+          const ext = QZip.extOf(f.name, f.mime || f.blob.type), nm = `${SHORT[k]}_${nameOf(r)}_${String(r.date).replace(/-/g, '')}_${rev}.${ext}`, path = QZip.uniquePath(used, `${dir}/${zipFolder(k, r, f)}/${nm}`);
           entries.push({ path, blob: f.blob, expect: f.sha256 });
           const m = { chemin: path, ouvrageId: r.id, ouvrage: r.ouvrage, zone: r.zone, niveau: r.niv, controle: r.controle, dateReception: r.date, categorie: subTitle(r.item, k, f), etat: r.docs[k] ? r.docs[k].state : '', revision: rev, nomOrigine: f.name || '', mime: f.mime || f.blob.type || '', taille: f.blob.size, ajouteLe: f.at ? casaYmd(f.at) : '', auteur: f.author || '' };
           manifest.push(m); files.push({ categorie: CAT_LABEL[k], chemin: path.slice(dir.length + 1), taille: f.blob.size, humanSize: humanSize(f.blob.size) });
@@ -326,7 +335,7 @@
     const recs = model(items), c = counts(recs), now = o.now || Date.now(), p = o.period;
     const label = p.du === p.au ? `Date : ${frDate(p.du)}` : `Du ${frDate(p.du)} au ${frDate(p.au)}`;
     const ref = o.ref || ('QX-' + p.du.replace(/-/g, '') + (p.du === p.au ? '' : '-' + p.au.replace(/-/g, '')) + '-' + (now % 46656).toString(36).toUpperCase().padStart(3, '0'));
-    const meta = { logo: o.logo || null, project: o.project || 'Projet', company: o.company || '', periodLabel: label, sub: o.sub || '', filters: o.filtersText || 'Aucun filtre', generated: frDateTime(now), ref, period: p, now };
+    const meta = { logo: o.logo || null, project: o.project || 'Projet', company: o.company || '', user: String(o.user || '').trim().slice(0, 60), periodLabel: label, sub: o.sub || '', filters: o.filtersText || 'Aucun filtre', generated: frDateTime(now), ref, period: p, now };
     if (!recs.length && !o.allowEmpty) { const e = new Error('Aucun contrôle sur cette période avec ces filtres'); e.code = 'EMPTY'; throw e; }
     const signal = o.signal, check = () => { if (signal && signal.aborted) throw QZip.abortError(); };
     const base = QZip.slug(o.project || 'Projet', 40) + '_Qualite_' + (p.du === p.au ? p.du : `${p.du}_au_${p.au}`);

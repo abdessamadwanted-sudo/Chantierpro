@@ -92,7 +92,7 @@ ok(names.every(n => n.startsWith(R)) && names.some(n => n === R + '00_Manifeste.
 ok(['09', '10', '11'].every(d => names.some(n => n.includes(`Rapports_journaliers/Rapport_2026-12-${d}.pdf`))), 'ZIP : un rapport journalier par date');
 ok(names.filter(n => n.endsWith('Fiche_individuelle.pdf')).length === 5, 'ZIP : une fiche individuelle par contrôle (5)');
 ok(!names.some(n => /compil|secret|autre/i.test(n)), 'ZIP : ni PDF compilé, ni pièce d’un autre projet');
-const pvEntry = names.find(n => /Z12_R\+6_Plancher_D3-D4\/PV\/.*20261209/.test(n)), anEntry = names.find(n => /Photos_anomalies\/.*20261210/.test(n));
+const pvEntry = names.find(n => /Z12_R\+6_Plancher_D3-D4\/01_PV_Reception\/.*20261209/.test(n)), anEntry = names.find(n => /05_Photos_Reserves\/.*20261210/.test(n));
 ok(pvEntry && sha(zf[pvEntry]) === fx.pv && anEntry && sha(zf[anEntry]) === fx.anom, 'ZIP : PV et photo d’anomalie identiques octet pour octet aux originaux');
 const man = JSON.parse(new TextDecoder().decode(zf[R + '00_Manifeste.json']));
 ok(man.fichiers.every(m => sha(zf[R + m.chemin]) === m.sha256) && !/https?:\/\//.test(JSON.stringify(man)), 'manifeste : empreinte SHA-256 vérifiée pour chaque pièce, aucune URL');

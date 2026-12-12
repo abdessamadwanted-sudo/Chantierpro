@@ -458,8 +458,8 @@ const Sync = (() => {
       if (fails.length) setStatus('error', `${fails.length} problème(s) de synchro — touchez pour voir`); else if (bgp) setStatus('sync', `Envoi en arrière-plan : ${bgp} photo(s)`); else setStatus('ok');
       if (pulledCount) {
         if (!quiet) toast(`☁ ${pulledCount} mise(s) à jour reçue(s)`);
-        // rafraîchir l'écran si aucune fenêtre n'est ouverte
-        if (!document.querySelector('.sheet-bg, .fullpage, .viewer')) { try { App.project ? (App.project = await DB.get('projects', App.project.id) || App.project, renderSection()) : renderHome(); } catch (e) {} }
+        // rafraîchir l'écran si aucune fenêtre n'est ouverte ; V7 One Release (P0) : projet actif arrivé avec la synchro → rouvert s'il est autorisé
+        if (!document.querySelector('.sheet-bg, .fullpage, .viewer')) { try { App.project ? (App.project = await DB.get('projects', App.project.id) || App.project, renderSection()) : await Promise.resolve(renderHome()).then(() => typeof restoreActiveProject === 'function' ? restoreActiveProject() : false); } catch (e) {} }
       }
     } catch (e) {
       // v1.0.35 : message clair (au lieu de « Missing or insufficient permissions ») ; le détail reste dans la liste des problèmes

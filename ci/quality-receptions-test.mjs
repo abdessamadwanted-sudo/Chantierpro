@@ -160,9 +160,16 @@ try {
   await baseline.locator('#recBody .mcard .prow').first().click();
   const standardGrid = baseline.locator('.fullpage table.rec');
   await standardGrid.waitFor();
-  const standardHeaders = await standardGrid.locator('th').allTextContents();
-  assert.ok(standardHeaders.includes('Observation'));
-  assert.equal(await standardGrid.locator('[data-a=paste]').count(), 1);
+  // V7 One Release (demande du propriétaire) : vue compacte « 5 groupes » par défaut ; « Ajouter une ligne / Coller un texte » quittent le haut du tableau pour le bouton + inférieur
+  const standardHeaders = (await standardGrid.locator('thead th').allTextContents()).map(t => t.trim());
+  assert.deepEqual(standardHeaders, ['Ouvrage', 'Statut', 'PV', 'Topo', 'Labo']);
+  assert.equal(await standardGrid.locator('[data-a=paste], [data-a=add]').count(), 0, 'aucun bouton ajout / coller au-dessus des lignes');
+  await baseline.locator('.fullpage [data-a=plus]').click();
+  for (const label of ['Ajouter une ligne', 'Coller un texte', 'Importer Excel / CSV']) assert.equal(await baseline.locator('.sheet .opt', { hasText: label }).count(), 1, label);
+  await baseline.keyboard.press('Escape'); await baseline.locator('.sheet .opt', { hasText: 'Importer Excel / CSV' }).waitFor({ state: 'detached' });
+  await baseline.locator('.fullpage [data-a=cols]').click(); await baseline.locator('.sheet .opt', { hasText: 'Vue détaillée :' }).click();
+  assert.ok((await baseline.locator('.fullpage table.rec thead th').allTextContents()).includes('Observation'), 'vue détaillée : colonnes historiques conservées');
+  await baseline.locator('.fullpage [data-a=cols]').click(); await baseline.locator('.sheet .opt', { hasText: 'Vue compacte :' }).click();
 
   const standardQuality = await openWorkspace(accounts[0], 390);
   await standardQuality.evaluate(async () => { App.section = 'ptools'; await renderSection(); });
@@ -433,8 +440,11 @@ try {
   await t2.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await t2.getByText('Poteau personnel T02', { exact: true }).click();
   await t2.getByLabel('Observation', { exact: true }).fill('Contrôle fictif');
+  // V7 One Release : l'observation est une colonne de la vue détaillée (la vue compacte n'affiche que les cinq groupes)
+  await t2.evaluate(() => localStorage.setItem('rec.view', 'detail'));
   await t2.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await t2.locator('.qr-reception table.rec').getByText('Contrôle fictif', { exact: true }).waitFor();
+  await t2.evaluate(() => localStorage.setItem('rec.view', 'compact'));
   await t2.screenshot({ path: screenshots + '/02b-tableau-personnel-T02.png' });
   for (const [button, filename] of [['PV du jour', 'PV fictif du jour.pdf'], ['Photos du jour', 'Pièce justificative fictive.png']]) {
     await t2.getByRole('button', { name: button, exact: true }).click();
@@ -497,7 +507,7 @@ try {
   await terrain.getByRole('cell', { name: 'Finition fictive' }).waitFor();
   await t2.screenshot({ path: screenshots + '/14-suivi-terrain-personnalise.png' });
   await t2.getByRole('button', { name: 'Retour au Suivi technique', exact: true }).click();
-  await terrain.getByText('Contrôle fictif', { exact: true }).waitFor();
+  await terrain.getByText('Poteau personnel T02', { exact: true }).waitFor();   // vue compacte : la ligne (l'observation n'est affichée qu'en vue détaillée)
   assert.deepEqual(await terrain.locator('table.rec th').allTextContents(), standardHeaders);
   await terrain.getByRole('button', { name: 'Tableaux', exact: true }).click();
   await terrain.getByRole('button', { name: 'Bétonnage', exact: true }).click();

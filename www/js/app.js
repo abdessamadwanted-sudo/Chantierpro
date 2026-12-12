@@ -535,6 +535,7 @@ async function renderSection() {
   if (App.section === 'reception' && !Team.canSection('reception') && Team.canSection('beton') && sectionOn('beton')) App.section = 'beton';   // v1.0.34 : bibliothèque du service
   if (SECTIONS[App.section]?.available?.() === false) App.section = 'ptools';
   if (!SECTIONS[App.section] || !sectionOn(App.section) || !Team.canSection(App.section)) App.section = Object.keys(SECTIONS).find(k => !SECTIONS[k].hidden && sectionOn(k) && Team.canSection(k)) || 'plans';
+  try { Access.setActive(localStorage, Team.ctxKey(), App.project.id, App.section); } catch (e) {}   // V7 One Release (P0) : la rubrique courante est mémorisée → reprise au même endroit après arrêt / OTA
   pushBack(() => { if (App.fromBrief && typeof briefReopen === 'function') return briefReopen(); const home = Team.ready() ? 'ptools' : 'plans'; if (App.section !== home) { App.section = home; App.search = ''; renderSection(); } else { leaveProject(); renderHome(); } });
   // retour intelligent : chaque page du chantier retrouve sa position quand on y revient
   App.secScroll = App.secScroll || {};

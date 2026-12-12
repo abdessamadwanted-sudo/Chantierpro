@@ -61,10 +61,10 @@ test('recette 11/12/2026 : validés, réserve, reporté, pièces présentes / ab
   assert.ok(!names.some(n => /Dossier_compile|compil/i.test(n)), 'aucun PDF global compilé');
   const ov = n => root + 'Ouvrages/' + n + '/';
   assert.ok(z[ov('Z12_R+6_Corbeau_CR27') + 'Fiche_individuelle.pdf'], 'fiche individuelle par ouvrage');
-  assert.ok(names.some(n => n.startsWith(ov('Z12_R+6_Corbeau_CR27') + 'Photos_anomalies/')) && names.some(n => n.startsWith(ov('Z12_R+6_Plancher_D3-D4') + 'PV/')) && names.some(n => n.startsWith(ov('Z12_R+6_Plancher_D3-D4') + 'Implantation/')));
+  assert.ok(names.some(n => n.startsWith(ov('Z12_R+6_Corbeau_CR27') + '05_Photos_Reserves/')) && names.some(n => n.startsWith(ov('Z12_R+6_Plancher_D3-D4') + '01_PV_Reception/')) && names.some(n => n.startsWith(ov('Z12_R+6_Plancher_D3-D4') + '02_Topographie/Implantation/')));
   // fichiers originaux : octet pour octet
   const find = (pre, sub) => z[names.find(n => n.startsWith(pre) && n.includes(sub))];
-  assert.equal(sha(find(ov('Z12_R+6_Plancher_D3-D4'), '/PV/')), sha(A._u8)); assert.equal(sha(find(ov('Z12_R+6_Corbeau_CR27'), '/Photos_anomalies/')), sha(P1._u8));
+  assert.equal(sha(find(ov('Z12_R+6_Plancher_D3-D4'), '/01_PV_Reception/')), sha(A._u8)); assert.equal(sha(find(ov('Z12_R+6_Corbeau_CR27'), '/05_Photos_Reserves/')), sha(P1._u8));
   // aucune pièce inventée : Poutre P21 n'a aucun justificatif → pas de sous-dossier de pièces
   assert.ok(!names.some(n => n.startsWith(ov('Z02_R+2_Poutre_P21')) && !n.endsWith('Fiche_individuelle.pdf')));
   const man = JSON.parse(new TextDecoder().decode(z[root + '00_Manifeste.json']));
@@ -122,10 +122,10 @@ test('plusieurs contrôles du même ouvrage : sous-dossier par événement, regr
   const items = [item('c1', '2026-12-09', '12', 'R+6', 'Corbeau CR27', 'reserve', false, { pv: { state: 'ok', files: [f1] } }), item('c2', '2026-12-10', '12', 'R+6', 'Corbeau CR27', 'ok', false, { pv: { state: 'ok', files: [f2] } }), item('c3', '2026-12-10', '12', 'R+7', 'Corbeau CR27', 'ok', false)];   // changement de niveau = autre ouvrage
   const p = QR.period('2026-12-09', '2026-12-11');
   const byO = Object.keys(await unzipBlob((await QR.build(items, { ...base, kind: 'zip', period: p, layout: 'ouvrage' })).blob));
-  assert.ok(byO.some(n => /Ouvrages\/Z12_R\+6_Corbeau_CR27\/2026-12-09_Ferraillage\/PV\//.test(n)) && byO.some(n => /Ouvrages\/Z12_R\+6_Corbeau_CR27\/2026-12-10_Ferraillage\/PV\//.test(n)), 'événements datés');
+  assert.ok(byO.some(n => /Ouvrages\/Z12_R\+6_Corbeau_CR27\/2026-12-09_Ferraillage\/01_PV_Reception\//.test(n)) && byO.some(n => /Ouvrages\/Z12_R\+6_Corbeau_CR27\/2026-12-10_Ferraillage\/01_PV_Reception\//.test(n)), 'événements datés');
   assert.ok(byO.some(n => /Ouvrages\/Z12_R\+7_Corbeau_CR27\/Fiche_individuelle\.pdf/.test(n)), 'niveau différent = ouvrage distinct');
   const byD = Object.keys(await unzipBlob((await QR.build(items, { ...base, kind: 'zip', period: p, layout: 'date' })).blob));
-  assert.ok(byD.some(n => /Par_date\/2026-12-09\/Z12_R\+6_Corbeau_CR27\/PV\//.test(n)) && byD.some(n => /Rapports_journaliers\/Rapport_2026-12-10\.pdf/.test(n)));
+  assert.ok(byD.some(n => /Par_date\/2026-12-09\/Z12_R\+6_Corbeau_CR27\/01_PV_Reception\//.test(n)) && byD.some(n => /Rapports_journaliers\/Rapport_2026-12-10\.pdf/.test(n)));
   assert.ok(!byD.some(n => /Rapports_journaliers\/Rapport_2026-12-11/.test(n)), 'pas de rapport pour un jour sans contrôle');
 });
 
@@ -171,4 +171,23 @@ test('XLSX : logo société intégré (image + drawing sur la Synthèse), absent
   assert.ok(!n['xl/media/logo.png'] && !/<drawing /.test(dec(n, 'xl/worksheets/sheet1.xml')), 'sans logo : aucun drawing');
   const bad = fflate.unzipSync((await QR.build(items, { ...base, kind: 'xlsx', period: day('2026-12-11'), logo: { dataUrl: 'data:text/html;base64,AAAA' } })).bytes);
   assert.ok(!bad['xl/drawings/drawing1.xml'], 'logo invalide ignoré');
+});
+
+test('V7 One Release : arborescence ZIP par ouvrage — 01 PV · 02 Topographie/étape · 03 Laboratoire/prélèvement/âge · originaux intacts', async () => {
+  const t1 = file('impl.pdf', '%PDF-impl'), t2 = file('coff.pdf', '%PDF-coff'), t3 = file('apres.pdf', '%PDF-apres'), l7 = file('l7.pdf', '%PDF-7'), l28 = file('l28.pdf', '%PDF-28'), pv = file('pv.pdf', '%PDF-pv');
+  const it = item('z1', '2026-12-11', '12', 'R+6', 'Plancher D3-D4', 'ok', false, { pv: { state: 'ok', files: [pv] }, impl: { state: 'todo', files: [t1] }, topo: { state: 'todo', files: [t2, t3] }, labo: { state: 'todo', files: [l7, l28] } },
+    { partie: 'A', meta: { [t2.id]: { sub: 'coffrage' }, [t3.id]: { sub: 'apres' }, [l7.id]: { pid: 'p1', age: '7J' }, [l28.id]: { pid: 'p1', age: '28J' } }, prelev: { p1: { lot: 'L1', date: '2026-12-04' } } });
+  const z = await unzipBlob((await QR.build([it], { ...base, kind: 'zip', period: day('2026-12-11') })).blob), names = Object.keys(z);
+  const dir = names.find(n => /Ouvrages\/Z12_R\+6_Partie_A_Plancher_D3-D4\//.test(n)); assert.ok(dir, 'dossier ouvrage avec la partie : ' + names.join(' | '));
+  for (const [re, src] of [[/\/01_PV_Reception\//, pv], [/\/02_Topographie\/Implantation\//, t1], [/\/02_Topographie\/Implantation_Coffrage\//, t2], [/\/02_Topographie\/Apres_Coulage\//, t3], [/\/03_Laboratoire\/Lot_L1_Prelevement_20261204\/7J\//, l7], [/\/03_Laboratoire\/Lot_L1_Prelevement_20261204\/28J\//, l28]]) {
+    const n = names.find(x => re.test(x)); assert.ok(n, String(re)); assert.equal(sha(z[n]), sha(src._u8), 'original intact ' + n); }
+  const only = Object.keys(await unzipBlob((await QR.build([it], { ...base, kind: 'zip', period: day('2026-12-11'), cats: ['labo'] })).blob));
+  assert.ok(only.some(n => /03_Laboratoire/.test(n)) && !only.some(n => /01_PV_Reception|02_Topographie/.test(n)), 'export Labo seul : aucune catégorie décochée');
+});
+
+test('V7 One Release : nom réel de l’utilisateur dans l’en-tête PDF (jamais « généré »), absent s’il est inconnu', async () => {
+  const items = [item('u1', '2026-12-11', '12', 'R+6', 'P1', 'ok', false)];
+  const a = pdfText((await QR.build(items, { ...base, kind: 'pdf', period: day('2026-12-11'), user: 'Abdessamad' })).bytes);
+  assert.ok(/tabli par : Abdessamad/.test(a), 'nom affiché'); assert.ok(!/G[ée]n[ée]r[ée]/i.test(a), 'aucune mention généré');
+  const b = pdfText((await QR.build(items, { ...base, kind: 'pdf', period: day('2026-12-11') })).bytes); assert.ok(!/tabli par/.test(b), 'aucun nom inventé');
 });

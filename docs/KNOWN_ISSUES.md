@@ -1,3 +1,12 @@
+## V7 One Release — limites
+- Jamais testé sur téléphone Android / Huawei réel : seulement Chromium (360 / 390 / 412 px, paysage 844×390), Node et CI. Rendu WebView, pinch et performances de défilement à vérifier sur l'appareil.
+- Vue compacte réservée à la réception ferraillage ; le bétonnage garde sa grille détaillée.
+- Matrix : « Entreprise » n'existe pas comme champ de ligne, donc absente de la matrice ; les livraisons antérieures à cette version ne sont connues que par l'ancien interrupteur « PV livré » (sans destinataire ni référence) ; les réceptions sans date d'événement ne sont pas reconstituées (couverture affichée).
+- Matrix : agrégats calculés à l'ouverture (pas d'agrégat incrémental serveur) ; gros projets non mesurés.
+- Fiches Topo sans sous-type (« Fiche Topo ») ne comptent pour aucune des trois étapes.
+- Scanner : inchangé (détection des bords, perspective, rotation existantes) ; pas de SDK natif ajouté.
+- Import Excel : première feuille uniquement, 2000 lignes maximum, formules non évaluées (valeurs en cache).
+
 ## Excel avec logo
 - Le logo n'apparaît que sur la feuille Synthèse (pas sur les feuilles Réceptions / Jour). Rendu vérifié sous LibreOffice uniquement, pas sur Excel ni appareil Android.
 
