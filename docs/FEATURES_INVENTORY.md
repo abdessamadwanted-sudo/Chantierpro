@@ -513,3 +513,8 @@ Voir `docs/QUALITY_PRO.md`. Cellules photo / croquis / Topo / Labo / Listing →
 - Stockage additif : `docMeta[idFichier]` et `prelev[id]` sur la ligne (aucune migration, aucune version IndexedDB changée, anciennes données inchangées) ; fusion collab atomique par entrée.
 - Export : section / manifeste par sous-type (`QR.subTitle`), PDF complet avec séparateur « Fiche Labo 7J · lot X ».
 - Testé : `ci/qsubtypes.test.mjs` (6), `ci/qdossier-ui.test.mjs` (+5). Non testé : Android / Huawei.
+
+## Quality V7 — Phase 3 (candidate)
+- Centre d'export : sélection des catégories de pièces (PV, Topo, Implantation, Labo, Listing, Photos, Retours, Croquis) pour le ZIP et le PDF complet, avec comptes par catégorie ; au moins une catégorie.
+- Thème « Crystal Cyan » limité aux écrans Qualité (panneau de pièces, Centre d'export) : verre cyan saturé de luminosité intermédiaire, repli opaque sans flou (`@supports`), cibles 44 px. Le reste de l'application garde son thème.
+- Testé : `ci/qexport-ui.test.mjs` (+4), `ci/qfullpdf.test.mjs` (+1). Non testé : rendu réel Android / Huawei, contraste mesuré sur appareil.

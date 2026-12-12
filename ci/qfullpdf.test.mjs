@@ -53,3 +53,16 @@ T('QR.build kind pdffull : un chapitre par ouvrage, titres de catégories, pièc
   assert.doesNotMatch(txt, /généré/i);
   fs.unlinkSync(tmp);
 });
+
+T('QR.build pdffull : la sélection de catégories exclut les autres pièces', async () => {
+  const QR = req('../www/js/qreport.js'); const { jsPDF } = req('../www/vendor/jspdf.umd.min.js');
+  const f = async (name, n) => ({ id: name, name, mime: 'application/pdf', blob: blob(await mkPdf(n), 'application/pdf'), at: Date.UTC(2026, 11, 10, 10, 0) });
+  const docs = o => { const r = {}; for (const k of QR.ALL_CATS) r[k] = o[k] || { state: 'absent', files: [] }; return r; };
+  const items = [{ id: 'a1', date: '2026-12-10', zone: 'A', niv: 'RDC', element: 'Poteau P1', rawStatus: 'Validé', rep: '', resp: 'H', obs: '', type: 'Ferraillage', docs: docs({ topo: { state: 'ok', files: [await f('topo.pdf', 1)] }, labo: { state: 'ok', files: [await f('labo.pdf', 1)] } }) }];
+  const run = cats => QR.build(items, { kind: 'pdffull', jsPDF, PDFLib, QFull: QF, project: 'P', company: 'C', period: QR.period('2026-12-10', '2026-12-10'), cats, now: Date.UTC(2026, 11, 11, 12, 0) });
+  const all = await run(null), only = await run(['topo']);
+  assert.ok(all.pages > only.pages, 'moins de pages avec une seule catégorie');
+  const tmp = path.join(os.tmpdir(), 'pf2-' + process.pid + '.pdf'); fs.writeFileSync(tmp, only.bytes);
+  const txt = execFileSync('pdftotext', ['-layout', tmp, '-'], { encoding: 'utf8' }); fs.unlinkSync(tmp);
+  assert.match(txt, /Fiche Topo/); assert.doesNotMatch(txt, /Fiche Labo — /);
+});
