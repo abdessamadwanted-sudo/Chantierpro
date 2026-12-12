@@ -53,6 +53,55 @@
   /** Topo terminé seulement si toutes les étapes requises sont terminées ou N/A. */
   const topoDone = (r, ks = ['impl', 'topo']) => ks.every(k => collState(r, k).state === 'closed' || ((r.ctl || {})[k] || {}).state === 'na');
 
+  // ---------- Sous-types Topo / Labo (V7 phase 2) ----------
+  // Additif et réversible : métadonnées par fichier dans r.docMeta[idFichier] et prélèvements dans r.prelev[id] ;
+  // les anciennes versions ignorent ces champs, les fichiers existants restent « Fiche Topo » / « Fiche Labo » sans sous-type.
+  const TOPO_SUBS = { '': 'Fiche Topo', coffrage: 'Implantation du coffrage', apres: 'Contrôle après coulage' };
+  const AGES = { '7J': 7, '28J': 28 };
+  const YMD = /^\d{4}-\d{2}-\d{2}$/;
+  const validYmd = v => YMD.test(String(v || '')) && !isNaN(Date.parse(v + 'T00:00:00Z')) && new Date(v + 'T00:00:00Z').toISOString().slice(0, 10) === v;
+  const addDaysYmd = (v, n) => new Date(Date.parse(v + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+  const metaOf = (r, id) => ((r && r.docMeta) || {})[id] || {};
+  /** Étiquette d'un fichier : Topo → sous-type ; Labo → « 7J / 28J · lot » ; sinon libellé de catégorie. */
+  function subLabel(r, k, id) {
+    const m = metaOf(r, id);
+    if (k === 'topo') return TOPO_SUBS[m.sub] || TOPO_SUBS[''];
+    if (k === 'labo') { const p = m.pid && (r.prelev || {})[m.pid]; return 'Fiche Labo' + (m.age && AGES[m.age] ? ' ' + m.age : '') + (p && p.lot ? ' · lot ' + p.lot : ''); }
+    return LABEL[k];
+  }
+  /** Écrit les métadonnées d'un fichier (valeurs filtrées) ; patch vide → supprime. */
+  function setMeta(r, id, patch) {
+    r.docMeta = r.docMeta || {}; const m = Object.assign({}, r.docMeta[id] || {}), q = patch || {};
+    if ('sub' in q) { if (q.sub && TOPO_SUBS[q.sub] && q.sub !== '') m.sub = q.sub; else delete m.sub; }
+    if ('age' in q) { if (AGES[q.age]) m.age = q.age; else delete m.age; }
+    if ('pid' in q) { if (q.pid && (r.prelev || {})[q.pid]) m.pid = q.pid; else delete m.pid; }
+    if (Object.keys(m).length) r.docMeta[id] = m; else delete r.docMeta[id];
+    return m;
+  }
+  /** Prélèvement béton : lot + date ; chaque prélèvement attend un résultat à 7 jours et à 28 jours. */
+  function addPrelev(r, { lot = '', date = '', by = '', at = Date.now() } = {}) {
+    lot = String(lot || '').trim().slice(0, 40); if (!validYmd(date)) return { ok: false, why: 'Date de prélèvement invalide (JJ/MM/AAAA).' };
+    r.prelev = r.prelev || {}; const id = 'pl' + at.toString(36) + Math.random().toString(36).slice(2, 5);
+    r.prelev[id] = { lot, date, by, at }; return { ok: true, id };
+  }
+  function removePrelev(r, id) {
+    if (!(r.prelev || {})[id]) return { ok: false, why: 'Prélèvement introuvable.' };
+    if (Object.values(r.docMeta || {}).some(m => m.pid === id)) return { ok: false, why: 'Des résultats sont rattachés à ce prélèvement : détachez-les d’abord.' };
+    delete r.prelev[id]; return { ok: true };
+  }
+  /** Échéances : une ligne par prélèvement et par âge ; état Reçu / À venir / En retard (comparaison de dates ISO, fuseau choisi par l'appelant). */
+  function laboRows(r, today) {
+    const rows = [], ids = new Set(docIds(r, 'labo'));
+    Object.entries(r.prelev || {}).sort((a, b) => String(a[1].date).localeCompare(String(b[1].date)) || a[0].localeCompare(b[0])).forEach(([pid, p]) => {
+      Object.keys(AGES).forEach(age => {
+        const due = addDaysYmd(p.date, AGES[age]), fid = Object.keys(r.docMeta || {}).find(id => ids.has(id) && r.docMeta[id].pid === pid && r.docMeta[id].age === age);
+        rows.push({ pid, lot: p.lot || '', prelev: p.date, age, due, fileId: fid || null, state: fid ? 'recu' : (today && due < today ? 'retard' : 'avenir') });
+      });
+    });
+    return rows;
+  }
+  const LABO_TXT = { recu: 'Reçu', avenir: 'À venir', retard: 'En retard' };
+
   // ---------- Collecte ----------
   async function loadFiles(ids, getFile) {
     const out = [];
@@ -72,7 +121,7 @@
         if (!r.element || !filter(r, d)) continue;
         const docs = {};
         for (const k of Object.keys(LABEL)) { const ids = docIds(r, k); docs[k] = { state: docState(r, k), files: await loadFiles(ids, getFile) }; }
-        items.push({ id: r.id, date: d.date, zone: r.zone, niv: r.niv, element: r.element, status: statusLabel(r, d), obs: r.obs || '', classe: r.classe || '', hist: [...(r.ctlHist || []), ...(r.stHist || [])], ctl: r.ctl || {}, type: d.type, rawStatus: r.status, rep: !!(r.repFrom || r.report), resp: r.resp || '', dayId: d.id, step: d.type === 'Bétonnage' ? 'Bétonnage' : 'Réception ferraillage', lot: r.lot || '', docs });
+        items.push({ id: r.id, date: d.date, zone: r.zone, niv: r.niv, element: r.element, status: statusLabel(r, d), obs: r.obs || '', classe: r.classe || '', hist: [...(r.ctlHist || []), ...(r.stHist || [])], ctl: r.ctl || {}, meta: r.docMeta || {}, prelev: r.prelev || {}, type: d.type, rawStatus: r.status, rep: !!(r.repFrom || r.report), resp: r.resp || '', dayId: d.id, step: d.type === 'Bétonnage' ? 'Bétonnage' : 'Réception ferraillage', lot: r.lot || '', docs });
       }
       if (withPv && ((d.pvIds && d.pvIds.length) || d.pvPdfId)) {
         const ids = [...(d.pvPdfId ? [d.pvPdfId] : []), ...(d.pvIds || [])];
@@ -145,7 +194,7 @@
     if (f.size > MAX_FILE) return 'trop volumineux (max ' + human(MAX_FILE) + ')';
     return null;
   };
-  const core = { collState, closeColl, reopenColl, topoDone, displayAuthor, LABEL, STATE_TXT, docIds, docSig, docState, invalidated, setControl, collect, loadFiles, toXlsx, pdfSummary, pdfCompile, imagesToPdf, human, checkImport, MAX_FILE };
+  const core = { TOPO_SUBS, AGES, LABO_TXT, subLabel, setMeta, metaOf, addPrelev, removePrelev, laboRows, validYmd, addDaysYmd, collState, closeColl, reopenColl, topoDone, displayAuthor, LABEL, STATE_TXT, docIds, docSig, docState, invalidated, setControl, collect, loadFiles, toXlsx, pdfSummary, pdfCompile, imagesToPdf, human, checkImport, MAX_FILE };
 
   if (!(root && root.document)) return core;
   // =====================================================  INTERFACE (navigateur / Android)  =====================================================
@@ -235,15 +284,20 @@
     const s = sheet('<div class="qd-m"></div>', { title: `${lab} · ${r.element || ''}` });
     const box = $q('.qd-m', s.el); let busy = false;
     const persist = async () => { await save(); refresh && refresh(); };
+    const laboSel = (f, i) => { const m = metaOf(r, f.id), pl = Object.entries(r.prelev || {}); return `<span class="qd-ls"><select class="qd-sel" data-pid="${i}" aria-label="Prélèvement"><option value="">Prélèvement…</option>${pl.map(([id, p]) => `<option value="${E(id)}" ${m.pid === id ? 'selected' : ''}>${E((p.lot ? 'Lot ' + p.lot + ' · ' : '') + frD(p.date))}</option>`).join('')}</select><select class="qd-sel" data-age="${i}" aria-label="Âge du résultat"><option value="">Âge…</option>${Object.keys(AGES).map(a => `<option ${m.age === a ? 'selected' : ''}>${a}</option>`).join('')}</select></span>`; };
+    const frD = v => String(v || '').split('-').reverse().join('/');
+    const laboPanel = closed => { const rows = laboRows(r, todayYmd()); return `<div class="qd-pl"><b>Prélèvements béton</b>${rows.length ? `<div class="qd-plr">${rows.map(x => `<div class="qd-pr qd-pr-${x.state}"><span>${E(x.lot ? 'Lot ' + x.lot : 'Sans lot')} · prél. ${frD(x.prelev)}</span><span><b>${x.age}</b> · échéance ${frD(x.due)}</span><span class="qd-pt">${E(LABO_TXT[x.state])}</span></div>`).join('')}</div>` : '<small class="qd-hint">Aucun prélèvement : ajoutez-en un pour suivre les résultats à 7 et 28 jours.</small>'}${can && !closed ? '<button class="btn ghost small" data-a="addpl">+ Prélèvement</button>' : ''}${can && !closed && Object.keys(r.prelev || {}).length ? '<button class="btn ghost small" data-a="rmpl">− Retirer un prélèvement</button>' : ''}</div>`; };
+    const todayYmd = () => (root.QR ? root.QR.casaToday() : new Date().toISOString().slice(0, 10));
     async function draw() {
       const recs = (await loadFiles(ids(), getFile)), st = docState(r, k), inv = invalidated(r, k), c = (r.ctl || {})[k], coll = collState(r, k), closed = coll.state === 'closed';
       box.innerHTML = `<div class="qd-st qd-${st}">${E(STATE_TXT[st])}${inv ? ' — pièce modifiée : à recontrôler' : ''}${c && c.by && (st === 'ok' || st === 'nc') ? `<small> · ${E(c.by)} · ${new Date(c.at).toLocaleDateString('fr-FR')}${c.note ? ' · ' + E(c.note) : ''}</small>` : ''}</div>
         <div class="qd-coll qd-coll-${closed ? 'closed' : 'open'}"><span>${closed ? '🔒 Collecte terminée' + (coll.by ? ' · ' + E(displayAuthor(coll.by)) : '') + (coll.at ? ' · ' + new Date(coll.at).toLocaleDateString('fr-FR') : '') : 'Collecte ouverte'}</span>${can ? (closed ? '<button class="btn ghost small" data-a="reopen">↺ Réouvrir</button>' : '<button class="btn small" data-a="finish">✓ Terminer</button>') : ''}</div>
         ${closed ? '<small class="qd-hint">Terminé ne signifie pas conforme. Réouvrez pour ajouter ou retirer une pièce.</small>' : ''}
         ${can && !closed ? `<div class="qd-tools"><button class="btn small" data-a="add">${icon('upload')} Importer</button><button class="btn small" data-a="cam">${icon('camera')} Photo</button><button class="btn small" data-a="scan">${icon('pdf')} Scanner (PDF)</button></div>` : ''}
+        ${k === 'labo' ? laboPanel(closed) : ''}
         <div class="qd-list">${recs.length ? recs.map((f, i) => `<div class="qd-f ${f.blob ? '' : 'qd-miss'}" data-i="${i}">
           <div class="qd-fr"><span class="qd-th">${f.blob && /^image\//.test(f.mime || '') ? `<img alt="" src="${BlobURL.get(f.id, f.blob)}">` : `<b>${/pdf/i.test(f.mime || f.name || '') ? 'PDF' : '·'}</b>`}</span>
-          <span class="qd-fn"><b class="qd-nm" data-nm="${i}" role="button" tabindex="0" aria-expanded="false" title="${E(f.name)}">${E(f.name)}</b>${f.blob ? `<small class="qd-m1">${human(f.blob.size)}${f.at ? ' · ' + new Date(f.at).toLocaleDateString('fr-FR') : ''}</small>${f.author ? `<small class="qd-m2">${E(displayAuthor(f.author))}</small>` : ''}` : `<small class="qd-m1">${E(f.reason)}</small>`}</span></div>
+          <span class="qd-fn"><b class="qd-nm" data-nm="${i}" role="button" tabindex="0" aria-expanded="false" title="${E(f.name)}">${E(f.name)}</b>${f.blob ? `<small class="qd-m1">${human(f.blob.size)}${f.at ? ' · ' + new Date(f.at).toLocaleDateString('fr-FR') : ''}</small>${f.author ? `<small class="qd-m2">${E(displayAuthor(f.author))}</small>` : ''}` : `<small class="qd-m1">${E(f.reason)}</small>`}${(k === 'topo' || k === 'labo') ? `<small class="qd-sub">${E(subLabel(r, k, f.id))}</small>` : ''}${can && !closed && k === 'topo' ? `<select class="qd-sel" data-sub="${i}" aria-label="Sous-type de la fiche">${Object.entries(TOPO_SUBS).map(([v, l]) => `<option value="${v}" ${(metaOf(r, f.id).sub || '') === v ? 'selected' : ''}>${E(l)}</option>`).join('')}</select>` : ''}${can && !closed && k === 'labo' ? laboSel(f, i) : ''}</span></div>
           <div class="qd-a">${f.blob ? `<button class="iconbtn sm" data-o="${i}" title="Aperçu" aria-label="Aperçu">${icon('eye')}</button><button class="iconbtn sm" data-d="${i}" title="Télécharger l’original" aria-label="Télécharger">⬇</button>` : ''}${can && !closed ? `<button class="iconbtn sm" data-x="${i}" title="Supprimer" aria-label="Supprimer">${icon('trash')}</button>` : ''}</div></div>`).join('') : '<div class="empty">Aucune pièce</div>'}</div>
         ${recs.filter(f => f.blob).length > 1 ? `<div class="qd-tools"><button class="btn ghost small" data-a="all">⬇ Tout télécharger (ZIP)</button></div>` : ''}
         ${validator && recs.length ? `<div class="qd-ctl"><small>Contrôle (autorisé) :</small><button class="btn small" data-c="ok">✓ Conforme</button><button class="btn ghost small" data-c="nc">⚠ Non conforme</button><button class="btn ghost small" data-c="na">N/A</button><button class="btn ghost small" data-c="todo">↺ À contrôler</button></div>` : ''}
@@ -261,7 +315,12 @@
         const res = reopenColl(r, k, { by: who() }); if (!res.ok) return toast(res.why); await persist(); toast('Collecte réouverte'); draw(); });
       by('[data-o]', async b => { const f = recs[+b.dataset.o]; if (f.blob) openFileRecord({ id: f.id, blob: f.blob, name: f.name, mime: f.mime }, f.name); });
       by('[data-d]', async b => saveOne(recs[+b.dataset.d]));
-      by('[data-x]', async b => { if (collState(r, k).state === 'closed') return toast('Collecte terminée : réouvrez pour retirer une pièce'); const f = recs[+b.dataset.x]; if (!await confirmBox(`Supprimer « ${f.name} » ?`, 'Supprimer')) return; setIds(ids().filter(x => x !== f.id)); await DB.del('files', f.id).catch(() => {}); await persist(); draw(); });
+      by('[data-x]', async b => { if (collState(r, k).state === 'closed') return toast('Collecte terminée : réouvrez pour retirer une pièce'); const f = recs[+b.dataset.x]; if (!await confirmBox(`Supprimer « ${f.name} » ?`, 'Supprimer')) return; setIds(ids().filter(x => x !== f.id)); setMeta(r, f.id, { sub: '', age: '', pid: '' }); await DB.del('files', f.id).catch(() => {}); await persist(); draw(); });
+      box.querySelectorAll('[data-sub]').forEach(el => el.onchange = async () => { const f = recs[+el.dataset.sub]; setMeta(r, f.id, { sub: el.value }); await persist(); draw(); });
+      box.querySelectorAll('[data-pid]').forEach(el => el.onchange = async () => { const f = recs[+el.dataset.pid]; setMeta(r, f.id, { pid: el.value }); await persist(); draw(); });
+      box.querySelectorAll('[data-age]').forEach(el => el.onchange = async () => { const f = recs[+el.dataset.age]; setMeta(r, f.id, { age: el.value }); await persist(); draw(); });
+      by('[data-a=addpl]', async () => { const vals = await formSheet('Nouveau prélèvement', [{ name: 'lot', label: 'Lot / n° de gâchée', value: '' }, { name: 'date', label: 'Date du prélèvement', type: 'date', value: todayYmd() }], { okLabel: 'Ajouter' }); if (!vals) return; const res = addPrelev(r, { lot: vals.lot, date: vals.date, by: who() }); if (!res.ok) return toast(res.why); await persist(); toast('Prélèvement ajouté ✓'); draw(); });
+      by('[data-a=rmpl]', async () => { const list = Object.entries(r.prelev || {}); const pick = await menu('Retirer quel prélèvement ?', list.map(([id, p]) => ({ label: (p.lot ? 'Lot ' + p.lot + ' · ' : '') + frD(p.date), value: id })).concat([{ label: 'Annuler', value: '' }])); if (!pick) return; const res = removePrelev(r, pick); if (!res.ok) return toast(res.why); await persist(); draw(); });
       by('[data-a=all]', () => saveMany(recs, fname(`${lab}_${r.element || 'ouvrage'}_${stamp()}`)));
       by('[data-c]', async b => { const v = b.dataset.c; if (lvl() < 3) return toast('Contrôle réservé aux personnes autorisées'); let note = ''; if (v === 'nc') { const x = await formSheet('Motif de non-conformité', [{ name: 'n', label: 'Motif', value: '' }], { okLabel: 'Enregistrer' }); if (!x) return; note = x.n || ''; } setControl(r, k, v, { by: who(), note }); await persist(); draw(); });
       by('[data-a=add]', () => importFiles(false)); by('[data-a=cam]', () => importFiles(true)); by('[data-a=scan]', scan);

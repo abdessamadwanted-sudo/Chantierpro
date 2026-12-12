@@ -507,3 +507,9 @@ Voir `docs/QUALITY_PRO.md`. Cellules photo / croquis / Topo / Labo / Listing →
 - Collecte « Terminer / Réouvrir » par catégorie et par ouvrage (`QD.closeColl / reopenColl / collState / topoDone`) : refusée sans pièce (sauf N/A), confirmée, tracée (auteur, date, historique plafonné à 200), ajout / suppression bloqués tant que terminé ; « terminé » ≠ « conforme » (états séparés). Fusion collab : `coll` atomique, champs `coll`/`collHist` réservés administrateur.
 - PDF complet avec annexes (`www/js/qfullpdf.js`, option « PDF complet » du Centre d'export) : synthèse, sommaire paginé, signets, un chapitre par ouvrage, séparateur par catégorie, pages originales intactes (taille d'origine + bandeau de pied), pièces illisibles / absentes signalées par une page « non intégrée ». Mot « généré » supprimé des rapports (« Édité le »).
 - Testé (Node + Chromium) : `ci/qfullpdf.test.mjs` (3), `ci/qcollect.test.mjs` (5), `ci/qdossier-ui.test.mjs` (+7). Non testé : Android / Huawei réels, gros PDF (mémoire) sur appareil.
+
+## Quality V7 — Phase 2 (candidate)
+- Topo : sous-types par fichier (Fiche Topo · Implantation du coffrage · Contrôle après coulage), sélecteur dans le panneau de pièces ; Labo : prélèvements (lot + date) avec échéances J+7 / J+28 et état Reçu / À venir / En retard, rattachement d'un résultat (âge 7J/28J) à un prélèvement.
+- Stockage additif : `docMeta[idFichier]` et `prelev[id]` sur la ligne (aucune migration, aucune version IndexedDB changée, anciennes données inchangées) ; fusion collab atomique par entrée.
+- Export : section / manifeste par sous-type (`QR.subTitle`), PDF complet avec séparateur « Fiche Labo 7J · lot X ».
+- Testé : `ci/qsubtypes.test.mjs` (6), `ci/qdossier-ui.test.mjs` (+5). Non testé : Android / Huawei.

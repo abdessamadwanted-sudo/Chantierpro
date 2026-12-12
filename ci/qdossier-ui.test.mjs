@@ -193,6 +193,26 @@ await p.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(e => e.rem
 // panneau documentaire et générateur : captures des interfaces réellement intégrées
 await p.evaluate(async () => { const day = window.__day2; QD.manage(day, day.rows[0], 'labo', { save: async () => DB.put('receptions', day), refresh: () => {}, K: 'Ferraillage' }); }); await p.waitForTimeout(300); await shot('03-panneau-pieces');
 await p.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(e => e.remove()));
+// V7 phase 2 — prélèvements Labo (7J/28J) et sous-types Topo dans le panneau réel
+await p.evaluate(async () => { const day = window.__day2, r = day.rows[0]; const f = await DB.put('files', { projectId: day.projectId, blob: new Blob(['%PDF-1.4 labo'], { type: 'application/pdf' }), mime: 'application/pdf', role: 'recdoc', name: 'labo_7j.pdf', size: 13, author: 'T', at: Date.now() }); r.laboFiles = [...(r.laboFiles || []), f.id]; r.coll && delete r.coll.labo; window.__lf = f.id; await DB.put('receptions', day); QD.manage(day, r, 'labo', { save: async () => DB.put('receptions', day), refresh: () => {}, K: 'Ferraillage' }); });
+await p.waitForSelector('[data-a=addpl]', { timeout: 5000 });
+await p.click('[data-a=addpl]'); await p.waitForSelector('input[name=lot]'); await p.fill('input[name=lot]', 'L7'); await p.fill('input[name=date]', '2026-12-01'); await p.click('.btnrow [data-a=ok]');
+await p.waitForSelector('.qd-pr', { timeout: 5000 });
+const prs = await p.$$eval('.qd-pr', els => els.map(e => e.textContent.replace(/\s+/g, ' ')));
+ok(prs.length === 2 && /7J.*08\/12\/2026/.test(prs[0]) && /28J.*29\/12\/2026/.test(prs[1]), 'V7 Labo : un prélèvement crée les échéances 7J (J+7) et 28J (J+28) : ' + prs.join(' | '));
+await p.selectOption('[data-pid="0"]', { index: 1 }); await p.waitForSelector('[data-age="0"]'); await p.selectOption('[data-age="0"]', '7J');
+await p.waitForSelector('.qd-pr-recu', { timeout: 5000 });
+ok(await p.evaluate(() => /Fiche Labo 7J · lot L7/.test(document.querySelector('.qd-sub').textContent)) && (await p.$$('.qd-pr-recu')).length === 1, 'V7 Labo : résultat rattaché au prélèvement → 7J « Reçu », libellé « Fiche Labo 7J · lot L7 »');
+const ov = await p.evaluate(() => { const f = document.querySelector('.qd-f'); return f.scrollWidth > f.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth + 1; });
+ok(!ov, 'V7 Labo : aucun débordement horizontal (420 px)');
+await p.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(e => e.remove()));
+await p.evaluate(async () => { const day = window.__day2, r = day.rows[0]; const f = await DB.put('files', { projectId: day.projectId, blob: new Blob(['%PDF-1.4 topo'], { type: 'application/pdf' }), mime: 'application/pdf', role: 'recdoc', name: 'topo_coffrage.pdf', size: 13, author: 'T', at: Date.now() }); r.topoFiles = [...(r.topoFiles || []), f.id]; if (r.coll) delete r.coll.topo; window.__tf = f.id; await DB.put('receptions', day); QD.manage(day, r, 'topo', { save: async () => DB.put('receptions', day), refresh: () => {}, K: 'Ferraillage' }); });
+await p.waitForSelector('[data-sub]', { timeout: 5000 });
+{ const o = (await p.$$eval('[data-sub]:last-of-type option, [data-sub] option', o => o.slice(0, 3).map(x => x.textContent))).join('|'); ok(o === 'Fiche Topo|Implantation du coffrage|Contrôle après coulage', 'V7 Topo : trois sous-types proposés ' + o); }
+await p.selectOption('[data-sub="' + (await p.$$eval('.qd-f', e => e.length) - 1) + '"]', 'apres');
+await p.waitForFunction(() => [...document.querySelectorAll('.qd-sub')].some(x => /Contrôle après coulage/.test(x.textContent)), null, { timeout: 5000 });
+ok(await p.evaluate(async () => { const d = await DB.get('receptions', window.__day2.id); return Object.values(d.rows[0].docMeta || {}).some(m => m.sub === 'apres'); }), 'V7 Topo : sous-type enregistré (docMeta) sur le fichier');
+await p.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(e => e.remove()));
 await p.evaluate(async () => { QD.openGenerator(window.__pr, window.__day2, 'Ferraillage'); }); await p.waitForSelector('.qd-prev b', { timeout: 10000 }); await p.waitForTimeout(300);
 const prev = await p.textContent('.qd-prev'); ok(/fichier/.test(prev) && !!(await p.$('.qd-tree li')), 'générateur : aperçu de l’arborescence + estimation de taille (' + prev.slice(0, 60).replace(/\s+/g, ' ') + ')');
 await shot('04-generateur-dossier');
