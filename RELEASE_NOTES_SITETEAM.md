@@ -1,3 +1,8 @@
+## SiteTeam : v1.0.393
+
+- **Démarrage** : l'écran « Ouverture… » ne reste plus bloqué sans fin. Si le téléphone ne répond pas (stockage interne indisponible ou plein), un écran clair s'affiche avec « Réessayer » — aucune donnée n'est effacée.
+- Le rapport de blocage au démarrage montre aussi les dernières étapes et l'espace de stockage utilisé / disponible.
+
 ## SiteTeam : v1.0.392
 
 - **V9 Réception ferraillage — Mineral Silver** : tableau complet par défaut avec toutes les colonnes directement accessibles (Ouvrage figé, Date, Zone, Niveau, Partie, Statut, PV réception, Fiche Topo, Labo 7J, Labo 28J, Listing, Photos, Réserves, Retours, Croquis, Observation, Responsable, Complétude, Dossier ouvrage) ; vue compacte au choix.
