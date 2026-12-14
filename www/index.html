@@ -255,8 +255,10 @@
         try { errL = JSON.parse(localStorage.getItem('err.log') || '[]'); } catch (e) { errL = []; }
         try { lastOk = localStorage.getItem('boot.lastOk') || '(aucun fichier confirmé chargé)'; } catch (e) { lastOk = '?'; }
         try { scripts = JSON.parse(localStorage.getItem('boot.scripts') || '[]'); } catch (e) { scripts = []; }
+        var trailL; try { trailL = JSON.parse(localStorage.getItem('boot.trail') || '[]'); } catch (e) { trailL = []; }
         var txt = 'SiteTeam — rapport de blocage au démarrage\n' +
           'Dernier fichier confirmé chargé : ' + lastOk + (scripts.length ? ' (sur ' + scripts.length + ')' : '') + '\n\n' +
+          'Dernières étapes :\n' + (trailL.length ? trailL.slice(-8).join('\n') : '(aucune)') + '\n\n' +
           'Erreurs récentes :\n' + (errL.length ? errL.slice(-10).join('\n') : '(aucune erreur capturée)');
         var ov = document.createElement('div');
         ov.style.cssText = 'position:fixed;inset:0;z-index:10002;background:#0a1a2e;color:#cfd8e6;padding:18px;overflow:auto;font:12px/1.5 ui-monospace,monospace;white-space:pre-wrap';
@@ -266,6 +268,8 @@
         close.onclick = function () { ov.remove(); };
         ov.appendChild(close);
         var pre = document.createElement('div'); pre.textContent = txt; ov.appendChild(pre);
+        // v1.0.393 : espace de stockage de l'application (un stockage plein fait échouer les transactions de la base locale)
+        try { if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(function (q) { pre.textContent += '\n\nStockage : ' + Math.round((q.usage || 0) / 1048576) + ' Mo utilisés sur ' + Math.round((q.quota || 0) / 1048576) + ' Mo disponibles'; }).catch(function () {}); } catch (e) {}
         document.body.appendChild(ov);
       };
       document.body.appendChild(a);

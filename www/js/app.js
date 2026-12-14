@@ -2419,7 +2419,7 @@ async function openPlansQuick() {
   setTimeout(() => { try { const C = typeof Career !== 'undefined' && Career.get(); if (C && C.robot && C.robot.on) careerRobotNotif(C.robot); } catch (e) {} }, 4000);   // robot emploi : reprogrammé (notification datée)
   // v1.0.36 : temps de démarrage mesuré (fichiers · connexion · accueil), visible dans le menu ⋮ › Application
   const tTeam0 = Date.now();
-  Team.boot().catch(e => console.error('team', e)).finally(() => { const tTeam1 = Date.now(); Promise.resolve(renderHome()).then(() => restoreActiveProject()).then(() => { try { if (typeof Capture !== 'undefined') Capture.resumeAll(); } catch (e) {} }).finally(() => { try { if (typeof PackPick !== 'undefined') PackPick.maybe(); } catch (e) {} try { const t0 = window.__t0 || tTeam0, ts = window.__tScripts || tTeam0, now = Date.now();
+  Team.boot().catch(e => console.error('team', e)).finally(() => { const tTeam1 = Date.now(); Promise.resolve(renderHome()).catch(e => { bootFail(e); throw e; }).then(() => restoreActiveProject()).then(() => { try { if (typeof Capture !== 'undefined') Capture.resumeAll(); } catch (e) {} }).finally(() => { try { if (typeof PackPick !== 'undefined') PackPick.maybe(); } catch (e) {} try { const t0 = window.__t0 || tTeam0, ts = window.__tScripts || tTeam0, now = Date.now();
       localStorage.setItem('boot.t', JSON.stringify({ total: now - t0, scripts: Math.max(0, ts - t0), team: tTeam1 - tTeam0, home: now - tTeam1, at: now })); } catch (e) {} bootTrail('accueil affiché'); if (window.__safe) setTimeout(safeModeInfo, 900); else setTimeout(storageWatch, 20000); }); if (!window.__safe) Sync.start(); setTimeout(() => checkUpdate(false).catch(() => {}), 2500); try { dwgCrashCheck(); } catch (e) {} setTimeout(showWhatsNew, 1800); setTimeout(() => otaBoot().catch(() => {}), 1200); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(false).catch(() => {}); });
   setTimeout(() => { try { cloudAutoCheck(); } catch (e) {} }, 120000);   // v1.0.74 : sauvegarde complète Drive (au plus toutes les 12 h)
@@ -2522,6 +2522,18 @@ function openMaquette(m) {
 }
 
 // ---------- v1.0.48 : journal de démarrage et des erreurs (diagnostic des fermetures) ----------
+// v1.0.393 : l'accueil n'a pas pu s'afficher (base locale du téléphone indisponible…) → écran clair avec « Réessayer »
+// au lieu de l'écran « Ouverture… » sans fin. Ne remplace rien si l'accueil est déjà visible.
+function bootFail(e) {
+  const msg = String((e && (e.message || e.name)) || e || '?').slice(0, 200);
+  bootTrail('accueil impossible : ' + msg);
+  try { const L = JSON.parse(localStorage.getItem('err.log') || '[]'); L.push(new Date().toISOString().slice(5, 19).replace('T', ' ') + ' accueil : ' + msg); localStorage.setItem('err.log', JSON.stringify(L.slice(-20))); } catch (x) {}
+  if (document.querySelector('.home2, .st-gate, .tm-login')) return;
+  const el = document.createElement('div'); el.className = 'fullpage st-gate';
+  el.innerHTML = `<div class="st-gate-in"><h1>Ouverture impossible</h1><p>Les données locales du téléphone n'ont pas pu être lues.<br><br>Vérifiez l'espace libre du téléphone (Paramètres › Stockage), puis touchez « Réessayer ».<br>N'effacez pas les données de l'application : vos saisies non synchronisées y sont gardées.</p><p class="muted" style="font-size:12px">${esc(msg)}</p><div class="st-gate-b"><button class="btn" data-g="retry">Réessayer</button></div></div>`;
+  document.body.appendChild(el);
+  const b = el.querySelector('[data-g=retry]'); if (b) b.onclick = () => location.reload();
+}
 function bootTrail(step) { try { const L = JSON.parse(localStorage.getItem('boot.trail') || '[]'); const mem = performance.memory ? ' [JS ' + Math.round(performance.memory.usedJSHeapSize / 1048576) + ' Mo]' : ''; L.push(new Date().toTimeString().slice(0, 8) + ' ' + String(step).slice(0, 120) + mem); localStorage.setItem('boot.trail', JSON.stringify(L.slice(-40))); } catch (e) {} }
 (() => {
   const keep = (m) => { try { const L = JSON.parse(localStorage.getItem('err.log') || '[]'); L.push(new Date().toISOString().slice(5, 19).replace('T', ' ') + ' ' + String(m).slice(0, 220)); localStorage.setItem('err.log', JSON.stringify(L.slice(-20))); } catch (e) {} };
