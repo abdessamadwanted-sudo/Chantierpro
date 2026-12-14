@@ -1,3 +1,6 @@
+## Démarrage 1.0.393
+- Cause racine des erreurs « The transaction was aborted » au démarrage (1.0.392, téléphone Huawei) non confirmée : stockage interne indisponible ou plein suspecté. Le nouveau rapport (étapes + stockage) doit la préciser. Non testé sur le téléphone réel.
+
 ## V9 Réception — limites
 - Jamais testé sur téléphone Android / Huawei réel : Chromium 360 / 390 / 412 px, paysage 844×390, tablette 768, bureau 1280, Node et CI.
 - Colonnes « Photos » et « Réserves » ouvrent le même gestionnaire de pièces (photos + photos d'anomalie, catégorie historique unique) ; les compteurs restent séparés.

@@ -1,3 +1,8 @@
+## Démarrage sans blocage 1.0.393
+
+- L'écran « Ouverture… » ne reste plus bloqué sans fin : lecture du compte limitée à 15 s (puis compte en mémoire, sinon écran « Démarrage bloqué » avec Réessayer), ouverture de la base locale limitée à 12 s, accueil impossible → écran « Ouverture impossible » avec Réessayer (jamais d'effacement des données).
+- Rapport de blocage au démarrage enrichi : dernières étapes du démarrage et espace de stockage utilisé / disponible.
+
 ## Interface 1.0.365
 
 - Hub : mode « Icônes 3D » retiré de l'interface (Liste et Radial restent). Bouton « + » dans le cadre : ajoute une catégorie au niveau affiché, vide (à remplir en y ajoutant d'autres catégories) ou liée à une page/outil/catégorie existants ; suppression dans la même fenêtre. Stockage sur l'appareil (localStorage), par service et projet.

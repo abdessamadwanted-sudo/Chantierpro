@@ -1897,11 +1897,20 @@ const Team = (() => {
   // ---------- démarrage : connexion obligatoire ----------
   async function boot() {
     if (!init()) { toast('Module de connexion absent — mode local'); return; }
-    const user = await new Promise((res) => { const un = auth.onAuthStateChanged(u => { un(); res(u); }); });
+    // v1.0.393 : le démarrage ne reste plus bloqué si la connexion ne répond pas (stockage interne du téléphone
+    // indisponible — « The transaction was aborted » — ou saturé) : au bout de 15 s on continue avec le compte déjà en mémoire,
+    // sinon un écran clair propose « Réessayer » au lieu de l'écran « Ouverture… » sans fin.
+    const trail = (m) => { try { if (typeof bootTrail === 'function') bootTrail(m); } catch (e) {} };
+    trail('connexion : lecture du compte');
+    const user = await new Promise((res) => { let done = false; const fin = (u) => { if (!done) { done = true; res(u); } };
+      let un = null; try { un = auth.onAuthStateChanged(u => { try { un && un(); } catch (e) {} fin(u || null); }, () => fin(auth.currentUser || null)); } catch (e) { fin(auth.currentUser || null); }
+      setTimeout(() => { if (!done) { trail('connexion : pas de réponse après 15 s'); fin(auth.currentUser || undefined); } }, 15000); });
+    if (user === undefined) { await gateScreen('Démarrage bloqué', 'Le compte n\'a pas pu être lu sur ce téléphone (stockage interne indisponible ou plein).\n\nVérifiez l\'espace libre du téléphone (Paramètres › Stockage), puis touchez « Réessayer ». N\'effacez pas les données de l\'application : vos saisies non synchronisées y sont gardées.', { retry: true }); }
+    trail('connexion : ' + (user ? 'compte trouvé' : 'aucun compte'));
     if (!user) { await loginScreen(); }
     S.user = auth.currentUser; ST_SUPER = isSuper();
-    await loadMembership();
-    await gate();
+    await loadMembership(); trail('organisation chargée');
+    await gate(); trail('contrôles passés');
     setTimeout(() => askPoste().catch(e => console.warn('poste', e)), 1500);
     setTimeout(() => checkAnnonces().catch(e => console.warn('annonces', e)), 3000);
     setInterval(() => { if (document.visibilityState === 'visible') checkAnnonces().catch(() => {}); }, 10 * 60000);

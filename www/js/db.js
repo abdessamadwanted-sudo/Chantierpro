@@ -19,6 +19,11 @@ const DB = (() => {
     if (dbp) return dbp;
     const mine = dbp = new Promise((resolve, reject) => {
       const req = indexedDB.open(NAME, VERSION);
+      // v1.0.393 : une ouverture qui ne répond jamais (connexion ancienne qui ne se ferme pas, stockage du téléphone indisponible)
+      // bloquait tout le démarrage sans message : au bout de 12 s, erreur claire (l'appelant affiche « Réessayer »).
+      let late = false;
+      const tmo = setTimeout(() => { late = true; if (dbp === mine) dbp = null; reject(new DOMException('Base locale du téléphone indisponible (ouverture sans réponse)', 'TimeoutError')); }, 12000);
+      req.onblocked = () => { try { const L = JSON.parse(localStorage.getItem('err.log') || '[]'); L.push(new Date().toISOString().slice(5, 19).replace('T', ' ') + ' base locale : ouverture en attente (connexion ancienne encore ouverte)'); localStorage.setItem('err.log', JSON.stringify(L.slice(-20))); } catch (e) {} };
       req.onupgradeneeded = () => {
         const db = req.result;
         for (const s of STORES) {
@@ -32,13 +37,15 @@ const DB = (() => {
         for (const s of ['dsmodeles', 'dsdossiers', 'mcworkspaces', 'collab_base', 'collab_ops', 'captureq']) if (!db.objectStoreNames.contains(s)) db.createObjectStore(s, { keyPath: 'id' });
       };
       req.onsuccess = () => {
+        clearTimeout(tmo);
         const db = req.result;
+        if (late) { try { db.close(); } catch (e) {} return; }
         // le système (ou une autre version de l'app) peut fermer la connexion : la prochaine opération en rouvrira une
         db.onclose = () => { if (dbp === mine) dbp = null; };
         db.onversionchange = () => { try { db.close(); } catch (e) {} if (dbp === mine) dbp = null; };
         resolve(db);
       };
-      req.onerror = () => { if (dbp === mine) dbp = null; reject(req.error); };
+      req.onerror = () => { clearTimeout(tmo); if (dbp === mine) dbp = null; reject(req.error); };
     });
     return mine;
   }
