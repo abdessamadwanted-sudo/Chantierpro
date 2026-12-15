@@ -3740,6 +3740,149 @@ try {
   });
   log('ModelCore X contexte chantier',mcContext);
   log('errors ModelCore X contexte',Object.values(mcContext).every(Boolean)?[]:['Contexte ModelCore '+JSON.stringify(mcContext)]);
+  // ---- v1.0.394 : Quality Collaboration — une source commune par projet, rôles et zones appliqués par le serveur
+  // A Responsable (administrateur), B Terrain zones 1-2, C Administratif zones 1-2, D 4e collaborateur (zone 3). Tout passe par l'application
+  // (invitations, synchronisation, fusion) ; les refus sont vérifiés par des écritures directes, que seules les règles Firestore arrêtent.
+  const qcOut = {}, qcErr = []; let QA, QB, QC, QD;
+  try {
+  QA = await newUser('QA'); await signup(QA.pg, 'Amina Responsable', 'amina.qc@test.ma');
+  await QA.pg.click('[data-a=create]'); await QA.pg.waitForSelector('.st-offers'); await QA.pg.click('[data-p=enterprise]'); await QA.pg.waitForSelector('.st-ent-trigger'); if (await QA.pg.locator('#st-ent-options').isHidden()) await QA.pg.click('[data-a=orgmenu]');
+  await QA.pg.click('[data-o=entreprise]'); await QA.pg.click('[data-a=orgnext]'); await QA.pg.waitForSelector('.st-svcs');
+  await QA.pg.fill('[name=cname]', 'Collab Qualité SA'); await QA.pg.click('[data-a=go]'); await QA.pg.waitForSelector('.home2', { timeout: 20000 }); await QA.pg.waitForTimeout(800);
+  // projet + un jour de réception AVANT l'activation (donnée historique à reprendre sans perte)
+  const qcPid = await QA.pg.evaluate(async () => { document.querySelectorAll('.sheet-bg').forEach(x => x.remove());
+    const p = await DB.put('projects', { name: 'Tour Collab', type: 'batiment', team: [] });
+    await DB.put('receptions', { projectId: p.id, date: '2026-12-11', type: 'Ferraillage', rows: [{ id: 'qc-a0', zone: '1', niv: 'RDC', element: 'Semelle S0', status: 'ok', obs: 'historique' }] });
+    await Sync.run({ force: true }); return p.id; });
+  const qcCid = await QA.pg.evaluate(() => Team.company().id);
+  const qcInv = (name, collab, zones) => QA.pg.evaluate(async ([pid, name, collab, zones]) => Team.createInvite({ name, role: 'techqualite', projects: [pid], qc: { pid, collab, zones } }), [qcPid, name, collab, zones]);
+  const codeQB = await qcInv('Badr Terrain', 'terrain', ['1', '2']), codeQC = await qcInv('Chama Admin', 'administratif', ['1', '2']);
+  const qcJoin = async (tag, name, email, code) => { const U = await newUser(tag); await signup(U.pg, name, email);
+    await U.pg.click('[data-a=join]'); await U.pg.fill('[name=code]', code); await U.pg.click('.sheet [data-a=ok]');
+    await U.pg.waitForSelector('[data-a=join-ok]', { timeout: 15000 }); await U.pg.click('[data-a=join-ok]'); await U.pg.waitForSelector('.home2', { timeout: 20000 }); await U.pg.waitForTimeout(800); return U; };
+  QB = await qcJoin('QB', 'Badr Terrain', 'badr.qc@test.ma', codeQB); QC = await qcJoin('QC', 'Chama Admin', 'chama.qc@test.ma', codeQC);
+  // 1. invitations acceptées → l'administrateur ouvre « Missions » : la pré-affectation (rôle + zones) devient une mission du projet
+  const qcPanel = async () => { await QA.pg.evaluate(async pid => { await Team.refreshMembers(); document.querySelectorAll('.fullpage,.sheet-bg').forEach(x => x.remove()); localStorage.setItem('collab.tab', 'team'); CollabApp.open(await DB.get('projects', pid)); }, qcPid);
+    await QA.pg.waitForSelector('.collab-tabs', { timeout: 15000 }); if (!(await QA.pg.locator('.collab-tabs [data-tab=team].on').count())) await QA.pg.click('.collab-tabs [data-tab=team]'); await QA.pg.waitForTimeout(3500); };
+  await qcPanel(); await shot(QA.pg, '393_collab_missions');
+  qcOut.invites = await QA.pg.evaluate(async pid => { const p = await DB.get('projects', pid), m = Team.members(), u = n => (m.find(x => x.name === n) || {}).uid;
+    const inv = await Team.invitesOf(), mine = inv.filter(i => i.qc && i.qc.pid === pid);
+    return { used: mine.length === 2 && mine.every(i => i.used && i.usedBy), aff: (p.affectations || []).filter(a => !a.fin).map(a => [a.uid === u('Badr Terrain') ? 'B' : a.uid === u('Chama Admin') ? 'C' : '?', a.collab, (a.zones || []).join(',')]).sort().join(';'), panel: !!document.querySelector('[data-qcon]') }; }, qcPid);
+  qcOut.invitation = qcOut.invites.used && qcOut.invites.aff === 'B,terrain,1,2;C,administratif,1,2' && qcOut.invites.panel;
+  // activation + migration idempotente (la ligne historique devient un document rev 1 ; le jour opaque reste sur le serveur)
+  qcOut.mig = await QA.pg.evaluate(async pid => { const p = await DB.get('projects', pid), r1 = await Team.qcActivate(p, true), r2 = await Team.qcActivate(await DB.get('projects', pid), true);
+    const ref = firebase.firestore().collection('companies').doc(Team.company().id).collection('projects').doc(pid), d = await ref.collection('qualityRows').doc('qc-a0').get(), h = await ref.collection('qualityRows').doc('qc-a0').collection('h').get();
+    const day = (await DB.byProject('receptions', pid))[0], opaque = await ref.collection('m').doc('reception').collection('r').doc('receptions__' + day.id).get(), pr = (await ref.get()).data();
+    return { r1: [r1.migrated, r1.existing], r2: [r2.migrated, r2.existing], rev: d.exists && d.data().rev, zone: d.exists && d.data().zone, h: h.docs.flatMap(x => x.data().fields || []), opaque: opaque.exists, on: pr.qcollabOn, map: Object.values(pr.qcollab || {}).map(e => e.role + ':' + e.zones.join(',')).sort().join(';') }; }, qcPid);
+  qcOut.historique = qcOut.mig.r1[0] === 1 && qcOut.mig.r2[0] === 0 && qcOut.mig.r2[1] === 1 && qcOut.mig.rev === 1 && qcOut.mig.h.includes('migration') && qcOut.mig.opaque && qcOut.mig.on === true && qcOut.mig.map === 'administratif:1,2;terrain:1,2';
+  const qcSync = U => U.pg.evaluate(async () => { document.querySelectorAll('.sheet-bg').forEach(x => x.remove()); await Sync.run({ force: true }); });
+  for (const U of [QB, QC]) await qcSync(U);
+  qcOut.rights = await QB.pg.evaluate(pid => { const s = Team.qcState(pid); return [s.role, s.t, s.a, s.create, s.zones.join(',')].join('|'); }, qcPid) + ' / ' + await QC.pg.evaluate(pid => { const s = Team.qcState(pid); return [s.role, s.t, s.a, s.create, s.zones.join(',')].join('|'); }, qcPid);
+  // 2. B crée des ouvrages (zones 1, 2) — et une ligne zone 3 hors périmètre, que l'application n'envoie pas
+  await QB.pg.evaluate(async pid => { window.__qcDay = (await DB.put('receptions', { projectId: pid, date: '2026-12-12', type: 'Ferraillage', rows: [
+    { id: 'qc-b1', zone: '1', niv: 'R+1', element: 'Poteau P1', status: 'pending', resp: 'Badr' }, { id: 'qc-b2', zone: '2', niv: 'R+1', element: 'Voile V2', status: 'pending' }, { id: 'qc-b3', zone: '3', niv: 'R+1', element: 'Poutre hors zone', status: 'pending' }] })).id; await Sync.run({ force: true }); }, qcPid);
+  const qcDoc = (U, id) => U.pg.evaluate(async ([cid, pid, id]) => { const d = await firebase.firestore().collection('companies').doc(cid).collection('projects').doc(pid).collection('qualityRows').doc(id).get(); return d.exists ? d.data() : null; }, [qcCid, qcPid, id]);
+  const b1 = await qcDoc(QA, 'qc-b1'), b3 = await qcDoc(QA, 'qc-b3');
+  qcOut.creation = !!b1 && b1.rev === 1 && b1.createdBy === b1.by && b1.t.element === 'Poteau P1' && Object.keys(b1.a || {}).length === 0 && !b3;
+  // 3. l'ouvrage apparaît chez C et chez A (une seule ligne, pas de doublon)
+  for (const U of [QC, QA]) await qcSync(U);
+  const qcRow = (U, id) => U.pg.evaluate(async ([pid, id]) => { const days = await DB.byProject('receptions', pid), hits = days.flatMap(d => (d.rows || []).filter(r => r.id === id).map(r => ({ ...r, _day: d.id }))); return { n: hits.length, r: hits[0] || null }; }, [qcPid, id]);
+  const cB1 = await qcRow(QC, 'qc-b1'), aB1 = await qcRow(QA, 'qc-b1');
+  qcOut.visible = cB1.n === 1 && aB1.n === 1 && cB1.r.element === 'Poteau P1' && aB1.r.qcCreatedBy === b1.createdBy;
+  // 4. C ajoute PV + Listing ; 5. B et A les voient
+  const qcEdit = (U, id, patch) => U.pg.evaluate(async ([pid, id, patch]) => { const d = (await DB.byProject('receptions', pid)).find(d => (d.rows || []).some(r => r.id === id)); d.rows = d.rows.map(r => r.id === id ? { ...r, ...patch } : r); await DB.put('receptions', d); }, [qcPid, id, patch]);
+  await qcEdit(QC, 'qc-b1', { pvRecu: true, pvRecuAt: '2026-12-12', listingFiles: ['lst-c1'] }); await qcSync(QC);
+  for (const U of [QB, QA]) await qcSync(U);
+  const bB1 = await qcRow(QB, 'qc-b1'), aB1b = await qcRow(QA, 'qc-b1');
+  qcOut.docs = bB1.r && bB1.r.pvRecu === true && (bB1.r.listingFiles || []).includes('lst-c1') && aB1b.r.pvRecu === true && (aB1b.r.listingFiles || []).includes('lst-c1');
+  // 6. modifications simultanées (même base) : B statut, C PV livré → aucune perte
+  await qcEdit(QB, 'qc-b1', { status: 'ok', obs: 'Conforme' }); await qcEdit(QC, 'qc-b1', { pvLivre: true, pvLivreAt: '2026-12-12' });
+  await qcSync(QB); await qcSync(QC); await qcSync(QA);
+  const sim = await qcDoc(QA, 'qc-b1'), aSim = await qcRow(QA, 'qc-b1');
+  qcOut.simultane = sim.t.status === 'ok' && sim.t.obs === 'Conforme' && sim.a.pvLivre === true && sim.a.pvRecu === true && sim.rev >= 4 && aSim.r.status === 'ok' && aSim.r.pvLivre === true;
+  // 7-8. refus serveur : zone non affectée, colonne non autorisée (écritures directes, contournant l'interface)
+  const qcTry = (U, fn) => U.pg.evaluate(async ([cid, pid, src]) => { const ref = firebase.firestore().collection('companies').doc(cid).collection('projects').doc(pid).collection('qualityRows'), F = firebase.firestore.FieldValue, uid = firebase.auth().currentUser.uid;
+    try { await (new Function('ref', 'F', 'uid', 'return (async () => {' + src + '})()'))(ref, F, uid); return 'ALLOWED (BAD)'; } catch (e) { return 'denied ' + e.code; } }, [qcCid, qcPid, fn]);
+  const okTry = (U, fn) => U.pg.evaluate(async ([cid, pid, src]) => { const ref = firebase.firestore().collection('companies').doc(cid).collection('projects').doc(pid).collection('qualityRows'), F = firebase.firestore.FieldValue, uid = firebase.auth().currentUser.uid;
+    try { await (new Function('ref', 'F', 'uid', 'return (async () => {' + src + '})()'))(ref, F, uid); return 'ok'; } catch (e) { return 'denied ' + e.code; } }, [qcCid, qcPid, fn]);
+  const qcNew = (id, zone) => `await ref.doc('${id}').set({ id: '${id}', dayId: 'x', date: '2026-12-12', type: 'Ferraillage', zone: '${zone}', t: { element: 'X' }, a: {}, rev: 1, by: uid, at: F.serverTimestamp(), createdBy: uid, createdAt: F.serverTimestamp(), deleted: false });`;
+  const qcUpd = (id, path, val) => `const d = (await ref.doc('${id}').get()).data(); await ref.doc('${id}').update({ '${path}': ${val}, rev: d.rev + 1, by: uid, at: F.serverTimestamp() });`;
+  qcOut.refusZone = [await qcTry(QB, qcNew('qc-hack3', '3')), await qcTry(QC, qcUpd('qc-b1', 'zone', "'3'"))];
+  qcOut.refusCol = [await qcTry(QB, qcUpd('qc-b1', 'a.pvRecu', 'false')), await qcTry(QC, qcUpd('qc-b1', 't.status', "'reserve'")), await qcTry(QB, qcUpd('qc-b1', 't.pvRecu', 'false'))];
+  qcOut.refus = [...qcOut.refusZone, ...qcOut.refusCol].every(x => /^denied permission-denied/.test(x));
+  // 9. 4e collaborateur (zone 3), invité puis pré-affecté
+  const codeQD = await qcInv('Driss Terrain', 'terrain', ['3']); QD = await qcJoin('QD', 'Driss Terrain', 'driss.qc@test.ma', codeQD);
+  await qcPanel(); await qcSync(QD);
+  qcOut.d4 = [await okTry(QD, qcNew('qc-d3', '3')), await qcTry(QD, qcNew('qc-d1', '1'))];
+  qcOut.quatrieme = qcOut.d4[0] === 'ok' && /^denied/.test(qcOut.d4[1]);
+  // 6 bis. même cellule modifiée par B et A en concurrence : jamais écrasée en silence — conflit chez le second, valeur serveur gardée
+  await qcSync(QA); await qcSync(QB);
+  await qcEdit(QA, 'qc-b1', { obs: 'Obs A' }); await qcEdit(QB, 'qc-b1', { obs: 'Obs B' });
+  await qcSync(QA); await qcSync(QB);
+  const cfB = await QB.pg.evaluate(async () => (await DB.all('collab_ops')).filter(o => o.kind === 'conflict' && o.state === 'conflict' && o.field === 'obs').map(o => [o.mine, o.theirs]));
+  const cfSrv = await qcDoc(QA, 'qc-b1'), cfLoc = await qcRow(QB, 'qc-b1');
+  qcOut.conflit = { cfB, srv: cfSrv.t.obs, loc: cfLoc.r.obs };
+  // résolution : B garde la valeur actuelle (A) ; après une nouvelle synchro, plus rien n'est renvoyé
+  await QB.pg.evaluate(async () => { for (const o of (await DB.all('collab_ops')).filter(o => o.kind === 'conflict' && o.field === 'obs')) await CollabApp.resolve(o.id, 'keep'); });
+  await qcSync(QB); const cfAfter = await qcDoc(QA, 'qc-b1');
+  qcOut.conflitOk = cfB.length === 1 && cfB[0][0] === 'Obs B' && cfB[0][1] === 'Obs A' && cfSrv.t.obs === 'Obs A' && cfLoc.r.obs === 'Obs A' && cfAfter.t.obs === 'Obs A';
+  // état de synchronisation visible : modification locale non envoyée → « en attente »
+  await qcEdit(QB, 'qc-b2', { obs: 'Hors ligne zone 2' });
+  qcOut.attente = await QB.pg.evaluate(async pid => { const d = (await DB.byProject('receptions', pid)).find(d => (d.rows || []).some(r => r.id === 'qc-b2')); return (await Team.qcDayStatus(d)).pending; }, qcPid);
+  // 10. transfert de la zone 2 de B vers D : historique conservé, B refusé ensuite sur la zone 2, D autorisé
+  qcOut.xfer = await QA.pg.evaluate(async pid => { const p = await DB.get('projects', pid), m = Team.members(), u = n => (m.find(x => x.name === n) || {}).uid, today = new Date().toISOString().slice(0, 10);
+    const list = (p.affectations || []).flatMap(a => a.fin ? [a] : a.uid === u('Badr Terrain') ? [{ ...a, fin: today, motif: 'Transfert zone 2' }, { id: DB.uid(), uid: a.uid, role: a.role, collab: 'terrain', zones: ['1'], debut: today, fin: null }] : a.uid === u('Driss Terrain') ? [{ ...a, zones: ['2', '3'] }] : [a]);
+    await Team.saveAffectations(p, list, 'collab_transfert', u('Driss Terrain')); const pr = await DB.get('projects', pid);
+    return { ended: pr.affectations.filter(a => a.fin && a.motif === 'Transfert zone 2').length, map: Object.values(pr.qcollab).map(e => e.role + ':' + e.zones.join(',')).sort().join(';') }; }, qcPid);
+  // B se reconnecte avec sa modification hors ligne de la zone 2 (retirée) : refus serveur, gardée et signalée chez B, rien d'écrit
+  // refus attendus (lecture d'une ligne de la zone retirée) : au plus quelques réponses 403 de Firestore, rien d'autre n'est toléré
+  const fs403 = { status: '403', matches: url => /firestore|:8080/.test(url || '') };
+  QB.expectedHttp.push(fs403, fs403, fs403, fs403);
+  for (const U of [QB, QD]) await qcSync(U);
+  const refB = await QB.pg.evaluate(async () => (await DB.all('collab_ops')).filter(o => o.kind === 'refus').map(o => o.why)), b2srv = await qcDoc(QA, 'qc-b2'), b2loc = await qcRow(QB, 'qc-b2');
+  qcOut.refusHorsLigne = { refB, srv: b2srv.t.obs || '', loc: b2loc.r && b2loc.r.obs };
+  qcOut.refusHorsLigneOk = refB.length >= 1 && b2srv.t.obs !== 'Hors ligne zone 2' && b2loc.r && b2loc.r.obs === 'Hors ligne zone 2';
+  qcOut.xferTry = [await qcTry(QB, qcUpd('qc-b2', 't.status', "'ok'")), await okTry(QD, qcUpd('qc-b2', 't.status', "'ok'"))];
+  qcOut.hist = await QA.pg.evaluate(async ([cid, pid]) => { const h = await firebase.firestore().collection('companies').doc(cid).collection('projects').doc(pid).collection('qualityRows').doc('qc-b2').collection('h').get(); return h.docs.map(d => d.data().by).length; }, [qcCid, qcPid]);
+  qcOut.transfert = qcOut.xfer.ended === 1 && qcOut.xfer.map === 'administratif:1,2;terrain:1;terrain:2,3' && /^denied/.test(qcOut.xferTry[0]) && qcOut.xferTry[1] === 'ok' && qcOut.hist >= 1;
+  // 12. hors ligne puis reconnexion : B modifie sans synchroniser pendant que A change un autre champ, puis B se reconnecte
+  await qcEdit(QB, 'qc-b1', { obs: 'Saisi hors ligne' });
+  await qcSync(QA); await qcEdit(QA, 'qc-b1', { pvExist: true }); await qcSync(QA);
+  await qcSync(QB); await qcSync(QA);
+  const off = await qcDoc(QA, 'qc-b1'); qcOut.horsLigne = off.t.obs === 'Saisi hors ligne' && off.a.pvExist === true && off.a.pvLivre === true;
+  // 11. révocation de C : le serveur refuse ensuite ses écritures ; ses contributions restent
+  qcOut.revoc = await QA.pg.evaluate(async pid => { const p = await DB.get('projects', pid), m = Team.members(), c = (m.find(x => x.name === 'Chama Admin') || {}).uid, today = new Date().toISOString().slice(0, 10);
+    await Team.saveAffectations(p, p.affectations.map(a => a.uid === c && !a.fin ? { ...a, fin: today, motif: 'Révocation' } : a), 'collab_revocation', c); return ((await DB.get('projects', pid)).qcollab[c] || {}).state; }, qcPid);
+  QC.expectedHttp.push({ status: '403', matches: url => /firestore|:8080/.test(url || '') }, { status: '403', matches: url => /firestore|:8080/.test(url || '') });
+  qcOut.revocTry = await qcTry(QC, qcUpd('qc-b1', 'a.pvLivre', 'false'));
+  const kept = await qcDoc(QA, 'qc-b1'); qcOut.revocation = qcOut.revoc === 'revoked' && /^denied/.test(qcOut.revocTry) && kept.a.pvRecu === true && (kept.a.listingFiles || []).includes('lst-c1');
+  // 14. export réel Excel + PDF depuis la source commune (côté A)
+  qcOut.export = await QA.pg.evaluate(async pid => { const load = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+    if (!window.fflate) await load('vendor/fflate.min.js'); if (!(window.jspdf && window.jspdf.jsPDF)) await load('vendor/jspdf.umd.min.js');
+    const days = await DB.byProject('receptions', pid), items = await QD.collect(days, { getFile: id => DB.get('files', id), withPv: false }), per = QR.period('2026-12-11', '2026-12-12');
+    const x = await QR.build(items, { kind: 'xlsx', fflate: window.fflate, project: 'Tour Collab', company: 'Collab Qualité SA', period: per }), z = window.fflate.unzipSync(x.bytes), xml = Object.keys(z).filter(k => /sheet\d*\.xml$|sharedStrings/.test(k)).map(k => new TextDecoder().decode(z[k])).join('');
+    const p = await QR.build(items, { kind: 'pdf', jsPDF: window.jspdf.jsPDF, project: 'Tour Collab', company: 'Collab Qualité SA', period: per });
+    return { xlsx: x.bytes.length > 1000 && xml.includes('Poteau P1') && xml.includes('Semelle S0') && xml.includes('Voile V2'), pdf: new TextDecoder().decode(p.bytes.slice(0, 5)) === '%PDF-', n: items.length }; }, qcPid);
+  qcOut.exportOk = qcOut.export.xlsx && qcOut.export.pdf && qcOut.export.n >= 3;
+  // interface : B ouvre « Mon suivi technique » (badge de mission) ; A voit la matrice générale
+  qcOut.ui = await QB.pg.evaluate(async pid => { document.querySelectorAll('.fullpage,.sheet-bg').forEach(x => x.remove()); await openProject(await DB.get('projects', pid)); document.querySelectorAll('.sheet-bg').forEach(x => x.remove()); App.recScope = 'mine'; App.section = 'reception'; await renderSection(); await new Promise(r => setTimeout(r, 1200));
+    const mine = /Mon suivi technique/.test(document.body.innerText); const day = (await DB.byProject('receptions', pid)).find(d => (d.rows || []).some(r => r.id === 'qc-b1'));
+    if (typeof openReceptionDay === 'function') { openReceptionDay(day); await new Promise(r => setTimeout(r, 1200)); }
+    return { badge: ((document.querySelector('.qc-badge') || {}).textContent || '').trim(), mine }; }, qcPid);
+  await shot(QB.pg, '393_mon_suivi_B');
+  qcOut.uiOk = /Technicien terrain/.test(qcOut.ui.badge) && qcOut.ui.mine;
+  log('Quality Collaboration', qcOut);
+  // invitation déjà utilisée : refusée avec un message clair (aucune seconde adhésion)
+  qcOut.reuse = await (async () => { const U = await newUser('QE'); await signup(U.pg, 'Essai Reuse', 'reuse.qc@test.ma');
+    await U.pg.click('[data-a=join]'); await U.pg.fill('[name=code]', codeQB); await U.pg.click('.sheet [data-a=ok]'); await U.pg.waitForTimeout(2500);
+    const txt = await U.pg.evaluate(() => document.body.innerText); await U.ctx.close(); return /déjà été utilisé/.test(txt); })();
+  for (const k of ['conflitOk', 'refusHorsLigneOk', 'reuse']) if (!qcOut[k]) qcErr.push('QC ' + k);
+  if (!(qcOut.attente >= 1)) qcErr.push('QC attente ' + qcOut.attente);
+  for (const k of ['invitation', 'historique', 'creation', 'visible', 'docs', 'simultane', 'refus', 'quatrieme', 'transfert', 'horsLigne', 'revocation', 'exportOk', 'uiOk']) if (!qcOut[k]) qcErr.push('QC ' + k);
+  if (qcOut.rights !== 'terrain|true|false|true|1,2 / administratif|false|true|false|1,2') qcErr.push('QC droits ' + qcOut.rights);
+  } catch (e) { qcErr.push('QC exception : ' + String(e.message || e).slice(0, 300)); }
+  log('errors v1.0.394', [...qcErr, ...[QA, QB, QC, QD].flatMap(U => U ? U.errs : [])]);
+  for (const U of [QA, QB, QC, QD]) if (U) await U.ctx.close().catch(() => {});
   // ---- suppression de compte (exigence Google Play) : le topographe D supprime son compte
   await D.pg.evaluate(() => { document.querySelectorAll('.fullpage,.es-page,.sheet-bg,.firebase-emulator-warning').forEach(x => x.remove()); Team.openCompany('me'); }); await D.pg.waitForTimeout(1500);
   await D.pg.$eval('[data-a=delacc]', (b) => { b.scrollIntoView(); b.click(); }); await D.pg.waitForTimeout(400); await shot(D.pg, '25_delete_confirm');

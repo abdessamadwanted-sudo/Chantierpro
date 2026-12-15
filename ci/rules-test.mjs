@@ -100,6 +100,8 @@ await env.withSecurityRulesDisabled(async (c) => {
   const base = { cid: 'c2', role: 'chefequipe', service: 'travaux', perms: { projet: 1 }, admin: false, allProjects: false, projects: [], used: false };
   await db.collection('invites').doc('EXPIRED1').set({ ...base, expiresAt: new Date(Date.now() - 864e5) });
   await db.collection('invites').doc('LIVE0001').set({ ...base, expiresAt: new Date(Date.now() + 864e5) });
+  await db.collection('invites').doc('LIVE0002').set({ ...base, expiresAt: new Date(Date.now() + 864e5) });
+  await db.collection('invites').doc('LIVE0003').set({ ...base, expiresAt: new Date(Date.now() + 864e5) });
   await db.collection('invites').doc('OLDNOEXP').set({ ...base });
 });
 const adm2 = env.authenticatedContext('adm2', { email: 'adm2@test.ma' }).firestore();
@@ -127,9 +129,19 @@ await t('code : la personne autorisée liste ses propres codes', () => assertSuc
 await t('code : REFUS de lister les codes des autres', () => assertFails(chef2.collection('invites').where('cid', '==', 'c2').get()));
 await t('code : supprimer son propre code', () => assertSucceeds(chef2.collection('invites').doc('CHEFOK01').delete()));
 const nu = (uid) => env.authenticatedContext(uid, { email: uid + '@test.ma' }).firestore();
-const join = (uid, code) => nu(uid).collection('companies').doc('c2').collection('members').doc(uid).set({ name: uid, role: 'chefequipe', perms: { projet: 1 }, admin: false, allProjects: false, projects: [], invite: code });
+// v1.0.394 (exigence modifiée) : l'adhésion et le marquage « utilisé par moi » du code partent dans le même lot atomique
+const memberOnly = (uid, code) => nu(uid).collection('companies').doc('c2').collection('members').doc(uid).set({ name: uid, role: 'chefequipe', perms: { projet: 1 }, admin: false, allProjects: false, projects: [], invite: code });
+const join = (uid, code) => { const f = nu(uid), b = f.batch(); b.set(f.collection('companies').doc('c2').collection('members').doc(uid), { name: uid, role: 'chefequipe', perms: { projet: 1 }, admin: false, allProjects: false, projects: [], invite: code }); b.update(f.collection('invites').doc(code), { used: true, usedBy: uid, usedAt: 1 }); return b.commit(); };
 await t('rejoindre : REFUS avec un code expiré', () => assertFails(join('newA', 'EXPIRED1')));
+await t('rejoindre : REFUS d\'adhérer sans marquer le code dans le même lot', () => assertFails(memberOnly('newB0', 'LIVE0001')));
 await t('rejoindre : code valide', () => assertSucceeds(join('newB', 'LIVE0001')));
+await t('rejoindre : REFUS de réutiliser un code déjà utilisé', () => assertFails(join('newB2', 'LIVE0001')));
+await t('rejoindre : REFUS de marquer le code au nom d\'un autre', async () => { const f = nu('newB3'), b = f.batch(); b.set(f.collection('companies').doc('c2').collection('members').doc('newB3'), { name: 'x', role: 'chefequipe', perms: { projet: 1 }, admin: false, allProjects: false, projects: [], invite: 'LIVE0003' }); b.update(f.collection('invites').doc('LIVE0003'), { used: true, usedBy: 'newB4', usedAt: 1 }); await assertFails(b.commit()); });
+await t('rejoindre : deux personnes valident le même code en même temps → une seule entre', async () => {
+  const r = await Promise.allSettled([join('race1', 'LIVE0002'), join('race2', 'LIVE0002')]), okN = r.filter(x => x.status === 'fulfilled').length;
+  let inv = {}; await env.withSecurityRulesDisabled(async c => { inv = (await c.firestore().collection('invites').doc('LIVE0002').get()).data() || {}; });
+  if (okN !== 1 || !['race1', 'race2'].includes(inv.usedBy)) throw new Error('acceptées : ' + okN + ', usedBy ' + inv.usedBy);
+});
 await t('rejoindre : ancien code sans date d\'expiration accepté', () => assertSucceeds(join('newC', 'OLDNOEXP')));
 await t('code expiré : REFUS de le marquer utilisé', () => assertFails(nu('newA').collection('invites').doc('EXPIRED1').update({ used: true, usedBy: 'newA', usedAt: 1 })));
 await t('pack : REFUS que l\'admin change son pack', () => assertFails(adm2.collection('companies').doc('c2').update({ plan: 'enterprise' })));
@@ -1277,6 +1289,133 @@ await t('Supervision Qualité : une adhésion expirée ferme les lectures délé
   } finally { await setExpiry(firebase.firestore.FieldValue.delete()); }
   await assertSucceeds(officeFiles(qDirector).get({ source: 'server' }));
 });
+
+// ---- Quality Collaboration : source commune structurée par ouvrage (qualityRows), rôles et zones appliqués par le serveur ----
+{
+  const ST = () => firebase.firestore.FieldValue.serverTimestamp();
+  const QCO = 'qc-org', QCP = 'qcp';
+  const qcA = env.authenticatedContext('qcA').firestore(), qcB = env.authenticatedContext('qcB').firestore(), qcC = env.authenticatedContext('qcC').firestore();
+  const qcD = env.authenticatedContext('qcD').firestore(), qcR = env.authenticatedContext('qcR').firestore(), qcZ = env.authenticatedContext('qcZ').firestore();
+  const proj = (db, pid = QCP, cid = QCO) => db.collection('companies').doc(cid).collection('projects').doc(pid);
+  const row = (db, id, pid = QCP, cid = QCO) => proj(db, pid, cid).collection('qualityRows').doc(id);
+  const opaque = (db, id) => proj(db).collection('m').doc('reception').collection('r').doc(id);
+  const missions = { qcB: { role: 'terrain', zones: ['1', '2'], state: 'active' }, qcC: { role: 'administratif', zones: ['1', '2'], state: 'active' }, qcR: { role: 'consultation', zones: [], state: 'revoked' },
+    qcM: { role: 'mixte', zones: ['1'], state: 'active' }, qcV: { role: 'consultation', zones: ['1'], state: 'active' }, qcS: { role: 'terrain', zones: ['1'], state: 'suspended' } };
+  await env.withSecurityRulesDisabled(async c => {
+    const db = c.firestore();
+    await db.collection('companies').doc(QCO).set({ name: 'Org QC', plan: 'business', planStatus: 'actif' });
+    await db.collection('companies').doc('qc-org2').set({ name: 'Autre org', plan: 'business', planStatus: 'actif' });
+    for (const [uid, admin, cid] of [['qcA', true, QCO], ['qcB', false, QCO], ['qcC', false, QCO], ['qcD', false, QCO], ['qcR', false, QCO], ['qcZ', true, 'qc-org2'], ['qcM', false, QCO], ['qcV', false, QCO], ['qcS', false, QCO]]) {
+      await db.collection('users').doc(uid).set({ companyId: cid });
+      await db.collection('companies').doc(cid).collection('members').doc(uid).set({ name: uid, admin, perms: { projet: admin ? 4 : 1, reception: admin ? 4 : 2 }, allProjects: admin, projects: admin ? [] : [QCP], service: 'qualite' });
+    }
+    await proj(db).set({ name: 'Projet QC', teamEnabled: false, teamUids: [], qcollabOn: true, qcollab: missions });
+    await proj(db, 'qcp2').set({ name: 'Projet QC 2', teamEnabled: false, teamUids: [], qcollabOn: true, qcollab: {} });
+    await proj(db, 'qcp-off').set({ name: 'Projet historique', teamEnabled: false, teamUids: [], qcollabOn: false });
+    await proj(db, 'zp', 'qc-org2').set({ name: 'Projet autre org', teamEnabled: false, teamUids: [], qcollabOn: true, qcollab: {} });
+    await row(db, 'z3').set({ id: 'z3', dayId: 'd1', date: '2026-12-12', type: 'Ferraillage', zone: '3', t: { element: 'Voile zone 3', status: 'pending' }, a: {}, rev: 1, by: 'qcA', at: new Date(), createdBy: 'qcA', createdAt: new Date(), deleted: false });
+    await opaque(db, 'receptions__d1').set({ store: 'receptions', id: 'd1', projectId: QCP, data: '{"rows":[]}', srv: new Date(), updatedAt: 1 });
+    await opaque(db, 'dsmodeles__m1').set({ store: 'dsmodeles', id: 'm1', projectId: QCP, data: '{}', srv: new Date(), updatedAt: 1 });
+  });
+  const created = (id, zone, t, a = {}, by = 'qcB') => ({ id, dayId: 'dB', date: '2026-12-12', type: 'Ferraillage', zone, t, a, rev: 1, by, at: ST(), createdBy: by, createdAt: ST(), deleted: false });
+  await t('QC 2 : B (terrain zones 1-2) crée un ouvrage en zone 1 (champs terrain seulement)', () => assertSucceeds(row(qcB, 'r1').set(created('r1', '1', { element: 'Poteau P1', status: 'pending', obs: '' }))));
+  await t('QC 7 : REFUS de créer en zone non attribuée (zone 3)', () => assertFails(row(qcB, 'r3').set(created('r3', '3', { element: 'X' }))));
+  await t('QC 8 : REFUS à B (terrain) de créer avec un champ administratif (PV)', () => assertFails(row(qcB, 'r2').set(created('r2', '1', { element: 'X' }, { pvFiles: ['pv1'] }))));
+  await t('QC 8 : REFUS de cacher un champ administratif dans les champs terrain', () => assertFails(row(qcB, 'r2').set(created('r2', '1', { element: 'X', pvRecu: true }))));
+  await t('QC 8 : REFUS à C (administratif) de créer un ouvrage', () => assertFails(row(qcC, 'r4').set(created('r4', '1', { element: 'X' }, {}, 'qcC'))));
+  await t('QC 3 : l’ouvrage de B apparaît chez C et chez A', async () => { await assertSucceeds(row(qcC, 'r1').get({ source: 'server' })); await assertSucceeds(row(qcA, 'r1').get({ source: 'server' })); });
+  const upd = async (db, id, change, by) => { const cur = (await row(db, id).get({ source: 'server' })).data(); return row(db, id).set({ ...cur, ...change(cur), rev: cur.rev + 1, by, at: ST() }); };
+  await t('QC 4 : C ajoute PV (fichiers + reçu) et Listing — structures complètes', () => assertSucceeds(upd(qcC, 'r1', cur => ({ a: { ...cur.a, pvFiles: ['pv1'], pvRecu: true, listingFiles: ['l1'], ctl: { pv: { state: 'todo' } } } }), 'qcC')));
+  await t('QC 5 : B et A consultent les documents de C', async () => { const d = await assertSucceeds(row(qcB, 'r1').get({ source: 'server' })); if (!(d.data().a.pvFiles || []).includes('pv1')) throw new Error('PV absent'); await assertSucceeds(row(qcA, 'r1').get({ source: 'server' })); });
+  await t('QC 8 : REFUS à C de modifier un champ terrain (statut)', () => assertFails(upd(qcC, 'r1', cur => ({ t: { ...cur.t, status: 'ok' } }), 'qcC')));
+  await t('QC 8 : REFUS à B de modifier un champ administratif (PV)', () => assertFails(upd(qcB, 'r1', cur => ({ a: { ...cur.a, pvRecu: false } }), 'qcB')));
+  await t('QC 6 : B modifie le statut (révision suivante) avec historique dans la même écriture', async () => {
+    const cur = (await row(qcB, 'r1').get({ source: 'server' })).data(), b = qcB.batch();
+    b.set(row(qcB, 'r1'), { ...cur, t: { ...cur.t, status: 'ok' }, rev: cur.rev + 1, by: 'qcB', at: ST() });
+    b.set(row(qcB, 'r1').collection('h').doc('h' + (cur.rev + 1)), { rev: cur.rev + 1, by: 'qcB', at: ST(), fields: ['t.status'], conflicts: 0, motif: '' });
+    await assertSucceeds(b.commit());
+  });
+  await t('QC 6 : REFUS d’une écriture aveugle (même révision : modification concurrente perdue sinon)', async () => {
+    const cur = (await row(qcB, 'r1').get({ source: 'server' })).data();
+    await assertFails(row(qcB, 'r1').set({ ...cur, t: { ...cur.t, obs: 'écrase' }, rev: cur.rev, by: 'qcB', at: ST() }));
+  });
+  await t('QC : REFUS d’usurper l’auteur ou l’heure', async () => {
+    const cur = (await row(qcB, 'r1').get({ source: 'server' })).data();
+    await assertFails(row(qcB, 'r1').set({ ...cur, t: { ...cur.t, obs: 'x' }, rev: cur.rev + 1, by: 'qcC', at: ST() }));
+    await assertFails(row(qcB, 'r1').set({ ...cur, t: { ...cur.t, obs: 'x' }, rev: cur.rev + 1, by: 'qcB', at: new Date(0) }));
+  });
+  await t('QC : REFUS d’un historique au nom d’un autre', () => assertFails(row(qcB, 'r1').collection('h').doc('faux').set({ rev: 99, by: 'qcC', at: ST(), fields: [], conflicts: 0, motif: '' })));
+  await t('QC 7 : REFUS de lire une zone non attribuée (zone 3) ; liste filtrée par zones autorisée, liste complète refusée', async () => {
+    await assertFails(row(qcB, 'z3').get({ source: 'server' }));
+    await assertSucceeds(proj(qcB).collection('qualityRows').where('zone', 'in', ['1', '2']).get({ source: 'server' }));
+    await assertFails(proj(qcB).collection('qualityRows').get({ source: 'server' }));
+    await assertSucceeds(proj(qcA).collection('qualityRows').get({ source: 'server' }));
+  });
+  await t('QC 7 : REFUS au terrain de déplacer un ouvrage vers une autre zone ; REFUS de supprimer (même responsable)', async () => {
+    await assertFails(upd(qcB, 'r1', () => ({ zone: '2' }), 'qcB'));
+    await assertFails(row(qcA, 'r1').delete());
+  });
+  await t('QC 7 : les jours de réception opaques (toutes zones) sont refusés aux missions restreintes, pas les autres enregistrements du module', async () => {
+    await assertFails(opaque(qcB, 'receptions__d1').get({ source: 'server' }));
+    await assertFails(opaque(qcB, 'receptions__d2').set({ store: 'receptions', id: 'd2', projectId: QCP, data: '{}', srv: ST(), updatedAt: 2 }));
+    await assertSucceeds(opaque(qcB, 'dsmodeles__m1').get({ source: 'server' }));
+    await assertSucceeds(proj(qcB).collection('m').doc('reception').collection('r').where('store', 'in', ['dsmodeles', 'dsdossiers']).get({ source: 'server' }));
+    await assertSucceeds(opaque(qcA, 'receptions__d1').get({ source: 'server' }));
+  });
+  await t('QC : le rôle n’est jamais transmis par le client (REFUS qu’un membre écrive sa propre mission)', async () => {
+    await assertFails(proj(qcB).update({ qcollab: { ...missions, qcB: { role: 'responsable', zones: [], state: 'active' } } }));
+    await assertFails(proj(qcB).update({ qcollabOn: false }));
+  });
+  await t('QC 9 : ajout d’un quatrième collaborateur (D, terrain zone 3) par l’administrateur, D crée en zone 3', async () => {
+    await assertSucceeds(proj(qcA).update({ qcollab: { ...missions, qcD: { role: 'terrain', zones: ['3'], state: 'active' } } }));
+    await assertSucceeds(row(qcD, 'r5').set(created('r5', '3', { element: 'Dalle D3' }, {}, 'qcD')));
+    await assertFails(row(qcD, 'r1').get({ source: 'server' }));
+  });
+  await t('QC 10 : transfert de zone par le responsable, historique conservé', async () => {
+    await assertSucceeds(upd(qcA, 'r1', () => ({ zone: '3' }), 'qcA'));
+    await assertSucceeds(row(qcD, 'r1').get({ source: 'server' }));
+    await assertSucceeds(row(qcA, 'r1').collection('h').doc('h3').get({ source: 'server' }));
+  });
+  await t('QC 11 : révocation — membre révoqué refusé en lecture et en écriture, même dans ses anciennes zones', async () => {
+    await assertFails(row(qcR, 'r5').get({ source: 'server' }));
+    await assertFails(row(qcR, 'r6').set(created('r6', '1', { element: 'X' }, {}, 'qcR')));
+    await assertFails(opaque(qcR, 'receptions__d1').get({ source: 'server' }));
+    await assertSucceeds(proj(qcA).update({ qcollab: { ...missions, qcB: { role: 'consultation', zones: [], state: 'revoked' }, qcD: { role: 'terrain', zones: ['3'], state: 'active' } } }));
+    await assertFails(row(qcB, 'r7').set(created('r7', '1', { element: 'Après révocation' })));
+  });
+  await t('QC 15 : isolation entre projets et organisations ; projet non collaboratif fermé à qualityRows', async () => {
+    await assertFails(row(qcC, 'x1', 'qcp2').set(created('x1', '1', { element: 'X' }, {}, 'qcC')));
+    await assertFails(row(qcZ, 'r1').get({ source: 'server' }));
+    await assertFails(row(qcA, 'y1', 'zp', 'qc-org2').get({ source: 'server' }));
+    await assertFails(row(qcA, 'o1', 'qcp-off').set(created('o1', '1', { element: 'X' }, {}, 'qcA')));
+  });
+  await t('QC : un membre non administrateur ne peut pas créer un projet déjà « collaboratif »', () => assertFails(proj(qcC, 'qcp-new').set({ name: 'X', teamEnabled: false, teamUids: [], affectations: [], qcollabOn: true, qcollab: {} })));
+  // v1.0.394 : rôles Mixte / Consultation / suspendu, et lecture d'une ligne absente (création en transaction)
+  const qcM = env.authenticatedContext('qcM').firestore(), qcV = env.authenticatedContext('qcV').firestore(), qcS = env.authenticatedContext('qcS').firestore();
+  await t('QC 16 : transaction de création — B lit une ligne encore absente (sans rien révéler), un autre projet reste fermé', async () => {
+    await assertSucceeds(row(qcB, 'absent-1').get());
+    await assertFails(row(qcB, 'absent-1', 'qcp2').get());
+    await assertFails(row(qcZ, 'absent-1').get());
+  });
+  await t('QC 17 : Mixte (zone 1) crée avec champs terrain ET administratifs, refusé en zone 2', async () => {
+    await assertSucceeds(row(qcM, 'm1').set(created('m1', '1', { element: 'Poutre M1', status: 'pending' }, { pvRecu: true, listingFiles: ['lm1'] }, 'qcM')));
+    await assertFails(row(qcM, 'm2').set(created('m2', '2', { element: 'Poutre M2' }, {}, 'qcM')));
+    const d = (await row(qcM, 'm1').get()).data();
+    await assertSucceeds(row(qcM, 'm1').update({ 't.status': 'ok', 'a.pvLivre': true, rev: d.rev + 1, by: 'qcM', at: ST() }));
+  });
+  await t('QC 18 : Consultation lit sa zone, ne crée ni ne modifie rien', async () => {
+    await assertSucceeds(row(qcV, 'm1').get());
+    await assertFails(row(qcV, 'z3').get());
+    await assertFails(row(qcV, 'v1').set(created('v1', '1', { element: 'X' }, {}, 'qcV')));
+    const d = (await row(qcV, 'm1').get()).data();
+    await assertFails(row(qcV, 'm1').update({ 't.obs': 'lecture seule', rev: d.rev + 1, by: 'qcV', at: ST() }));
+    await assertFails(row(qcV, 'm1').update({ 'a.pvRecu': false, rev: d.rev + 1, by: 'qcV', at: ST() }));
+  });
+  await t('QC 19 : mission suspendue — ni lecture ni écriture', async () => {
+    await assertFails(row(qcS, 'm1').get());
+    await assertFails(row(qcS, 's1').set(created('s1', '1', { element: 'X' }, {}, 'qcS')));
+  });
+}
 log(`\n${fails ? fails + ' ÉCHEC(S)' : 'TOUT OK'} — ${out.length} vérifications`);
 fs.writeFileSync(O + '/rules-test.txt', out.join('\n') + '\n');
 

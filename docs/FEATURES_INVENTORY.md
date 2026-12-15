@@ -3,6 +3,16 @@
 - L'écran « Ouverture… » ne reste plus bloqué sans fin : lecture du compte limitée à 15 s (puis compte en mémoire, sinon écran « Démarrage bloqué » avec Réessayer), ouverture de la base locale limitée à 12 s, accueil impossible → écran « Ouverture impossible » avec Réessayer (jamais d'effacement des données).
 - Rapport de blocage au démarrage enrichi : dernières étapes du démarrage et espace de stockage utilisé / disponible.
 
+## Collaboration Suivi technique 1.0.394
+
+- Service Qualité multi-utilisateur : une source commune par projet (`qualityRows`, ID stable par ouvrage, révision + historique serveur), missions Responsable / Mixte / Terrain / Administratif / Consultation par zones, appliquées par les règles Firestore.
+- Panneau Collaboration → Missions : activation projet par projet avec migration non destructive et idempotente, ajout de collaborateur (membre ou invitation 7 jours / usage unique avec proposition de mission), suspension, révocation, transfert de zones, liste des invitations, historique des affectations.
+- Synchronisation par ligne en transaction (fusion par champ, conflits conservés), hors ligne inchangé ; « Mon suivi technique » (radial) / « Matrice générale » (barre du haut) ; filtre Technicien ; badge de mission ; droits terrain / administratif dans le tableau (ligne, statut, PV, pièces).
+- « Inviter un membre » (rôle + zones), Copier le code / Partager l'invitation (le propriétaire choisit le destinataire), invitations en attente / acceptées / expirées / révoquées ; adhésion et code « utilisé » dans un même lot atomique (usage unique garanti, même en concurrence).
+- Tableau : état « ✓ Synchronisé / ⏳ N en attente / ⚠ à traiter », dernier auteur de la ligne ; conflit sur la même cellule conservé (valeur serveur gardée, la mienne dans « Conflits ») ; modifications refusées par le serveur gardées et signalées.
+- Activation sûre : vérifie que les règles publiées connaissent la source commune, sinon retour à l'état précédent ; migration interrompue → collaboration refermée, relance sans doublon.
+- Détails, règles à publier, migration, sauvegarde / retour arrière et recette : `docs/QUALITY_COLLABORATION.md`.
+
 ## Interface 1.0.365
 
 - Hub : mode « Icônes 3D » retiré de l'interface (Liste et Radial restent). Bouton « + » dans le cadre : ajoute une catégorie au niveau affiché, vide (à remplir en y ajoutant d'autres catégories) ou liée à une page/outil/catégorie existants ; suppression dans la même fenêtre. Stockage sur l'appareil (localStorage), par service et projet.

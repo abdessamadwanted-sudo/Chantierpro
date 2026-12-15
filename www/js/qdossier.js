@@ -276,8 +276,9 @@
   }
 
   // --- gestionnaire de pièces d'une cellule ---
-  async function manage(day, r, k, { save, refresh, K } = {}) {
-    const lab = (k === 'photo' || k === 'retour') && typeof photoLabels === 'function' ? photoLabels(K || 'Ferraillage')[k === 'photo' ? 0 : 1] : LABEL[k], can = lvl() >= 2, validator = lvl() >= 3;
+  async function manage(day, r, k, { save, refresh, K, readOnly = false } = {}) {
+    // readOnly : Quality Collaboration — catégorie réservée à un autre rôle de la mission (consultation seulement)
+    const lab = (k === 'photo' || k === 'retour') && typeof photoLabels === 'function' ? photoLabels(K || 'Ferraillage')[k === 'photo' ? 0 : 1] : LABEL[k], can = !readOnly && lvl() >= 2, validator = !readOnly && lvl() >= 3;
     const field = k === 'photo' ? 'photoIds' : k === 'retour' ? 'retourIds' : k + 'Files';
     const ids = () => k === 'croquis' ? (r.croquisId ? [r.croquisId] : []) : (r[field] = r[field] || []);
     const setIds = a => { if (k === 'croquis') r.croquisId = a[0] || null; else r[field] = a; };

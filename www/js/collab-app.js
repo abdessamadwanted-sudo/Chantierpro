@@ -95,6 +95,7 @@ const CollabApp = (() => {
   }
 
   async function conflicts() { const { cid, uid } = who(); return (await DB.all('collab_ops')).filter(o => o.kind === 'conflict' && o.state === 'conflict' && o.cid === cid && o.uid === uid).sort((a, b) => b.at - a.at); }
+  async function refusals() { const { cid, uid } = who(); return (await DB.all('collab_ops')).filter(o => o.kind === 'refus' && o.cid === cid && o.uid === uid).sort((a, b) => (b.last || b.at) - (a.last || a.at)); }
   async function ops() { const { cid, uid } = who(); return (await DB.all('collab_ops')).filter(o => o.kind === 'op' && o.cid === cid && o.uid === uid).sort((a, b) => b.at - a.at); }
   // « Garder la valeur actuelle » ou « soumettre ma correction » (motif obligatoire, tracé dans le journal d'audit)
   async function resolve(id, mode, motif = '') {
@@ -126,12 +127,12 @@ const CollabApp = (() => {
     return (await DB.all('receptions')).filter(r => (r.updatedAt || 0) > since).length;
   }
   async function summary() {
-    const [cf, op, pe] = await Promise.all([conflicts(), ops(), pending()]);
-    return { enabled: enabled(), conflicts: cf.length, pending: pe, quarantine: op.filter(o => o.state === 'quarantine').length, errors: op.filter(o => o.state === 'error' || o.state === 'contention').length, last: op[0] || null };
+    const [cf, op, pe, rf] = await Promise.all([conflicts(), ops(), pending(), refusals()]);
+    return { enabled: enabled(), conflicts: cf.length + rf.length, refusals: rf.length, pending: pe, quarantine: op.filter(o => o.state === 'quarantine').length, errors: op.filter(o => o.state === 'error' || o.state === 'contention').length, last: op[0] || null };
   }
 
   // ---------------------------------------------------------------- panneau « Collaboration »
-  const REC_ROLES = [['', 'Aucune mission'], ['terrain', 'Technicien terrain'], ['administratif', 'Administratif'], ['resp_terrain', 'Responsable terrain'], ['resp_admin', 'Responsable administratif'], ['lecteur', 'Lecteur'], ['admin', 'Administrateur']];
+  const REC_ROLES = [['', 'Aucune mission'], ['terrain', 'Technicien terrain'], ['administratif', 'Administratif'], ['mixte', 'Mixte (terrain + administratif)'], ['consultation', 'Consultation'], ['resp_terrain', 'Responsable terrain'], ['resp_admin', 'Responsable administratif'], ['lecteur', 'Lecteur'], ['admin', 'Administrateur']];
   const isAdmin = () => typeof Team !== 'undefined' && Team.isAdmin && Team.isAdmin();
   const stateOf = (r, k) => (typeof QD !== 'undefined' && QD.docState ? QD.docState(r, k) : 'todo');
   const ICO = { ok: '✅', reserve: '⚠️', pending: '⏳', progress: '🔄' };
@@ -152,7 +153,7 @@ const CollabApp = (() => {
       let html = '';
       if (tab === 'mine') html = mine(days, miss, zones);
       else if (tab === 'todo') html = todoList(days, zones);
-      else if (tab === 'conf') html = confList(await conflicts());
+      else if (tab === 'conf') html = confList(await conflicts()) + refList(await refusals());
       else if (tab === 'team') html = teamTab(project);
       else if (tab === 'hist') html = histTab(days);
       else html = await syncTab(sm);
@@ -180,13 +181,28 @@ const CollabApp = (() => {
         <div class="cmp"><span>Valeur actuelle<br><b>${esc(show(c.theirs))}</b></span><span>Ma valeur<br><b>${esc(show(c.mine))}</b></span></div>
         <input placeholder="Motif (obligatoire pour soumettre ma correction)" data-motif><div class="btnrow"><button class="btn ghost small" data-keep>Garder l'actuelle</button><button class="btn small" data-mine>Soumettre ma correction</button></div></div>`).join('');
     }
+    // modifications locales refusées par le serveur : gardées sur ce téléphone, jamais envoyées ailleurs
+    function refList(list) {
+      if (!list.length) return '';
+      return `<h4>Modifications refusées par le serveur (${list.length})</h4><p class="muted">Gardées sur ce téléphone, non envoyées. Demandez au responsable de rétablir votre mission, ou abandonnez-les.</p>` + list.map(c => `<div class="collab-cf qc-refus" data-rf="${esc(c.id)}"><b>${esc(c.where || '')}</b> <i>${esc(c.type || '')} ${esc(c.day || '')}</i><p>${esc(c.why || '')}</p><div class="btnrow"><button class="btn ghost small" data-rfok>J'ai compris (retirer l'alerte)</button></div></div>`).join('');
+    }
     const show = v => v == null ? '—' : typeof v === 'object' ? JSON.stringify(v).slice(0, 60) : String(v).slice(0, 60);
     function teamTab(p) {
-      const list = (p.affectations || []).filter(a => !a.fin), mem = (Team.members && Team.members()) || [], nm = u => (mem.find(m => m.uid === u) || {}).name || u;
-      if (!list.length) return '<p class="muted">Aucune affectation sur ce projet. Créez l\'équipe dans « Équipe projet » (Business / Enterprise), puis définissez ici les missions et les zones.</p>';
-      return `<p class="muted">Mission et zones de chaque membre (zones séparées par des virgules ; vide = tout le projet). Le droit d'accès des modules reste celui de l'organisation.${isAdmin() ? '' : ' Lecture seule : réservé à l\'administrateur.'}</p>` + list.map(a => `<div class="collab-m" data-aff="${esc(a.id)}"><b>${esc(nm(a.uid))}</b> <i>${esc(a.role || '')}</i>
-        <select data-role ${isAdmin() ? '' : 'disabled'}>${REC_ROLES.map(([v, l]) => `<option value="${v}" ${(a.collab || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
-        <input data-zones value="${esc((a.zones || []).join(', '))}" placeholder="Zones (ex. 1, 2, 3)" ${isAdmin() ? '' : 'disabled'}>${isAdmin() ? `<button class="btn ghost small" data-xfer>Transférer…</button>` : ''}</div>`).join('') + (isAdmin() ? '<div class="btnrow"><button class="btn" data-savem>Enregistrer les missions</button></div>' : '');
+      const all = p.affectations || [], list = all.filter(a => !a.fin), mem = (Team.members && Team.members()) || [], nm = u => (mem.find(m => m.uid === u) || {}).name || u, adm = isAdmin();
+      const st = typeof QCollab !== 'undefined' ? QCollab : null, srv = p.qcollab || {};
+      const SRV = { active: 'active', suspended: 'suspendue', revoked: 'révoquée' };
+      const mode = `<div class="collab-s qc-mode"><p><b>Source commune serveur :</b> ${p.qcollabOn ? '<span class="qc-on">activée</span> — rôles et zones appliqués par le serveur (Firestore), chaque ouvrage est un document avec auteur, révision et historique.' : 'désactivée — fonctionnement historique (droits du module, sans filtre de zone côté serveur).'}</p>
+        ${adm ? `<div class="btnrow">${p.qcollabOn ? '<button class="btn ghost small" data-qcoff>Désactiver</button><button class="btn ghost small" data-qcsync>Reprendre les lignes existantes (migration)</button>' : '<button class="btn small" data-qcon>Activer la collaboration (migration sans perte)</button>'}</div>` : ''}
+        <p class="muted">Règles Firebase à publier avant l’activation (voir la documentation de la version). Les jours et lignes existants ne sont jamais supprimés.</p></div>`;
+      const rows = list.map(a => { const e = srv[a.uid]; return `<div class="collab-m" data-aff="${esc(a.id)}"><b>${esc(nm(a.uid))}</b> <i>${esc(a.role || '')}</i>${a.suspendu ? ' <span class="qc-st qc-sus">suspendue</span>' : ''}${p.qcollabOn && e ? ` <span class="qc-st">serveur : ${esc((st && st.ROLES[e.role] || {}).label || e.role)} · ${esc(SRV[e.state] || e.state)}${e.zones && e.zones.length ? ' · zones ' + esc(e.zones.join(', ')) : ''}</span>` : ''}
+        <select data-role ${adm ? '' : 'disabled'}>${REC_ROLES.map(([v, l]) => `<option value="${v}" ${(a.collab || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <input data-zones value="${esc((a.zones || []).join(', '))}" placeholder="Zones (ex. 1, 2, 3)" ${adm ? '' : 'disabled'}>${adm ? `<span class="btnrow"><button class="btn ghost small" data-xfer>Transférer…</button><button class="btn ghost small" data-sus>${a.suspendu ? 'Reprendre' : 'Suspendre'}</button><button class="btn ghost small" data-rev>Révoquer</button></span>` : ''}</div>`; }).join('');
+      const ended = all.filter(a => a.fin && a.collab).slice(-8).reverse().map(a => `<div class="collab-h"><i>${esc(a.debut || '')} → ${esc(a.fin)}</i> ${esc(nm(a.uid))} · ${esc((REC_ROLES.find(x => x[0] === a.collab) || [0, a.collab])[1])}${a.zones ? ' · zones ' + esc(a.zones.join(', ')) : ''}${a.motif ? ' · ' + esc(a.motif) : ''}</div>`).join('');
+      return mode + `<p class="muted">Mission et zones de chaque collaborateur (zones séparées par des virgules ; vide = tout le projet). Plusieurs techniciens peuvent partager une zone ; un administratif peut couvrir plusieurs zones terrain.${adm ? '' : ' Lecture seule : réservé à l\'administrateur.'}</p>`
+        + (rows || '<p class="muted">Aucune affectation sur ce projet.</p>')
+        + (adm ? '<div class="btnrow"><button class="btn" data-addc>Inviter un membre</button>' + (rows ? '<button class="btn ghost" data-savem>Enregistrer les missions</button>' : '') + '</div>' : '')
+        + (adm ? '<div data-invbox><p class="muted">Invitations : chargement…</p></div>' : '')
+        + (ended ? `<details class="qc-hist"><summary>Historique des affectations</summary>${ended}</details>` : '');
     }
     function histTab(days) {
       const ev = [];
@@ -208,6 +224,59 @@ const CollabApp = (() => {
       $$('[data-cf]', body).forEach(box => { const id = box.dataset.cf;
         ($('[data-keep]', box) || {}).onclick = async () => { await resolve(id, 'keep'); toast('Valeur actuelle conservée'); render(); };
         ($('[data-mine]', box) || {}).onclick = async () => { try { await resolve(id, 'mine', $('[data-motif]', box).value); toast('Correction enregistrée, envoi à la prochaine synchro'); if (typeof Sync !== 'undefined' && Sync.run) Sync.run({ quiet: true }); render(); } catch (e) { toast(e.message); } }; });
+      $$('[data-rf]', body).forEach(box => { ($('[data-rfok]', box) || {}).onclick = async () => { await DB.delRaw('collab_ops', box.dataset.rf); render(); }; });
+      // ---- Quality Collaboration : source commune, ajout, invitation, suspension, révocation ----
+      const today = () => new Date().toISOString().slice(0, 10), mem = (Team.members && Team.members()) || [];
+      const saveList = async (list, action, uid, msg) => { try { await Team.saveAffectations(project, list, action, uid); toast(msg); sh.close(); open(project); } catch (e) { toast(e.message || 'Enregistrement impossible'); } };
+      ($('[data-qcon]', body) || {}).onclick = async () => {
+        if (!(await confirmBox('Activer la collaboration sur ce projet ?\n\nChaque ouvrage existant est repris dans la source commune (sans rien supprimer). Les rôles et zones des missions sont ensuite appliqués par le serveur. Les règles Firebase de cette version doivent être publiées.', 'Activer'))) return;
+        const ld = typeof loading === 'function' ? loading('Activation et migration…') : null;
+        try { const r = await Team.qcActivate(project, true); ld && ld.close(); toast(`Collaboration activée · ${r.migrated} ouvrage(s) repris, ${r.existing} déjà présent(s)`); sh.close(); open(project); }
+        catch (e) { ld && ld.close(); alertBox((e && (e.code === 'permission-denied' ? 'Refus du serveur : les règles Firebase de cette version ne sont pas publiées. La collaboration reste fermée.' : e.message)) || 'Activation impossible'); } };
+      ($('[data-qcsync]', body) || {}).onclick = async () => { const ld = typeof loading === 'function' ? loading('Reprise des lignes…') : null;
+        try { const r = await Team.qcActivate(project, true); ld && ld.close(); toast(`${r.migrated} ouvrage(s) repris, ${r.existing} déjà présent(s)`); } catch (e) { ld && ld.close(); toast(e.message || 'Reprise impossible'); } };
+      ($('[data-qcoff]', body) || {}).onclick = async () => { if (!(await confirmBox('Désactiver la source commune ? Les données restent sur le serveur ; les missions ne sont plus appliquées par le serveur.', 'Désactiver'))) return;
+        try { await Team.qcActivate(project, false); toast('Collaboration désactivée'); sh.close(); open(project); } catch (e) { toast(e.message || 'Impossible'); } };
+      $$('[data-sus]', body).forEach(b => b.onclick = () => { const id = b.closest('[data-aff]').dataset.aff, a = (project.affectations || []).find(x => x.id === id);
+        saveList((project.affectations || []).map(x => x.id === id ? { ...x, suspendu: !x.suspendu } : x), a.suspendu ? 'collab_reprise' : 'collab_suspension', a.uid, a.suspendu ? 'Mission reprise' : 'Mission suspendue — refus appliqué par le serveur'); });
+      $$('[data-rev]', body).forEach(b => b.onclick = async () => { const id = b.closest('[data-aff]').dataset.aff, a = (project.affectations || []).find(x => x.id === id);
+        if (!(await confirmBox('Révoquer cette mission ? Les écritures hors périmètre seront refusées par le serveur ; l’historique et les données restent sur le projet.', 'Révoquer'))) return;
+        saveList((project.affectations || []).map(x => x.id === id ? { ...x, fin: today(), motif: 'Révocation' } : x), 'collab_revocation', a.uid, 'Mission révoquée'); });
+      ($('[data-addc]', body) || {}).onclick = async () => {
+        const busy = new Set((project.affectations || []).filter(a => !a.fin).map(a => a.uid)), free = mem.filter(m => m.uid && !busy.has(m.uid));
+        const r = await formSheet('Inviter un membre', [
+          { name: 'who', label: 'Personne', type: 'select', options: [...free.map(m => ({ value: m.uid, label: m.name || m.email || m.uid })), { value: '__new', label: '➕ Nouvelle personne (code d’invitation sécurisé)' }] },
+          { name: 'name', label: 'Nom (nouvelle personne)' },
+          { name: 'collab', label: 'Rôle', type: 'select', options: REC_ROLES.filter(([v]) => v).map(([value, label]) => ({ value, label })) },
+          { name: 'zones', label: 'Zones (ex. 1, 2) — vide = tout le projet' }], { okLabel: 'Ajouter' });
+        if (!r || !r.who) return;
+        const zs = zonesOf(r.zones);
+        if (r.who !== '__new') return saveList([...(project.affectations || []), { id: DB.uid(), uid: r.who, role: (mem.find(m => m.uid === r.who) || {}).role || 'technicien', collab: r.collab, ...(zs.length ? { zones: zs } : {}), debut: today(), fin: null }], 'collab_ajout', r.who, 'Collaborateur ajouté');
+        try {
+          const code = await Team.createInvite({ name: r.name || '', role: 'techqualite', perms: { projet: 1, reception: r.collab === 'consultation' ? 1 : 2, plans: 1, photos: 2 }, admin: false, allProjects: false, projects: [project.id], qc: { pid: project.id, collab: r.collab, zones: zs } });
+          await shareInvite(code, r.collab, zs);
+          sh.close(); open(project);
+        } catch (e) { toast((e && (e.code === 'permission-denied' ? 'Refus du serveur (règles ou droits Équipe)' : e.message)) || 'Invitation impossible'); }
+      };
+      async function shareInvite(code, collab, zones) {
+        const role = (REC_ROLES.find(x => x[0] === collab) || [0, collab])[1];
+        const text = `Invitation SiteTeam — projet « ${project.name || ''} » (${role}${zones && zones.length ? ', zones ' + zones.join(', ') : ''}).\n1. Installez SiteTeam et connectez-vous avec VOTRE compte.\n2. Rejoindre avec un code : ${code}\nCode à usage unique, valable 7 jours.`;
+        const SH = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Share;
+        const opts = [{ label: 'Copier le code', icon: 'file', value: 'cp' }, ...((SH || navigator.share) ? [{ label: 'Partager l’invitation…', icon: 'share', value: 'sh' }] : []), { label: 'Fermer', icon: 'check', value: 'ok' }];
+        const v = await menu(`Code : ${code} (usage unique, 7 jours)`, opts);
+        if (v === 'cp' && Team.copyText) Team.copyText(code);
+        if (v === 'sh') { try { if (SH) await SH.share({ title: 'Invitation SiteTeam', text }); else await navigator.share({ title: 'Invitation SiteTeam', text }); } catch (e) {} }
+      }
+      { const box = $('[data-invbox]', body); if (box && Team.invitesOf) Team.invitesOf().then(async list => {
+        const now = Date.now(), mine = list.filter(i => (i.projects || []).includes(project.id) || (i.qc && i.qc.pid === project.id)).sort((a, b) => ((b.createdAt && b.createdAt.toMillis && b.createdAt.toMillis()) || 0) - ((a.createdAt && a.createdAt.toMillis && a.createdAt.toMillis()) || 0));
+        const stOf = i => i.used ? 'acceptée' : i.status === 'revoque' ? 'révoquée' : (i.expiresAt && i.expiresAt.toMillis && i.expiresAt.toMillis() < now) ? 'expirée' : 'en attente';
+        // pré-affectation : une invitation acceptée devient une mission dès que la personne figure dans l'organisation (une seule fois : jamais après une fin ou une révocation)
+        const todo = mine.filter(i => i.used && i.usedBy && i.qc && i.qc.pid === project.id && i.qc.collab && !(project.affectations || []).some(a => a.uid === i.usedBy) && mem.some(m => m.uid === i.usedBy));
+        if (todo.length) { await saveList([...(project.affectations || []), ...todo.map(i => ({ id: DB.uid(), uid: i.usedBy, role: 'techqualite', collab: i.qc.collab, ...(i.qc.zones && i.qc.zones.length ? { zones: i.qc.zones } : {}), debut: today(), fin: null, de: 'invitation ' + i.code }))], 'collab_invitation', todo[0].usedBy, `${todo.length} invitation(s) acceptée(s) : mission appliquée`); return; }
+        box.innerHTML = mine.length ? `<details class="qc-hist" open><summary>Invitations (${mine.length})</summary>${mine.slice(0, 20).map(i => `<div class="collab-h" data-inv="${esc(i.code)}"><i>${esc(stOf(i))}</i> <b>${esc(i.code)}</b> ${esc(i.name || '')}${i.qc ? ' · ' + esc((REC_ROLES.find(x => x[0] === i.qc.collab) || [0, i.qc.collab])[1]) + (i.qc.zones && i.qc.zones.length ? ' · zones ' + esc(i.qc.zones.join(', ')) : '') : ''}${stOf(i) === 'en attente' ? ' <button class="btn ghost small" data-invsh>Copier / partager</button> <button class="btn ghost small" data-invrev>Révoquer</button>' : ''}</div>`).join('')}</details>` : '<p class="muted">Aucune invitation pour ce projet.</p>';
+        $$('[data-invsh]', box).forEach(b => b.onclick = () => { const i = mine.find(x => x.code === b.closest('[data-inv]').dataset.inv) || {}; shareInvite(i.code, (i.qc || {}).collab || '', (i.qc || {}).zones || []); });
+        $$('[data-invrev]', box).forEach(b => b.onclick = async () => { try { await Team.revokeInvite(b.closest('[data-inv]').dataset.inv); toast('Invitation révoquée'); sh.close(); open(project); } catch (e) { toast(e.message || 'Impossible'); } });
+      }).catch(e => { box.innerHTML = `<p class="muted">Invitations indisponibles (${esc((e && (e.code || e.message)) || '')}).</p>`; }); }
       ($('[data-savem]', body) || {}).onclick = async () => {
         const list = (project.affectations || []).map(a => { const box = $(`[data-aff="${a.id}"]`, body); if (!box || a.fin) return a; const role = $('[data-role]', box).value, zs = zonesOf($('[data-zones]', box).value);
           const n = { ...a }; if (role) n.collab = role; else delete n.collab; if (zs.length) n.zones = zs; else delete n.zones; return n; });
