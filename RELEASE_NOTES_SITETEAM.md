@@ -1,3 +1,10 @@
+## SiteTeam : v1.0.394
+
+- **Collaboration Suivi technique** (Service Qualité) : un seul tableau partagé par projet, chaque membre avec son compte et ses zones (Terrain, Administratif, Mixte, Consultation, Responsable).
+- **Inviter un membre** : Collaboration › Missions › Inviter un membre, puis Copier le code ou Partager l'invitation. Code valable 7 jours, une seule utilisation (garantie par le serveur).
+- Dans le tableau : « ✓ Synchronisé », « ⏳ en attente de synchronisation » ou « ⚠ à traiter » ; conflits et refus dans Collaboration › Conflits ; dernier auteur de chaque ligne.
+- La source commune s'active projet par projet (administrateur), après publication des règles Firebase de cette version. Sans cela, tout fonctionne comme avant.
+
 ## SiteTeam : v1.0.393
 
 - **Démarrage** : l'écran « Ouverture… » ne reste plus bloqué sans fin. Si le téléphone ne répond pas (stockage interne indisponible ou plein), un écran clair s'affiche avec « Réessayer » — aucune donnée n'est effacée.
