@@ -322,7 +322,8 @@ service cloud.firestore {
               && request.resource.data.perms == inv(request.resource.data.invite).perms
               && request.resource.data.admin == inv(request.resource.data.invite).admin
               && request.resource.data.allProjects == inv(request.resource.data.invite).allProjects
-              && request.resource.data.projects == inv(request.resource.data.invite).projects))));
+              && request.resource.data.projects == inv(request.resource.data.invite).projects
+              && getAfter(/databases/$(db)/documents/invites/$(request.resource.data.invite)).data.get('usedBy', '') == request.auth.uid))));
         // délégation en cascade : le responsable direct ajuste les droits, projets, zone et missions de son équipe, sans dépasser les siens
         allow update: if isAdmin(cid) || (isMem(cid) && uid != request.auth.uid && resource.data.get('managerUid', '') == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['perms', 'missions', 'projects', 'allProjects', 'zone'])
@@ -458,7 +459,7 @@ service cloud.firestore {
               && !d.t.keys().hasAny(qcAdminKeys()) && d.a.keys().hasOnly(qcAdminKeys())
               && d.by == request.auth.uid && d.at == request.time;
           }
-          function qcRead(z) { let m = mem(cid); let p = qcP(); let r = qcR(m, p); return qcBase(1, m, p) && qcZ(r, z); }
+          function qcRead(z, none) { let m = mem(cid); let p = qcP(); let r = qcR(m, p); return qcBase(1, m, p) && (none || qcZ(r, z)); }
           function qcCreate(d) {
             let m = mem(cid); let p = qcP(); let r = qcR(m, p);
             return qcBase(2, m, p) && qcTr(r) && qcShape(d) && qcZ(r, d.zone)
@@ -470,14 +471,15 @@ service cloud.firestore {
               && d.diff(o).affectedKeys().hasOnly(['t', 'a', 'zone', 'rev', 'by', 'at', 'deleted'])
               && (d.t == o.t || qcTr(r)) && (d.a == o.a || qcAr(r)) && (d.zone == o.zone || r.full) && (d.deleted == o.deleted || r.full);
           }
-          allow get, list: if qcRead(resource.data.zone);
+          allow get: if qcRead(resource == null ? '' : resource.data.zone, resource == null);
+          allow list: if qcRead(resource.data.zone, false);
           allow create: if qcCreate(request.resource.data);
           allow update: if qcUpdate(request.resource.data, resource.data);
           allow delete: if false;
           // historique : une entrée par écriture, créée dans la même transaction que la ligne (auteur et heure du serveur)
           match /h/{hid} {
             function qcRow() { return /databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityRows/$(rowId); }
-            allow get, list: if qcRead(get(qcRow()).data.zone);
+            allow get, list: if qcRead(get(qcRow()).data.zone, false);
             allow create: if qcHist(request.resource.data, getAfter(qcRow()).data);
             allow update, delete: if false;
             function qcHist(h, row) {

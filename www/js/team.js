@@ -702,7 +702,8 @@ service cloud.firestore {
               && request.resource.data.perms == inv(request.resource.data.invite).perms
               && request.resource.data.admin == inv(request.resource.data.invite).admin
               && request.resource.data.allProjects == inv(request.resource.data.invite).allProjects
-              && request.resource.data.projects == inv(request.resource.data.invite).projects))));
+              && request.resource.data.projects == inv(request.resource.data.invite).projects
+              && getAfter(/databases/$(db)/documents/invites/$(request.resource.data.invite)).data.get('usedBy', '') == request.auth.uid))));
         // délégation en cascade : le responsable direct ajuste les droits, projets, zone et missions de son équipe, sans dépasser les siens
         allow update: if isAdmin(cid) || (isMem(cid) && uid != request.auth.uid && resource.data.get('managerUid', '') == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['perms', 'missions', 'projects', 'allProjects', 'zone'])
@@ -838,7 +839,7 @@ service cloud.firestore {
               && !d.t.keys().hasAny(qcAdminKeys()) && d.a.keys().hasOnly(qcAdminKeys())
               && d.by == request.auth.uid && d.at == request.time;
           }
-          function qcRead(z) { let m = mem(cid); let p = qcP(); let r = qcR(m, p); return qcBase(1, m, p) && qcZ(r, z); }
+          function qcRead(z, none) { let m = mem(cid); let p = qcP(); let r = qcR(m, p); return qcBase(1, m, p) && (none || qcZ(r, z)); }
           function qcCreate(d) {
             let m = mem(cid); let p = qcP(); let r = qcR(m, p);
             return qcBase(2, m, p) && qcTr(r) && qcShape(d) && qcZ(r, d.zone)
@@ -850,14 +851,15 @@ service cloud.firestore {
               && d.diff(o).affectedKeys().hasOnly(['t', 'a', 'zone', 'rev', 'by', 'at', 'deleted'])
               && (d.t == o.t || qcTr(r)) && (d.a == o.a || qcAr(r)) && (d.zone == o.zone || r.full) && (d.deleted == o.deleted || r.full);
           }
-          allow get, list: if qcRead(resource.data.zone);
+          allow get: if qcRead(resource == null ? '' : resource.data.zone, resource == null);
+          allow list: if qcRead(resource.data.zone, false);
           allow create: if qcCreate(request.resource.data);
           allow update: if qcUpdate(request.resource.data, resource.data);
           allow delete: if false;
           // historique : une entrée par écriture, créée dans la même transaction que la ligne (auteur et heure du serveur)
           match /h/{hid} {
             function qcRow() { return /databases/$(db)/documents/companies/$(cid)/projects/$(pid)/qualityRows/$(rowId); }
-            allow get, list: if qcRead(get(qcRow()).data.zone);
+            allow get, list: if qcRead(get(qcRow()).data.zone, false);
             allow create: if qcHist(request.resource.data, getAfter(qcRow()).data);
             allow update, delete: if false;
             function qcHist(h, row) {
@@ -2752,8 +2754,13 @@ const Team = (() => {
         ld.close(); await alertBox(`Demande envoyée à « ${I.companyName || 'l\'organisation'} ».\nVous aurez accès dès qu'un administrateur l'aura acceptée (Changer d'espace › toucher la demande).`); return null;
       }
       ld = loading('Connexion à l\'organisation…');
-      await withTimeout(fs.collection('companies').doc(I.cid).collection('members').doc(uid).set({ name: auth.currentUser.displayName || I.name || '', email: auth.currentUser.email, role: I.role, service: I.service, perms: I.perms, admin: I.admin, allProjects: I.allProjects, projects: I.projects, managerUid: I.managerUid || null, zone: I.zone || '', invite: code, createdAt: ts() }));
-      await withTimeout(fs.collection('invites').doc(code).update({ used: true, usedBy: uid, usedAt: ts() }));
+      // v1.0.394 : adhésion et code « utilisé » dans le même lot atomique — les règles exigent que le code passe à « utilisé par moi »
+      // dans la même écriture : deux personnes qui valident le même code en même temps ne peuvent pas entrer toutes les deux.
+      const jb = fs.batch();
+      jb.set(fs.collection('companies').doc(I.cid).collection('members').doc(uid), { name: auth.currentUser.displayName || I.name || '', email: auth.currentUser.email, role: I.role, service: I.service, perms: I.perms, admin: I.admin, allProjects: I.allProjects, projects: I.projects, managerUid: I.managerUid || null, zone: I.zone || '', invite: code, createdAt: ts() });
+      jb.update(fs.collection('invites').doc(code), { used: true, usedBy: uid, usedAt: ts() });
+      try { await withTimeout(jb.commit()); }
+      catch (e) { if (e && e.code === 'permission-denied') throw new Error('Ce code vient d\'être utilisé, a été révoqué ou a expiré — demandez un nouveau code'); throw e; }
       await withTimeout(fs.collection('users').doc(uid).set({ companyId: I.cid }, { merge: true }));
       ld.close(); toast(`Bienvenue chez ${I.companyName || 'votre organisation'} ✓`); return I.cid;
     } catch (e) { ld.close(); alertBox(errMsg(e)); return null; }
@@ -2971,6 +2978,14 @@ const Team = (() => {
     await DB.putRaw('collab_ops', { id, kind: 'conflict', state: 'conflict', cid: S.cid, uid: S.user.uid, pid, store: 'receptions', rid: day.id, path: ['rows', rowId, c.key], mine: c.mine, theirs: c.theirs, base: c.base,
       where: [row.zone && 'Zone ' + row.zone, row.niv, row.element].filter(Boolean).join(' · '), field: c.key, day: day.date || '', type: day.type || '', at: Date.now() });
   }
+  // modification locale refusée (mission révoquée / suspendue, zone retirée, rôle sans ce droit) : gardée sur le téléphone et signalée
+  async function qcRefusal(pid, day, row, why) {
+    const id = 'rf_qc_' + [pid, row.id, why].join('|').replace(/[^\w|-]/g, '').slice(0, 180);
+    const old = await DB.get('collab_ops', id).catch(() => null);
+    await DB.putRaw('collab_ops', { ...(old || {}), id, kind: 'refus', state: 'refus', cid: S.cid, uid: S.user.uid, pid, store: 'receptions', rid: day.id, path: ['rows', String(row.id)], why,
+      where: [row.zone && 'Zone ' + row.zone, row.niv, row.element].filter(Boolean).join(' · '), day: day.date || '', type: day.type || '', at: (old && old.at) || Date.now(), last: Date.now() });
+  }
+  const QC_WHY = { create: 'création non autorisée pour votre mission', zone: 'zone hors de votre mission', denied: 'refusé par le serveur (mission révoquée, suspendue ou modifiée)' };
   /** Envoi des lignes modifiées d'un jour : une transaction par ligne (lecture + fusion par champ + révision), historique joint. */
   async function qcPushDay(day) {
     const st = qcState(day.projectId); if (!st) return { rows: 0 };
@@ -2979,9 +2994,10 @@ const Team = (() => {
     const todo = QCollab.changedRows(day, id => bases.get(String(id)));
     let n = 0, skipped = 0;
     for (const row of todo) {
-      if (st.restricted && !QCollab.inZone(st, row.zone) && !bases.get(String(row.id))) { skipped++; continue; }
+      if (st.restricted && !QCollab.inZone(st, row.zone) && !bases.get(String(row.id))) { skipped++; await qcRefusal(pid, day, row, QC_WHY.zone); continue; }
       const ref = qcRows(pid).doc(String(row.id));
-      const res = await withTimeout(fs.runTransaction(async tx => {
+      let res;
+      try { res = await withTimeout(fs.runTransaction(async tx => {
         const snap = await tx.get(ref), theirs = snap.exists ? snap.data() : null;
         if (!theirs && !st.create) return { skip: 'create' };
         if (theirs && !QCollab.inZone(st, theirs.zone)) return { skip: 'zone' };
@@ -2995,11 +3011,18 @@ const Team = (() => {
         const fields = [...new Set([...Object.keys(m.t).filter(k => !theirs || !QCollab.same(m.t[k], (theirs.t || {})[k])).map(k => 't.' + k), ...Object.keys(m.a).filter(k => !theirs || !QCollab.same(m.a[k], (theirs.a || {})[k])).map(k => 'a.' + k)])].slice(0, 80);
         tx.set(ref.collection('h').doc('h' + rev + '_' + uid.slice(0, 8)), { rev, by: uid, at: ts(), fields, conflicts: m.conflicts.length, motif: '' });
         return { data, conflicts: m.conflicts, dropped: m.dropped };
-      }), 30000);
-      if (res.skip) { skipped++; continue; }
+      }), 30000); }
+      catch (e) { if (e && e.code === 'permission-denied') { skipped++; await qcRefusal(pid, day, row, QC_WHY.denied); continue; } throw e; }
+      if (res.skip) { skipped++; await qcRefusal(pid, day, row, QC_WHY[res.skip] || res.skip); continue; }
+      if (res.dropped && res.dropped.length) await qcRefusal(pid, day, row, 'colonnes non autorisées pour votre rôle : ' + res.dropped.slice(0, 6).join(', '));
       const written = res.same || res.data;
       await qcBaseSet(pid, String(row.id), QCollab.join(written));
       for (const c of res.conflicts || []) await qcConflict(pid, day, String(row.id), c, row);
+      // conflit : le tableau local reprend la valeur serveur (la mienne reste dans « Conflits ») — sinon le prochain envoi l'écraserait
+      if ((res.conflicts || []).length) {
+        const cur = await DB.get('receptions', day.id).catch(() => null), srv = QCollab.join(written);
+        if (cur && Array.isArray(cur.rows)) { cur.rows = cur.rows.map(r => r && String(r.id) === String(row.id) ? res.conflicts.reduce((o, c) => ({ ...o, [c.key]: srv[c.key] }), { ...r }) : r); await DB.putRaw('receptions', cur); }
+      }
       if (res.data) n++;
     }
     return { rows: n, skipped };
@@ -3028,11 +3051,17 @@ const Team = (() => {
   async function qcActivate(p, on = true) {
     if (!isAdmin() || sharedOf(p.id)) throw new Error('Réservé à l’administrateur de l’organisation titulaire du projet');
     const ref = projRef(p.id), map = QCollab.missionsToMap(p.affectations || [], new Date().toISOString().slice(0, 10));
+    const prev = { qcollabOn: p.qcollabOn === true, qcollab: p.qcollab || {} };
     await withTimeout(ref.update({ qcollabOn: !!on, qcollab: map }), 20000);
+    if (on) {
+      // les règles publiées connaissent-elles qualityRows ? (anciennes règles : refus) — sinon on remet l'état précédent
+      try { await withTimeout(qcRows(p.id).limit(1).get(), 20000); }
+      catch (e) { await withTimeout(ref.update(prev), 20000).catch(() => {}); const er = new Error('Règles Firebase de cette version non publiées : la collaboration reste fermée (rien n\'a changé).'); er.code = 'rules-missing'; throw er; }
+    }
     Object.assign(p, { qcollabOn: !!on, qcollab: map }); await DB.putRaw('projects', p);
     S.projectTeams = S.projectTeams || {}; S.projectTeams[p.id] = { ...(S.projectTeams[p.id] || {}), qcollabOn: !!on, qcollab: map }; LS.set('projectTeams', S.projectTeams);
     let migrated = 0, existing = 0;
-    if (on) {
+    if (on) try {
     for (const day of (await DB.byProject('receptions', p.id)).filter(d => !d.deleted)) {
       for (const row of (day.rows || []).filter(r => r && r.id && r.element)) {
         const rref = qcRows(p.id).doc(String(row.id));
@@ -3046,9 +3075,22 @@ const Team = (() => {
         await qcBaseSet(p.id, String(row.id), done ? QCollab.join(done) : row);
       }
     }
+    } catch (e) {
+      // migration interrompue : la collaboration reste fermée ; les lignes déjà reprises restent (relance sans doublon)
+      await withTimeout(ref.update(prev), 20000).catch(() => {});
+      Object.assign(p, prev); await DB.putRaw('projects', p).catch(() => {}); S.projectTeams[p.id] = { ...(S.projectTeams[p.id] || {}), ...prev }; LS.set('projectTeams', S.projectTeams);
+      const er = new Error(`Migration interrompue après ${migrated} ligne(s) : la collaboration reste fermée, rien n'est perdu. Relancez l'activation (${(e && (e.code || e.message)) || 'erreur'}).`); er.code = 'migration'; throw er;
     }
     await withTimeout(fs.collection('companies').doc(S.cid).collection('audit').doc().set({ action: on ? 'qcollab_activation' : 'qcollab_desactivation', uid: '', pid: p.id, migrated, existing, by: S.user.uid, byName: (S.me || {}).name || '', at: ts() }), 20000);
     return { migrated, existing };
+  }
+  /** État d'un tableau partagé : lignes en attente d'envoi, conflits et refus à traiter (données locales réelles). */
+  async function qcDayStatus(day) {
+    if (!day || !qcState(day.projectId)) return null;
+    const bases = new Map(); for (const r of day.rows || []) if (r && r.id) bases.set(String(r.id), await qcBaseGet(day.projectId, String(r.id)));
+    const pending = QCollab.changedRows(day, id => bases.get(String(id))).length;
+    const ops = (await DB.all('collab_ops').catch(() => [])).filter(o => o.cid === S.cid && o.uid === S.user.uid && o.rid === day.id);
+    return { pending, conflicts: ops.filter(o => o.kind === 'conflict' && o.state === 'conflict').length, refus: ops.filter(o => o.kind === 'refus').length };
   }
   /** Historique serveur d'un ouvrage (qui, quand, quels champs). */
   async function qcHistory(pid, rowId) {
@@ -4168,7 +4210,7 @@ const Team = (() => {
     boot, push, pull, resetPull, auditRead, lvl, canSection, svcLib, canProject, accessState: () => Access.stateNow(), accessLog: () => Access.history(), ctxKey: () => Access.key(ENVKEY, S.user && S.user.uid, S.cid), isAdmin, openCompany, taille, secureApply, secureOn, saveAffectations, noteProject, projectIds, inviteFlow, inviteFor, shareInvite, canInviteNow: () => canInvite(), logout, decorateSection, removeMember, refreshMembers, logAudit, openAuditLog,
     isSuper, superConsole, orgType, isPerso, tailleList: () => TAILLES, roleList: () => TM_ROLES.map(r => ({ k: r.k, l: r.l, perms: r.perms })), planModules: () => Object.fromEntries(['basic', 'pro', 'business', 'enterprise'].map(k => [k, planOf(k).modules])), companyServices, canInvite, checkLimit, plan: myPlan, openCatalogue, openSwitcher, openCreateSpace, personalCid, switchTo, createService, obtainAutonomeSvc, packAccounts, ensurePackAccount,
     createEntreprise, requestEntService, unlockEntService, entUnlockSuper, entSvcKeys, entHasSvc, entHasAll, ENT_ALL, attach: att, isOwner, deleteEspace, workspaces: () => S.workspaces || [], shared: () => S.shared || [], cid: () => S.cid,
-    profil: () => S.profil || {}, planState: () => planStateOf(S.company), collabFlow, qcState, qcAfterPull, qcActivate, qcHistory, qcPushDay, createInvite, revokeInvite: code => withTimeout(fs.collection('invites').doc(code).update({ status: 'revoque', revokedAt: ts() })), copyText, invitesOf: async () => { const q = await fs.collection('invites').where('cid', '==', S.cid).get(); return q.docs.map(d => ({ code: d.id, ...d.data() })); }, isCollab, canValidateForm, svcOpen,
+    profil: () => S.profil || {}, planState: () => planStateOf(S.company), collabFlow, qcState, qcAfterPull, qcActivate, qcHistory, qcPushDay, qcDayStatus, createInvite, revokeInvite: code => withTimeout(fs.collection('invites').doc(code).update({ status: 'revoque', revokedAt: ts() })), copyText, invitesOf: async () => { const q = await fs.collection('invites').where('cid', '==', S.cid).get(); return q.docs.map(d => ({ code: d.id, ...d.data() })); }, isCollab, canValidateForm, svcOpen,
     openProjectShares, claimShare, openPartners, renderHistory, sharedOf, joinWithCode,
     cloudOn, canCloud, qualityFilesAvailable, qualityFileTransfer, qualityLibraryArchive, qualityReviewAvailable, attestQualityRecolement,
     cloudUpload, cloudDownload, cloudRemove, cloudCfg, storageRules: STORAGE_RULES,

@@ -774,7 +774,7 @@ function openReceptionDay(day, opts = {}) {
           <div class="dnav"><button data-dn="-1" ${sib(-1) ? '' : 'disabled'}>‹</button><h1>${fmtDate(day.date)}</h1><button data-dn="1" ${sib(1) ? '' : 'disabled'}>›</button></div>
           ${isBeton(K) ? '' : `<button class="iconbtn" data-a="share">${icon('share')}</button>`}<button class="iconbtn" data-a="more">${icon('more')}</button></div>
         <div class="rec-sum"><span><b>${n}</b> éléments</span><span class="rs-ok" ${isBeton(K) ? '' : 'data-fst="ok" role="button" tabindex="0"'}><b>${ok}</b> ${isBeton(K) ? 'bétonnés' : 'validés'}</span><span class="${isBeton(K) ? 'rs-prog' : 'rs-res'}" ${isBeton(K) ? '' : 'data-fst="reserve" role="button" tabindex="0"'}><b>${rs2}</b> ${isBeton(K) ? 'en cours' : 'réserves'}</span>${nW > 0 ? `<span class="rs-wait" ${isBeton(K) ? '' : 'data-fst="pending" role="button" tabindex="0"'}><b>${nW}</b> ${isBeton(K) ? 'non bétonné(s)' : 'en attente'}</span>` : ''}${nRep ? `<span class="rs-rep" data-fst="report" role="button" tabindex="0"><b>${nRep}</b> reportés</span>` : ''}${!isBeton(K) && day.rows.some(pvMissing) ? `<span class="rs-pvm"><b>${day.rows.filter(pvMissing).length}</b> PV non reçu(s)</span>` : ''}${!isBeton(K) && day.rows.some(x => x.element && x.status !== 'pending' && !x.pvLivre) ? `<span class="rs-res"><b>${day.rows.filter(x => x.element && x.status !== 'pending' && !x.pvLivre).length}</b> non livré(s)</span>` : ''}</div>
-        <div class="rec-info">${(() => { const st = qcRights(day); return st ? `<span class="qc-badge" title="Mission appliquée par le serveur">🤝 ${esc(QC_ROLE_FR[st.role] || st.role)}${st.zones && st.zones.length ? ' · zones ' + esc(st.zones.join(', ')) : ''}</span>` : ''; })()}<span class="rp">${esc(p.pdfTitle || p.name)}</span><span class="rt">${recTitle(K)} (post jour)</span>${day.date !== todayISO() ? `<button class="kswitch ktoday" data-a="today">📅 Aujourd'hui</button>` : ''}<button class="kswitch kur" data-a="undo" title="Annuler" ${hpos > 0 ? '' : 'disabled'}>↶</button><button class="kswitch kur" data-a="redo" title="Rétablir" ${hpos < hist.length - 1 ? '' : 'disabled'}>↷</button><button class="kswitch ksort" data-a="sort">⇅ Trier</button><button class="kswitch" data-ks>${icon(isBeton(K) ? 'layers' : 'calendar')} ${isBeton(K) ? 'Réception' : 'Bétonnage'} du ${fmtDate(day.date).slice(0, 5)}</button></div>
+        <div class="rec-info">${(() => { const st = qcRights(day); return st ? `<span class="qc-badge" title="Mission appliquée par le serveur">🤝 ${esc(QC_ROLE_FR[st.role] || st.role)}${st.zones && st.zones.length ? ' · zones ' + esc(st.zones.join(', ')) : ''}</span><span class="qc-sync" data-qcsync></span>` : ''; })()}<span class="rp">${esc(p.pdfTitle || p.name)}</span><span class="rt">${recTitle(K)} (post jour)</span>${day.date !== todayISO() ? `<button class="kswitch ktoday" data-a="today">📅 Aujourd'hui</button>` : ''}<button class="kswitch kur" data-a="undo" title="Annuler" ${hpos > 0 ? '' : 'disabled'}>↶</button><button class="kswitch kur" data-a="redo" title="Rétablir" ${hpos < hist.length - 1 ? '' : 'disabled'}>↷</button><button class="kswitch ksort" data-a="sort">⇅ Trier</button><button class="kswitch" data-ks>${icon(isBeton(K) ? 'layers' : 'calendar')} ${isBeton(K) ? 'Réception' : 'Bétonnage'} du ${fmtDate(day.date).slice(0, 5)}</button></div>
         ${isBeton(K) ? docRing(day) : dayStats(day, ALLD, ringOpen)}
         <div class="rec-tools"><button data-a="multi" title="Sélection multiple">${icon('check')} Sélection</button><button data-a="cols" title="Vue et colonnes">${icon('layers')} Colonnes</button>${isBeton(K) ? '' : `<button data-a="flt" class="${Object.values(flt).some(Boolean) ? 'on' : ''}" aria-expanded="${fltOpen}" title="Filtres">${icon('search')} Filtres</button>`}<button data-a="full" title="Plein écran">${icon('expand')} ${recFull ? 'Quitter' : 'Plein écran'}</button><button data-a="dq" title="Dossier qualité">${icon('folder')} Dossier qualité</button>${typeof CollabApp !== 'undefined' ? `<button data-a="collab" title="Collaboration">${icon('team') || ''} Collaboration</button>` : ''}</div>
         ${!isBeton(K) && fltOpen ? fltBar() : ''}
@@ -1000,6 +1000,14 @@ function openReceptionDay(day, opts = {}) {
         }
         if (v === 'trash') openTrash(day.projectId);
       };
+      // collaboration : état de synchronisation du tableau (en attente / conflits / refus) — calculé sur les données locales réelles
+      const qs = $('[data-qcsync]', el);
+      if (qs && typeof Team !== 'undefined' && Team.qcDayStatus) Team.qcDayStatus(day).then(x => {
+        if (!x || !qs.isConnected) return;
+        qs.className = 'qc-sync ' + (x.conflicts || x.refus ? 'cf' : x.pending ? 'wait' : 'ok');
+        qs.textContent = x.conflicts || x.refus ? `⚠ ${x.conflicts + x.refus} à traiter` : x.pending ? `⏳ ${x.pending} en attente de synchronisation` : '✓ Synchronisé';
+        qs.title = 'Ouvrir le panneau Collaboration'; qs.onclick = () => { try { localStorage.setItem('collab.tab', x.conflicts || x.refus ? 'conf' : 'sync'); } catch (e) {} if (typeof CollabApp !== 'undefined') CollabApp.open(p); };
+      }).catch(() => {});
     }
 
     // Éditeur d'une ligne
@@ -1007,7 +1015,9 @@ function openReceptionDay(day, opts = {}) {
       const isNew = i === null;
       const last = day.rows[day.rows.length - 1] || {};
       const r = isNew ? { id: DB.uid(), zone: last.zone || '', niv: last.niv || '', element: '', classe: last.classe || '', avec: last.avec || '', pvRecu: false, status: isBeton(K) ? 'progress' : 'pending', obs: '', photoIds: [], retourIds: [] } : { ...day.rows[i], photoIds: [...(day.rows[i].photoIds || [])], anomIds: [...(day.rows[i].anomIds || [])], retourIds: [...(day.rows[i].retourIds || [])] };
-      const s = sheet(`<div class="form" id="rowf"></div>`, { title: isNew ? 'Nouvelle ligne' : 'Modifier la ligne' });
+      const qcWho = u => { const m = ((typeof Team !== 'undefined' && Team.members && Team.members()) || []).find(x => x.uid === u); return m ? (m.name || m.email || '') : ''; };
+      const qcLast = !isNew && r.qcBy ? `<p class="muted qc-last">Dernière modification : ${esc(qcWho(r.qcBy) || 'un collaborateur')}${r.qcCreatedBy && r.qcCreatedBy !== r.qcBy ? ' · créée par ' + esc(qcWho(r.qcCreatedBy) || 'un collaborateur') : ''}</p>` : '';
+      const s = sheet(`${qcLast}<div class="form" id="rowf"></div>`, { title: isNew ? 'Nouvelle ligne' : 'Modifier la ligne' });
       const f = $('#rowf', s.el), phOpen = new Set();
       async function draw() {
         const peekAll = async (ids) => { const o = []; for (const id of ids || []) { const x = await DB.peek('files', id); if (x) o.push(x); } return o; };

@@ -100,6 +100,8 @@ await env.withSecurityRulesDisabled(async (c) => {
   const base = { cid: 'c2', role: 'chefequipe', service: 'travaux', perms: { projet: 1 }, admin: false, allProjects: false, projects: [], used: false };
   await db.collection('invites').doc('EXPIRED1').set({ ...base, expiresAt: new Date(Date.now() - 864e5) });
   await db.collection('invites').doc('LIVE0001').set({ ...base, expiresAt: new Date(Date.now() + 864e5) });
+  await db.collection('invites').doc('LIVE0002').set({ ...base, expiresAt: new Date(Date.now() + 864e5) });
+  await db.collection('invites').doc('LIVE0003').set({ ...base, expiresAt: new Date(Date.now() + 864e5) });
   await db.collection('invites').doc('OLDNOEXP').set({ ...base });
 });
 const adm2 = env.authenticatedContext('adm2', { email: 'adm2@test.ma' }).firestore();
@@ -127,9 +129,19 @@ await t('code : la personne autorisée liste ses propres codes', () => assertSuc
 await t('code : REFUS de lister les codes des autres', () => assertFails(chef2.collection('invites').where('cid', '==', 'c2').get()));
 await t('code : supprimer son propre code', () => assertSucceeds(chef2.collection('invites').doc('CHEFOK01').delete()));
 const nu = (uid) => env.authenticatedContext(uid, { email: uid + '@test.ma' }).firestore();
-const join = (uid, code) => nu(uid).collection('companies').doc('c2').collection('members').doc(uid).set({ name: uid, role: 'chefequipe', perms: { projet: 1 }, admin: false, allProjects: false, projects: [], invite: code });
+// v1.0.394 (exigence modifiée) : l'adhésion et le marquage « utilisé par moi » du code partent dans le même lot atomique
+const memberOnly = (uid, code) => nu(uid).collection('companies').doc('c2').collection('members').doc(uid).set({ name: uid, role: 'chefequipe', perms: { projet: 1 }, admin: false, allProjects: false, projects: [], invite: code });
+const join = (uid, code) => { const f = nu(uid), b = f.batch(); b.set(f.collection('companies').doc('c2').collection('members').doc(uid), { name: uid, role: 'chefequipe', perms: { projet: 1 }, admin: false, allProjects: false, projects: [], invite: code }); b.update(f.collection('invites').doc(code), { used: true, usedBy: uid, usedAt: 1 }); return b.commit(); };
 await t('rejoindre : REFUS avec un code expiré', () => assertFails(join('newA', 'EXPIRED1')));
+await t('rejoindre : REFUS d\'adhérer sans marquer le code dans le même lot', () => assertFails(memberOnly('newB0', 'LIVE0001')));
 await t('rejoindre : code valide', () => assertSucceeds(join('newB', 'LIVE0001')));
+await t('rejoindre : REFUS de réutiliser un code déjà utilisé', () => assertFails(join('newB2', 'LIVE0001')));
+await t('rejoindre : REFUS de marquer le code au nom d\'un autre', async () => { const f = nu('newB3'), b = f.batch(); b.set(f.collection('companies').doc('c2').collection('members').doc('newB3'), { name: 'x', role: 'chefequipe', perms: { projet: 1 }, admin: false, allProjects: false, projects: [], invite: 'LIVE0003' }); b.update(f.collection('invites').doc('LIVE0003'), { used: true, usedBy: 'newB4', usedAt: 1 }); await assertFails(b.commit()); });
+await t('rejoindre : deux personnes valident le même code en même temps → une seule entre', async () => {
+  const r = await Promise.allSettled([join('race1', 'LIVE0002'), join('race2', 'LIVE0002')]), okN = r.filter(x => x.status === 'fulfilled').length;
+  let inv = {}; await env.withSecurityRulesDisabled(async c => { inv = (await c.firestore().collection('invites').doc('LIVE0002').get()).data() || {}; });
+  if (okN !== 1 || !['race1', 'race2'].includes(inv.usedBy)) throw new Error('acceptées : ' + okN + ', usedBy ' + inv.usedBy);
+});
 await t('rejoindre : ancien code sans date d\'expiration accepté', () => assertSucceeds(join('newC', 'OLDNOEXP')));
 await t('code expiré : REFUS de le marquer utilisé', () => assertFails(nu('newA').collection('invites').doc('EXPIRED1').update({ used: true, usedBy: 'newA', usedAt: 1 })));
 await t('pack : REFUS que l\'admin change son pack', () => assertFails(adm2.collection('companies').doc('c2').update({ plan: 'enterprise' })));
@@ -1287,12 +1299,13 @@ await t('Supervision Qualité : une adhésion expirée ferme les lectures délé
   const proj = (db, pid = QCP, cid = QCO) => db.collection('companies').doc(cid).collection('projects').doc(pid);
   const row = (db, id, pid = QCP, cid = QCO) => proj(db, pid, cid).collection('qualityRows').doc(id);
   const opaque = (db, id) => proj(db).collection('m').doc('reception').collection('r').doc(id);
-  const missions = { qcB: { role: 'terrain', zones: ['1', '2'], state: 'active' }, qcC: { role: 'administratif', zones: ['1', '2'], state: 'active' }, qcR: { role: 'consultation', zones: [], state: 'revoked' } };
+  const missions = { qcB: { role: 'terrain', zones: ['1', '2'], state: 'active' }, qcC: { role: 'administratif', zones: ['1', '2'], state: 'active' }, qcR: { role: 'consultation', zones: [], state: 'revoked' },
+    qcM: { role: 'mixte', zones: ['1'], state: 'active' }, qcV: { role: 'consultation', zones: ['1'], state: 'active' }, qcS: { role: 'terrain', zones: ['1'], state: 'suspended' } };
   await env.withSecurityRulesDisabled(async c => {
     const db = c.firestore();
     await db.collection('companies').doc(QCO).set({ name: 'Org QC', plan: 'business', planStatus: 'actif' });
     await db.collection('companies').doc('qc-org2').set({ name: 'Autre org', plan: 'business', planStatus: 'actif' });
-    for (const [uid, admin, cid] of [['qcA', true, QCO], ['qcB', false, QCO], ['qcC', false, QCO], ['qcD', false, QCO], ['qcR', false, QCO], ['qcZ', true, 'qc-org2']]) {
+    for (const [uid, admin, cid] of [['qcA', true, QCO], ['qcB', false, QCO], ['qcC', false, QCO], ['qcD', false, QCO], ['qcR', false, QCO], ['qcZ', true, 'qc-org2'], ['qcM', false, QCO], ['qcV', false, QCO], ['qcS', false, QCO]]) {
       await db.collection('users').doc(uid).set({ companyId: cid });
       await db.collection('companies').doc(cid).collection('members').doc(uid).set({ name: uid, admin, perms: { projet: admin ? 4 : 1, reception: admin ? 4 : 2 }, allProjects: admin, projects: admin ? [] : [QCP], service: 'qualite' });
     }
@@ -1377,6 +1390,31 @@ await t('Supervision Qualité : une adhésion expirée ferme les lectures délé
     await assertFails(row(qcA, 'o1', 'qcp-off').set(created('o1', '1', { element: 'X' }, {}, 'qcA')));
   });
   await t('QC : un membre non administrateur ne peut pas créer un projet déjà « collaboratif »', () => assertFails(proj(qcC, 'qcp-new').set({ name: 'X', teamEnabled: false, teamUids: [], affectations: [], qcollabOn: true, qcollab: {} })));
+  // v1.0.394 : rôles Mixte / Consultation / suspendu, et lecture d'une ligne absente (création en transaction)
+  const qcM = env.authenticatedContext('qcM').firestore(), qcV = env.authenticatedContext('qcV').firestore(), qcS = env.authenticatedContext('qcS').firestore();
+  await t('QC 16 : transaction de création — B lit une ligne encore absente (sans rien révéler), un autre projet reste fermé', async () => {
+    await assertSucceeds(row(qcB, 'absent-1').get());
+    await assertFails(row(qcB, 'absent-1', 'qcp2').get());
+    await assertFails(row(qcZ, 'absent-1').get());
+  });
+  await t('QC 17 : Mixte (zone 1) crée avec champs terrain ET administratifs, refusé en zone 2', async () => {
+    await assertSucceeds(row(qcM, 'm1').set(created('m1', '1', { element: 'Poutre M1', status: 'pending' }, { pvRecu: true, listingFiles: ['lm1'] }, 'qcM')));
+    await assertFails(row(qcM, 'm2').set(created('m2', '2', { element: 'Poutre M2' }, {}, 'qcM')));
+    const d = (await row(qcM, 'm1').get()).data();
+    await assertSucceeds(row(qcM, 'm1').update({ 't.status': 'ok', 'a.pvLivre': true, rev: d.rev + 1, by: 'qcM', at: ST() }));
+  });
+  await t('QC 18 : Consultation lit sa zone, ne crée ni ne modifie rien', async () => {
+    await assertSucceeds(row(qcV, 'm1').get());
+    await assertFails(row(qcV, 'z3').get());
+    await assertFails(row(qcV, 'v1').set(created('v1', '1', { element: 'X' }, {}, 'qcV')));
+    const d = (await row(qcV, 'm1').get()).data();
+    await assertFails(row(qcV, 'm1').update({ 't.obs': 'lecture seule', rev: d.rev + 1, by: 'qcV', at: ST() }));
+    await assertFails(row(qcV, 'm1').update({ 'a.pvRecu': false, rev: d.rev + 1, by: 'qcV', at: ST() }));
+  });
+  await t('QC 19 : mission suspendue — ni lecture ni écriture', async () => {
+    await assertFails(row(qcS, 'm1').get());
+    await assertFails(row(qcS, 's1').set(created('s1', '1', { element: 'X' }, {}, 'qcS')));
+  });
 }
 log(`\n${fails ? fails + ' ÉCHEC(S)' : 'TOUT OK'} — ${out.length} vérifications`);
 fs.writeFileSync(O + '/rules-test.txt', out.join('\n') + '\n');

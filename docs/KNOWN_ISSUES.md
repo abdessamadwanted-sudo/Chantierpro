@@ -1,7 +1,12 @@
 ## Démarrage 1.0.393
 - Cause racine des erreurs « The transaction was aborted » au démarrage (1.0.392, téléphone Huawei) non confirmée : stockage interne indisponible ou plein suspecté. Le nouveau rapport (étapes + stockage) doit la préciser. Non testé sur le téléphone réel.
-## Quality Collaboration 1.0.393 — limites
-- Règles Firestore à publier par le propriétaire avant toute activation ; Storage inchangé (les pièces restent protégées par les règles Storage existantes du projet, pas par zone).
+
+## Collaboration Suivi technique 1.0.394 — limites
+- **Règles Firestore non publiées par Claude** (aucun accès au projet Firebase `siteteam` depuis l'environnement de travail) : tant que le propriétaire ne les publie pas, « Activer la collaboration » est refusé proprement et le projet reste en mode historique (rien ne change).
+- Storage inchangé : les pièces (PV, Listing, photos…) restent protégées par les règles Storage existantes **par projet et par module**, pas par zone ni par rôle terrain / administratif.
+- Périmètre = zones seulement (pas encore niveau / partie d'ouvrage) ; types Ferraillage et Bétonnage (pas de « Décoffrage » dans la Réception V9 actuelle).
+- Révocation pendant le hors-ligne : les modifications refusées restent sur le téléphone et sont signalées (Collaboration › Conflits) ; les données déjà téléchargées avant la révocation restent lisibles sur ce téléphone (non effacées à distance).
+- Groupement (mandataire / entreprises membres) : non couvert par ce lot au-delà des partages existants.
 - Jamais testé sur téléphones Android / Huawei réels : émulateurs Firebase + Chromium (CI), Node.
 - Un membre du projet **sans mission** dans un projet collaboratif garde l'accès historique complet (compatibilité) ; donner une mission pour le restreindre.
 - Utilisateur restreint : relit toutes les lignes de ses zones à chaque synchro (5000 max, pas d'incrémental, pas d'index composite) ; zones limitées à 30 par mission pour la requête.

@@ -3740,7 +3740,7 @@ try {
   });
   log('ModelCore X contexte chantier',mcContext);
   log('errors ModelCore X contexte',Object.values(mcContext).every(Boolean)?[]:['Contexte ModelCore '+JSON.stringify(mcContext)]);
-  // ---- v1.0.393 : Quality Collaboration — une source commune par projet, rôles et zones appliqués par le serveur
+  // ---- v1.0.394 : Quality Collaboration — une source commune par projet, rôles et zones appliqués par le serveur
   // A Responsable (administrateur), B Terrain zones 1-2, C Administratif zones 1-2, D 4e collaborateur (zone 3). Tout passe par l'application
   // (invitations, synchronisation, fusion) ; les refus sont vérifiés par des écritures directes, que seules les règles Firestore arrêtent.
   const qcOut = {}, qcErr = []; let QA, QB, QC, QD;
@@ -3815,12 +3815,33 @@ try {
   await qcPanel(); await qcSync(QD);
   qcOut.d4 = [await okTry(QD, qcNew('qc-d3', '3')), await qcTry(QD, qcNew('qc-d1', '1'))];
   qcOut.quatrieme = qcOut.d4[0] === 'ok' && /^denied/.test(qcOut.d4[1]);
+  // 6 bis. même cellule modifiée par B et A en concurrence : jamais écrasée en silence — conflit chez le second, valeur serveur gardée
+  await qcSync(QA); await qcSync(QB);
+  await qcEdit(QA, 'qc-b1', { obs: 'Obs A' }); await qcEdit(QB, 'qc-b1', { obs: 'Obs B' });
+  await qcSync(QA); await qcSync(QB);
+  const cfB = await QB.pg.evaluate(async () => (await DB.all('collab_ops')).filter(o => o.kind === 'conflict' && o.state === 'conflict' && o.field === 'obs').map(o => [o.mine, o.theirs]));
+  const cfSrv = await qcDoc(QA, 'qc-b1'), cfLoc = await qcRow(QB, 'qc-b1');
+  qcOut.conflit = { cfB, srv: cfSrv.t.obs, loc: cfLoc.r.obs };
+  // résolution : B garde la valeur actuelle (A) ; après une nouvelle synchro, plus rien n'est renvoyé
+  await QB.pg.evaluate(async () => { for (const o of (await DB.all('collab_ops')).filter(o => o.kind === 'conflict' && o.field === 'obs')) await CollabApp.resolve(o.id, 'keep'); });
+  await qcSync(QB); const cfAfter = await qcDoc(QA, 'qc-b1');
+  qcOut.conflitOk = cfB.length === 1 && cfB[0][0] === 'Obs B' && cfB[0][1] === 'Obs A' && cfSrv.t.obs === 'Obs A' && cfLoc.r.obs === 'Obs A' && cfAfter.t.obs === 'Obs A';
+  // état de synchronisation visible : modification locale non envoyée → « en attente »
+  await qcEdit(QB, 'qc-b2', { obs: 'Hors ligne zone 2' });
+  qcOut.attente = await QB.pg.evaluate(async pid => { const d = (await DB.byProject('receptions', pid)).find(d => (d.rows || []).some(r => r.id === 'qc-b2')); return (await Team.qcDayStatus(d)).pending; }, qcPid);
   // 10. transfert de la zone 2 de B vers D : historique conservé, B refusé ensuite sur la zone 2, D autorisé
   qcOut.xfer = await QA.pg.evaluate(async pid => { const p = await DB.get('projects', pid), m = Team.members(), u = n => (m.find(x => x.name === n) || {}).uid, today = new Date().toISOString().slice(0, 10);
     const list = (p.affectations || []).flatMap(a => a.fin ? [a] : a.uid === u('Badr Terrain') ? [{ ...a, fin: today, motif: 'Transfert zone 2' }, { id: DB.uid(), uid: a.uid, role: a.role, collab: 'terrain', zones: ['1'], debut: today, fin: null }] : a.uid === u('Driss Terrain') ? [{ ...a, zones: ['2', '3'] }] : [a]);
     await Team.saveAffectations(p, list, 'collab_transfert', u('Driss Terrain')); const pr = await DB.get('projects', pid);
     return { ended: pr.affectations.filter(a => a.fin && a.motif === 'Transfert zone 2').length, map: Object.values(pr.qcollab).map(e => e.role + ':' + e.zones.join(',')).sort().join(';') }; }, qcPid);
+  // B se reconnecte avec sa modification hors ligne de la zone 2 (retirée) : refus serveur, gardée et signalée chez B, rien d'écrit
+  // refus attendus (lecture d'une ligne de la zone retirée) : au plus quelques réponses 403 de Firestore, rien d'autre n'est toléré
+  const fs403 = { status: '403', matches: url => /firestore|:8080/.test(url || '') };
+  QB.expectedHttp.push(fs403, fs403, fs403, fs403);
   for (const U of [QB, QD]) await qcSync(U);
+  const refB = await QB.pg.evaluate(async () => (await DB.all('collab_ops')).filter(o => o.kind === 'refus').map(o => o.why)), b2srv = await qcDoc(QA, 'qc-b2'), b2loc = await qcRow(QB, 'qc-b2');
+  qcOut.refusHorsLigne = { refB, srv: b2srv.t.obs || '', loc: b2loc.r && b2loc.r.obs };
+  qcOut.refusHorsLigneOk = refB.length >= 1 && b2srv.t.obs !== 'Hors ligne zone 2' && b2loc.r && b2loc.r.obs === 'Hors ligne zone 2';
   qcOut.xferTry = [await qcTry(QB, qcUpd('qc-b2', 't.status', "'ok'")), await okTry(QD, qcUpd('qc-b2', 't.status', "'ok'"))];
   qcOut.hist = await QA.pg.evaluate(async ([cid, pid]) => { const h = await firebase.firestore().collection('companies').doc(cid).collection('projects').doc(pid).collection('qualityRows').doc('qc-b2').collection('h').get(); return h.docs.map(d => d.data().by).length; }, [qcCid, qcPid]);
   qcOut.transfert = qcOut.xfer.ended === 1 && qcOut.xfer.map === 'administratif:1,2;terrain:1;terrain:2,3' && /^denied/.test(qcOut.xferTry[0]) && qcOut.xferTry[1] === 'ok' && qcOut.hist >= 1;
@@ -3832,6 +3853,7 @@ try {
   // 11. révocation de C : le serveur refuse ensuite ses écritures ; ses contributions restent
   qcOut.revoc = await QA.pg.evaluate(async pid => { const p = await DB.get('projects', pid), m = Team.members(), c = (m.find(x => x.name === 'Chama Admin') || {}).uid, today = new Date().toISOString().slice(0, 10);
     await Team.saveAffectations(p, p.affectations.map(a => a.uid === c && !a.fin ? { ...a, fin: today, motif: 'Révocation' } : a), 'collab_revocation', c); return ((await DB.get('projects', pid)).qcollab[c] || {}).state; }, qcPid);
+  QC.expectedHttp.push({ status: '403', matches: url => /firestore|:8080/.test(url || '') }, { status: '403', matches: url => /firestore|:8080/.test(url || '') });
   qcOut.revocTry = await qcTry(QC, qcUpd('qc-b1', 'a.pvLivre', 'false'));
   const kept = await qcDoc(QA, 'qc-b1'); qcOut.revocation = qcOut.revoc === 'revoked' && /^denied/.test(qcOut.revocTry) && kept.a.pvRecu === true && (kept.a.listingFiles || []).includes('lst-c1');
   // 14. export réel Excel + PDF depuis la source commune (côté A)
@@ -3850,10 +3872,16 @@ try {
   await shot(QB.pg, '393_mon_suivi_B');
   qcOut.uiOk = /Technicien terrain/.test(qcOut.ui.badge) && qcOut.ui.mine;
   log('Quality Collaboration', qcOut);
+  // invitation déjà utilisée : refusée avec un message clair (aucune seconde adhésion)
+  qcOut.reuse = await (async () => { const U = await newUser('QE'); await signup(U.pg, 'Essai Reuse', 'reuse.qc@test.ma');
+    await U.pg.click('[data-a=join]'); await U.pg.fill('[name=code]', codeQB); await U.pg.click('.sheet [data-a=ok]'); await U.pg.waitForTimeout(2500);
+    const txt = await U.pg.evaluate(() => document.body.innerText); await U.ctx.close(); return /déjà été utilisé/.test(txt); })();
+  for (const k of ['conflitOk', 'refusHorsLigneOk', 'reuse']) if (!qcOut[k]) qcErr.push('QC ' + k);
+  if (!(qcOut.attente >= 1)) qcErr.push('QC attente ' + qcOut.attente);
   for (const k of ['invitation', 'historique', 'creation', 'visible', 'docs', 'simultane', 'refus', 'quatrieme', 'transfert', 'horsLigne', 'revocation', 'exportOk', 'uiOk']) if (!qcOut[k]) qcErr.push('QC ' + k);
   if (qcOut.rights !== 'terrain|true|false|true|1,2 / administratif|false|true|false|1,2') qcErr.push('QC droits ' + qcOut.rights);
   } catch (e) { qcErr.push('QC exception : ' + String(e.message || e).slice(0, 300)); }
-  log('errors v1.0.393', [...qcErr, ...[QA, QB, QC, QD].flatMap(U => U ? U.errs : [])]);
+  log('errors v1.0.394', [...qcErr, ...[QA, QB, QC, QD].flatMap(U => U ? U.errs : [])]);
   for (const U of [QA, QB, QC, QD]) if (U) await U.ctx.close().catch(() => {});
   // ---- suppression de compte (exigence Google Play) : le topographe D supprime son compte
   await D.pg.evaluate(() => { document.querySelectorAll('.fullpage,.es-page,.sheet-bg,.firebase-emulator-warning').forEach(x => x.remove()); Team.openCompany('me'); }); await D.pg.waitForTimeout(1500);

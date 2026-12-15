@@ -1,6 +1,37 @@
 # Quality Collaboration — Service Qualité multi-utilisateur
 
-## v1.0.393 (candidat) — source commune serveur, rôles et zones appliqués par les règles
+## v1.0.394 — premier parcours utilisable (Suivi technique partagé)
+
+Reprise du travail de la PR #478 (fermée, jamais fusionnée), revue et complétée. La PR #451 (fusionnée) avait posé la fusion à trois voies et le panneau Collaboration : réutilisés.
+
+### Nouveautés de ce lot
+- **Inviter un membre** (Collaboration › Missions) : rôle + zones ; « Copier le code » / « Partager l'invitation » (partage natif, destinataire choisi par le propriétaire, aucun envoi automatique) ; liste en attente / acceptée / expirée / révoquée, relance du partage, révocation.
+- **Usage unique garanti côté serveur** : l'adhésion et le marquage « utilisé par moi » du code partent dans le même lot ; les règles exigent les deux (`getAfter`). Deux téléphones qui valident le même code en même temps : un seul entre.
+- **Conflit même cellule** : la valeur serveur est gardée dans le tableau, la mienne va dans Collaboration › Conflits (Garder l'actuelle / Soumettre ma correction avec motif). Plus d'écrasement au renvoi suivant.
+- **Refus serveur** (mission révoquée / suspendue, zone retirée, colonne non autorisée) : modification gardée sur le téléphone, signalée dans Conflits, jamais envoyée ailleurs ; les autres lignes continuent.
+- **État visible** dans le tableau : « ✓ Synchronisé », « ⏳ N en attente de synchronisation », « ⚠ N à traiter » ; dernier auteur dans la fiche de la ligne.
+- **Activation sûre** : après l'activation, l'application vérifie que les règles publiées connaissent `qualityRows` ; sinon elle remet l'état précédent (« Règles Firebase non publiées : la collaboration reste fermée »). Migration interrompue : collaboration refermée, lignes déjà reprises conservées, relance sans doublon.
+- Règles : lecture d'une ligne absente autorisée au membre actif du projet (création en transaction) sans révéler de contenu ; contrôles calculés une fois par requête (limite de 1000 expressions).
+
+### Projet Firebase et compatibilité Chantier
+- SiteTeam et Chantier utilisent le **même projet Firebase `siteteam`** (Chantier : `licences`, `suivi`, droits `licOwner`). Ce lot ne modifie aucune de ces règles ; les tests de règles existants (licences, Super Admin, partenaires) restent dans `ci/rules-test.mjs`.
+- **Publication des règles** : non faite par Claude (aucun identifiant Firebase / Google Cloud disponible, aucun déploiement de règles dans la CI). À faire par le propriétaire : Console Firebase › projet **siteteam** › Firestore › Règles › coller `ci/firestore.rules` (généré par `node ci/rules.mjs` depuis `FIRESTORE_RULES` de `www/js/team.js`, copie dans `docs/firebase/firestore.rules`) › Publier. Storage : inchangé.
+- Sans publication : l'application fonctionne comme avant ; seule l'activation de la collaboration est refusée proprement. Une invitation reste possible (l'ancien code de règles accepte aussi l'adhésion en lot).
+
+### Sauvegarde et retour arrière
+1. Avant l'activation : synchroniser une fois sur le téléphone de l'administrateur (les jours de réception sont sur le serveur) puis, pour une copie hors ligne, Paramètres du projet › bouton « Envoyer / enregistrer le fichier » (sauvegarde complète du projet `.chantier.zip` : jours, pièces, photos).
+2. Activation = **ajout** de documents `qualityRows` (rev 1 + historique « migration ») ; aucun jour, fichier, photo ou document n'est supprimé ou réécrit. Relancer ne crée aucun doublon (ID stable de la ligne).
+3. Retour arrière : Collaboration › Missions › **Désactiver**. Le projet repart en mode historique (jours de réception complets). Les `qualityRows` restent sur le serveur (historique) et seront repris tels quels à une nouvelle activation.
+4. Avant de désactiver : l'administrateur synchronise une fois, pour que les modifications des techniciens restreints soient recopiées dans les jours historiques.
+
+### Guide rapide (darija)
+1. **فين كاين « Inviter »** : دخل للمشروع › Suivi technique › الأيقونة ديال Collaboration فوق الجدول › onglet **Missions** › **Inviter un membre**.
+2. **الكود** : ختار الشخص الجديد، الدور (Terrain / Administratif / Mixte / Consultation) والـ zones › **Copier le code** ولا **Partager l'invitation** (نتا اللي كتختار لمن تصيفطو). الكود صالح 7 أيام ومرة وحدة.
+3. **الشخص الآخر** : كينزل SiteTeam، كيدخل بالحساب ديالو، **Rejoindre avec un code** › كيلصق الكود. من بعد، نتا كتحل Missions باش تتطبق المهمة ديالو.
+4. **التجربة على جوج تيليفونات** : نفس المشروع، كل واحد يزيد ولا يبدل ligne فالجدول ويدير synchro › الآخر يدير synchro ويشوف التغيير. جربو حتى نفس الخانة فنفس الوقت.
+5. **كيفاش تعرف** : فوق الجدول كتبان « ✓ Synchronisé » ولا « ⏳ … en attente de synchronisation » ولا « ⚠ … à traiter » (conflit ولا refus) › كليكي عليها باش يتحل panneau Collaboration › Conflits.
+
+## v1.0.393 (base, PR #478 non fusionnée) — source commune serveur, rôles et zones appliqués par les règles
 
 > Cette section complète le rapport du lot précédent (plus bas) : **cette fois les règles Firestore sont modifiées et doivent être publiées.**
 
