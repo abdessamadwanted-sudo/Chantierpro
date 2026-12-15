@@ -3002,7 +3002,8 @@ const Team = (() => {
         if (!theirs && !st.create) return { skip: 'create' };
         if (theirs && !QCollab.inZone(st, theirs.zone)) return { skip: 'zone' };
         const m = QCollab.mergeRow(bases.get(String(row.id)), row, theirs, st);
-        if (theirs && !m.changed) return { same: theirs };
+        // rien à écrire (y compris quand ma seule modification est en conflit) : les conflits sont quand même gardés
+        if (theirs && !m.changed) return { same: theirs, conflicts: m.conflicts, dropped: m.dropped };
         if (!theirs && !QCollab.inZone(st, m.zone)) return { skip: 'zone' };
         const rev = theirs ? (theirs.rev || 0) + 1 : 1, home = theirs ? { id: theirs.dayId, date: theirs.date, type: theirs.type } : day;
         const data = QCollab.payload(home, { id: String(row.id), zone: m.zone, t: m.t, a: theirs || st.a ? m.a : {}, deleted: theirs ? !!theirs.deleted : false },

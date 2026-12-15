@@ -93,3 +93,13 @@ test('lignes à envoyer : seulement les lignes modifiées ou nouvelles ; payload
   assert.deepEqual(Object.keys(p).sort(), ['a', 'at', 'by', 'createdAt', 'createdBy', 'date', 'dayId', 'deleted', 'id', 'rev', 't', 'type', 'zone']);
   assert.equal(p.at, 'TS'); assert.equal(p.createdBy, 'B');
 });
+
+test('conflit seul (même cellule, rien d’autre de modifié) : rien à écrire, mais le conflit est rendu à l’appelant', () => {
+  const st = QC.stateOf({ qcollabOn: true, qcollab: { b: { role: 'terrain', zones: ['1'], state: 'active' } } }, 'b', {});
+  const base = { id: 'r1', zone: '1', element: 'P1', obs: 'Conforme' }, mine = { ...base, obs: 'Obs B' };
+  const theirs = { id: 'r1', zone: '1', t: { element: 'P1', obs: 'Obs A' }, a: {}, rev: 3 };
+  const m = QC.mergeRow(base, mine, theirs, st);
+  assert.equal(m.changed, false);
+  assert.equal(m.t.obs, 'Obs A');
+  assert.deepEqual(m.conflicts.map(c => [c.key, c.mine, c.theirs]), [['obs', 'Obs B', 'Obs A']]);
+});
