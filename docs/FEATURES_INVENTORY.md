@@ -1,3 +1,11 @@
+## Service Qualité « Perle » et Espaces 1.0.395
+
+- Accueil du Service Qualité au rendu Perle (DESIGN.md) : fond gris perle, en-tête arrondi à contour graphite avec pictogramme fiche cochée + casque, barre de raccourcis graphite, cadre étendu à filet pétrole ; 8 catégories colorées à pictogrammes bicolores ; centre « Service Qualité » seul (plus d'ACTIVE_MODULE / NODES / SELECT CATEGORY) ; anneau et points mobiles conservés (même moteur, même orbite).
+- Cloche des alertes dans le cadre (or sur bordeaux, compteur réel, ouvre le dossier Data) ; Plans · Éco · micro dans le bas du cadre (mêmes actions que les boutons flottants, masqués pendant l'affichage).
+- Catégorie **Espaces** : Administratif / Terrain / Responsables → personnes, calculés depuis l'organigramme réel (aucune liste codée) ; une personne à plusieurs postes apparaît dans chaque vue avec une seule identité ; anciens « Espaces admin. » et « Espaces professionnels » rangés dedans.
+- Espace nominatif : Profil (postes, N+1, zones, niveaux, parties), Tâches, Suivi (filtre du tableau partagé, statistiques réelles N/A exclus, futur ≠ retard), Documents, Accès, Historique ; ajouter un poste (vacant ou membre existant, sans doublon), déplacer Terrain ↔ Administratif (même identifiant, historique), inviter (rôle, zones, Plans / Maquette / Bibliothèque), lier un compte, régler les accès (administrateur).
+- Sections refusées par membre (ex. Maquette refusée, Plans autorisés) : posées par l'invitation ou l'administrateur, recopiées à l'adhésion et vérifiées par les règles.
+
 ## Démarrage sans blocage 1.0.393
 
 - L'écran « Ouverture… » ne reste plus bloqué sans fin : lecture du compte limitée à 15 s (puis compte en mémoire, sinon écran « Démarrage bloqué » avec Réessayer), ouverture de la base locale limitée à 12 s, accueil impossible → écran « Ouverture impossible » avec Réessayer (jamais d'effacement des données).

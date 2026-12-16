@@ -151,7 +151,7 @@ async function renderHome() {
   // sa propre couleur sur ses volets dans « Outils du projet » (SVC_SHELLS). Son outil Matériaux (Ferraillage)
   // reste accessible, maintenant comme un volet normal (voir SVC_SHELLS « travaux », siteteam.js).
   App.fromBrief = null;
-  $('#app').classList.remove('q-premium-shell', 'q-service-brand');
+  $('#app').classList.remove('q-premium-shell', 'q-service-brand', 'q-pearl');
   const keepScroll = App.project ? 0 : (($('.h2-body') || {}).scrollTop || 0);
   $('#app').classList.remove('with-bnav');
   App.homeFocus = null;   // plus de page intermédiaire : la liste des chantiers, un toucher = on entre
@@ -543,7 +543,7 @@ async function renderSection() {
   const secKey = App.project.id + '|' + App.section; App.lastSecKey = secKey;
   const s = SECTIONS[App.section];
   const svcContext = Team.ready() && ['business','enterprise'].includes(ST.plan().k) ? `<span data-service-context>${esc([ST.plan().l, ST.projectServiceLabel()].filter(Boolean).join(' · '))}</span> › ` : '';
-  $('#app').classList.remove('with-bnav', 'q-premium-shell', 'q-service-brand');
+  $('#app').classList.remove('with-bnav', 'q-premium-shell', 'q-service-brand', 'q-pearl');
   $('#app').innerHTML = `
     <div class="topbar dark">
       <button class="iconbtn" data-a="drawer">${icon('menu')}</button>
@@ -609,6 +609,7 @@ async function renderPointAlerts(c) {
     if (indicator) {
       indicator.textContent = items.length;
       indicator.hidden = items.length === 0;
+      pearlBell(c, items.length);
       return;
     }
     const bar = document.createElement('div'); bar.className = 'pt-bar';
@@ -619,6 +620,8 @@ async function renderPointAlerts(c) {
     if (typeof CompactGlassServiceDock !== 'undefined' && CompactGlassServiceDock.adopt) CompactGlassServiceDock.adopt();
   } catch (e) {}
 }
+// 1.0.395 (rendu Perle) : la cloche des alertes vit en haut à droite du cadre du Service Qualité ; même action (dossier Data), compteur réel
+function pearlBell(c, n) { if (typeof QEspaces !== 'undefined') QEspaces.bell(c, n, () => openDataFolder()); }
 // tous les points d'intérêt du chantier (ou d'un plan) avec leur état
 async function allPointItems(planId) {
   const L = (await DB.byProject('links', App.project.id)).filter(l => l.kind === 'local' && l.planId && l.x != null && (!planId || l.planId === planId));

@@ -3871,6 +3871,58 @@ try {
     return { badge: ((document.querySelector('.qc-badge') || {}).textContent || '').trim(), mine }; }, qcPid);
   await shot(QB.pg, '393_mon_suivi_B');
   qcOut.uiOk = /Technicien terrain/.test(qcOut.ui.badge) && qcOut.ui.mine;
+  // ---- v1.0.395 : Espaces Qualité — organigramme → poste → invitation (Plans oui, Maquette non) → compte lié → suivi commun filtré
+  const esOut = {}, esErr = []; let QL = null;
+  try {
+    const stub = (U, forms, menus) => U.pg.evaluate(([f, m]) => { window.__forms = f; window.__menus = m; window.formSheet = async () => window.__forms.shift() || null; window.menu = async () => window.__menus.shift() || null; window.alertBox = x => { window.__alert = String(x); }; }, [forms, menus]);
+    // 1. le directeur ajoute Lina en Terrain (zone Est, R+1) : espace créé tout de suite, vue vide ; la même demande ne crée pas de doublon
+    await stub(QA, [{ name: 'Lina Terrain', uid: '', poste: 'tsq', branche: 'chantier', zones: 'Est', niveaux: 'R+1', parties: 'Bloc A' }, { name: 'lina terrain', uid: '', poste: 'tsq', branche: 'chantier', zones: 'Est', niveaux: 'R+1', parties: '' }], []);
+    esOut.add = await QA.pg.evaluate(async pid => { const p = await DB.get('projects', pid); App.project = p;
+      await QEspaces.addPost(p, 'chantier'); document.querySelectorAll('.sheet-bg').forEach(x => x.remove());
+      await QEspaces.addPost(p, 'chantier'); document.querySelectorAll('.sheet-bg').forEach(x => x.remove());
+      const L = (p.team || []).filter(m => /lina terrain/i.test(m.name || '')), g = QEspaces.groupsOf(p.team);
+      const suivi = QEspaces.rowsFor(await DB.byProject('receptions', pid), { uid: L[0] && L[0].uid, zones: L[0] && L[0].zones, niveaux: L[0] && L[0].niveaux });
+      return { n: L.length, id: L[0] && L[0].id, vacant: L[0] && L[0].vacant, terrain: g.chantier.some(m => m.id === (L[0] || {}).id), zones: (L[0] || {}).zones, empty: suivi.length === 0 }; }, qcPid);
+    esOut.ajout = esOut.add.n === 1 && esOut.add.terrain && esOut.add.empty && (esOut.add.zones || []).join() === 'Est';
+    // déplacer vers Administratif : même identifiant, historique conservé
+    await stub(QA, [], ['admin']);
+    esOut.mv = await QA.pg.evaluate(async ([pid, id]) => { const p = App.project; const m = p.team.find(x => x.id === id); await QEspaces.move(p, m);
+      const q = await DB.get('projects', pid), n = q.team.find(x => x.id === id); return { same: !!n, branche: n && n.branche, hist: (n && n.hist || []).map(h => h.what) }; }, [qcPid, esOut.add.id]);
+    esOut.deplacement = esOut.mv.same && esOut.mv.branche === 'admin' && esOut.mv.hist.some(h => /Passation/.test(h)) && esOut.mv.hist.some(h => /Création/.test(h));
+    // 2. invitation : Plans autorisés, Maquette refusée ; code à usage unique
+    await stub(QA, [{ collab: 'terrain', zones: 'Est', plans: '1', maquette: '0', files: '1' }], ['ok']);
+    const codeL = await QA.pg.evaluate(async id => { const p = App.project, m = p.team.find(x => x.id === id); await QEspaces.invite(p, m);
+      const inv = (await Team.invitesOf()).filter(i => i.node === id).sort((a, b) => ((b.createdAt && b.createdAt.toMillis && b.createdAt.toMillis()) || 0) - ((a.createdAt && a.createdAt.toMillis && a.createdAt.toMillis()) || 0))[0];
+      return inv ? [inv.code, (inv.deny || []).join(','), inv.perms.plans] : [null, window.__alert || '']; }, esOut.add.id);
+    esOut.invite = codeL;
+    // appareil B : Lina accepte avec son propre compte → Plans oui, Maquette non
+    QL = await qcJoin('QL', 'Lina Terrain', 'lina.qc@test.ma', codeL[0]);
+    esOut.acces = await QL.pg.evaluate(() => [Team.canSection('plans'), Team.canSection('maquette'), Team.lvl('plans')]);
+    esOut.accesOk = esOut.acces[0] === true && esOut.acces[1] === false && esOut.acces[2] >= 1 && codeL[1] === 'maquette,models3d';
+    // le directeur voit le poste lié au compte de Lina (une seule fois) et sa mission de suivi
+    esOut.lien = await QA.pg.evaluate(async ([pid, id]) => { await Team.refreshMembers(); const p = App.project; const n1 = await QEspaces.reconcile(p), n2 = await QEspaces.reconcile(p);
+      const q = await DB.get('projects', pid), node = q.team.find(x => x.id === id), lina = Team.members().find(x => x.name === 'Lina Terrain');
+      return { n1, n2, linked: !!node && !!lina && node.uid === lina.uid, vacant: node && node.vacant, aff: (q.affectations || []).filter(a => lina && a.uid === lina.uid && !a.fin).map(a => a.collab + ':' + (a.zones || []).join(',')).join(';'),
+        deny: (lina && lina.deny || []).join(',') }; }, [qcPid, esOut.add.id]);
+    esOut.lienOk = esOut.lien.n1 === 1 && esOut.lien.n2 === 0 && esOut.lien.linked && esOut.lien.aff === 'terrain:Est' && esOut.lien.deny === 'maquette,models3d';
+    // 3. Lina saisit Bloc A / Voile V1 / R+1 / Attente → une seule ligne visible du directeur, dans son espace et dans la Matrice
+    await qcSync(QL);
+    await QL.pg.evaluate(async pid => { await DB.put('receptions', { projectId: pid, date: '2026-12-16', type: 'Ferraillage', rows: [{ id: 'es-v1', zone: 'Est', niv: 'R+1', partie: 'Bloc A', element: 'Voile V1', status: 'pending' }] }); await Sync.run({ force: true }); }, qcPid);
+    await qcSync(QA);
+    esOut.suivi = await QA.pg.evaluate(async ([pid, id]) => { const p = await DB.get('projects', pid), node = p.team.find(x => x.id === id), days = await DB.byProject('receptions', pid);
+      const all = days.flatMap(d => (d.rows || []).filter(r => r.id === 'es-v1')), mine = QEspaces.rowsFor(days, node), st = QEspaces.stats(mine, '2026-12-15');
+      return { matrix: all.length, mine: mine.map(r => r.id).join(','), total: st.total, futur: st.futur }; }, [qcPid, esOut.add.id]);
+    esOut.suiviOk = esOut.suivi.matrix === 1 && esOut.suivi.mine === 'es-v1' && esOut.suivi.total === 1 && esOut.suivi.futur === 1;
+    // profil nominatif côté directeur : onglet Suivi = même ligne
+    esOut.profil = await QA.pg.evaluate(async ([pid, id]) => { document.querySelectorAll('.sheet-bg').forEach(x => x.remove()); App.project = await DB.get('projects', pid); QEspaces.openProfile(App.project, id, 'suivi');
+      await new Promise(r => setTimeout(r, 1200)); const el = document.querySelector('.qesp-sheet'); const t = el ? el.innerText : ''; document.querySelectorAll('.sheet-bg').forEach(x => x.remove());
+      return { tabs: el ? el.querySelectorAll('.qesp-tabs [data-t]').length : 0, voile: /Voile V1/.test(t), vue: /aucune copie/.test(t) }; }, [qcPid, esOut.add.id]);
+    esOut.profilOk = esOut.profil.tabs === 6 && esOut.profil.voile && esOut.profil.vue;
+  } catch (e) { esErr.push('Espaces exception : ' + String(e.message || e).slice(0, 300)); }
+  log('Espaces Qualité', esOut);
+  for (const k of ['ajout', 'deplacement', 'accesOk', 'lienOk', 'suiviOk', 'profilOk']) if (!esOut[k]) esErr.push('Espaces ' + k);
+  log('errors v1.0.395', [...esErr, ...(QL ? QL.errs : [])]);
+  if (QL) await QL.ctx.close().catch(() => {});
   log('Quality Collaboration', qcOut);
   // invitation déjà utilisée : refusée avec un message clair (aucune seconde adhésion)
   qcOut.reuse = await (async () => { const U = await newUser('QE'); await signup(U.pg, 'Essai Reuse', 'reuse.qc@test.ma');

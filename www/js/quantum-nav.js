@@ -35,6 +35,9 @@ const QuantumNav = (() => {
   function mount(host, options) {
     let { title = 'SiteTeam', nodes, open } = options;
     const { icon, signal, accent, customKey } = options;
+    // 1.0.395 : rendu « Perle » (Service Qualité) — couleurs propres à chaque catégorie (node.color), pas de textes techniques
+    // au centre, disques un peu plus petits sur la même orbite, Plans · Éco · micro dans le bas du cadre (footActions).
+    const pearl = options.pearl === true, footActions = Array.isArray(options.footActions) ? options.footActions : [];
     // 1.0.376 : racine temporaire (ex. « Tableaux ») affichée DANS le même radial ; la flèche retour ramène à la racine d'origine
     const baseRoot = { title, nodes, open }; let isOverlay = false;
     // Un nœud peut fournir son pictogramme tel quel (node.svg) : utilisé par les services dont les outils portent déjà leur icône.
@@ -74,11 +77,12 @@ const QuantumNav = (() => {
     const current = () => state.path.length ? find(nodes, state.path.at(-1))?.at(-1) : null;
     const siblings = () => current()?.children || nodes;
     const motionOff = () => reduce.matches || state.eco;
-    const shade = index => PALETTE[index % PALETTE.length];
+    const shade = (index, node) => (node && node.color) || PALETTE[index % PALETTE.length];
 
     const root = el(host, 'section', 'qg');
     root.setAttribute('aria-label', 'Navigation du service');
     root.dataset.theme = state.theme;
+    if (pearl) root.classList.add('qg-pearl');
     if (accent) { root.style.setProperty('--accent', accent); root.style.setProperty('--core', accent); }
     // En-tête (maquette « Design Protocol ») : accueil à gauche, titre du module coloré par le thème, retour à droite.
     const head = el(root, 'div', 'qg-head');
@@ -201,6 +205,23 @@ const QuantumNav = (() => {
     const content = el(stage, 'div', 'qg-content');
     const foot = el(stage, 'div', 'qg-foot-row');   // 1.0.371 : le compteur vit dans le cadre (qui descend jusqu'en bas)
     const countLabel = el(foot, 'span', 'qg-count');
+    if (pearl) {
+      const bar = el(foot, 'div', 'qg-footbar');
+      const slot = place => { const box = el(bar, 'div', 'qg-fslot qg-fslot-' + place); return box; };
+      const left = slot('left'), mid = slot('mid'), right = slot('right');
+      mid.append(eco);
+      // les boutons flottants Plans / micro sont rangés dans le cadre tant que ce graphique est affiché
+      const flag = () => { const any = [...document.querySelectorAll('.qg-pearl')].some(x => x.isConnected && x.offsetParent !== null); document.body.classList.toggle('qg-pearl-on', any); };
+      document.body.classList.add('qg-pearl-on');
+      const ft = setInterval(() => { flag(); if (!root.isConnected) clearInterval(ft); }, 700);
+      for (const a of footActions) {
+        if (!a || typeof a.onClick !== 'function') continue;
+        const b = el(a.place === 'right' ? right : left, 'button', 'qg-fbtn ' + (a.cls || '')); b.type = 'button';
+        b.setAttribute('aria-label', a.label || ''); b.title = a.label || ''; b.innerHTML = a.html || '';
+        b.addEventListener('click', () => a.onClick(b));
+        if (typeof a.visible === 'function') { const upd = () => { b.hidden = !a.visible(); }; upd(); const t = setInterval(() => { if (!root.isConnected) clearInterval(t); else upd(); }, 1000); }
+      }
+    }
     const live = el(root, 'p', 'qg-live'); live.setAttribute('aria-live', 'polite');
 
     function openNode(node) {
@@ -270,7 +291,7 @@ const QuantumNav = (() => {
       entries.forEach((entry, i) => {
         const node = entry.node || entry;
         const card = el(box, 'button', 'qg-card'); card.type = 'button';
-        card.dataset.n = node.id; card.dataset.qhome = node.id; card.style.setProperty('--nc', shade(i));
+        card.dataset.n = node.id; card.dataset.qhome = node.id; card.style.setProperty('--nc', shade(i, node));
         const glyph = el(card, 'span', 'qg-glyph'); glyph.innerHTML = pic(node);
         const name = el(card, 'span', 'qg-name');
         el(name, 'strong', '', node.label);
@@ -290,7 +311,7 @@ const QuantumNav = (() => {
       const box = el(parent, 'div', 'qg-grid');
       entries.forEach((node, i) => {
         const card = el(box, 'button', 'qg-tile'); card.type = 'button';
-        card.dataset.n = node.id; card.dataset.qhome = node.id; card.style.setProperty('--nc', shade(i));
+        card.dataset.n = node.id; card.dataset.qhome = node.id; card.style.setProperty('--nc', shade(i, node));
         const gid = 'qgf' + id + '-' + i;
         const art = el(card, 'span', 'qg-folder');
         art.innerHTML = '<svg viewBox="0 0 72 66" aria-hidden="true"><defs>'
@@ -320,12 +341,12 @@ const QuantumNav = (() => {
       sv(glow, 'stop', { offset: '0%', class: 'qg-halo-a' }); sv(glow, 'stop', { offset: '100%', class: 'qg-halo-b' });
       sv(svg, 'ellipse', { cx: CX, cy: CY, rx: 188, ry: 200, fill: 'url(#' + gid + 'h)', class: 'qg-halo', 'pointer-events': 'none' });
       // Plus de balayage radar rotatif (demande du propriétaire, 1.0.363) : anneau segmenté et particules uniquement.
-      const count = entries.length, NR = count <= 6 ? 44 : count <= 8 ? 42 : 39;
+      const count = entries.length, NR = +((count <= 6 ? 44 : count <= 8 ? 42 : 39) * (pearl ? 0.9 : 1)).toFixed(1);
       const layer = sv(svg, 'g', { class: 'qg-rays', 'pointer-events': 'none' });
       entries.forEach((node, i) => {
         const angle = -Math.PI / 2 + i * 2 * Math.PI / count;
         const x = +(CX + 141 * Math.cos(angle)).toFixed(1), y = +(CY + 151 * Math.sin(angle)).toFixed(1);
-        const lit = sv(layer, 'g'); lit.style.setProperty('--nc', shade(i)); lit.dataset.n = node.id;
+        const lit = sv(layer, 'g'); lit.style.setProperty('--nc', shade(i, node)); lit.dataset.n = node.id;
         sv(lit, 'line', { x1: CX, y1: CY, x2: x, y2: y, class: 'qg-ray' });
         const particle = sv(lit, 'circle', { r: 2.6, cx: CX, cy: CY, class: 'qg-particle' });
         if (motionOff()) { particle.setAttribute('cx', ((CX + x) / 2).toFixed(1)); particle.setAttribute('cy', ((CY + y) / 2).toFixed(1)); }
@@ -335,17 +356,17 @@ const QuantumNav = (() => {
         const angle = -Math.PI / 2 + i * 2 * Math.PI / count;
         const x = +(CX + 141 * Math.cos(angle)).toFixed(1), y = +(CY + 151 * Math.sin(angle)).toFixed(1);
         const group = sv(svg, 'g', { class: 'qg-node', 'data-n': node.id, 'data-qhome': node.id, tabindex: 0, role: 'button', 'aria-label': node.label + (node.stat != null && node.stat !== '' ? ', ' + node.stat : '') + (node.children ? ', catégorie' : '') });
-        group.style.setProperty('--nc', shade(i));
+        group.style.setProperty('--nc', shade(i, node));
         const K = NR / 41;   // 1.0.374 : nœuds plus grands (taille selon le nombre de catégories, sans chevauchement)
         sv(group, 'circle', { cx: x, cy: y, r: NR + 3, class: 'qg-hit' });
         sv(group, 'circle', { cx: x, cy: y, r: NR, class: 'qg-disc' });
         sv(group, 'circle', { cx: x, cy: y, r: +(NR - 5).toFixed(1), class: 'qg-disc2' });
         sv(group, 'path', { d: `M${+(x - 23 * K).toFixed(1)} ${+(y - 25 * K).toFixed(1)}Q${x} ${+(y - 40 * K).toFixed(1)} ${+(x + 23 * K).toFixed(1)} ${+(y - 25 * K).toFixed(1)}`, class: 'qg-gloss' });
-        const pz = +(24 * K).toFixed(1), picture = sv(group, 'svg', { x: +(x - pz / 2).toFixed(1), y: +(y - 28 * K).toFixed(1), width: pz, height: pz, viewBox: '0 0 24 24', class: 'i qg-pict' });
+        const pz = +((pearl ? 30 : 24) * K).toFixed(1), picture = sv(group, 'svg', { x: +(x - pz / 2).toFixed(1), y: +(y - (pearl ? 33 : 28) * K).toFixed(1), width: pz, height: pz, viewBox: '0 0 24 24', class: 'i qg-pict' });
         picture.innerHTML = svgInner(pic(node));
         const lines = words(node.short || node.label);
         const longest = Math.max(...lines.map(l => l.length)), size = +((longest <= 9 ? 11.5 : longest <= 12 ? 10.2 : 9) * Math.min(1.12, 0.94 + K * 0.07)).toFixed(1);
-        lines.forEach((line, k) => sv(group, 'text', { x, y: +(y + (lines.length > 1 ? 8 * K + k * 11.5 : 15 * K)).toFixed(1), class: 'qg-label', 'font-size': size }, line));
+        lines.forEach((line, k) => sv(group, 'text', { x, y: +(y + (lines.length > 1 ? (pearl ? 10 : 8) * K + k * 11.5 : (pearl ? 16 : 15) * K)).toFixed(1), class: 'qg-label', 'font-size': size }, line));
         if (node.late && node.late.n) {   // retard : petit texte sous le nœud
           const lt = 'Retard ' + node.late.n + (node.late.days ? ' · ' + node.late.days + ' j' : '');
           sv(group, 'text', { x, y: +(y + NR + 11).toFixed(1), class: 'qg-late-t' }, lt);
@@ -369,13 +390,13 @@ const QuantumNav = (() => {
       });
       sv(svg, 'circle', { cx: CX, cy: CY, r: 57, class: 'qg-core' });
       sv(svg, 'circle', { cx: CX, cy: CY, r: 65, class: 'qg-orbit qg-seg-ring', 'pointer-events': 'none' });
-      sv(svg, 'text', { x: CX, y: 182, class: 'qg-core-a' }, '// ACTIVE_MODULE');
+      if (!pearl) sv(svg, 'text', { x: CX, y: 182, class: 'qg-core-a' }, '// ACTIVE_MODULE');
       const head = words(label);
-      head.forEach((line, k) => sv(svg, 'text', { x: CX, y: (head.length > 1 ? 201 : 206) + k * 15, class: 'qg-core-t' }, line));
-      sv(svg, 'text', { x: CX, y: 226, class: 'qg-core-a' }, total + (total > 1 ? ' NODES' : ' NODE'));
-      sv(svg, 'text', { x: CX, y: 407, class: 'qg-foot' }, '[ SELECT CATEGORY ]');
-      const status = el(panel, 'div', 'qg-status');
-      status.append(eco);   // l'option Éco ne concerne que les animations du radar
+      const coreSize = pearl ? Math.max(11, Math.min(17, Math.floor(150 / Math.max(...head.map(l => l.length)) ))) : 0;
+      head.forEach((line, k) => { const t = sv(svg, 'text', { x: CX, y: (pearl ? (head.length > 1 ? 199 : 209) : (head.length > 1 ? 201 : 206)) + k * (pearl ? 19 : 15), class: 'qg-core-t' }, line); if (coreSize) t.style.fontSize = coreSize + 'px'; });
+      if (!pearl) sv(svg, 'text', { x: CX, y: 226, class: 'qg-core-a' }, total + (total > 1 ? ' NODES' : ' NODE'));
+      if (!pearl) sv(svg, 'text', { x: CX, y: 407, class: 'qg-foot' }, '[ SELECT CATEGORY ]');
+      if (!pearl) { const status = el(panel, 'div', 'qg-status'); status.append(eco); }   // l'option Éco ne concerne que les animations du radar (Perle : dans le bas du cadre)
       return svg;
     }
 
@@ -451,13 +472,20 @@ const QuantumNav = (() => {
     memberships: 'team', settings: 'settings',
   };
   const PRIORITY = ['technical', 'administrative', 'laboratory', 'library', 'recolement', 'team', 'direction'];
-  function qualityRegistry(entries) {
-    const rank = key => { const i = PRIORITY.indexOf(key); return i < 0 ? PRIORITY.length : i; };
-    const all = entries.filter(([key]) => key !== 'home')
-      .map(([key, label, picture], index) => ({ id: key, label, short: SHORT[key], picture: PICTURE[key] || picture, index }))
+  // options (1.0.395, rendu Perle) : order = ordre des catégories, extra = catégories construites ailleurs (ex. « Espaces »),
+  // nest = routes rangées dans une catégorie (ex. anciens « Espaces admin. » dans « Espaces »), decorate(node) = couleur / pictogramme.
+  function qualityRegistry(entries, { order = PRIORITY, extra = [], nest = {}, decorate = null } = {}) {
+    const rank = key => { const i = order.indexOf(key); return i < 0 ? order.length : i; };
+    const nested = new Set(Object.values(nest).flat());
+    const base = entries.filter(([key]) => key !== 'home')
+      .map(([key, label, picture], index) => ({ id: key, label, short: SHORT[key], picture: PICTURE[key] || picture, index }));
+    for (const x of extra) { const kids = (nest[x.id] || []).map(k => base.find(n => n.id === k)).filter(Boolean).map(n => decorate ? decorate(n) || n : n); if (kids.length) x.children = [...(x.children || []), ...kids]; }
+    const all = [...base.filter(n => !nested.has(n.id) || !extra.some(x => (nest[x.id] || []).includes(n.id))), ...extra.map((x, i) => ({ index: base.length + i, ...x }))]
+      .map(n => decorate ? decorate(n) || n : n)
       .sort((a, b) => rank(a.id) - rank(b.id) || a.index - b.index);
     if (all.length <= RING) return all;
-    return [...all.slice(0, RING - 1), { id: 'more', label: 'Plus de modules', short: 'Plus de modules', picture: 'layers', children: all.slice(RING - 1) }];
+    const more = { id: 'more', label: 'Plus de modules', short: 'Plus de modules', picture: 'layers', children: all.slice(RING - 1) };
+    return [...all.slice(0, RING - 1), decorate ? decorate(more) || more : more];
   }
 
   let memView = '';   // si le stockage est indisponible, le choix reste en mémoire

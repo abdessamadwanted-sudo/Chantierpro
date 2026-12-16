@@ -1,0 +1,98 @@
+// 1.0.395 — Service Qualité « Perle » (DESIGN.md / DESIGN.png) : rendu réel (CSS de l'application dans l'ordre de index.html,
+// quantum-nav.js + qespaces.js) sur téléphone étroit, téléphone, tablette et PC. Vérifie : aucun texte technique au centre,
+// couleurs des catégories, animation conservée (anneau + points mobiles), Espaces → groupes → personnes issues de l'organigramme,
+// cloche dans le cadre avec compteur réel, Plans · Éco · micro en bas DANS le cadre, cibles ≥ 44 px, aucun chevauchement.
+import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
+const here = path.dirname(fileURLToPath(import.meta.url)), www = path.resolve(here, '../www');
+const out = path.resolve(process.argv[2] || 'ci-out/pearl'); fs.mkdirSync(out, { recursive: true });
+let chromium; try { ({ chromium } = await import('playwright')); } catch { ({ chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || '/opt/npm-tools/node_modules/playwright')); }
+const fails = []; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails.push(m); };
+const index = fs.readFileSync(path.join(www, 'index.html'), 'utf8');
+const css = [...index.matchAll(/href="((?:css\/)?[\w.-]+\.css)"/g)].map(m => m[1]).filter(f => fs.existsSync(path.join(www, f)));
+ok(css.includes('css/pearl-quality.css'), 'pearl-quality.css chargé par index.html');
+const team = [
+  { id: 'n1', name: 'Directeur Q', poste: 'dirq', service: 'qual', branche: '' },
+  { id: 'n2', name: 'Lina', poste: 'tsq', service: 'qual', branche: 'chantier', zones: ['Est'], niveaux: ['R+1'] },
+  { id: 'n3', name: 'Zineb', poste: 'respq', service: 'qual', branche: 'admin' },   // responsable ET administrative : deux vues, une identité
+  { id: 'n4', name: 'Poste vacant', poste: 'tsq', service: 'qual', branche: 'chantier', vacant: true },
+  { id: 'x1', name: 'Hors qualité', poste: 'chef', service: 'trav', branche: '' },
+];
+const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+${css.map(f => `<link rel="stylesheet" href="file://${www}/${f}">`).join('\n')}</head><body style="margin:0">
+<div id="app" class="q-premium-shell q-service-brand q-pearl"><div class="topbar"><div class="tb-title"><b class="q-brand-title">SITE<em>TEAM</em><span class="q-service-mark" id="mark"></span></b><div class="tb-crumb">Organisation › Projet de recette › Service Qualité</div></div><div id="tbActions"><button class="iconbtn q-alerts">!<b>3</b></button></div></div>
+<nav class="q-premium-shell q-crystal-fixed-tools"><div class="st-qa qa-m">${['Plans', 'Suivi technique', 'Maquette 3D', 'Modèles 3D', 'Avancement', 'Planning'].map((l, i) => `<button class="st-qa-b" style="--c:#2563eb"><i>${i}</i><span>${l}</span></button>`).join('')}</div></nav>
+<div class="content" id="content"><div class="q360"><div class="q-project-layout"><main class="q-project-content"><div class="q-home-cats" id="h"></div></main></div></div></div></div>
+<button id="plansFab">P</button><button id="st-ai-fab" class="ai-fab">M</button>
+<script src="file://${www}/js/quantum-nav.js"></script><script src="file://${www}/js/qespaces.js"></script>
+<script>
+window.__opened = []; window.__team = ${JSON.stringify(team)};
+const icon = n => '<svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>';
+document.getElementById('mark').innerHTML = QEspaces.BRAND;
+const entries = [['home','Accueil','home'],['team','Espaces professionnels','team'],['admin','Espaces administratifs','folder'],['spatial','Périmètres terrain','layers'],['direction','Organigramme','team'],['technical','Suivi technique','layers'],['administrative','Suivi administratif','table'],['laboratory','Laboratoire','form'],['library','Bibliothèque générale','folder'],['recolement','Récolement','folder'],['planning','Planning','calendar'],['tasks','Mes tâches','tasks']];
+const espaces = QEspaces.radialNode({ team: window.__team });
+const nodes = QuantumNav.qualityRegistry(entries, { order: ['technical','library','recolement','direction','espaces','spatial','planning'], extra: [espaces], nest: { espaces: ['admin','team'] }, decorate: QEspaces.decorate });
+window.__nodes = nodes;
+window.__plans = 0; window.__mic = 0; window.__bell = 0;
+document.getElementById('plansFab').onclick = () => window.__plans++; document.getElementById('st-ai-fab').onclick = () => window.__mic++;
+QuantumNav.mount(document.getElementById('h'), { title: 'Service Qualité', nodes, icon, pearl: true, open: id => window.__opened.push(id),
+  footActions: [{ place: 'left', cls: 'qg-fplans', label: 'Plans', html: icon(), onClick: () => document.getElementById('plansFab').click() },
+    { place: 'right', cls: 'qg-fmic', label: 'Assistant vocal', html: icon(), onClick: () => document.getElementById('st-ai-fab').click(), visible: () => true }] });
+QEspaces.bell(document.getElementById('content'), 10, () => window.__bell++);
+</script></body></html>`;
+const file = path.join(out, 'harnais-perle.html'); fs.writeFileSync(file, html);
+const b = await chromium.launch();
+const VIEWS = [['etroit-320', 320, 640], ['mobile-412', 412, 915], ['tablette-820', 820, 1180], ['pc-1440', 1440, 900]];
+for (const [name, w, h] of VIEWS) {
+  const p = await b.newPage({ viewport: { width: w, height: h } });
+  const errs = []; p.on('pageerror', e => errs.push(String(e)));
+  await p.goto('file://' + file); await p.waitForTimeout(400);
+  const m = await p.evaluate(() => {
+    const st = document.querySelector('.qg-stage'), r = st.getBoundingClientRect(), cs = getComputedStyle(st), app = getComputedStyle(document.getElementById('app'));
+    const nodes = [...document.querySelectorAll('.qg-radial .qg-node')], discs = nodes.map(n => n.querySelector('.qg-disc').getBoundingClientRect());
+    let overlap = 0; for (let i = 0; i < discs.length; i++) for (let j = i + 1; j < discs.length; j++) { const a = discs[i], c = discs[j]; if (a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1) overlap++; }
+    const fills = Object.fromEntries(nodes.map(n => [n.dataset.n, getComputedStyle(n.querySelector('.qg-disc')).fill]));
+    const text = document.querySelector('.qg-radial').textContent;
+    const foot = document.querySelector('.qg-footbar'), inside = el => { const q = el.getBoundingClientRect(); return q.left >= r.left && q.right <= r.right && q.top >= r.top && q.bottom <= r.bottom; };
+    const plans = document.querySelector('.qg-fplans'), eco = document.querySelector('.qg-eco'), mic = document.querySelector('.qg-fmic'), bell = document.querySelector('.qg-alert-bell');
+    const pr = plans.getBoundingClientRect(), er = eco.getBoundingClientRect(), mr = mic.getBoundingClientRect(), br = bell.getBoundingClientRect(), nav = document.querySelector('.qg-navrow').getBoundingClientRect();
+    const ring = document.querySelector('.qg-seg-ring');
+    return { border: cs.borderTopColor, radius: cs.borderTopLeftRadius, appBg: app.backgroundColor, overflowX: document.documentElement.scrollWidth - innerWidth,
+      n: nodes.length, overlap, fills, hasTech: /ACTIVE_MODULE|NODES|SELECT CATEGORY/.test(text), core: [...document.querySelectorAll('.qg-core-t')].map(t => t.textContent).join(' '),
+      motion: document.querySelectorAll('.qg-radial animateMotion').length, particles: document.querySelectorAll('.qg-particle').length, ringAnim: getComputedStyle(ring).animationName,
+      footIn: !!foot && inside(foot), order: pr.right <= er.left && er.right <= mr.left, mid: Math.abs((er.left + er.right) / 2 - (r.left + r.right) / 2) < 30,
+      t44: [pr, er, mr, br].every(x => x.height >= 44 && x.width >= 44), bellRight: br.right > nav.right - 80 && br.top < r.top + 90, bellBadge: bell.querySelector('b').textContent,
+      bellBg: getComputedStyle(bell).backgroundColor, fabsHidden: getComputedStyle(document.getElementById('plansFab')).display === 'none' && getComputedStyle(document.getElementById('st-ai-fab')).display === 'none',
+      headerHidden: getComputedStyle(document.querySelector('#tbActions .q-alerts')).display === 'none', mark: !!document.querySelector('#mark svg.q-pearl-mark'), stageBottom: r.bottom, vh: innerHeight };
+  });
+  ok(m.overflowX <= 0, `${name} : aucun défilement horizontal (${m.overflowX}px)`);
+  ok(m.border === 'rgb(8, 122, 144)' && parseFloat(m.radius) >= 22, `${name} : cadre à filet pétrole #087A90, rayon ${m.radius}`);
+  ok(m.appBg === 'rgb(229, 230, 232)', `${name} : fond gris perle #E5E6E8 (${m.appBg})`);
+  ok(m.n === 8 && m.overlap === 0, `${name} : 8 catégories sans chevauchement (${m.n}, ${m.overlap})`);
+  ok(!m.hasTech && /Service Qualité/.test(m.core), `${name} : centre « Service Qualité » seul, sans ACTIVE_MODULE / NODES / SELECT CATEGORY (${m.core})`);
+  ok(m.motion === 8 && m.particles === 8 && m.ringAnim !== 'none', `${name} : animation conservée (${m.particles} points mobiles, anneau ${m.ringAnim})`);
+  ok(m.footIn && m.order && m.mid, `${name} : Plans · Éco · micro en bas, DANS le cadre, Éco centré`);
+  ok(m.t44, `${name} : cibles Plans / Éco / micro / cloche ≥ 44 px`);
+  ok(m.bellRight && m.bellBadge === '10' && m.bellBg === 'rgb(71, 47, 54)', `${name} : cloche en haut à droite du cadre, fond bordeaux, compteur réel (${m.bellBadge})`);
+  ok(m.fabsHidden && m.headerHidden, `${name} : boutons flottants et indicateur d'en-tête non doublonnés`);
+  ok(m.mark, `${name} : pictogramme Qualité (fiche cochée + casque) dans l'en-tête`);
+  if (name === 'mobile-412') {
+    const want = { technical: 'rgb(102, 37, 119)', library: 'rgb(20, 88, 137)', recolement: 'rgb(50, 102, 33)', direction: 'rgb(135, 69, 8)', espaces: 'rgb(9, 90, 116)', spatial: 'rgb(146, 35, 67)', planning: 'rgb(129, 35, 84)', more: 'rgb(0, 99, 104)' };
+    ok(Object.entries(want).every(([k, v]) => m.fills[k] === v), 'couleurs des 8 catégories conformes à DESIGN.md ' + JSON.stringify(m.fills));
+    await p.click('.qg-fplans'); await p.click('.qg-fmic'); await p.click('.qg-alert-bell');
+    ok(await p.evaluate(() => [window.__plans, window.__mic, window.__bell].join()) === '1,1,1', 'Plans, micro et cloche gardent leurs actions réelles');
+    await p.screenshot({ path: path.join(out, name + '-accueil-perle.png') });
+    await p.locator('.qg-node[data-n=espaces]').click(); await p.waitForTimeout(300);
+    const groups = await p.$$eval('.qg-radial .qg-node', e => e.map(x => x.getAttribute('aria-label')));
+    ok(['Administratif', 'Terrain', 'Responsables'].every(g => groups.some(l => l.startsWith(g))) && groups.some(l => l.startsWith('Espaces admin')), 'Espaces → Administratif / Terrain / Responsables + anciens Espaces admin. (' + groups.join(' | ') + ')');
+    await p.screenshot({ path: path.join(out, name + '-espaces.png') });
+    await p.locator('.qg-node[data-n="qesp:g:resp"]').click(); await p.waitForTimeout(300);
+    const resp = await p.$$eval('.qg-radial .qg-node', e => e.map(x => x.dataset.n));
+    ok(resp.includes('qesp:p:n1') && resp.includes('qesp:p:n3') && !resp.includes('qesp:p:x1'), 'Responsables : issus de l\'organigramme (hors autres services) ' + resp.join(','));
+    await p.locator('.qg-node[data-n="qesp:p:n3"]').click();
+    ok((await p.evaluate(() => window.__opened)).join() === 'qesp:p:n3', 'toucher une personne ouvre son espace (même identité depuis plusieurs vues)');
+    await p.screenshot({ path: path.join(out, name + '-responsables.png') });
+  } else await p.screenshot({ path: path.join(out, name + '-accueil-perle.png') });
+  ok(!errs.length, `${name} : aucune erreur JavaScript ${errs.join('|')}`);
+  await p.close();
+}
+await b.close(); if (fails.length) { console.log('ECHEC', fails.length); process.exit(1); } console.log('Service Qualité Perle OK');

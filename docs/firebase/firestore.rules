@@ -323,6 +323,8 @@ service cloud.firestore {
               && request.resource.data.admin == inv(request.resource.data.invite).admin
               && request.resource.data.allProjects == inv(request.resource.data.invite).allProjects
               && request.resource.data.projects == inv(request.resource.data.invite).projects
+              && request.resource.data.get('deny', []) == inv(request.resource.data.invite).get('deny', [])
+              && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'service', 'perms', 'admin', 'allProjects', 'projects', 'managerUid', 'zone', 'deny', 'invite', 'createdAt'])
               && getAfter(/databases/$(db)/documents/invites/$(request.resource.data.invite)).data.get('usedBy', '') == request.auth.uid))));
         // délégation en cascade : le responsable direct ajuste les droits, projets, zone et missions de son équipe, sans dépasser les siens
         allow update: if isAdmin(cid) || (isMem(cid) && uid != request.auth.uid && resource.data.get('managerUid', '') == request.auth.uid

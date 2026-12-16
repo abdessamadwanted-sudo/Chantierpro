@@ -1,3 +1,10 @@
+## Perle / Espaces 1.0.395 — limites
+- Refus de section (Maquette) : imposé par l'application et figé par les règles à l'adhésion ; côté serveur, Plans et Maquette partagent le module `plans` (les données de la maquette ne sont pas séparées par les règles).
+- Règles Firestore modifiées (adhésion : clés autorisées et refus de section recopiés) : à publier par le propriétaire, non publiées par Claude.
+- Rapprochement invitation → poste : fait quand le directeur / l'administrateur ouvre Espaces ou un profil (pas automatiquement côté serveur).
+- Groupement (mandataire / membres / externes) : non couvert par ce lot.
+- Rendu vérifié en navigateur simulé (320, 412, 820, 1440 px) ; non vérifié sur téléphone Android réel, iOS ni Web publié.
+
 ## Démarrage 1.0.393
 - Cause racine des erreurs « The transaction was aborted » au démarrage (1.0.392, téléphone Huawei) non confirmée : stockage interne indisponible ou plein suspecté. Le nouveau rapport (étapes + stockage) doit la préciser. Non testé sur le téléphone réel.
 
