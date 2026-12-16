@@ -703,6 +703,8 @@ service cloud.firestore {
               && request.resource.data.admin == inv(request.resource.data.invite).admin
               && request.resource.data.allProjects == inv(request.resource.data.invite).allProjects
               && request.resource.data.projects == inv(request.resource.data.invite).projects
+              && request.resource.data.get('deny', []) == inv(request.resource.data.invite).get('deny', [])
+              && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'service', 'perms', 'admin', 'allProjects', 'projects', 'managerUid', 'zone', 'deny', 'invite', 'createdAt'])
               && getAfter(/databases/$(db)/documents/invites/$(request.resource.data.invite)).data.get('usedBy', '') == request.auth.uid))));
         // délégation en cascade : le responsable direct ajuste les droits, projets, zone et missions de son équipe, sans dépasser les siens
         allow update: if isAdmin(cid) || (isMem(cid) && uid != request.auth.uid && resource.data.get('managerUid', '') == request.auth.uid
@@ -1652,7 +1654,8 @@ const Team = (() => {
     if (svs.some(s => !s || s === 'direction' || !SVC_LIB[s])) return null;
     return new Set([...LIB_CORE, ...svs.flatMap(s => SVC_LIB[s])]);
   };
-  const canSection = (k) => { if (isOff(SECTION_MOD[k] || 'projet') || lvl(SECTION_MOD[k] || 'projet') < 1) return false; const L = svcLib(); return !L || L.has(k); };
+  // 1.0.395 : une section peut être refusée individuellement (member.deny, posé par l'administrateur ou par l'invitation)
+  const canSection = (k) => { if (isOff(SECTION_MOD[k] || 'projet') || lvl(SECTION_MOD[k] || 'projet') < 1) return false; if (S.me && !S.me.admin && Array.isArray(S.me.deny) && S.me.deny.includes(k)) return false; const L = svcLib(); return !L || L.has(k); };
   const isAdmin = () => !S.ready || !!(S.me && S.me.admin);
   // v1.0.57 : fonction premium permise ? Super Admin : toujours · pack (config/plans.<k>.feats : '*' ou liste ; absent = tout permis)
   // · offerte à cet espace (companies.featGrant.<k> : true ou date de fin) · essai du pack (featTrial jours depuis la création de l'espace)
@@ -2757,7 +2760,7 @@ const Team = (() => {
       // v1.0.394 : adhésion et code « utilisé » dans le même lot atomique — les règles exigent que le code passe à « utilisé par moi »
       // dans la même écriture : deux personnes qui valident le même code en même temps ne peuvent pas entrer toutes les deux.
       const jb = fs.batch();
-      jb.set(fs.collection('companies').doc(I.cid).collection('members').doc(uid), { name: auth.currentUser.displayName || I.name || '', email: auth.currentUser.email, role: I.role, service: I.service, perms: I.perms, admin: I.admin, allProjects: I.allProjects, projects: I.projects, managerUid: I.managerUid || null, zone: I.zone || '', invite: code, createdAt: ts() });
+      jb.set(fs.collection('companies').doc(I.cid).collection('members').doc(uid), { name: auth.currentUser.displayName || I.name || '', email: auth.currentUser.email, role: I.role, service: I.service, perms: I.perms, admin: I.admin, allProjects: I.allProjects, projects: I.projects, managerUid: I.managerUid || null, zone: I.zone || '', ...(Array.isArray(I.deny) && I.deny.length ? { deny: I.deny } : {}), invite: code, createdAt: ts() });
       jb.update(fs.collection('invites').doc(code), { used: true, usedBy: uid, usedAt: ts() });
       try { await withTimeout(jb.commit()); }
       catch (e) { if (e && e.code === 'permission-denied') throw new Error('Ce code vient d\'être utilisé, a été révoqué ou a expiré — demandez un nouveau code'); throw e; }
@@ -3251,6 +3254,9 @@ const Team = (() => {
       expiresAt: firebase.firestore.Timestamp.fromMillis(Date.now() + 7 * 864e5) };
     // Quality Collaboration : simple proposition de mission (rôle + zones) ; elle n'accorde aucun droit par elle-même —
     // seul un administrateur l'applique ensuite au projet (affectations + qcollab, protégés par les règles).
+    // 1.0.395 : sections refusées malgré le module (ex. Plans autorisés, Maquette refusée) et poste de l'organigramme à lier
+    if (Array.isArray(o.deny) && o.deny.length) inv.deny = o.deny.filter(k => typeof k === 'string' && /^[a-z0-9_]{2,30}$/.test(k)).slice(0, 20);
+    if (typeof o.node === 'string' && /^[\w-]{1,80}$/.test(o.node)) inv.node = o.node;
     if (o.qc && o.qc.pid && (o.projects || []).includes(o.qc.pid)) inv.qc = { pid: String(o.qc.pid), collab: String(o.qc.collab || ''), zones: (o.qc.zones || []).map(String).slice(0, 30) };
     await withTimeout(fs.collection('invites').doc(code).set(inv));
     return code;
@@ -3973,6 +3979,18 @@ const Team = (() => {
       return code;
     } catch (e) { ld.close(); alertBox(errMsg(e)); return null; }
   }
+  /** 1.0.395 : accès d'un membre réglés depuis son espace (administrateur) : niveaux de modules et sections refusées. */
+  async function setAccess(uid, { perms, deny }) {
+    if (!isAdmin()) throw new Error('Réservé à l’administrateur');
+    const m = (S.members || []).find(x => x.uid === uid); if (!m) throw new Error('Membre introuvable');
+    const P = {}; for (const [k] of MODS) P[k] = Math.max(0, Math.min(4, +((perms || {})[k] ?? (m.perms || {})[k]) || 0));
+    const D = [...new Set((deny || []).filter(k => typeof k === 'string' && /^[a-z0-9_]{2,30}$/.test(k)))].slice(0, 20);
+    await withTimeout(fs.collection('companies').doc(S.cid).collection('members').doc(uid).update({ perms: P, deny: D }));
+    const diff = MODS.filter(([k]) => (+((m.perms || {})[k]) || 0) !== P[k]).map(([k, l]) => `${l.split(' (')[0]}: ${+((m.perms || {})[k]) || 0}→${P[k]}`);
+    logAudit('perms_change', { targetUid: uid, targetName: m.name || m.email || '', detail: [...diff, 'sections refusées : ' + (D.join(', ') || 'aucune')].join(', ') });
+    Object.assign(m, { perms: P, deny: D });
+    return true;
+  }
   async function editMember(m, projects) {
     const o = await memberForm(m.name || m.email, { ...m }, projects, 'Enregistrer');
     if (!o) return false;
@@ -4211,7 +4229,7 @@ const Team = (() => {
     boot, push, pull, resetPull, auditRead, lvl, canSection, svcLib, canProject, accessState: () => Access.stateNow(), accessLog: () => Access.history(), ctxKey: () => Access.key(ENVKEY, S.user && S.user.uid, S.cid), isAdmin, openCompany, taille, secureApply, secureOn, saveAffectations, noteProject, projectIds, inviteFlow, inviteFor, shareInvite, canInviteNow: () => canInvite(), logout, decorateSection, removeMember, refreshMembers, logAudit, openAuditLog,
     isSuper, superConsole, orgType, isPerso, tailleList: () => TAILLES, roleList: () => TM_ROLES.map(r => ({ k: r.k, l: r.l, perms: r.perms })), planModules: () => Object.fromEntries(['basic', 'pro', 'business', 'enterprise'].map(k => [k, planOf(k).modules])), companyServices, canInvite, checkLimit, plan: myPlan, openCatalogue, openSwitcher, openCreateSpace, personalCid, switchTo, createService, obtainAutonomeSvc, packAccounts, ensurePackAccount,
     createEntreprise, requestEntService, unlockEntService, entUnlockSuper, entSvcKeys, entHasSvc, entHasAll, ENT_ALL, attach: att, isOwner, deleteEspace, workspaces: () => S.workspaces || [], shared: () => S.shared || [], cid: () => S.cid,
-    profil: () => S.profil || {}, planState: () => planStateOf(S.company), collabFlow, qcState, qcAfterPull, qcActivate, qcHistory, qcPushDay, qcDayStatus, createInvite, revokeInvite: code => withTimeout(fs.collection('invites').doc(code).update({ status: 'revoque', revokedAt: ts() })), copyText, invitesOf: async () => { const q = await fs.collection('invites').where('cid', '==', S.cid).get(); return q.docs.map(d => ({ code: d.id, ...d.data() })); }, isCollab, canValidateForm, svcOpen,
+    profil: () => S.profil || {}, planState: () => planStateOf(S.company), collabFlow, qcState, qcAfterPull, qcActivate, qcHistory, qcPushDay, qcDayStatus, createInvite, setAccess, revokeInvite: code => withTimeout(fs.collection('invites').doc(code).update({ status: 'revoque', revokedAt: ts() })), copyText, invitesOf: async () => { const q = await fs.collection('invites').where('cid', '==', S.cid).get(); return q.docs.map(d => ({ code: d.id, ...d.data() })); }, isCollab, canValidateForm, svcOpen,
     openProjectShares, claimShare, openPartners, renderHistory, sharedOf, joinWithCode,
     cloudOn, canCloud, qualityFilesAvailable, qualityFileTransfer, qualityLibraryArchive, qualityReviewAvailable, attestQualityRecolement,
     cloudUpload, cloudDownload, cloudRemove, cloudCfg, storageRules: STORAGE_RULES,
