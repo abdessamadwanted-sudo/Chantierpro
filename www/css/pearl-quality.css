@@ -122,3 +122,65 @@ body.qg-pearl-on #plansFab, body.qg-pearl-on #st-ai-fab { display: none !importa
 .qesp-sheet .qesp-kpi b { font-size: 18px; }
 .qesp-sheet .qesp-kpi small { font-size: 11px; color: var(--muted, #5a6774); text-align: center; }
 @media (prefers-reduced-motion: reduce) { .qg.qg-pearl .qg-disc { transition: none; } }
+
+/* ================= 1.0.396 — Glassmorphism 2.0 (demande du propriétaire) =================
+   Verre dépoli clair sur fond perle « aurora » : surfaces translucides (flou + saturation), bord lumineux 1 px,
+   reflet interne discret, ombres en couches. Lisibilité d'abord : textes foncés ≥ 4,5:1, disques des catégories opaques.
+   Économie : en mode Éco ou si l'utilisateur réduit la transparence, plus de flou (surfaces pleines). */
+#app.q-pearl {
+  --glass-fill: rgba(255, 255, 255, .56); --glass-fill-strong: rgba(255, 255, 255, .72); --glass-edge: rgba(255, 255, 255, .85);
+  --glass-shadow: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 -1px 0 rgba(23, 33, 43, .06) inset, 0 8px 24px -8px rgba(23, 33, 43, .22), 0 2px 6px rgba(23, 33, 43, .08);
+  --glass-blur: blur(18px) saturate(165%);
+  background-color: #E5E6E8 !important;
+  background-image: radial-gradient(42% 30% at 12% 18%, rgba(8, 122, 144, .30), transparent 70%),
+    radial-gradient(38% 28% at 92% 38%, rgba(102, 37, 119, .26), transparent 70%),
+    radial-gradient(46% 30% at 30% 92%, rgba(255, 197, 54, .26), transparent 70%),
+    radial-gradient(40% 26% at 85% 88%, rgba(9, 90, 116, .22), transparent 70%) !important;
+  background-attachment: fixed;
+}
+#app.q-pearl > .topbar {
+  background: linear-gradient(160deg, rgba(255, 255, 255, .78), rgba(255, 255, 255, .5)) !important;
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border: 2px solid rgba(43, 54, 65, .85) !important; box-shadow: var(--glass-shadow) !important;
+}
+#app.q-pearl .q-crystal-fixed-tools .st-qa, #app.q-pearl .st-ptools-p .st-qa {
+  background: linear-gradient(160deg, rgba(57, 68, 79, .88), rgba(43, 52, 61, .80)) !important;
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border: 1px solid rgba(255, 255, 255, .22) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .18) inset, 0 10px 24px -10px rgba(23, 33, 43, .5) !important;
+}
+#app.q-pearl .st-qa .st-qa-b { box-shadow: 0 1px 0 rgba(255, 255, 255, .28) inset, 0 4px 10px -4px rgba(0, 0, 0, .45) !important; border: 1px solid rgba(255, 255, 255, .18) !important; }
+.qg.qg-pearl .qg-stage {
+  background: linear-gradient(165deg, rgba(255, 255, 255, .62), rgba(255, 255, 255, .38) 55%, rgba(255, 255, 255, .5)),
+    radial-gradient(60% 45% at 50% 45%, rgba(255, 255, 255, .55), transparent 75%);
+  -webkit-backdrop-filter: var(--glass-blur, blur(18px) saturate(165%)); backdrop-filter: var(--glass-blur, blur(18px) saturate(165%));
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .95) inset, 0 0 0 1px rgba(255, 255, 255, .55) inset, 0 18px 40px -18px rgba(8, 122, 144, .45), 0 4px 12px rgba(23, 33, 43, .1);
+}
+.qg.qg-pearl button, .qg.qg-pearl select, .qg.qg-pearl input[type="search"] {
+  background: linear-gradient(170deg, rgba(255, 255, 255, .82), rgba(255, 255, 255, .52));
+  -webkit-backdrop-filter: blur(10px) saturate(150%); backdrop-filter: blur(10px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, .9); box-shadow: 0 1px 0 #fff inset, 0 0 0 1px rgba(23, 33, 43, .14), 0 6px 14px -6px rgba(23, 33, 43, .3);
+}
+.qg.qg-pearl .qg-back, .qg.qg-pearl .qg-fwd { border: 1px dashed rgba(43, 54, 65, .7); }
+.qg.qg-pearl .qg-alert-bell { background: linear-gradient(160deg, rgba(94, 56, 66, .96), rgba(71, 47, 54, .96)) !important; background-color: #472F36 !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .22) inset, 0 8px 18px -8px rgba(122, 42, 53, .8) !important; }
+.qg.qg-pearl .qg-core { fill: rgba(255, 255, 255, .86); }
+.qg.qg-pearl .qg-disc2 { fill: #fff; fill-opacity: .1; stroke: #fff; stroke-opacity: .5; }
+.qg.qg-pearl .qg-disc { filter: drop-shadow(0 6px 8px rgba(23, 33, 43, .28)); }
+.qg.qg-pearl .qg-list .qg-card { background: var(--glass-fill, rgba(255, 255, 255, .56)); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-color: rgba(255, 255, 255, .85); }
+/* profil nominatif en verre */
+body.qg-pearl-on .qesp-sheet { background: linear-gradient(170deg, rgba(250, 251, 252, .9), rgba(238, 240, 243, .84)); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%);
+  border-top: 1px solid rgba(255, 255, 255, .9); box-shadow: 0 -10px 30px -12px rgba(23, 33, 43, .35); color: #17212B; }
+body.qg-pearl-on .qesp-sheet :is(.qesp-row, .qesp-kpi > *, .qesp-tabs button:not(.on)) { background: rgba(255, 255, 255, .6); border-color: rgba(23, 33, 43, .14); }
+/* économie et accessibilité : pas de flou (surfaces pleines équivalentes) */
+.qg.qg-pearl.qg-eco .qg-stage, .qg.qg-pearl.qg-eco button { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.qg.qg-pearl.qg-eco .qg-stage { background: #EFF0F2; }
+@media (prefers-reduced-transparency: reduce) {
+  #app.q-pearl > .topbar, #app.q-pearl .st-qa, .qg.qg-pearl .qg-stage, .qg.qg-pearl button, body.qg-pearl-on .qesp-sheet { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .qg.qg-pearl .qg-stage { background: #EFF0F2; }
+  #app.q-pearl > .topbar { background: #F3F4F6 !important; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .qg.qg-pearl .qg-stage { background: #EFF0F2; }
+  #app.q-pearl > .topbar { background: #F3F4F6 !important; }
+}
