@@ -1,3 +1,10 @@
+## SiteTeam : v1.0.395
+
+- **Service Qualité « Perle »** : fond gris perle, en-tête clair avec le pictogramme Qualité, raccourcis graphite, cadre étendu ; 8 catégories colorées ; l'animation du cercle et des points est conservée.
+- **Cloche des alertes** en haut à droite du cadre (compteur réel) ; **Plans, Éco et micro** en bas du cadre.
+- **Espaces** : Administratif, Terrain et Responsables, puis les personnes de l'organigramme. Chaque espace : profil, tâches, suivi (filtre du tableau commun), documents, accès et historique.
+- Ajouter un poste, déplacer une personne (historique gardé), inviter avec rôle, zones et accès (Plans, Maquette, Bibliothèque).
+
 ## SiteTeam : v1.0.394
 
 - **Collaboration Suivi technique** (Service Qualité) : un seul tableau partagé par projet, chaque membre avec son compte et ses zones (Terrain, Administratif, Mixte, Consultation, Responsable).
