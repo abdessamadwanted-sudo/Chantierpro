@@ -222,12 +222,23 @@ try {
   const hubIds = await hub.locator('.qg-node').evaluateAll(list => list.map(node => node.dataset.n));
   const routeIds = await actualUI.evaluate(() => Quality360Route.menu().map(entry => entry[0]).filter(key => key !== 'home'));
   assert.ok(hubIds.length > 0 && hubIds.length <= 8, 'le radar affiche au plus huit nœuds');
-  assert.ok(hubIds.every(id => id === 'more' || routeIds.includes(id)), 'chaque nœud du radar correspond à une route existante : ' + hubIds + ' / ' + routeIds);
+  // 1.0.395 (exigence du propriétaire, kit Perle) : « Espaces » est une catégorie de regroupement — elle ne contient que des routes
+  // existantes (anciens Espaces admin. / professionnels) et les personnes de l'organigramme ; le contrôle porte donc sur ses enfants.
+  assert.ok(hubIds.every(id => id === 'more' || id === 'espaces' || routeIds.includes(id)), 'chaque nœud du radar correspond à une route existante : ' + hubIds + ' / ' + routeIds);
+  if (hubIds.includes('espaces')) {
+    await hub.locator('.qg-node[data-n=espaces]').click();
+    const inner = await hub.locator('.qg-node').evaluateAll(list => list.map(node => node.dataset.n));
+    assert.ok(inner.length && inner.every(id => id.startsWith('qesp:g:') || routeIds.includes(id)), 'Espaces : groupes de l\'organigramme et routes existantes seulement : ' + inner);
+    await hub.locator('.qg-home').click();
+  }
   assert.equal(await hub.locator('.qg-seg[aria-label="Affichage"] button').count(), 0, '1.0.375 : plus de sélecteur Radial / Liste dans le graphique (réglage dans Paramètres › Apparence)');
   assert.equal(await hub.locator('.qg-theme').count(), 0, 'thème Quantum unique : plus de sélecteur de thème');
-  assert.match(await actualUI.locator('.q-premium-shell > .topbar').evaluate(node => getComputedStyle(node).backgroundImage), /radial-gradient/);
+  // 1.0.395 (kit Perle) : en-tête clair en dégradé linéaire à contour graphite (au lieu du dégradé radial sombre)
+  assert.match(await actualUI.locator('.q-premium-shell > .topbar').evaluate(node => getComputedStyle(node).backgroundImage), /gradient/);
   await actualUI.locator('.topbar .q-service-mark[aria-label="Service Qualité"] svg').waitFor();
-  await actualUI.locator('.topbar').getByRole('button', { name: 'Alertes du projet', exact: true }).waitFor();
+  // 1.0.395 (kit Perle, ALERTE.jpg) : la cloche des alertes est dans le cadre du graphique (même action, compteur réel) ; l'indicateur d'en-tête reste dans le DOM
+  await actualUI.locator('.topbar').getByRole('button', { name: 'Alertes du projet', exact: true }).waitFor({ state: 'attached' });
+  await q360.locator('.qg-pearl .qg-navrow .qg-alert-bell').waitFor();
   await actualUI.locator('.topbar').getByRole('button', { name: 'Mon compte', exact: true }).waitFor();
   assert.equal(await q360.evaluate(el => getComputedStyle(el).backgroundImage), 'none');
   assert.equal(await q360.locator('.q-common, .q-brand, .q-director, .q-poles, .q-modules, .q-categories').count(), 0);
