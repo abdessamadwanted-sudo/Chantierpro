@@ -7,6 +7,12 @@ const here = path.dirname(fileURLToPath(import.meta.url)), www = path.resolve(he
 const out = path.resolve(process.argv[2] || 'ci-out/pearl'); fs.mkdirSync(out, { recursive: true });
 let chromium; try { ({ chromium } = await import('playwright')); } catch { ({ chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || '/opt/npm-tools/node_modules/playwright')); }
 const fails = []; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails.push(m); };
+const luminance = rgb => rgb.map(channel => {
+  const value = channel / 255;
+  return value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
+}).reduce((sum, value, i) => sum + value * [.2126, .7152, .0722][i], 0);
+const contrast = (light, dark) => (luminance(light) + .05) / (luminance(dark) + .05);
+const rgb = color => color.match(/\d+/g).slice(0, 3).map(Number);
 const index = fs.readFileSync(path.join(www, 'index.html'), 'utf8');
 const css = [...index.matchAll(/href="((?:css\/)?[\w.-]+\.css)"/g)].map(m => m[1]).filter(f => fs.existsSync(path.join(www, f)));
 ok(css.includes('css/pearl-quality.css'), 'pearl-quality.css chargé par index.html');
@@ -57,6 +63,8 @@ for (const [name, w, h] of VIEWS) {
     const pr = plans.getBoundingClientRect(), er = eco.getBoundingClientRect(), mr = mic.getBoundingClientRect(), br = bell.getBoundingClientRect(), nav = document.querySelector('.qg-navrow').getBoundingClientRect();
     const ring = document.querySelector('.qg-seg-ring');
     return { border: cs.borderTopColor, radius: cs.borderTopLeftRadius, appBg: app.backgroundColor, overflowX: document.documentElement.scrollWidth - innerWidth,
+      colors: [cs.color, getComputedStyle(document.querySelector('.qg-count')).color, getComputedStyle(document.querySelector('.qg-search'), '::placeholder').color],
+      ringStroke: getComputedStyle(ring).stroke,
       n: nodes.length, overlap, fills, hasTech: /ACTIVE_MODULE|NODES|SELECT CATEGORY/.test(text), core: [...document.querySelectorAll('.qg-core-t')].map(t => t.textContent).join(' '),
       motion: document.querySelectorAll('.qg-radial animateMotion').length, particles: document.querySelectorAll('.qg-particle').length, ringAnim: getComputedStyle(ring).animationName,
       footIn: !!foot && inside(foot), order: pr.right <= er.left && er.right <= mr.left, mid: Math.abs((er.left + er.right) / 2 - (r.left + r.right) / 2) < 30,
@@ -66,8 +74,10 @@ for (const [name, w, h] of VIEWS) {
       headerHidden: getComputedStyle(document.querySelector('#tbActions .q-alerts')).display === 'none', mark: !!document.querySelector('#mark svg.q-pearl-mark'), stageBottom: r.bottom, vh: innerHeight };
   });
   ok(m.overflowX <= 0, `${name} : aucun défilement horizontal (${m.overflowX}px)`);
-  ok(m.border === 'rgb(8, 122, 144)' && parseFloat(m.radius) >= 22, `${name} : cadre à filet pétrole #087A90, rayon ${m.radius}`);
-  ok(m.appBg === 'rgb(229, 230, 232)', `${name} : fond gris perle #E5E6E8 (${m.appBg})`);
+  ok(m.border === 'rgb(88, 216, 243)' && parseFloat(m.radius) >= 22, `${name} : cadre à filet cyan #58D8F3, rayon ${m.radius}`);
+  ok(m.appBg === 'rgb(22, 73, 104)' && m.ringStroke === m.border, `${name} : fond bleu océan #164968 et anneau assorti (${m.appBg}, ${m.ringStroke})`);
+  const ratios = m.colors.map(color => contrast(rgb(color), [42, 98, 137]));
+  ok(ratios.every(ratio => ratio >= 4.5), `${name} : contraste des textes sur la teinte la plus claire des contrôles (${ratios.map(r => r.toFixed(2)).join(' / ')})`);
   ok(m.n === 8 && m.overlap === 0, `${name} : 8 catégories sans chevauchement (${m.n}, ${m.overlap})`);
   ok(!m.hasTech && /Service Qualité/.test(m.core), `${name} : centre « Service Qualité » seul, sans ACTIVE_MODULE / NODES / SELECT CATEGORY (${m.core})`);
   ok(m.motion === 8 && m.particles === 8 && m.ringAnim !== 'none', `${name} : animation conservée (${m.particles} points mobiles, anneau ${m.ringAnim})`);
@@ -84,8 +94,17 @@ for (const [name, w, h] of VIEWS) {
     ok(await p.evaluate(() => [window.__plans, window.__mic, window.__bell].join()) === '1,1,1', 'Plans, micro et cloche gardent leurs actions réelles');
     await p.screenshot({ path: path.join(out, name + '-accueil-perle.png') });
     await p.click('.qg-eco');
-    ok(await p.evaluate(() => (getComputedStyle(document.querySelector('.qg-stage')).backdropFilter || 'none') === 'none'), 'mode Éco : plus de flou (économie batterie), surface pleine');
+    const eco = await p.locator('.qg-stage').evaluate(stage => {
+      const style = getComputedStyle(stage);
+      return [style.backdropFilter, style.backgroundColor];
+    });
+    ok(eco[0] === 'none' && eco[1] === 'rgb(32, 86, 119)', 'mode Éco : surface océan opaque et sans flou');
     await p.click('.qg-eco');
+    await p.evaluate(() => QuantumNav.setView('list'));
+    const list = await p.locator('.qg-list .qg-card').evaluateAll(cards => cards.map(card => getComputedStyle(card).color));
+    ok(list.length === 8 && list.every(color => color === 'rgb(243, 251, 255)'), 'mode Liste : les 8 catégories conservent des libellés clairs');
+    await p.screenshot({ path: path.join(out, name + '-liste.png') });
+    await p.evaluate(() => QuantumNav.setView('radial'));
     await p.locator('.qg-node[data-n=espaces]').click(); await p.waitForTimeout(300);
     const groups = await p.$$eval('.qg-radial .qg-node', e => e.map(x => x.getAttribute('aria-label')));
     ok(['Administratif', 'Terrain', 'Responsables'].every(g => groups.some(l => l.startsWith(g))) && groups.some(l => l.startsWith('Espaces admin')), 'Espaces → Administratif / Terrain / Responsables + anciens Espaces admin. (' + groups.join(' | ') + ')');

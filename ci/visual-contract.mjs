@@ -401,6 +401,7 @@ ${volet('travaux.ter', 'Terrain', [['avancement', 'Avancement'], ['beton', 'Bét
     fs.writeFileSync(html, `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 ${['styles.css', 'css/quantum-glass.css'].map(f => `<link rel="stylesheet" href="file://${www}/${f}">`).join('')}</head>
 <body style="margin:0;background:#080b15"><div id="app"><div id="content" style="height:100dvh;overflow:auto;padding:0 12px"><div style="height:60px"></div>
+<label class="search"><input type="search" aria-label="Rechercher un plan" placeholder="Rechercher un plan…"></label>
 <nav class="plv"><div class="plv-row"><div class="plv-sel"><button class="plv-cur" aria-expanded="false" style="--fc:${lv[3][1]}"><i class="plv-ic">${ic}</i><span><b>R+1</b><small>2 plans</small></span>${al(5)}<u class="plv-chev">${ic}</u></button><button class="plv-act plv-more" aria-label="Options du niveau">${ic}</button><button class="plv-act plv-add" aria-label="Nouveau niveau">${ic}</button></div>
 <button class="plv-fold" aria-expanded="true"><u>${ic}</u></button></div>
 <div class="plv-menu" hidden>${lv.map(([n, c, k, a]) => `<button class="plv-mi${n === 'R+1' ? ' on' : ''}" style="--fc:${c}"><i class="plv-ic">${ic}</i><span><b>${n}</b><small>${k} plan${k > 1 ? 's' : ''}</small></span>${al(a)}</button>`).join('')}</div>
@@ -420,6 +421,21 @@ document.querySelector('.plv-fold').onclick = () => { document.getElementById('f
     check(m.sticky === 'sticky' && m.h >= 40 && !m.side && m.below, `${name} Plans : bouton niveau (${Math.round(m.h)} px) puis « Types » en pleine largeur dessous, barre sticky`);
     check(m.full && m.actions, `${name} Plans : textes Niveau / Types complets (non tronqués) et boutons ⋯ + niveau présents`);
     check(m.head === 'none' && m.page && m.row, `${name} Plans : bandeau de dossier masqué, aucun débordement`);
+    const searchPalette = await p.evaluate(() => {
+      function searchColors() {
+        const search = document.querySelector('.search');
+        const input = search.querySelector('input');
+        return [getComputedStyle(search).backgroundColor, getComputedStyle(input).color, getComputedStyle(input, '::placeholder').color];
+      }
+      const ocean = searchColors();
+      document.documentElement.classList.add('th-net');
+      const ice = searchColors();
+      document.documentElement.classList.remove('th-net');
+      return { ocean, ice };
+    });
+    check(searchPalette.ocean.join('/') === 'rgb(24, 70, 100)/rgb(243, 251, 255)/rgb(205, 229, 245)' &&
+      searchPalette.ice.join('/') === 'rgb(245, 250, 255)/rgb(33, 75, 112)/rgb(69, 106, 136)',
+    `${name} Plans : champ et texte de recherche lisibles dans les palettes océan et claire (${JSON.stringify(searchPalette)})`);
     await p.locator('.plv-cur').click();
     const v = await p.evaluate(() => { const it = [...document.querySelectorAll('.plv-mi')].map(i => i.getBoundingClientRect()), mn = document.querySelector('.plv-menu').getBoundingClientRect();
       return { n: it.length, vertical: it.every((r, k) => k === 0 || r.top > it[k - 1].top + 20), inView: mn.left >= 0 && mn.right <= innerWidth, colors: new Set([...document.querySelectorAll('.plv-mi .plv-ic')].map(i => getComputedStyle(i).color)).size, icBg: getComputedStyle(document.querySelector('.plv-mi .plv-ic')).backgroundImage.includes('gradient'), alerts: document.querySelectorAll('.plv-mi .plv-al').length, redAlert: !!document.querySelector('.plv-mi .plv-al.red') }; });
