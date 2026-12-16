@@ -212,6 +212,12 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
   });
   const body = $('#recBody', root);
 
+  const radialHits = [];
+    for (const d of all) d.rows.forEach(r => { if (r.element && match(r, d) && (!q || fuzzyHas(`${r.element} ${r.zone} ${r.niv} ${r.obs} ${r.resp || ''} ${r.topo || ''} ${r.labo || ''} ${r.listing || ''}`, q))) radialHits.push({ d, r }); });
+  if (!pvF && body) mountReceptionRadial(body, radialHits, kind, async (d,r) => {
+    await openDay(d,{focus:r.id}); if (!scope) redraw();
+  });
+
   if (pvF) {
     const hits = [];
     for (const d of all) d.rows.forEach(r => { if (pvMissing(r) && match(r, d) && (!q || fuzzyHas(`${r.element} ${r.zone} ${r.niv} ${r.avec}`, q))) hits.push({ d, r }); });
@@ -245,8 +251,7 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
     });
   } else if (q || nFilt) {
     // Résultats de recherche : où et quand l'ouvrage a été réceptionné
-    const hits = [];
-    for (const d of all) d.rows.forEach(r => { if (r.element && match(r, d) && (!q || fuzzyHas(`${r.element} ${r.zone} ${r.niv} ${r.obs} ${r.resp || ''} ${r.topo || ''} ${r.labo || ''} ${r.listing || ''}`, q))) hits.push({ d, r }); });
+    const hits = radialHits;
     body.innerHTML = hits.length ? `<div class="section-label">${hits.length} résultat(s)${scope ? '' : ` <button class="btn ghost small" data-a="regx" style="margin-left:8px">${icon('share')} Exporter (Excel)</button> <button class="btn ghost small" data-a="regdq">${icon('folder')} Dossier qualité (ZIP)</button>`}</div><div class="list">${hits.map(({ d, r }, i) => `
       <div class="row" data-h="${i}"><span class="rs" style="background:${(REC_STATUS[r.status] || REC_STATUS.pending).color};min-width:74px;text-align:center">${stLabel(kind, r.status)}</span>
         <div class="grow"><div class="title wrap">${esc(r.element)}</div>
@@ -1569,3 +1574,96 @@ async function pickPlanFor(projectId, niv, always = false) {
 
 // indice + date dans la même case : « P1 · 12/10/26 »
 function indCell(ind, d) { if (!ind && !d) return ''; const ds = d ? d.split('-').reverse().map((x, i) => i === 2 ? x.slice(2) : x).join('/') : ''; return `${esc(ind || '—')}${ds ? ` <small class="ix-d">· ${ds}</small>` : ''}`; }
+
+// Arctic Glass · rendered exclusively from the active register's filtered rows.
+function mountReceptionRadial(body, hits, kind, open) {
+  const panel = document.createElement('details');
+  panel.className = 'st-arctic';
+  panel.open = true;
+  const beton = isBeton(kind);
+  const colors = ['#43efb5','#ffbf61','#47e8ff','#b099ff','#3286ff'];
+  const names = [beton?'Bétonné':'Validé', 'Réserve','Attente','Reporté','En cours'];
+  const group = r => r.status === 'ok' ? 0 : r.repFrom || r.report ? 3 :
+    r.status === 'reserve' ? 1 : r.status === 'progress' ? 4 : 2;
+  const groups = names.map((_,i)=>hits.filter(({r})=>group(r)===i));
+  const pct = n => hits.length ? Math.round(n*100/hits.length)+'%' : '—';
+  panel.innerHTML = `<style>
+.st-arctic{background:radial-gradient(ellipse at 50% 34%,#0c395a,#071426 58%,#040b17);color:#e4f2ff;border:1px solid #8acaff38;border-radius:20px;margin:12px 0;padding:14px;box-sizing:border-box;width:100%;font:13px system-ui}
+.st-arctic summary{cursor:pointer;font-weight:600;padding:6px}
+.st-arctic button{background:linear-gradient(130deg,#17395599,#0a19257a);border:1px solid #8acaff33;color:#d6eaff;border-radius:14px;padding:10px;cursor:pointer;font:inherit}
+.st-arctic .ar-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,45%),1fr));gap:8px}
+.st-arctic .ar-grid b{display:block;color:var(--ar);font-size:22px}
+.st-arctic [aria-pressed=true]{border-color:var(--ar);box-shadow:inset 0 0 20px #47e8ff12}
+.st-arctic svg{display:block;margin:auto;width:min(100%,338px);height:auto;stroke:none;fill:none}
+.st-arctic .ar-doc{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-evenly;margin:13px 0;color:#9edaf8}
+.st-arctic .ar-zone{display:flex;align-items:end;overflow:auto;gap:6px;padding:6px 0}
+.st-arctic .ar-zone button{flex:1;min-width:54px;font-size:11px;padding:7px}
+.st-arctic .ar-zone i{display:block;background:linear-gradient(#47e8ff,#3286ff);width:13px;margin:5px auto;border-radius:4px}
+.st-arctic .ar-list{max-height:220px;overflow:auto}
+.st-arctic .ar-list button{display:block;width:100%;text-align:left;margin-top:5px}
+.st-arctic small{display:block;color:#a7bfd6;margin:9px 0}
+@media(prefers-reduced-motion:no-preference){.st-arctic[open] .ar-spin{animation:arcticSpin 22s linear infinite;transform-origin:150px 150px}}
+@keyframes arcticSpin{to{transform:rotate(360deg)}}
+</style><summary>Suivi · ${beton?'Bétonnage':'Ferraillage'} · ${hits.length} lignes</summary>
+<svg viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="143" stroke="#47e8ff" stroke-dasharray="1 6"/>
+<g class="ar-spin">${Array.from({length:30},(_,i)=>`<ellipse cx="150" cy="150" rx="114" ry="${67+12*Math.sin(i*.6)}" transform="rotate(${i*6} 150 150)" stroke="${i%3?'#3286ff':'#47e8ff'}" opacity=".34"/>`).join('')}</g>
+<g class="ar-rings" transform="rotate(-90 150 150)"></g>
+<text x="150" y="150" fill="#e4fbff" text-anchor="middle" font-size="34" font-weight="600"></text>
+<text x="150" y="172" text-anchor="middle" font-size="13"></text></svg>
+<div class="ar-grid"></div><div class="ar-list"></div>
+<small>Champs renseignés · lignes filtrées</small><div class="ar-doc"></div>
+<small>Par zone · ${names[0]} (%)</small><div class="ar-zone"></div>`;
+  const get = sel => panel.querySelector(sel);
+  const button = (parent,label,fn) => {
+    const b = document.createElement('button'); b.type='button'; b.textContent=label;
+    b.onclick=fn; get(parent).append(b); return b;
+  };
+  function display(label,rows,color,expand) {
+    const [a,b] = panel.querySelectorAll('text');
+    a.textContent=pct(rows.length); b.textContent=label; b.setAttribute('fill',color);
+    const list=get('.ar-list'); list.replaceChildren();
+    if (expand) for (const {d,r} of rows)
+      button('.ar-list',[d.date,r.zone,r.element].filter(Boolean).join(' · '),()=>open(d,r));
+  }
+  let offset=0;
+  groups.forEach((rows,i)=>{
+    if(i===4 && !rows.length) return;
+    const size=hits.length ? rows.length*100/hits.length : 0;
+    if(size) get('.ar-rings').insertAdjacentHTML('beforeend',`<circle cx="150" cy="150" r="130" pathLength="100" stroke-width="5" stroke="${colors[i]}" stroke-dasharray="${size} 100" stroke-dashoffset="-${offset}"/>`);
+    offset+=size;
+    const b=button('.ar-grid',names[i],()=>{
+      for(const item of get('.ar-grid').children) item.setAttribute('aria-pressed',String(item===b));
+      display(names[i],rows,colors[i],true);
+    });
+    b.style.setProperty('--ar',colors[i]); b.setAttribute('aria-pressed',String(!i));
+    b.insertAdjacentHTML('beforeend','<b>'+rows.length+'</b>'+pct(rows.length));
+  });
+  display(names[0],groups[0],colors[0],false);
+  for(const [label,test] of [['PV',pvRec],['Topo',r=>r.topo],['Labo',r=>r.labo],['Listing',r=>r.listing]]) {
+    const el=document.createElement('span'); el.textContent=label+' '+pct(hits.filter(({r})=>test(r)).length); get('.ar-doc').append(el);
+  }
+  const zones=new Map();
+  for(const h of hits){
+    const key=String(h.r.zone||'').trim()||'—';
+    if(!zones.has(key)) zones.set(key,[]);
+    zones.get(key).push(h);
+  }
+  for(const [zone,rows] of zones){
+    const rate=Math.round(100*rows.filter(h=>group(h.r)===0).length/rows.length);
+    const b=button('.ar-zone',zone,()=>{
+      get('.ar-list').replaceChildren();
+      for(const {d,r} of rows) button('.ar-list',zone+' · '+r.element,()=>open(d,r));
+      get('.ar-list').scrollIntoView({block:'nearest'});
+    });
+    b.insertAdjacentHTML('afterbegin',rate+'%<i style="height:'+rate*.55+'px"></i>');
+  }
+  if(beton){
+    const tracked=groups[0].filter(({r})=>decofOn(r));
+    const done=tracked.filter(({r})=>r.decofAt);
+    button('.ar-doc','Décoffrage · '+done.length+' / '+tracked.length,()=>{
+      get('.ar-list').replaceChildren();
+      for(const {d,r} of tracked) button('.ar-list',r.element+' · '+(r.decofAt?'Décoffré':'En attente'),()=>open(d,r));
+    });
+  }
+  body.before(panel);
+}
