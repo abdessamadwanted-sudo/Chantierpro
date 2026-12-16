@@ -1,3 +1,8 @@
+## SiteTeam : v1.0.396
+
+- **Glassmorphism 2.0** dans le Service Qualité : en-tête, raccourcis, cadre, boutons et espaces en verre dépoli sur un fond perle aux reflets doux ; catégories toujours bien lisibles, animation inchangée.
+- En mode **Éco** (ou si le téléphone réduit la transparence), le flou est coupé pour économiser la batterie.
+
 ## SiteTeam : v1.0.395
 
 - **Service Qualité « Perle »** : fond gris perle, en-tête clair avec le pictogramme Qualité, raccourcis graphite, cadre étendu ; 8 catégories colorées ; l'animation du cercle et des points est conservée.
