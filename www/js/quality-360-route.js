@@ -162,13 +162,13 @@ const Quality360Route = (() => {
   // Habille l'en-tête commun du service (logo SITE TEAM + icône du service, fil d'Ariane) sur n'importe quelle page du service.
   function decorate(appEl) {
     if (!appEl || !shellActive()) return false;
-    appEl.classList.add('q-premium-shell', 'q-service-brand');
+    appEl.classList.add('q-premium-shell', 'q-service-brand', 'q-pearl');   // 1.0.395 : rendu Perle du Service Qualité (fond gris perle, cadre étendu)
     const title = appEl.querySelector('.tb-title b');
     if (title && !title.classList.contains('q-brand-title')) {
       title.classList.add('q-brand-title');
       title.innerHTML = 'SITE<em>TEAM</em>';
       const mark = document.createElement('span');
-      mark.className = 'q-service-mark'; mark.setAttribute('aria-label', 'Service Qualité'); mark.innerHTML = icon('shield');
+      mark.className = 'q-service-mark'; mark.setAttribute('aria-label', 'Service Qualité'); mark.innerHTML = typeof QEspaces !== 'undefined' ? QEspaces.BRAND : icon('shield');
       title.append(mark);
     }
     const crumb = appEl.querySelector('.tb-crumb');

@@ -102,6 +102,7 @@ await env.withSecurityRulesDisabled(async (c) => {
   await db.collection('invites').doc('LIVE0001').set({ ...base, expiresAt: new Date(Date.now() + 864e5) });
   await db.collection('invites').doc('LIVE0002').set({ ...base, expiresAt: new Date(Date.now() + 864e5) });
   await db.collection('invites').doc('LIVE0003').set({ ...base, expiresAt: new Date(Date.now() + 864e5) });
+  await db.collection('invites').doc('DENY0001').set({ ...base, deny: ['maquette', 'models3d'], node: 'n-lina', expiresAt: new Date(Date.now() + 864e5) });
   await db.collection('invites').doc('OLDNOEXP').set({ ...base });
 });
 const adm2 = env.authenticatedContext('adm2', { email: 'adm2@test.ma' }).firestore();
@@ -135,6 +136,12 @@ const join = (uid, code) => { const f = nu(uid), b = f.batch(); b.set(f.collecti
 await t('rejoindre : REFUS avec un code expiré', () => assertFails(join('newA', 'EXPIRED1')));
 await t('rejoindre : REFUS d\'adhérer sans marquer le code dans le même lot', () => assertFails(memberOnly('newB0', 'LIVE0001')));
 await t('rejoindre : code valide', () => assertSucceeds(join('newB', 'LIVE0001')));
+// v1.0.395 : sections refusées par l'invitation (Plans oui, Maquette non) recopiées à l'adhésion ; aucune clé imprévue
+const joinX = (uid, code, extra) => { const f = nu(uid), b = f.batch(); b.set(f.collection('companies').doc('c2').collection('members').doc(uid), { name: uid, role: 'chefequipe', perms: { projet: 1 }, admin: false, allProjects: false, projects: [], invite: code, ...extra }); b.update(f.collection('invites').doc(code), { used: true, usedBy: uid, usedAt: 1 }); return b.commit(); };
+await t('rejoindre : REFUS d\'ignorer la Maquette refusée par l\'invitation', () => assertFails(joinX('lina0', 'DENY0001', {})));
+await t('rejoindre : REFUS d\'ajouter une clé non prévue (ex. canInvite)', () => assertFails(joinX('lina1', 'DENY0001', { deny: ['maquette', 'models3d'], canInvite: true })));
+await t('rejoindre : invitation avec Maquette refusée → membre avec la même restriction', () => assertSucceeds(joinX('lina', 'DENY0001', { deny: ['maquette', 'models3d'] })));
+await t('accès : le membre ne lève pas lui-même sa restriction', () => assertFails(nu('lina').collection('companies').doc('c2').collection('members').doc('lina').update({ deny: [] })));
 await t('rejoindre : REFUS de réutiliser un code déjà utilisé', () => assertFails(join('newB2', 'LIVE0001')));
 await t('rejoindre : REFUS de marquer le code au nom d\'un autre', async () => { const f = nu('newB3'), b = f.batch(); b.set(f.collection('companies').doc('c2').collection('members').doc('newB3'), { name: 'x', role: 'chefequipe', perms: { projet: 1 }, admin: false, allProjects: false, projects: [], invite: 'LIVE0003' }); b.update(f.collection('invites').doc('LIVE0003'), { used: true, usedBy: 'newB4', usedAt: 1 }); await assertFails(b.commit()); });
 await t('rejoindre : deux personnes valident le même code en même temps → une seule entre', async () => {

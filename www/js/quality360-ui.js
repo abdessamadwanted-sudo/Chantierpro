@@ -1491,13 +1491,28 @@
     // Chaque destination finale ouvre directement le vrai module ; aucune donnée métier n'est lue ici.
     function homeCategories(host, entries) {
       if (typeof QuantumNav === 'undefined') return;
-      const nodes = QuantumNav.qualityRegistry(entries);
+      // 1.0.395 (rendu Perle) : catégorie « Espaces » construite depuis l'organigramme réel (Administratif / Terrain / Responsables →
+      // personnes), anciens « Espaces admin. » et « Espaces professionnels » rangés dedans ; couleurs et pictogrammes bicolores par catégorie.
+      const QE = typeof QEspaces !== 'undefined' ? QEspaces : null, full = typeof App !== 'undefined' && App.project && App.project.id === project.id ? App.project : null;
+      const showSpaces = !!(QE && full && entries.some(([key]) => ['team', 'admin', 'direction'].includes(key)));
+      const nodes = QuantumNav.qualityRegistry(entries, QE ? {
+        order: ['technical', 'library', 'recolement', 'direction', 'espaces', 'spatial', 'planning'],
+        extra: showSpaces ? [QE.radialNode(full)] : [], nest: showSpaces ? { espaces: ['admin', 'team'] } : {}, decorate: QE.decorate,
+      } : undefined);
       if (!nodes.length) return;
       const box = add(host, 'div', 'q-home-cats');
+      const click = sel => { const b = document.querySelector(sel); if (b && !b.hidden) b.click(); };
       QuantumNav.mount(box, {
-        title: 'Service Qualité', nodes, icon, signal, customKey: 'qual:' + (project && project.id ? project.id : 'p'),
-        open: key => { if (live()) Quality360Route.navigate(key); },
+        title: 'Service Qualité', nodes, icon, signal, customKey: 'qual:' + (project && project.id ? project.id : 'p'), pearl: !!QE,
+        // bas du cadre : Plans à gauche, Éco au centre, micro à droite — mêmes actions que les boutons flottants qu'ils remplacent ici
+        footActions: [
+          { place: 'left', cls: 'qg-fplans', label: 'Plans', html: icon('plans'), onClick: () => click('#plansFab') },
+          { place: 'right', cls: 'qg-fmic', label: 'Assistant vocal', html: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M4 8v5M20 8v5M2 10v1M22 10v1"/></svg>', onClick: () => click('#st-ai-fab'), visible: () => { const f = document.getElementById('st-ai-fab'); return !!f && !f.hidden; } },
+        ],
+        open: key => { if (!live()) return; if (QE && QE.open(key, project.id)) return; Quality360Route.navigate(key); },
       });
+      // cloche des alertes dans le cadre (compteur réel) dès que le graphique est monté
+      if (QE && typeof renderPointAlerts === 'function') setTimeout(() => { try { renderPointAlerts(document.getElementById('content')); } catch (e) { /* affichage seulement */ } }, 0);
     }
 
     function projectNavigation(layout, entries) {
