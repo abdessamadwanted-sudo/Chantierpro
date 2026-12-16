@@ -62,6 +62,7 @@ for (const [name, w, h] of VIEWS) {
       footIn: !!foot && inside(foot), order: pr.right <= er.left && er.right <= mr.left, mid: Math.abs((er.left + er.right) / 2 - (r.left + r.right) / 2) < 30,
       t44: [pr, er, mr, br].every(x => x.height >= 44 && x.width >= 44), bellRight: br.right > nav.right - 80 && br.top < r.top + 90, bellBadge: bell.querySelector('b').textContent,
       bellBg: getComputedStyle(bell).backgroundColor, fabsHidden: getComputedStyle(document.getElementById('plansFab')).display === 'none' && getComputedStyle(document.getElementById('st-ai-fab')).display === 'none',
+      glass: [getComputedStyle(st).backdropFilter || getComputedStyle(st).webkitBackdropFilter, getComputedStyle(document.querySelector('.topbar')).backdropFilter || '', getComputedStyle(document.querySelector('.st-qa')).backdropFilter || ''],
       headerHidden: getComputedStyle(document.querySelector('#tbActions .q-alerts')).display === 'none', mark: !!document.querySelector('#mark svg.q-pearl-mark'), stageBottom: r.bottom, vh: innerHeight };
   });
   ok(m.overflowX <= 0, `${name} : aucun défilement horizontal (${m.overflowX}px)`);
@@ -74,6 +75,7 @@ for (const [name, w, h] of VIEWS) {
   ok(m.t44, `${name} : cibles Plans / Éco / micro / cloche ≥ 44 px`);
   ok(m.bellRight && m.bellBadge === '10' && m.bellBg === 'rgb(71, 47, 54)', `${name} : cloche en haut à droite du cadre, fond bordeaux, compteur réel (${m.bellBadge})`);
   ok(m.fabsHidden && m.headerHidden, `${name} : boutons flottants et indicateur d'en-tête non doublonnés`);
+  ok(m.glass.every(v => /blur\(/.test(v)), `${name} : Glassmorphism 2.0 — cadre, en-tête et raccourcis en verre dépoli (${m.glass.join(' | ')})`);
   ok(m.mark, `${name} : pictogramme Qualité (fiche cochée + casque) dans l'en-tête`);
   if (name === 'mobile-412') {
     const want = { technical: 'rgb(102, 37, 119)', library: 'rgb(20, 88, 137)', recolement: 'rgb(50, 102, 33)', direction: 'rgb(135, 69, 8)', espaces: 'rgb(9, 90, 116)', spatial: 'rgb(146, 35, 67)', planning: 'rgb(129, 35, 84)', more: 'rgb(0, 99, 104)' };
@@ -81,6 +83,9 @@ for (const [name, w, h] of VIEWS) {
     await p.click('.qg-fplans'); await p.click('.qg-fmic'); await p.click('.qg-alert-bell');
     ok(await p.evaluate(() => [window.__plans, window.__mic, window.__bell].join()) === '1,1,1', 'Plans, micro et cloche gardent leurs actions réelles');
     await p.screenshot({ path: path.join(out, name + '-accueil-perle.png') });
+    await p.click('.qg-eco');
+    ok(await p.evaluate(() => (getComputedStyle(document.querySelector('.qg-stage')).backdropFilter || 'none') === 'none'), 'mode Éco : plus de flou (économie batterie), surface pleine');
+    await p.click('.qg-eco');
     await p.locator('.qg-node[data-n=espaces]').click(); await p.waitForTimeout(300);
     const groups = await p.$$eval('.qg-radial .qg-node', e => e.map(x => x.getAttribute('aria-label')));
     ok(['Administratif', 'Terrain', 'Responsables'].every(g => groups.some(l => l.startsWith(g))) && groups.some(l => l.startsWith('Espaces admin')), 'Espaces → Administratif / Terrain / Responsables + anciens Espaces admin. (' + groups.join(' | ') + ')');

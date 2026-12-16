@@ -1,3 +1,8 @@
+## Glassmorphism 2.0 (Service Qualité) 1.0.396
+
+- Rendu Perle en verre dépoli : fond perle « aurora » (pétrole, violet, or), en-tête, raccourcis, cadre, boutons et profil nominatif translucides (flou + saturation, bord lumineux, ombres en couches) ; disques des catégories opaques et textes foncés pour la lisibilité ; animation inchangée.
+- Mode Éco et « transparence réduite » du système : plus de flou (surfaces pleines) ; repli plein si le navigateur ne gère pas le flou.
+
 ## Service Qualité « Perle » et Espaces 1.0.395
 
 - Accueil du Service Qualité au rendu Perle (DESIGN.md) : fond gris perle, en-tête arrondi à contour graphite avec pictogramme fiche cochée + casque, barre de raccourcis graphite, cadre étendu à filet pétrole ; 8 catégories colorées à pictogrammes bicolores ; centre « Service Qualité » seul (plus d'ACTIVE_MODULE / NODES / SELECT CATEGORY) ; anneau et points mobiles conservés (même moteur, même orbite).
