@@ -433,9 +433,17 @@ document.querySelector('.plv-fold').onclick = () => { document.getElementById('f
       document.documentElement.classList.remove('th-net');
       return { ocean, ice };
     });
-    check(searchPalette.ocean.join('/') === 'rgb(24, 70, 100)/rgb(243, 251, 255)/rgb(205, 229, 245)' &&
-      searchPalette.ice.join('/') === 'rgb(245, 250, 255)/rgb(33, 75, 112)/rgb(69, 106, 136)',
-    `${name} Plans : champ et texte de recherche lisibles dans les palettes océan et claire (${JSON.stringify(searchPalette)})`);
+    const luminance = color => rgb(color).reduce((sum, channel, i) => {
+      const value = channel / 255;
+      return sum + [.2126, .7152, .0722][i] * (value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4);
+    }, 0);
+    const readable = ([background, ...texts]) => texts.every(color => {
+      const values = [luminance(background), luminance(color)];
+      return (Math.max(...values) + .05) / (Math.min(...values) + .05) >= 4.5;
+    });
+    check(searchPalette.ocean[0] === 'rgb(24, 70, 100)' && searchPalette.ice[0] === 'rgb(245, 250, 255)' &&
+      readable(searchPalette.ocean) && readable(searchPalette.ice),
+    `${name} Plans : contraste du champ de recherche ≥ 4,5:1 dans les palettes océan et claire (${JSON.stringify(searchPalette)})`);
     await p.locator('.plv-cur').click();
     const v = await p.evaluate(() => { const it = [...document.querySelectorAll('.plv-mi')].map(i => i.getBoundingClientRect()), mn = document.querySelector('.plv-menu').getBoundingClientRect();
       return { n: it.length, vertical: it.every((r, k) => k === 0 || r.top > it[k - 1].top + 20), inView: mn.left >= 0 && mn.right <= innerWidth, colors: new Set([...document.querySelectorAll('.plv-mi .plv-ic')].map(i => getComputedStyle(i).color)).size, icBg: getComputedStyle(document.querySelector('.plv-mi .plv-ic')).backgroundImage.includes('gradient'), alerts: document.querySelectorAll('.plv-mi .plv-al').length, redAlert: !!document.querySelector('.plv-mi .plv-al.red') }; });
