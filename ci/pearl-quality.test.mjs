@@ -74,9 +74,10 @@ for (const [name, w, h] of VIEWS) {
       headerHidden: getComputedStyle(document.querySelector('#tbActions .q-alerts')).display === 'none', mark: !!document.querySelector('#mark svg.q-pearl-mark'), stageBottom: r.bottom, vh: innerHeight };
   });
   ok(m.overflowX <= 0, `${name} : aucun défilement horizontal (${m.overflowX}px)`);
-  ok(m.border === 'rgb(88, 216, 243)' && parseFloat(m.radius) >= 22, `${name} : cadre à filet cyan #58D8F3, rayon ${m.radius}`);
-  ok(m.appBg === 'rgb(22, 73, 104)' && m.ringStroke === m.border, `${name} : fond bleu océan #164968 et anneau assorti (${m.appBg}, ${m.ringStroke})`);
-  const ratios = m.colors.map(color => contrast(rgb(color), [42, 98, 137]));
+  // 1.0.398 (exigence du propriétaire : bleu retiré, aucun flou) : filet argent #A7AFBA, fond graphite #15181D, surfaces opaques
+  ok(m.border === 'rgb(167, 175, 186)' && parseFloat(m.radius) >= 22, `${name} : cadre à filet argent #A7AFBA, rayon ${m.radius}`);
+  ok(m.appBg === 'rgb(21, 24, 29)' && m.ringStroke === m.border, `${name} : fond graphite #15181D et anneau assorti (${m.appBg}, ${m.ringStroke})`);
+  const ratios = m.colors.map(color => contrast(rgb(color), [38, 43, 50])   /* 1.0.398 : contrôles graphite #262B32 */);
   ok(ratios.every(ratio => ratio >= 4.5), `${name} : contraste des textes sur la teinte la plus claire des contrôles (${ratios.map(r => r.toFixed(2)).join(' / ')})`);
   ok(m.n === 8 && m.overlap === 0, `${name} : 8 catégories sans chevauchement (${m.n}, ${m.overlap})`);
   ok(!m.hasTech && /Service Qualité/.test(m.core), `${name} : centre « Service Qualité » seul, sans ACTIVE_MODULE / NODES / SELECT CATEGORY (${m.core})`);
@@ -85,7 +86,7 @@ for (const [name, w, h] of VIEWS) {
   ok(m.t44, `${name} : cibles Plans / Éco / micro / cloche ≥ 44 px`);
   ok(m.bellRight && m.bellBadge === '10' && m.bellBg === 'rgb(71, 47, 54)', `${name} : cloche en haut à droite du cadre, fond bordeaux, compteur réel (${m.bellBadge})`);
   ok(m.fabsHidden && m.headerHidden, `${name} : boutons flottants et indicateur d'en-tête non doublonnés`);
-  ok(m.glass.every(v => /blur\(/.test(v)), `${name} : Glassmorphism 2.0 — cadre, en-tête et raccourcis en verre dépoli (${m.glass.join(' | ')})`);
+  ok(m.glass.every(v => !/blur\(/.test(v)), `${name} : aplats nets — cadre, en-tête et raccourcis sans flou (${m.glass.join(' | ')})`);
   ok(m.mark, `${name} : pictogramme Qualité (fiche cochée + casque) dans l'en-tête`);
   if (name === 'mobile-412') {
     const want = { technical: 'rgb(102, 37, 119)', library: 'rgb(20, 88, 137)', recolement: 'rgb(50, 102, 33)', direction: 'rgb(135, 69, 8)', espaces: 'rgb(9, 90, 116)', spatial: 'rgb(146, 35, 67)', planning: 'rgb(129, 35, 84)', more: 'rgb(0, 99, 104)' };
@@ -98,11 +99,11 @@ for (const [name, w, h] of VIEWS) {
       const style = getComputedStyle(stage);
       return [style.backdropFilter, style.backgroundColor];
     });
-    ok(eco[0] === 'none' && eco[1] === 'rgb(32, 86, 119)', 'mode Éco : surface océan opaque et sans flou');
+    ok(eco[0] === 'none' && eco[1] === 'rgb(26, 29, 34)', 'mode Éco : surface graphite opaque et sans flou');
     await p.click('.qg-eco');
     await p.evaluate(() => QuantumNav.setView('list'));
     const list = await p.locator('.qg-list .qg-card').evaluateAll(cards => cards.map(card => getComputedStyle(card).color));
-    ok(list.length === 8 && list.every(color => color === 'rgb(243, 251, 255)'), 'mode Liste : les 8 catégories conservent des libellés clairs');
+    ok(list.length === 8 && list.every(color => color === 'rgb(244, 246, 248)'), 'mode Liste : les 8 catégories conservent des libellés clairs');
     await p.screenshot({ path: path.join(out, name + '-liste.png') });
     await p.evaluate(() => QuantumNav.setView('radial'));
     await p.locator('.qg-node[data-n=espaces]').click(); await p.waitForTimeout(300);

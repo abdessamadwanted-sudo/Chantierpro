@@ -12,11 +12,11 @@
 .ra-card.on { background: color-mix(in srgb, var(--c) 16%, var(--card, #fff)); border-color: var(--c); }
 .ra-tabs { display: flex; gap: 6px; }
 .ra-tabs button { flex: 1; min-height: 44px; border-radius: 12px; border: 1px solid var(--line, rgba(127, 140, 155, .45)); background: var(--card, #fff); color: var(--text, #17212B); font-weight: 600; font: inherit; font-weight: 600; cursor: pointer; }
-.ra-tabs button.on { background: #087A90; border-color: #087A90; color: #fff; }
+.ra-tabs button.on { background: #B8860B; border-color: #B8860B; color: #fff; }
 .ra-rows { display: grid; gap: 6px; }
 .ra-row { display: grid; grid-template-columns: minmax(84px, 1.1fr) 2fr auto; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; border-radius: 14px; cursor: pointer;
   background: var(--card, #fff); color: var(--text, #17212B); border: 1px solid var(--line, rgba(127, 140, 155, .4)); font: inherit; text-align: left; }
-.ra-row.on { border-color: #087A90; box-shadow: inset 0 0 0 1.5px #087A90; }
+.ra-row.on { border-color: #B8860B; box-shadow: inset 0 0 0 1.5px #B8860B; }
 .ra-l b { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ra-l small { display: block; font-size: 12px; opacity: .78; }
 .ra-stack { display: flex; height: 12px; border-radius: 99px; overflow: hidden; background: rgba(127, 140, 155, .25); }
@@ -29,12 +29,12 @@
 .ra-docs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .ra-docs span { display: grid; gap: 4px; padding: 8px; border-radius: 12px; background: var(--card, #fff); border: 1px solid var(--line, rgba(127, 140, 155, .4)); color: var(--text, #17212B); text-align: center; }
 .ra-docs b { font-size: 13px; }
-.ra-docs i { display: block; height: 6px; border-radius: 99px; background: linear-gradient(90deg, #087A90 var(--p), rgba(127, 140, 155, .3) var(--p)); }
+.ra-docs i { display: block; height: 6px; border-radius: 99px; background: linear-gradient(90deg, #B8860B var(--p), rgba(127, 140, 155, .3) var(--p)); }
 .ra-docs small { font-size: 12px; font-variant-numeric: tabular-nums; }
 .ra-list { display: grid; gap: 6px; max-height: 300px; overflow: auto; }
 .ra-it { display: block; width: 100%; text-align: left; min-height: 48px; padding: 8px 12px; border-radius: 12px; background: var(--card, #fff); color: var(--text, #17212B); border: 1px solid var(--line, rgba(127, 140, 155, .4)); font: inherit; cursor: pointer; }
 .ra-it small { display: block; opacity: .78; font-size: 12px; }
-.ra button:focus-visible { outline: 2px solid #087A90; outline-offset: 2px; }
+.ra button:focus-visible { outline: 2px solid #B8860B; outline-offset: 2px; }
 
 /* case « Terminé » (Labo, Topo, Listing) — sans PDF obligatoire */
 .qd-done { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px; margin: 0 0 10px; border-radius: 14px; border: 1.5px solid #9aa8b5; cursor: pointer; }

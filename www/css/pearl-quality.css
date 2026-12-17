@@ -2,8 +2,8 @@
    barre de raccourcis pétrole, cadre du graphique étendu vers le bas (filet cyan), cloche or sur bordeaux,
    catégories colorées à pictogrammes bicolores. Le moteur animé (anneau segmenté, rayons, points mobiles) est conservé tel quel. */
 #app.q-pearl {
-  --pearl-bg: #164968; --pearl-surface: #205677; --pearl-ink: #F3FBFF; --pearl-muted: #CDE5F5;
-  --pearl-line: #58D8F3; --pearl-graphite: #194C68; --pearl-team: #47E9FF;
+  --pearl-bg: #15181D; --pearl-surface: #1E2228; --pearl-ink: #F4F6F8; --pearl-muted: #C3C9D1;
+  --pearl-line: #A7AFBA; --pearl-graphite: #22262D; --pearl-team: #F2C14E;   /* 1.0.398 : bleu retiré (demande du propriétaire) — graphite net */
   background: var(--pearl-bg) !important; color: var(--pearl-ink);
   min-height: 100dvh;
 }
@@ -186,3 +186,20 @@ body.qg-pearl-on .qesp-sheet :is(.qesp-row, .qesp-kpi > *, .qesp-tabs button:not
   .qg.qg-pearl .qg-stage { background: var(--bg); }
   #app.q-pearl > .topbar { background: var(--pearl-surface) !important; }
 }
+
+
+/* ==== 1.0.398 — fond graphite net, sans bleu ni flou (demande du propriétaire : « خلفية ضعيفة، حيد اللون الأزرق ») ====
+   Aplats opaques (aucun backdrop-filter, aucune tache « aurora »), filets argent, accent or ; les couleurs des catégories restent. */
+#app.q-pearl { --glass-fill: #22262D; background: #15181D !important; background-image: none !important; }
+#app.q-pearl > .topbar { background: #1E2228 !important; border: 2px solid #A7AFBA !important; box-shadow: 0 1px 0 #ffffff14 inset, 0 4px 12px #0006 !important; }
+#app.q-pearl .q-crystal-fixed-tools .st-qa, #app.q-pearl .st-ptools-p .st-qa { background: #22262D !important; border: 1px solid #3A4049 !important; box-shadow: none !important; }
+#app.q-pearl .st-qa .st-qa-b { border: 1px solid #ffffff1f !important; box-shadow: none !important; }
+.qg.qg-pearl { --bg: #1E2228; --surface: #1E2228; --card: #262B32; --border: #4A515C; --accent: #F2C14E; --core: #A7AFBA; }
+.qg.qg-pearl .qg-stage { background: #1A1D22 !important; border: 2px solid #A7AFBA !important; box-shadow: 0 1px 0 #ffffff12 inset, 0 6px 18px #0007 !important; }
+.qg.qg-pearl button, .qg.qg-pearl select, .qg.qg-pearl input[type="search"] { background: #262B32; border: 1px solid #4A515C; box-shadow: none; }
+.qg.qg-pearl .qg-back, .qg.qg-pearl .qg-fwd { border: 1px dashed #7D8693; }
+.qg.qg-pearl .qg-core { fill: #22262D; }
+.qg.qg-pearl .qg-list .qg-card { background: #22262D; border-color: #4A515C; }
+body.qg-pearl-on .qesp-sheet { background: #1E2228; border-top: 1px solid #A7AFBA; color: #F4F6F8; --muted: #C3C9D1; }
+body.qg-pearl-on .qesp-sheet :is(.qesp-row, .qesp-kpi > *, .qesp-tabs button:not(.on)) { background: #262B32; border-color: #4A515C; }
+#app.q-pearl > .topbar, #app.q-pearl .st-qa, .qg.qg-pearl .qg-stage, .qg.qg-pearl button, .qg.qg-pearl .qg-list .qg-card, body.qg-pearl-on .qesp-sheet { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }

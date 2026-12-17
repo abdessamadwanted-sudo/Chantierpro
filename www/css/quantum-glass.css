@@ -633,15 +633,15 @@ table.rec .rd-t { display: block; font-size: 11px; opacity: .8; }
 
 /* Plans et accès rapide : même palette de l’en-tête aux commandes de recherche. */
 :is(#app:has(> #content > #folders), .fullpage.plansq) {
-  --plans-canvas: #164968;
-  --plans-panel: #205677;
-  --plans-raised: #285f82;
-  --plans-field: #184664;
-  --plans-ink: #f3fbff;
-  --plans-muted: #cde5f5;
-  --plans-line: #6cb9dd;
-  --plans-focus: #47e9ff;
-  --plans-shadow: #103b535e;
+  --plans-canvas: #15181d;   /* 1.0.398 : graphite (bleu retiré) */
+  --plans-panel: #1e2228;
+  --plans-raised: #262b32;
+  --plans-field: #1a1d22;
+  --plans-ink: #f4f6f8;
+  --plans-muted: #c3c9d1;
+  --plans-line: #6b7380;
+  --plans-focus: #f2c14e;
+  --plans-shadow: #0000005e;
   background: var(--plans-canvas);
   color: var(--plans-ink);
 }

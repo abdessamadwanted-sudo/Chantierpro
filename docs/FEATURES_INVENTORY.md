@@ -598,5 +598,6 @@ Voir `docs/QUALITY_PRO.md`. Cellules photo / croquis / Topo / Labo / Listing →
 - Matrice des pièces : tableau d'indicateurs, matrice en tableau et courbe d'évolution retirés ; filtres Zone / Niveau / Type et barres de répartition ; anneaux et export Excel conservés.
 - Radial Qualité : retour au premier rendu (halo et anneaux d'accent Arctic retirés), pictogrammes sans trait blanc ni ombre floue ; la Qualité porte partout la marque fiche cochée + casque (barre des services comprise).
 - Espaces : un poste créé dans l'organigramme apparaît aussitôt (volet Administratif / Terrain ; technicien et contrôleur au Terrain) ; « Ajouter un poste » propose l'invitation juste après la création.
+- Fond Qualité et Plans : **graphite net** (#15181D, aplats opaques, filets argent, accent or) — bleu océan et flou retirés (demande du propriétaire, 17/12 13:04).
 - Plans : « Types » retiré, seuls les lots restent (chaque lot garde son panneau d'avancement) ; « Tous les niveaux » ou un niveau précis ; le niveau choisi s'ouvre déplié ; fond en aplat net ; miniatures 960 px (cache renouvelé).
 - Testé : Node (qespaces, qcollect, qmatrix + suites existantes), Chromium (réception V9, visual-contract, pearl-quality, qdossier-ui, reception-docs, collab-ui, overlay, capture…). Non testé : Android / Huawei, rendu réel sur téléphone.
