@@ -822,7 +822,7 @@ async function openDrawer(opts = {}) {
     const closeBtn = document.createElement('button'); closeBtn.type = 'button'; closeBtn.className = 'iconbtn q-drawer-x'; closeBtn.dataset.qclose = ''; closeBtn.setAttribute('aria-label', 'Fermer le menu'); closeBtn.innerHTML = icon('close');
     d.querySelector('.drawer-head').append(closeBtn);
     const title = d.querySelector('.drawer-head h3');
-    title.classList.add('q-brand-title'); title.innerHTML = 'SITE<em>TEAM</em><span class="q-service-mark" aria-hidden="true">' + icon('shield') + '</span><small>' + esc(App.project.name) + '</small>';
+    title.classList.add('q-brand-title'); title.innerHTML = 'SITE<em>TEAM</em><span class="q-service-mark" aria-hidden="true">' + (typeof QEspaces !== 'undefined' && QEspaces.BRAND ? QEspaces.BRAND : icon('shield')) + '</span><small>' + esc(App.project.name) + '</small>';
   }
   document.body.append(bg, d);
   // style TikTok : le menu suit le doigt et pousse la page

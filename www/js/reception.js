@@ -181,6 +181,13 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
       <button class="fsel ${monF ? 'on' : ''}" data-f="mon"><small>Date</small><b>${esc(monF ? monF.split('-').reverse().join('/') : 'Toutes')}</b>${icon('chevdown')}</button>`}
       ${nFilt ? `<button class="fclear" data-f="clear" title="Effacer">${icon('close')}</button>` : ''}
     </div>
+    ${!scope && !techSpace && (typesL.length || nivs.length) ? (() => {   // 1.0.399 : filtre rapide (Matrice générale) — type d'ouvrage puis niveau, avec effectifs réels
+      const rowsAll = all.flatMap(d => d.rows.filter(r => r.element));
+      const nT = t => rowsAll.filter(r => typeOfEl(r.element) === t && (!nivF || r.niv === nivF)).length, nN = n => rowsAll.filter(r => r.niv === n && (!typeF || typeOfEl(r.element) === typeF)).length;
+      const chip = (a, v, on, lab, n) => `<button type="button" class="rqf-c${on ? ' on' : ''}" data-rqf="${a}" data-v="${esc(v)}" aria-pressed="${on}"><span>${esc(lab)}</span>${n != null ? `<b>${n}</b>` : ''}</button>`;
+      return `<div class="rqf" role="group" aria-label="Filtre rapide par type d’ouvrage et niveau">
+        <div class="rqf-row"><em>Type</em><div class="rqf-s">${chip('type', '', !typeF, 'Tous', null)}${typesL.map(t => chip('type', t, typeF === t, t, nT(t))).join('')}</div></div>
+        <div class="rqf-row"><em>Niveau</em><div class="rqf-s">${chip('niv', '', !nivF, 'Tous', null)}${nivs.map(n => chip('niv', n, nivF === n, n, nN(n))).join('')}</div></div></div>`; })() : ''}
     ${!isBeton(kind) && (nMiss || pvF) ? `<div class="chips niv"><button class="chip pvchip ${pvF ? 'on' : ''}" data-a="pvf">🔔 PV non reçus <b>${nMiss}</b></button></div>` : ''}
     ${!scope && !techSpace && !isBeton(kind) && typeof QM !== 'undefined' && QM.open ? `<div class="chips niv"><button class="chip qmchip" data-a="qm">${icon('grid')} Matrice des pièces (PV · Topo · Labo · Listing)</button></div>` : ''}
     <div id="recBody"></div>`;
@@ -198,6 +205,7 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
     };
   }
   const pvb = $('[data-a=pvf]', root); if (pvb) pvb.onclick = () => { view.recPv[kind] = !pvF; redraw(); };
+  $$('[data-rqf]', root).forEach(b => b.onclick = () => { (b.dataset.rqf === 'type' ? view.recType : view.recNiv)[kind] = b.dataset.v; redraw(); });
   ($('[data-a=qm]', root)||{}).onclick = () => { if (typeof QM !== 'undefined') QM.open(p); };
   $$('[data-f]', root).forEach(b => b.onclick = async () => {
     const f = b.dataset.f;
@@ -409,6 +417,18 @@ const DOC_STATE_ICON = { ok: ['check', 'rd-ok', 'contrôlé conforme'], todo: ['
 // 1.0.379 : coche verte seulement après contrôle autorisé ; pièce remplacée = à recontrôler
 // 1.0.398 : « Terminé » coché sans pièce (Labo, Topo, Listing) — visible dans la case, compté comme reçu
 const recDone = (r, k) => { const Q = QDo(); return !!(Q.isDone && Q.isDone(r, k)); };
+// 1.0.399 : case « Terminé » directement dans le tableau (PV / Topo / Labo / Listing) — sans PDF obligatoire ; la pièce (PDF ou photo)
+// reste ajoutable en touchant la cellule. Ligne « Complète » quand les quatre sont cochées (ou reçues).
+const RCHK_LAB = { pv: 'PV', topo: 'Topo', labo: 'Labo', listing: 'Listing', impl: 'Implantation' };
+const rchkOn = (r, k) => k === 'pv' ? pvRec(r) || recDone(r, 'pv') : recDone(r, k);
+const rchkBtn = (r, k) => `<button type="button" class="rchk${rchkOn(r, k) ? ' on' : ''}" data-rchk="${k}" aria-pressed="${rchkOn(r, k)}" aria-label="${RCHK_LAB[k]} : ${rchkOn(r, k) ? 'terminé' : 'marquer terminé'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg></button>`;
+const withChk = (td, r, k, scoped) => scoped || !r.element ? td : td.replace(/^(<td[^>]*>)/, '$1' + rchkBtn(r, k));
+const rowComplete = (r) => !!r.element && ['pv', 'topo', 'labo', 'listing'].every(k => rchkOn(r, k));
+const toggleRchk = (r, k, by) => { const Q = QDo();
+  if (k === 'pv') { const on = !pvRec(r); r.pvRecu = on; r.pvExist = false; r.pvRecuAt = on ? todayISO() : null; return on; }
+  const keys = k === 'topo' ? ['topo', 'impl'] : [k], on = !recDone(r, k);
+  for (const kk of keys) { if (on) Q.closeColl(r, kk, { by, sansPiece: true }); else Q.reopenColl(r, kk, { by, note: 'case décochée' }); }
+  return on; };
 const doneTag = (lab) => `<span class="rd rd-done" title="${lab} : terminé" aria-label="${lab} : terminé">✓</span>`;
 const docMark = (r, k, lab) => {
   const n = QDo().docIds(r, k).length, st = QDo().docState(r, k), [ic, cl, tx] = DOC_STATE_ICON[st] || DOC_STATE_ICON.absent;
@@ -421,7 +441,8 @@ const recDocVal = (r, k) => RDOC_KEYS.includes(k) ? (QDo().docIds(r, k).length ?
 const docCell = (r, k, scoped) => {
   const txt = r[k] ? `<small class="rd-t">${esc(r[k])}</small>` : '';
   if (!r.element) return `<td class="c rgc">${txt}</td>`;
-  return `<td class="c rgc rgd" ${scoped ? '' : `data-rdoc="${k}" role="button" tabindex="0"`}>${docMark(r, k, RDOC_LABEL[k])}${txt}</td>`;
+  const td = `<td class="c rgc rgd" ${scoped ? '' : `data-rdoc="${k}" role="button" tabindex="0"`}>${docMark(r, k, RDOC_LABEL[k])}${txt}</td>`;
+  return k === 'listing' || k === 'impl' ? withChk(td, r, k, scoped) : td;
 };
 // colonnes photo / croquis : même gestionnaire de pièces
 const phCell = (r, k, scoped, inner, cls = '') => `<td class="c ph ${cls}" ${scoped || !r.element ? '' : `data-rdoc="${k}" role="button" tabindex="0"`}>${inner}${r.element && QDo().docIds(r, k).length ? `<i class="rd-dot ${(DOC_STATE_ICON[QDo().docState(r, k)] || [])[1] || ''}"></i>` : ''}</td>`;
@@ -433,7 +454,7 @@ const vTopoCell = (r, scoped) => {
   if (!r.element) return '<td class="c vt"></td>';
   const st = topoStepsOf(r), n = st.filter(x => x[1]).length, attr = scoped ? '' : 'data-rdoc="topo" role="button" tabindex="0"';
   const inner = n === 0 ? `<span class="vt-pill vt-0">○ 0/3</span>` : n === 3 ? `<span class="vt-pill vt-3">✓ 3/3</span>` : `<ul class="vt-l">${st.map(([l, ok]) => `<li class="${ok ? 'on' : ''}"><i></i>${l}</li>`).join('')}</ul>`;
-  return `<td class="c vt" ${attr} title="Pièces déposées par étape (le dépôt n’indique pas la conformité)" aria-label="Topo : ${n} étape(s) sur 3 avec pièces">${inner}</td>`;
+  return withChk(`<td class="c vt" ${attr} title="Pièces déposées par étape (le dépôt n’indique pas la conformité)" aria-label="Topo : ${n} étape(s) sur 3 avec pièces">${inner}</td>`, r, 'topo', scoped);
 };
 const vLaboState = (r, age) => { const Q = QDo(); if (recDone(r, 'labo')) return 'recu'; if (!Q.laboRows) return 'none'; const today = (window.QR && QR.casaToday) ? QR.casaToday() : new Date().toISOString().slice(0, 10), rows = Q.laboRows(r, today).filter(x => x.age === age);
   if (rows.length) return rows.some(x => x.state === 'retard') ? 'retard' : rows.every(x => x.state === 'recu') ? 'recu' : 'avenir';
@@ -449,7 +470,7 @@ const vLaboCell2 = (r, scoped) => {
   if (!r.element) return '<td class="c vl"></td>';
   const a = vLaboState(r, '7J'), b = vLaboState(r, '28J'), attr = scoped ? '' : 'data-rdoc="labo" role="button" tabindex="0"';
   const one = (age, s) => `<span class="vl2"><span class="vl-i vl-${s}">${icon('st_flask')}${s === 'retard' ? '<b class="vl-w">!</b>' : ''}</span><em>${age}</em></span>`;
-  return `<td class="c vl" ${attr} title="Labo 7J : ${VLAB_TXT[a]} · 28J : ${VLAB_TXT[b]}" aria-label="Labo 7 jours : ${VLAB_TXT[a]} ; 28 jours : ${VLAB_TXT[b]}">${one('7J', a)}${one('28J', b)}</td>`;
+  return withChk(`<td class="c vl" ${attr} title="Labo 7J : ${VLAB_TXT[a]} · 28J : ${VLAB_TXT[b]}" aria-label="Labo 7 jours : ${VLAB_TXT[a]} ; 28 jours : ${VLAB_TXT[b]}">${one('7J', a)}${one('28J', b)}</td>`, r, 'labo', scoped);
 };
 // Topo compact : collecte 0/3 à 3/3, nombre de fiches, pictogramme de conformité distinct (déposé ≠ conforme)
 const topoConf = (r) => { const Q = QDo(), st = ['impl', 'topo'].filter(k => Q.docIds(r, k).length).map(k => Q.docState(r, k));
@@ -459,13 +480,13 @@ const vTopoCompact = (r, scoped) => {
   const Q = QDo(), st = topoStepsOf(r), n = st.filter(x => x[1]).length, nf = Q.docIds(r, 'impl').length + Q.docIds(r, 'topo').length, cf = topoConf(r), na = Q.docState(r, 'topo') === 'na' && Q.docState(r, 'impl') === 'na';
   const CF = { ok: ['check', 'vt-ok', 'contrôlé conforme'], nc: ['close', 'vt-nc', 'non conforme'], todo: ['eye', 'vt-todo', 'à contrôler'] }[cf];
   const attr = scoped ? '' : 'data-rdoc="topo" role="button" tabindex="0"';
-  return `<td class="c vt vtc" ${attr} title="Topo : ${n}/3 étapes avec pièces · ${nf} fiche(s)${CF ? ' · ' + CF[2] : ''}" aria-label="Topo : ${na ? 'sans objet' : n + ' étape(s) sur 3'}, ${nf} fiche(s)${CF ? ', ' + CF[2] : ''}">${na ? '<span class="vt-pill vt-na">N/A</span>' : `<span class="vt-pill ${n === 3 ? 'vt-3' : n ? 'vt-p' : 'vt-0'}">${n === 3 ? '✓' : '○'} ${n}/3</span>`}${nf ? `<small class="vt-n">${nf} fiche${nf > 1 ? 's' : ''}${CF ? ` <i class="vt-cf ${CF[1]}">${icon(CF[0])}</i>` : ''}</small>` : ''}</td>`;
+  return withChk(`<td class="c vt vtc" ${attr} title="Topo : ${n}/3 étapes avec pièces · ${nf} fiche(s)${CF ? ' · ' + CF[2] : ''}" aria-label="Topo : ${na ? 'sans objet' : n + ' étape(s) sur 3'}, ${nf} fiche(s)${CF ? ', ' + CF[2] : ''}">${na ? '<span class="vt-pill vt-na">N/A</span>' : `<span class="vt-pill ${n === 3 ? 'vt-3' : n ? 'vt-p' : 'vt-0'}">${n === 3 ? '✓' : '○'} ${n}/3</span>`}${nf ? `<small class="vt-n">${nf} fiche${nf > 1 ? 's' : ''}${CF ? ` <i class="vt-cf ${CF[1]}">${icon(CF[0])}</i>` : ''}</small>` : ''}</td>`, r, 'topo', scoped);
 };
 // PV compact : fichiers + état de contrôle (accès direct aux originaux) et rappel Reçu / Livré
 const vPvCompact = (r, scoped) => {
   if (!r.element) return '<td class="c pvc"></td>';
   const attr = scoped ? '' : 'data-rdoc="pv" role="button" tabindex="0"', due = r.status !== 'pending';
-  return `<td class="c pvc pvcc" ${attr}>${docMark(r, 'pv', 'PV')}${due ? `<small class="pvm"><i class="${pvRec(r) ? 'on' : ''}" title="${pvRec(r) ? 'PV reçu' : 'PV non reçu'}">R</i><i class="${r.pvLivre ? 'on' : ''}" title="${r.pvLivre ? 'PV livré' : 'PV non livré'}">L</i></small>` : ''}</td>`;
+  return withChk(`<td class="c pvc pvcc" ${attr}>${docMark(r, 'pv', 'PV')}${due ? `<small class="pvm"><i class="${pvRec(r) ? 'on' : ''}" title="${pvRec(r) ? 'PV reçu' : 'PV non reçu'}">R</i><i class="${r.pvLivre ? 'on' : ''}" title="${r.pvLivre ? 'PV livré' : 'PV non livré'}">L</i></small>` : ''}</td>`, r, 'pv', scoped);
 };
 // Identité composite : désignation en gras, puis Zone · Niveau · Partie (valeur absente « — », jamais inventée)
 const ouvCell = (r, withPart) => !r.element ? '<td class="el oc"></td>' : `<td class="el oc"><b>${esc(r.element)}</b><small>Zone ${esc(String(r.zone || '').trim() || '—')} · ${esc(String(r.niv || '').trim() || '—')}${withPart ? ` · Partie ${esc(String(r.partie || '').trim() || '—')}` : ''}</small></td>`;
@@ -608,8 +629,8 @@ function receptionGridV9(p, day, { moveSel = -1, selId = null, scoped = false, e
     date: () => `<td class="c dt">${esc(recDateLabel(day.date))}</td>`,
     zone: r => `<td class="c">${r.element ? txt(r.zone) : ''}</td>`, niv: r => `<td class="c">${r.element ? txt(r.niv) : ''}</td>`, partie: r => `<td class="c">${r.element ? txt(r.partie) : ''}</td>`,
     st: r => `<td class="c st-c" ${scoped || !r.element ? '' : 'data-stp role="button" tabindex="0" aria-haspopup="dialog"'}>${statusIcon(K, r)}${r.element ? `<small class="st-l">${esc(statusIcon.label(K, r))}</small>` : ''}${r.status === 'reserve' && r.liftedAt ? `<br><span class="rs" style="background:#00865D;margin-top:4px">${liftLabel(K)} ${recDateLabel(r.liftedAt).slice(0, 5)}</span>` : ''}</td>`,
-    pv: (r, i) => !r.element ? '<td class="c pvc"></td>' : `<td class="c pvc pv9">${scoped ? (r.status !== 'pending' ? `<small>${pvRec(r) ? 'Reçu' : 'Non reçu'}</small>` : '') : pvCell(r, i)}<span class="pv9-f" ${scoped ? '' : 'data-rdoc="pv" role="button" tabindex="0"'}>${docMark(r, 'pv', 'PV')}</span></td>`,
-    topo: r => vTopoCompact(r, scoped), lab7: r => vLaboCell(r, '7J', scoped), lab28: r => vLaboCell(r, '28J', scoped), listing: r => docCell(r, 'listing', scoped), impl: r => docCell(r, 'impl', scoped),
+    pv: (r, i) => !r.element ? '<td class="c pvc"></td>' : withChk(`<td class="c pvc pv9">${scoped ? (r.status !== 'pending' ? `<small>${pvRec(r) ? 'Reçu' : 'Non reçu'}</small>` : '') : (r.status !== 'pending' ? pvCell(r, i) : '')}<span class="pv9-f" ${scoped ? '' : 'data-rdoc="pv" role="button" tabindex="0"'}>${docMark(r, 'pv', 'PV')}</span></td>`, r, 'pv', scoped),
+    topo: r => vTopoCompact(r, scoped), lab7: r => withChk(vLaboCell(r, '7J', scoped), r, 'labo', scoped), lab28: r => vLaboCell(r, '28J', scoped), listing: r => docCell(r, 'listing', scoped), impl: r => docCell(r, 'impl', scoped),
     photos: r => phCell(r, 'photo', scoped, (r.photoIds || []).length ? `📷 ${r.photoIds.length}` : ''),
     reserves: r => phCell(r, 'photo', scoped, `${(r.anomIds || []).length ? `<span class="an">⚠ ${r.anomIds.length}</span>` : ''}${r.status === 'reserve' && r.reserve && r.reserve.motif ? `<small class="rv-m" title="${esc(r.reserve.motif)}">${esc(r.reserve.motif)}</small>` : ''}`, 'rv'),
     retours: r => phCell(r, 'retour', scoped, (r.retourIds || []).length ? `📷 ${r.retourIds.length}` : ''),
@@ -624,7 +645,7 @@ function receptionGridV9(p, day, { moveSel = -1, selId = null, scoped = false, e
   return `<table class="rec rec-v9">
     <thead><tr><th class="el">${recColHead(K)}</th>${cols.map(([k, l]) => `<th data-col="${k}"${wStyle(k)}>${esc(l)}</th>`).join('')}</tr></thead>
     <tbody>
-      ${day.rows.map((r, i) => `<tr data-i="${i}" class="st-${esc(r.status)} ${moveSel === i ? 'moving' : ''} ${selId && r.id === selId ? 'sel' : ''} ${r.element && r.status !== 'pending' && !r.pvLivre ? 'pv-nl' : ''}"><td class="el">${esc(r.element)}</td>${cols.map(([k]) => td[k](r, i)).join('')}</tr>`).join('')}
+      ${day.rows.map((r, i) => `<tr data-i="${i}" class="st-${esc(r.status)} ${moveSel === i ? 'moving' : ''} ${selId && r.id === selId ? 'sel' : ''} ${r.element && r.status !== 'pending' && !r.pvLivre ? 'pv-nl' : ''}${rowComplete(r) ? ' rcomplete' : ''}"><td class="el">${esc(r.element)}</td>${cols.map(([k]) => td[k](r, i)).join('')}</tr>`).join('')}
       ${scoped && editable ? `<tr class="addrow"><td colspan="${cols.length + 1}"><div class="addrow-in"><button type="button" data-a="add">${icon('plus')} Ajouter une ligne</button></div></td></tr>` : ''}
     </tbody>
   </table>`;
@@ -655,7 +676,7 @@ function receptionGrid(p, day, { moveSel = -1, selId = null, scoped = false, edi
   const [PH1, PH2] = photoLabels(K);
   const pin = (r, i) => `<td class="c pinc">${!scoped && r.element ? `<button class="rc-pin ${r.pinId ? 'on' : ''}" data-rpin="${i}" title="${r.pinId ? 'Lié au plan — voir sur le plan' : 'Pas encore lié à un plan — placer sur le plan'}" aria-label="${r.pinId ? 'Lié au plan' : 'Non lié au plan'}">${icon('pin')}</button>` : ''}</td>`;
   const stCell = (r) => `<td class="c st-c" ${scoped || !r.element ? '' : 'data-stp role="button" tabindex="0" aria-haspopup="dialog"'}>${statusIcon(K, r)}${r.status === 'reserve' && r.liftedAt ? `<br><span class="rs" style="background:#16a34a;margin-top:4px">${liftLabel(K)} ${recDateLabel(r.liftedAt).slice(0, 5)}</span>` : ''}</td>`;
-  const trOpen = (r, i) => `<tr data-i="${i}" class="st-${esc(r.status)} ${moveSel === i ? 'moving' : ''} ${selId && r.id === selId ? 'sel' : ''} ${!isBeton(K) && r.element && r.status !== 'pending' && !r.pvLivre ? 'pv-nl' : ''}">`;
+  const trOpen = (r, i) => `<tr data-i="${i}" class="st-${esc(r.status)} ${moveSel === i ? 'moving' : ''} ${selId && r.id === selId ? 'sel' : ''} ${!isBeton(K) && r.element && r.status !== 'pending' && !r.pvLivre ? 'pv-nl' : ''}${!isBeton(K) && rowComplete(r) ? ' rcomplete' : ''}">`;
   const addRow = (n) => scoped && editable ? `<tr class="addrow"><td colspan="${n}"><div class="addrow-in"><button type="button" data-a="add">${icon('plus')} Ajouter une ligne</button></div></td></tr>` : '';
   if (view === 'complete' && !isBeton(K)) return receptionGridV9(p, day, { moveSel, selId, scoped, editable, others: arguments[2] && arguments[2].others });
   // V7 One Release : vue compacte « 5 groupes » (Ouvrage · Statut · PV · Topo · Labo) — les champs restent indépendants (vue détaillée, filtres, exports)
@@ -716,10 +737,10 @@ function openReceptionDay(day, opts = {}) {
     const fltBar = () => { const rows = day.rows.filter(r => r.element), uniq = f => [...new Set(rows.map(r => String(r[f] || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
       const sel = (k, lab, opts) => `<label>${lab}<select data-flt="${k}"><option value="">Tous</option>${opts.map(([v, l]) => `<option value="${esc(v)}" ${flt[k] === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
       return `<div class="rec-flt" role="search"><input data-flt="q" type="search" placeholder="Ouvrage, zone, niveau, responsable…" value="${esc(flt.q)}" aria-label="Rechercher dans le tableau">
-        ${sel('zone', 'Zone', uniq('zone').map(v => [v, 'Zone ' + v]))}${sel('niv', 'Niveau', uniq('niv').map(v => [v, v]))}${sel('st', 'Statut', [['ok', 'Validé'], ['reserve', 'Réserve'], ['pending', 'Attente'], ['report', 'Reporté']])}${sel('resp', 'Responsable', uniq('resp').map(v => [v, v]))}
+        ${sel('zone', 'Zone', uniq('zone').map(v => [v, 'Zone ' + v]))}${sel('niv', 'Niveau', uniq('niv').map(v => [v, v]))}${typeof QM !== 'undefined' && QM.typeOf ? sel('type', 'Type d’ouvrage', [...new Set(rows.map(r => QM.typeOf(r.element)))].sort((a, b) => (a === 'Autres') - (b === 'Autres') || a.localeCompare(b, 'fr')).map(v => [v, v])) : ''}${sel('st', 'Statut', [['ok', 'Validé'], ['reserve', 'Réserve'], ['pending', 'Attente'], ['report', 'Reporté']])}${sel('resp', 'Responsable', uniq('resp').map(v => [v, v]))}
         ${sel('doc', 'Documents', [['pv', 'PV non reçu'], ['topo', 'Topo incomplet'], ['labo', 'Labo en retard'], ['listing', 'Listing manquant'], ['compl', 'Complétude < 100 %']])}<span class="rf-c"><small data-fcount></small>${Object.values(flt).some(Boolean) ? '<button type="button" data-a="fclr">Effacer</button>' : ''}</span></div>`; };
     // V9 : filtres combinés d'affichage (recherche, zone, niveau, statut, responsable, documents) — n'altèrent jamais les données
-    const flt = { q: '', zone: '', niv: '', st: '', resp: '', doc: '' }; let fltOpen = false, ringOpen = false;
+    const flt = { q: '', zone: '', niv: '', type: '', st: '', resp: '', doc: '' }; let fltOpen = false, ringOpen = false;   // 1.0.399 : + type d'ouvrage
     const stKey = r => (r.repFrom || r.report) && r.status !== 'ok' ? 'report' : r.status;
     const docMiss = (r, d) => { const Q = QDo(); if (!r.element) return false;
       if (d === 'pv') return r.status !== 'pending' && !pvRec(r) && !Q.docIds(r, 'pv').length;
@@ -730,7 +751,7 @@ function openReceptionDay(day, opts = {}) {
       return true; };
     const fltMatch = r => { if (!r.element) return !Object.values(flt).some(Boolean);
       const q = flt.q.trim().toLowerCase();
-      return (!q || [r.element, r.zone, r.niv, r.partie, r.resp, r.obs].join(' ').toLowerCase().includes(q)) && (!flt.zone || String(r.zone || '').trim() === flt.zone) && (!flt.niv || String(r.niv || '').trim() === flt.niv)
+      return (!q || [r.element, r.zone, r.niv, r.partie, r.resp, r.obs].join(' ').toLowerCase().includes(q)) && (!flt.zone || String(r.zone || '').trim() === flt.zone) && (!flt.niv || String(r.niv || '').trim() === flt.niv) && (!flt.type || ((typeof QM !== 'undefined' && QM.typeOf) ? QM.typeOf(r.element) : '') === flt.type)
         && (!flt.st || stKey(r) === flt.st) && (!flt.resp || String(r.resp || '').trim() === flt.resp) && (!flt.doc || docMiss(r, flt.doc)); };
     const applyFlt = () => { let shown = 0; $$('tbody tr[data-i]', el).forEach(tr => { const r = day.rows[+tr.dataset.i], okk = !!r && fltMatch(r); tr.hidden = !okk; if (okk && r.element) shown++; });
       const c = $('[data-fcount]', el); if (c) c.textContent = Object.values(flt).some(Boolean) ? `${shown} / ${day.rows.filter(x => x.element).length} affiché(s)` : ''; };
@@ -958,6 +979,9 @@ function openReceptionDay(day, opts = {}) {
           const rp = e.target.closest('[data-rpin]'); if (rp) { e.stopPropagation(); if (qdeny('t')) return; const r0 = day.rows[+rp.dataset.rpin]; if (r0) await recPinFlow(day, r0, K, { save, refresh: () => render() }); return; }   // v1.0.71 : 📍 directement dans le tableau
           const sp = e.target.closest('[data-stp]'); if (sp) { e.stopPropagation(); if (qdeny('t')) return; const r2 = day.rows[+tr.dataset.i]; if (r2) await statusPicker(day, r2, K, { save, refresh: () => render() }); return; }   // 1.0.379 : icône de statut → sélecteur
           const dz = e.target.closest('[data-dos]'); if (dz) { e.stopPropagation(); const r3 = day.rows[+dz.dataset.dos]; if (r3) await dossierFlow(day, r3, K, { save, refresh: () => render() }); return; }
+          const ck = e.target.closest('[data-rchk]'); if (ck) { e.stopPropagation(); if (qdeny(ck.dataset.rchk === 'pv' ? 'a' : 't')) return; const rc = day.rows[+tr.dataset.i]; if (!rc) return;
+            const on = toggleRchk(rc, ck.dataset.rchk, (typeof Team !== 'undefined' && Team.uid && Team.uid()) || ''); try { navigator.vibrate && navigator.vibrate(12); } catch (x) {}
+            await save(); render(); toast(`${RCHK_LAB[ck.dataset.rchk]} ${on ? 'terminé ✓' : 'rouvert'}${on && rowComplete(rc) ? ' — ouvrage complet' : ''}`); return; }   // 1.0.399 : coche directe
           const dc = e.target.closest('[data-rdoc]'); if (dc) { e.stopPropagation(); const r1 = day.rows[+tr.dataset.i]; if (r1) await recDocFlow(day, r1, dc.dataset.rdoc, { save, refresh: () => render() }); return; }   // 1.0.376 : PDF / scan dans Fiche Topo, Labo, Listing
           const pq = e.target.closest('[data-pvq]'); if (pq) { if (qdeny('a')) return; const [ix, w] = pq.dataset.pvq.split('|'), r = day.rows[+ix];
             if (w === 'r') { const on = !pvRec(r); r.pvRecu = on; r.pvExist = false; r.pvRecuAt = on ? todayISO() : null; }   // reçu et livré sont indépendants

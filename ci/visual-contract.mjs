@@ -441,7 +441,7 @@ document.querySelector('.plv-fold').onclick = () => { document.getElementById('f
       const values = [luminance(background), luminance(color)];
       return (Math.max(...values) + .05) / (Math.min(...values) + .05) >= 4.5;
     });
-    check(searchPalette.ocean[0] === 'rgb(26, 29, 34)'   /* 1.0.398 : palette graphite (bleu retiré, exigence du propriétaire) */ && searchPalette.ice[0] === 'rgb(245, 250, 255)' &&
+    check(searchPalette.ocean[0] === 'rgb(255, 255, 255)'   /* 1.0.399 : palette Perle claire (exigence du propriétaire) */ && searchPalette.ice[0] === 'rgb(245, 250, 255)' &&
       readable(searchPalette.ocean) && readable(searchPalette.ice),
     `${name} Plans : contraste du champ de recherche ≥ 4,5:1 dans les palettes océan et claire (${JSON.stringify(searchPalette)})`);
     await p.locator('.plv-cur').click();

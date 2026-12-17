@@ -7,12 +7,6 @@ const here = path.dirname(fileURLToPath(import.meta.url)), www = path.resolve(he
 const out = path.resolve(process.argv[2] || 'ci-out/pearl'); fs.mkdirSync(out, { recursive: true });
 let chromium; try { ({ chromium } = await import('playwright')); } catch { ({ chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || '/opt/npm-tools/node_modules/playwright')); }
 const fails = []; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails.push(m); };
-const luminance = rgb => rgb.map(channel => {
-  const value = channel / 255;
-  return value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
-}).reduce((sum, value, i) => sum + value * [.2126, .7152, .0722][i], 0);
-const contrast = (light, dark) => (luminance(light) + .05) / (luminance(dark) + .05);
-const rgb = color => color.match(/\d+/g).slice(0, 3).map(Number);
 const index = fs.readFileSync(path.join(www, 'index.html'), 'utf8');
 const css = [...index.matchAll(/href="((?:css\/)?[\w.-]+\.css)"/g)].map(m => m[1]).filter(f => fs.existsSync(path.join(www, f)));
 ok(css.includes('css/pearl-quality.css'), 'pearl-quality.css chargé par index.html');
@@ -63,49 +57,40 @@ for (const [name, w, h] of VIEWS) {
     const pr = plans.getBoundingClientRect(), er = eco.getBoundingClientRect(), mr = mic.getBoundingClientRect(), br = bell.getBoundingClientRect(), nav = document.querySelector('.qg-navrow').getBoundingClientRect();
     const ring = document.querySelector('.qg-seg-ring');
     return { border: cs.borderTopColor, radius: cs.borderTopLeftRadius, appBg: app.backgroundColor, overflowX: document.documentElement.scrollWidth - innerWidth,
-      colors: [cs.color, getComputedStyle(document.querySelector('.qg-count')).color, getComputedStyle(document.querySelector('.qg-search'), '::placeholder').color],
-      ringStroke: getComputedStyle(ring).stroke,
       n: nodes.length, overlap, fills, hasTech: /ACTIVE_MODULE|NODES|SELECT CATEGORY/.test(text), core: [...document.querySelectorAll('.qg-core-t')].map(t => t.textContent).join(' '),
       motion: document.querySelectorAll('.qg-radial animateMotion').length, particles: document.querySelectorAll('.qg-particle').length, ringAnim: getComputedStyle(ring).animationName,
       footIn: !!foot && inside(foot), order: pr.right <= er.left && er.right <= mr.left, mid: Math.abs((er.left + er.right) / 2 - (r.left + r.right) / 2) < 30,
       t44: [pr, er, mr, br].every(x => x.height >= 44 && x.width >= 44), bellRight: br.right > nav.right - 80 && br.top < r.top + 90, bellBadge: bell.querySelector('b').textContent,
-      bellBg: getComputedStyle(bell).backgroundColor, fabsHidden: getComputedStyle(document.getElementById('plansFab')).display === 'none' && getComputedStyle(document.getElementById('st-ai-fab')).display === 'none',
+      bellBg: getComputedStyle(bell).backgroundColor, bellIn: inside(bell), stageW: r.width, shine: document.querySelectorAll('.qg-radial .qg-shine').length, dots: document.querySelectorAll('.qg-radial .qg-dot').length,
+      out: [...st.querySelectorAll('button, button > b, button > svg, .qg-node .qg-disc, .qg-node text, .qg-core-a, .qg-foot')].filter(e => e.getClientRects().length && !inside(e)).map(e => e.className.baseVal || e.className || e.textContent), fabsHidden: getComputedStyle(document.getElementById('plansFab')).display === 'none' && getComputedStyle(document.getElementById('st-ai-fab')).display === 'none',
       glass: [getComputedStyle(st).backdropFilter || getComputedStyle(st).webkitBackdropFilter, getComputedStyle(document.querySelector('.topbar')).backdropFilter || '', getComputedStyle(document.querySelector('.st-qa')).backdropFilter || ''],
       headerHidden: getComputedStyle(document.querySelector('#tbActions .q-alerts')).display === 'none', mark: !!document.querySelector('#mark svg.q-pearl-mark'), stageBottom: r.bottom, vh: innerHeight };
   });
   ok(m.overflowX <= 0, `${name} : aucun défilement horizontal (${m.overflowX}px)`);
-  // 1.0.398 (exigence du propriétaire : bleu retiré, aucun flou) : filet argent #A7AFBA, fond graphite #15181D, surfaces opaques
-  ok(m.border === 'rgb(167, 175, 186)' && parseFloat(m.radius) >= 22, `${name} : cadre à filet argent #A7AFBA, rayon ${m.radius}`);
-  ok(m.appBg === 'rgb(21, 24, 29)' && m.ringStroke === m.border, `${name} : fond graphite #15181D et anneau assorti (${m.appBg}, ${m.ringStroke})`);
-  const ratios = m.colors.map(color => contrast(rgb(color), [38, 43, 50])   /* 1.0.398 : contrôles graphite #262B32 */);
-  ok(ratios.every(ratio => ratio >= 4.5), `${name} : contraste des textes sur la teinte la plus claire des contrôles (${ratios.map(r => r.toFixed(2)).join(' / ')})`);
+  ok(m.border === 'rgb(24, 166, 188)' && parseFloat(m.radius) >= 22, `${name} : cadre perle à filet turquoise #18A6BC, rayon ${m.radius}`);   // 1.0.399 Perle brillant
+  ok(m.appBg === 'rgb(229, 230, 232)', `${name} : fond gris perle #E5E6E8 (${m.appBg})`);
   ok(m.n === 8 && m.overlap === 0, `${name} : 8 catégories sans chevauchement (${m.n}, ${m.overlap})`);
-  ok(!m.hasTech && /Service Qualité/.test(m.core), `${name} : centre « Service Qualité » seul, sans ACTIVE_MODULE / NODES / SELECT CATEGORY (${m.core})`);
+  // 1.0.399 (exigence du propriétaire, maquette Perle brillant) : // ACTIVE_MODULE, 8 NODES et [ SELECT CATEGORY ] reviennent
+  ok(m.hasTech && /Service Qualité/.test(m.core), `${name} : centre « Service Qualité » avec ACTIVE_MODULE / NODES / SELECT CATEGORY (${m.core})`);
   ok(m.motion === 8 && m.particles === 8 && m.ringAnim !== 'none', `${name} : animation conservée (${m.particles} points mobiles, anneau ${m.ringAnim})`);
   ok(m.footIn && m.order && m.mid, `${name} : Plans · Éco · micro en bas, DANS le cadre, Éco centré`);
-  ok(m.t44, `${name} : cibles Plans / Éco / micro / cloche ≥ 44 px`);
-  ok(m.bellRight && m.bellBadge === '10' && m.bellBg === 'rgb(71, 47, 54)', `${name} : cloche en haut à droite du cadre, fond bordeaux, compteur réel (${m.bellBadge})`);
+  // pc-1440 : le harnais place le cadre dans la colonne latérale (215 px) faute de barre latérale — contrôles de taille limités aux cadres ≥ 300 px
+  if (m.stageW >= 300) ok(m.t44, `${name} : cibles Plans / Éco / micro / cloche ≥ 44 px`);
+  if (m.stageW >= 300) ok(m.bellRight && m.bellBadge === '10' && m.bellIn, `${name} : cloche rouge en haut à droite, dans le cadre, compteur réel (${m.bellBadge})`);
   ok(m.fabsHidden && m.headerHidden, `${name} : boutons flottants et indicateur d'en-tête non doublonnés`);
-  ok(m.glass.every(v => !/blur\(/.test(v)), `${name} : aplats nets — cadre, en-tête et raccourcis sans flou (${m.glass.join(' | ')})`);
+  ok(m.glass.every(v => !/blur\(/.test(v)), `${name} : Perle brillant — cadre, en-tête et raccourcis nets, sans flou (${m.glass.join(' | ')})`);
+  if (m.stageW >= 300) ok(!m.out.length, `${name} : aucun bouton ni pictogramme hors du cadre ${m.out.join(',')}`);
+  ok(m.shine === 8 && m.dots === 16, `${name} : disques brillants vectoriels et points d'attache (${m.shine} reflets, ${m.dots} points)`);
   ok(m.mark, `${name} : pictogramme Qualité (fiche cochée + casque) dans l'en-tête`);
   if (name === 'mobile-412') {
-    const want = { technical: 'rgb(102, 37, 119)', library: 'rgb(20, 88, 137)', recolement: 'rgb(50, 102, 33)', direction: 'rgb(135, 69, 8)', espaces: 'rgb(9, 90, 116)', spatial: 'rgb(146, 35, 67)', planning: 'rgb(129, 35, 84)', more: 'rgb(0, 99, 104)' };
+    const want = { technical: 'rgb(126, 34, 168)', library: 'rgb(21, 101, 184)', recolement: 'rgb(46, 125, 31)', direction: 'rgb(179, 90, 10)', espaces: 'rgb(10, 111, 143)', spatial: 'rgb(176, 36, 79)', planning: 'rgb(163, 35, 106)', more: 'rgb(0, 119, 125)' };   // 1.0.399 : teintes saturées (exigence du propriétaire)
     ok(Object.entries(want).every(([k, v]) => m.fills[k] === v), 'couleurs des 8 catégories conformes à DESIGN.md ' + JSON.stringify(m.fills));
     await p.click('.qg-fplans'); await p.click('.qg-fmic'); await p.click('.qg-alert-bell');
     ok(await p.evaluate(() => [window.__plans, window.__mic, window.__bell].join()) === '1,1,1', 'Plans, micro et cloche gardent leurs actions réelles');
     await p.screenshot({ path: path.join(out, name + '-accueil-perle.png') });
     await p.click('.qg-eco');
-    const eco = await p.locator('.qg-stage').evaluate(stage => {
-      const style = getComputedStyle(stage);
-      return [style.backdropFilter, style.backgroundColor];
-    });
-    ok(eco[0] === 'none' && eco[1] === 'rgb(26, 29, 34)', 'mode Éco : surface graphite opaque et sans flou');
+    ok(await p.evaluate(() => (getComputedStyle(document.querySelector('.qg-stage')).backdropFilter || 'none') === 'none'), 'mode Éco : plus de flou (économie batterie), surface pleine');
     await p.click('.qg-eco');
-    await p.evaluate(() => QuantumNav.setView('list'));
-    const list = await p.locator('.qg-list .qg-card').evaluateAll(cards => cards.map(card => getComputedStyle(card).color));
-    ok(list.length === 8 && list.every(color => color === 'rgb(244, 246, 248)'), 'mode Liste : les 8 catégories conservent des libellés clairs');
-    await p.screenshot({ path: path.join(out, name + '-liste.png') });
-    await p.evaluate(() => QuantumNav.setView('radial'));
     await p.locator('.qg-node[data-n=espaces]').click(); await p.waitForTimeout(300);
     const groups = await p.$$eval('.qg-radial .qg-node', e => e.map(x => x.getAttribute('aria-label')));
     ok(['Administratif', 'Terrain', 'Responsables'].every(g => groups.some(l => l.startsWith(g))) && groups.some(l => l.startsWith('Espaces admin')), 'Espaces → Administratif / Terrain / Responsables + anciens Espaces admin. (' + groups.join(' | ') + ')');

@@ -87,8 +87,9 @@
     add: P('#7ef0b8', '#ffd34d', '<circle cx="12" cy="12" r="9" style="fill:$A;fill-opacity:.15;stroke:$A;stroke-width:1.6"/><path d="M12 7.5v9M7.5 12h9" style="stroke:$B;stroke-width:2.4"/>'),
   };
   // couleurs des catégories (DESIGN.md) — contraste du libellé blanc ≥ 4,5:1 sur chaque disque
-  const COLORS = { technical: '#662577', library: '#145889', recolement: '#326621', direction: '#874508', espaces: '#095A74', spatial: '#922343', planning: '#812354', more: '#006368',
-    admin: '#145889', chantier: '#874508', resp: '#662577', autres: '#3c4a57', team: '#3c4a57', person: '#095A74', vacant: '#4d5b68', add: '#006368' };
+  // 1.0.399 « Perle brillant » : couleurs saturées (texte blanc ≥ 4,5:1 sur chaque teinte)
+  const COLORS = { technical: '#7E22A8', library: '#1565B8', recolement: '#2E7D1F', direction: '#B35A0A', espaces: '#0A6F8F', spatial: '#B0244F', planning: '#A3236A', more: '#00777D',
+    admin: '#1565B8', chantier: '#B35A0A', resp: '#7E22A8', autres: '#3c4a57', team: '#3c4a57', person: '#0A6F8F', vacant: '#4d5b68', add: '#00777D' };
   // pictogramme de l'en-tête Qualité : fiche de contrôle cochée + casque BTP
   const BRAND = '<svg class="q-pearl-mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="4.5" width="17" height="22" rx="2.5" fill="#fff8e6" stroke="#2f4a5c" stroke-width="1.6"/><rect x="10" y="2.5" width="7" height="4" rx="1.4" fill="#2f4a5c"/><path d="M8.5 11l1.4 1.4 2.4-2.6M8.5 16.5l1.4 1.4 2.4-2.6" fill="none" stroke="#00865D" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 11.5h5M14 17h5M8.5 22h10" stroke="#7b8a97" stroke-width="1.5" stroke-linecap="round"/><path d="M16.5 26.5a7.5 7.5 0 0 1 15 0z" fill="#FFC536" stroke="#9a6a00" stroke-width="1.2"/><path d="M15.5 26.5h17v2.2h-17z" fill="#f0a800" stroke="#9a6a00" stroke-width="1"/><path d="M24 19.2v3.6" stroke="#9a6a00" stroke-width="1.4" stroke-linecap="round"/><circle cx="27" cy="9" r="4.2" fill="#00865D"/><path d="M25 9l1.4 1.4 2.6-2.8" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 

@@ -6,7 +6,7 @@ const here = path.dirname(fileURLToPath(import.meta.url)), www = path.resolve(he
 let chromium; try { ({ chromium } = await import('playwright')); } catch { ({ chromium } = req(process.env.PLAYWRIGHT_PATH || '/opt/npm-tools/node_modules/playwright')); }
 const out = path.resolve(here, '../ci-out/v9'); fs.mkdirSync(out, { recursive: true });
 const fails = []; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails.push(m); };
-const harness = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${fs.readFileSync(path.join(www, 'styles.css'), 'utf8')}</style><style>${fs.readFileSync(path.join(www, 'css/quantum-glass.css'), 'utf8')}</style></head><body><div id="sheet-root"></div><div id="toast"></div><div id="app"></div></body></html>`;
+const harness = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${fs.readFileSync(path.join(www, 'styles.css'), 'utf8')}</style><style>${fs.readFileSync(path.join(www, 'css/quantum-glass.css'), 'utf8')}</style><style>${fs.readFileSync(path.join(www, 'css/qualite-analyse.css'), 'utf8')}</style></head><body><div id="sheet-root"></div><div id="toast"></div><div id="app"></div></body></html>`;
 const srv = http.createServer((q, s) => {
   const u = decodeURIComponent(q.url.split('?')[0]);
   if (u === '/') { s.setHeader('content-type', 'text/html'); return s.end(harness); }
@@ -99,6 +99,19 @@ try {
       await p.screenshot({ path: path.join(out, '03-filtres.png') });
       ok(await p.evaluate(async () => (await DB.get('receptions', __ids.did)).rows.length === 14), 'filtres : aucune donnée modifiée');
       await p.click('[data-a=fclr]'); await p.waitForTimeout(200);
+      // 1.0.399 : case « Terminé » directement dans le tableau (PV / Topo / Labo / Listing) → ouvrage complet ; décocher rouvre
+      { const sel = k => `tbody tr[data-i]:not([hidden]) td.el:text-is("Poteau P6")`;
+        const row = p.locator('tbody tr[data-i]', { has: p.locator('td.el', { hasText: /^Poteau P6$/ }) }).first();
+        const pv0 = await p.evaluate(async () => { const r = (await DB.get('receptions', __ids.did)).rows.find(x => x.element === 'Poteau P6'); return !!(r.pvRecu || r.pvExist); });
+        const ks = ['topo', 'labo', 'listing', ...(pv0 ? [] : ['pv'])];
+        for (const k of ks) { await row.locator(`[data-rchk=${k}]`).first().click(); await p.waitForTimeout(250); }
+        const st = await p.evaluate(async () => { const r = (await DB.get('receptions', __ids.did)).rows.find(x => x.element === 'Poteau P6'); return { topo: r.coll?.topo?.state, impl: r.coll?.impl?.state, labo: r.coll?.labo?.state, listing: r.coll?.listing?.state, pv: !!(r.pvRecu || r.pvExist) }; });
+        const comp = await p.locator('tbody tr.rcomplete td.el', { hasText: /^Poteau P6$/ }).count();
+        ok(st.topo === 'closed' && st.impl === 'closed' && st.labo === 'closed' && st.listing === 'closed' && st.pv && comp === 1, 'coches du tableau : Topo / Labo / Listing / PV terminés sans pièce, ligne « Complet » (' + JSON.stringify(st) + ')');
+        await p.screenshot({ path: path.join(out, '03b-coches.png') });
+        for (const k of ks) { await p.locator('tbody tr[data-i]', { has: p.locator('td.el', { hasText: /^Poteau P6$/ }) }).first().locator(`[data-rchk=${k}]`).first().click(); await p.waitForTimeout(250); }
+        const back = await p.evaluate(async () => { const r = (await DB.get('receptions', __ids.did)).rows.find(x => x.element === 'Poteau P6'); return ['topo', 'labo', 'listing'].every(k => r.coll?.[k]?.state !== 'closed'); });
+        ok(back && await p.locator('tbody tr.rcomplete').count() === 0, 'coches : décocher rouvre (aucune donnée perdue)'); }
       await p.locator('.fullpage table.rec thead th', { hasText: 'Niveau' }).click(); await p.waitForTimeout(150);
       const srt = await p.evaluate(() => ({ a: document.querySelector('.fullpage table.rec thead th[aria-sort]')?.textContent.trim(), first: document.querySelector('tbody tr[data-i]:not([hidden]) td.el').textContent }));
       ok(srt.a && /Niveau/.test(srt.a), 'tri par Niveau (en-tête cliquable, aria-sort) (' + JSON.stringify(srt) + ')');

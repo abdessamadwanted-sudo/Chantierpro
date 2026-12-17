@@ -601,3 +601,12 @@ Voir `docs/QUALITY_PRO.md`. Cellules photo / croquis / Topo / Labo / Listing →
 - Fond Qualité et Plans : **graphite net** (#15181D, aplats opaques, filets argent, accent or) — bleu océan et flou retirés (demande du propriétaire, 17/12 13:04).
 - Plans : « Types » retiré, seuls les lots restent (chaque lot garde son panneau d'avancement) ; « Tous les niveaux » ou un niveau précis ; le niveau choisi s'ouvre déplié ; fond en aplat net ; miniatures 960 px (cache renouvelé).
 - Testé : Node (qespaces, qcollect, qmatrix + suites existantes), Chromium (réception V9, visual-contract, pearl-quality, qdossier-ui, reception-docs, collab-ui, overlay, capture…). Non testé : Android / Huawei, rendu réel sur téléphone.
+
+## 1.0.399 — Perle brillant (maquette du propriétaire, 17/12/2026)
+- Service Qualité : fond perle clair, en-tête blanc avec marque Qualité (fiche cochée + casque, plus de bouclier), rail de raccourcis à tuiles brillantes saturées.
+- Radial : disques aux couleurs saturées (texte blanc ≥ 4,5:1) avec relief brillant 100 % vectoriel (dégradés SVG, aucun flou), anneau clair, reflet ; rayons colorés avec points d'attache ; centre « // ACTIVE_MODULE · Service Qualité · 8 NODES » et « [ SELECT CATEGORY ] ».
+- Alerte = cloche rouge + compteur réel, dans le cadre ; rangée du haut compressible (rien ne dépasse du cadre — vérifié par test).
+- Plans et pages du service : même palette Perle claire.
+- Matrice générale : filtre rapide Type d'ouvrage / Niveau en puces avec effectifs ; filtre Type d'ouvrage aussi dans le tableau du jour.
+- Tableau du jour : case « Terminé » directement dans les colonnes PV / Topo / Labo / Listing (sans PDF ; PDF ou photo toujours possible en touchant la cellule) ; ligne « Complet ✓ » quand les quatre sont terminées ; décocher rouvre.
+- Testé : Node, Chromium (pearl-quality avec contrôle « rien hors du cadre », reception-v9-ui avec coches, visual-contract…). Non testé : téléphone réel.

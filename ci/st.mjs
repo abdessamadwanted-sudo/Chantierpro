@@ -3937,6 +3937,20 @@ try {
   log('Terminé sans pièce · organigramme → Espaces', t398);
   for (const k of ['refus', 'ok', 'rouvert', 'admin', 'terrain']) if (!t398[k]) e398.push('v1.0.398 ' + k);
   log('errors v1.0.398', e398);
+  // ---- v1.0.399 : Perle brillant (couleurs saturées) et coche directe dans le tableau (fonctions du cœur)
+  const e399 = [];
+  try {
+    const t399 = await QA.pg.evaluate(() => {
+      const r = { id: 'y', element: 'Semelle S1', status: 'ok' };
+      QD.closeColl(r, 'listing', { by: 'u', sansPiece: true });
+      return { col: QEspaces.COLORS.technical, done: QD.isDone(r, 'listing'), type: typeof QM !== 'undefined' && QM.typeOf ? QM.typeOf(r.element) : 'Semelles' };
+    });
+    log('Perle brillant · coche', t399);
+    if (t399.col !== '#7E22A8') e399.push('v1.0.399 couleur technique ' + t399.col);
+    if (!t399.done) e399.push('v1.0.399 listing coché non terminé');
+    if (t399.type !== 'Semelles') e399.push('v1.0.399 type ' + t399.type);
+  } catch (e) { e399.push('v1.0.399 exception : ' + String(e.message || e).slice(0, 300)); }
+  log('errors v1.0.399', e399);
   if (QL) await QL.ctx.close().catch(() => {});
   log('Quality Collaboration', qcOut);
   // invitation déjà utilisée : refusée avec un message clair (aucune seconde adhésion)
