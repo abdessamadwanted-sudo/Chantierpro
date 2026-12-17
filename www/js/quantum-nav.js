@@ -334,12 +334,20 @@ const QuantumNav = (() => {
     function radial(parent, entries, label, total) {
       const panel = el(parent, 'div', 'qg-panel');
       const gid = 'qg' + id;
-      const svg = sv(panel, 'svg', { viewBox: '0 0 380 410', role: 'group', 'aria-label': 'Navigation radiale : ' + label, class: 'qg-radial' });
+      const svg = sv(panel, 'svg', { viewBox: pearl ? '0 0 380 428' : '0 0 380 410', role: 'group', 'aria-label': 'Navigation radiale : ' + label, class: 'qg-radial' });
       const defs = sv(svg, 'defs');
       // 1.0.376 : plus de grille ni de cercles pointillés (demande du propriétaire) — halo doux derrière les catégories
       const glow = sv(defs, 'radialGradient', { id: gid + 'h', cx: '50%', cy: '50%', r: '50%' });
       sv(glow, 'stop', { offset: '0%', class: 'qg-halo-a' }); sv(glow, 'stop', { offset: '100%', class: 'qg-halo-b' });
       sv(svg, 'ellipse', { cx: CX, cy: CY, rx: 188, ry: 200, fill: 'url(#' + gid + 'h)', class: 'qg-halo', 'pointer-events': 'none' });
+      if (pearl) {   // 1.0.399 « Perle brillant » : relief 100 % vectoriel (dégradés SVG, aucun flou) — net sur tout écran
+        const sh = sv(defs, 'radialGradient', { id: gid + 's', cx: '36%', cy: '28%', r: '78%' });
+        [['0%', '#fff', .62], ['38%', '#fff', .14], ['62%', '#000', 0], ['100%', '#000', .34]].forEach(([o, c, a]) => sv(sh, 'stop', { offset: o, 'stop-color': c, 'stop-opacity': a }));
+        const gl = sv(defs, 'linearGradient', { id: gid + 'g', x1: '0', y1: '0', x2: '0', y2: '1' });
+        [['0%', .85], ['100%', 0]].forEach(([o, a]) => sv(gl, 'stop', { offset: o, 'stop-color': '#fff', 'stop-opacity': a }));
+        const cg = sv(defs, 'radialGradient', { id: gid + 'c', cx: '40%', cy: '32%', r: '80%' });
+        [['0%', '#ffffff'], ['70%', '#eef0f4'], ['100%', '#d9dde4']].forEach(([o, c]) => sv(cg, 'stop', { offset: o, 'stop-color': c }));
+      }
       // Plus de balayage radar rotatif (demande du propriétaire, 1.0.363) : anneau segmenté et particules uniquement.
       const count = entries.length, NR = +((count <= 6 ? 44 : count <= 8 ? 42 : 39) * (pearl ? 0.9 : 1)).toFixed(1);
       const layer = sv(svg, 'g', { class: 'qg-rays', 'pointer-events': 'none' });
@@ -348,6 +356,11 @@ const QuantumNav = (() => {
         const x = +(CX + 141 * Math.cos(angle)).toFixed(1), y = +(CY + 151 * Math.sin(angle)).toFixed(1);
         const lit = sv(layer, 'g'); lit.style.setProperty('--nc', shade(i, node)); lit.dataset.n = node.id;
         sv(lit, 'line', { x1: CX, y1: CY, x2: x, y2: y, class: 'qg-ray' });
+        if (pearl) {   // points d'attache aux deux extrémités du rayon (bord du cœur et bord du nœud)
+          const d = Math.hypot(x - CX, y - CY), ux = (x - CX) / d, uy = (y - CY) / d, nr = +((count <= 6 ? 44 : count <= 8 ? 42 : 39) * 0.9);
+          sv(lit, 'circle', { cx: +(CX + ux * 66).toFixed(1), cy: +(CY + uy * 66).toFixed(1), r: 3.4, class: 'qg-dot' });
+          sv(lit, 'circle', { cx: +(x - ux * (nr + 2)).toFixed(1), cy: +(y - uy * (nr + 2)).toFixed(1), r: 3.4, class: 'qg-dot' });
+        }
         const particle = sv(lit, 'circle', { r: 2.6, cx: CX, cy: CY, class: 'qg-particle' });
         if (motionOff()) { particle.setAttribute('cx', ((CX + x) / 2).toFixed(1)); particle.setAttribute('cy', ((CY + y) / 2).toFixed(1)); }
         else sv(particle, 'animateMotion', { path: `M0 0L${(x - CX).toFixed(1)} ${(y - CY).toFixed(1)}`, dur: (2 + (i % 3) * 0.8).toFixed(1) + 's', begin: (i * 0.3).toFixed(1) + 's', repeatCount: 'indefinite' });
@@ -359,10 +372,13 @@ const QuantumNav = (() => {
         group.style.setProperty('--nc', shade(i, node));
         const K = NR / 41;   // 1.0.374 : nœuds plus grands (taille selon le nombre de catégories, sans chevauchement)
         sv(group, 'circle', { cx: x, cy: y, r: NR + 3, class: 'qg-hit' });
+        if (pearl) sv(group, 'circle', { cx: x, cy: y, r: +(NR + 1.6).toFixed(1), class: 'qg-rim' });
         sv(group, 'circle', { cx: x, cy: y, r: NR, class: 'qg-disc' });
+        if (pearl) sv(group, 'circle', { cx: x, cy: y, r: NR, fill: 'url(#' + gid + 's)', class: 'qg-shine', 'pointer-events': 'none' });
         sv(group, 'circle', { cx: x, cy: y, r: +(NR - 5).toFixed(1), class: 'qg-disc2' });
+        if (pearl) sv(group, 'ellipse', { cx: x, cy: +(y - NR * 0.52).toFixed(1), rx: +(NR * 0.62).toFixed(1), ry: +(NR * 0.32).toFixed(1), fill: 'url(#' + gid + 'g)', class: 'qg-gloss2', 'pointer-events': 'none' });
         sv(group, 'path', { d: `M${+(x - 23 * K).toFixed(1)} ${+(y - 25 * K).toFixed(1)}Q${x} ${+(y - 40 * K).toFixed(1)} ${+(x + 23 * K).toFixed(1)} ${+(y - 25 * K).toFixed(1)}`, class: 'qg-gloss' });
-        const pz = +((pearl ? 30 : 24) * K).toFixed(1), picture = sv(group, 'svg', { x: +(x - pz / 2).toFixed(1), y: +(y - (pearl ? 33 : 28) * K).toFixed(1), width: pz, height: pz, viewBox: '0 0 24 24', class: 'i qg-pict' });
+        const pz = +((pearl ? 33 : 24) * K).toFixed(1), picture = sv(group, 'svg', { x: +(x - pz / 2).toFixed(1), y: +(y - (pearl ? 35 : 28) * K).toFixed(1), width: pz, height: pz, viewBox: '0 0 24 24', class: 'i qg-pict' });
         picture.innerHTML = svgInner(pic(node));
         const lines = words(node.short || node.label);
         const longest = Math.max(...lines.map(l => l.length)), size = +((longest <= 9 ? 11.5 : longest <= 12 ? 10.2 : 9) * Math.min(1.12, 0.94 + K * 0.07)).toFixed(1);
@@ -388,15 +404,16 @@ const QuantumNav = (() => {
           all[(all.indexOf(group) + step + all.length) % all.length].focus();
         });
       });
-      sv(svg, 'circle', { cx: CX, cy: CY, r: 57, class: 'qg-core' });
+      sv(svg, 'circle', { cx: CX, cy: CY, r: 57, class: 'qg-core', ...(pearl ? { fill: 'url(#' + gid + 'c)' } : {}) });
       sv(svg, 'circle', { cx: CX, cy: CY, r: 65, class: 'qg-orbit qg-seg-ring', 'pointer-events': 'none' });
       // 1.0.398 : retour au premier rendu du radial (sans halo « Arctic » ni anneaux d'accent) — anneau segmenté et points mobiles conservés
-      if (!pearl) sv(svg, 'text', { x: CX, y: 182, class: 'qg-core-a' }, '// ACTIVE_MODULE');
+      // 1.0.399 : le centre affiche de nouveau // ACTIVE_MODULE, le titre et le nombre de nœuds (demande du propriétaire, maquette Perle brillant)
+      sv(svg, 'text', { x: CX, y: pearl ? 180 : 182, class: 'qg-core-a' }, '// ACTIVE_MODULE');
       const head = words(label);
-      const coreSize = pearl ? Math.max(11, Math.min(17, Math.floor(150 / Math.max(...head.map(l => l.length)) ))) : 0;
-      head.forEach((line, k) => { const t = sv(svg, 'text', { x: CX, y: (pearl ? (head.length > 1 ? 199 : 209) : (head.length > 1 ? 201 : 206)) + k * (pearl ? 19 : 15), class: 'qg-core-t' }, line); if (coreSize) t.style.fontSize = coreSize + 'px'; });
-      if (!pearl) sv(svg, 'text', { x: CX, y: 226, class: 'qg-core-a' }, total + (total > 1 ? ' NODES' : ' NODE'));
-      if (!pearl) sv(svg, 'text', { x: CX, y: 407, class: 'qg-foot' }, '[ SELECT CATEGORY ]');
+      const coreSize = pearl ? Math.max(11, Math.min(16, Math.floor(140 / Math.max(...head.map(l => l.length)) ))) : 0;
+      head.forEach((line, k) => { const t = sv(svg, 'text', { x: CX, y: (pearl ? (head.length > 1 ? 199 : 208) : (head.length > 1 ? 201 : 206)) + k * (pearl ? 17 : 15), class: 'qg-core-t' }, line); if (coreSize) t.style.fontSize = coreSize + 'px'; });
+      sv(svg, 'text', { x: CX, y: pearl ? 238 : 226, class: 'qg-core-a' }, total + (total > 1 ? ' NODES' : ' NODE'));
+      sv(svg, 'text', { x: CX, y: pearl ? 422 : 407, class: 'qg-foot' }, '[ SELECT CATEGORY ]');
       if (!pearl) { const status = el(panel, 'div', 'qg-status'); status.append(eco); }   // l'option Éco ne concerne que les animations du radar (Perle : dans le bas du cadre)
       return svg;
     }

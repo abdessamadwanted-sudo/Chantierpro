@@ -792,7 +792,7 @@ const ST = (() => {
             const mark = document.createElement('span');
             mark.className = 'q-service-mark';
             mark.setAttribute('aria-label', premium ? 'Service Qualité' : svcFocus.label);
-            if (premium) mark.innerHTML = icon('shield');
+            if (premium) mark.innerHTML = typeof QEspaces !== 'undefined' && QEspaces.BRAND ? QEspaces.BRAND : icon('shield');   // 1.0.399 : marque Qualité partout
             else mark.append(serviceIcon.cloneNode(true));
             title.append(mark);
           }

@@ -36,8 +36,8 @@ test('suivi personnel = filtre du tableau partagé ; statistiques réelles (N/A 
   assert.equal(QE.stats([], '2026-12-15').taux, null, 'aucune ligne : pas de taux inventé');
 });
 test('catégories Perle : couleurs DESIGN.md et pictogrammes bicolores', () => {
-  const n = QE.decorate({ id: 'espaces' }); assert.equal(n.color, '#095A74'); assert.match(n.svg, /<svg/);
-  for (const [k, c] of Object.entries({ technical: '#662577', library: '#145889', recolement: '#326621', direction: '#874508', spatial: '#922343', planning: '#812354', more: '#006368' })) assert.equal(QE.decorate({ id: k }).color, c, k);
+  const n = QE.decorate({ id: 'espaces' }); assert.equal(n.color, '#0A6F8F'); assert.match(n.svg, /<svg/);
+  for (const [k, c] of Object.entries({ technical: '#7E22A8', library: '#1565B8', recolement: '#2E7D1F', direction: '#B35A0A', spatial: '#B0244F', planning: '#A3236A', more: '#00777D' })) assert.equal(QE.decorate({ id: k }).color, c, k);
   const colours = svg => new Set([...svg.matchAll(/#[0-9a-fA-F]{6}/g)].map(m => m[0].toLowerCase()));
   for (const k of ['technical', 'library', 'recolement', 'direction', 'espaces', 'spatial', 'planning', 'more']) assert.ok(colours(QE.ICONS[k]).size >= 2, k + ' bicolore');
 });

@@ -1,29 +1,29 @@
-/* 1.0.395 — Service Qualité « Perle » (DESIGN.md) : palette bleu océan, en-tête arrondi à contour cyan,
-   barre de raccourcis pétrole, cadre du graphique étendu vers le bas (filet cyan), cloche or sur bordeaux,
+/* 1.0.395 — Service Qualité « Perle » (DESIGN.md) : fond gris perle non éblouissant, en-tête arrondi à contour graphite,
+   barre de raccourcis graphite, cadre du graphique étendu vers le bas (filet pétrole), cloche or sur bordeaux,
    catégories colorées à pictogrammes bicolores. Le moteur animé (anneau segmenté, rayons, points mobiles) est conservé tel quel. */
 #app.q-pearl {
-  --pearl-bg: #15181D; --pearl-surface: #1E2228; --pearl-ink: #F4F6F8; --pearl-muted: #C3C9D1;
-  --pearl-line: #A7AFBA; --pearl-graphite: #22262D; --pearl-team: #F2C14E;   /* 1.0.398 : bleu retiré (demande du propriétaire) — graphite net */
+  --pearl-bg: #E5E6E8; --pearl-surface: #EFF0F2; --pearl-ink: #17212B; --pearl-muted: #4E5B67;
+  --pearl-line: #087A90; --pearl-graphite: #39444F; --pearl-team: #00778B;
   background: var(--pearl-bg) !important; color: var(--pearl-ink);
   min-height: 100dvh;
 }
 #app.q-pearl > .topbar {
-  margin: 8px 8px 6px; border: 2px solid var(--pearl-line) !important; border-radius: 22px;
-  background: linear-gradient(180deg, #285f82, #194c68) !important; color: var(--pearl-ink) !important;
+  margin: 8px 8px 6px; border: 2px solid #2b3641 !important; border-radius: 22px;
+  background: linear-gradient(180deg, #f6f7f8, #e9ebee) !important; color: var(--pearl-ink) !important;
   box-shadow: 0 2px 0 #ffffff inset, 0 4px 12px #17212b1f !important;
 }
 #app.q-pearl > .topbar :is(.iconbtn, .tb-menu, button) { color: var(--pearl-ink) !important; }
 #app.q-pearl > .topbar svg { stroke: var(--pearl-ink); }
-#app.q-pearl .q-brand-title { color: var(--pearl-ink) !important; font-weight: 750 !important; letter-spacing: .2px; }
+#app.q-pearl .q-brand-title { color: #0F2E44 !important; font-weight: 750 !important; letter-spacing: .2px; }
 #app.q-pearl .q-brand-title em { color: var(--pearl-team) !important; }
-#app.q-pearl .tb-crumb { color: var(--pearl-ink) !important; font-weight: 600; }
-#app.q-pearl .tb-crumb a { color: var(--pearl-muted) !important; }
+#app.q-pearl .tb-crumb { color: #2b3641 !important; font-weight: 600; }
+#app.q-pearl .tb-crumb a { color: #5a6774 !important; }
 #app.q-pearl .q-service-mark { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
 #app.q-pearl .q-service-mark svg.q-pearl-mark { width: 32px; height: 32px; filter: drop-shadow(0 1px 1px #17212b33); }
 /* la cloche passe dans le cadre (même action) : l'indicateur d'en-tête est masqué seulement quand le cadre Perle est affiché */
 body.qg-pearl-on #app.q-pearl #tbActions .q-alerts { display: none !important; }
 
-/* barre de raccourcis pétrole, défilement horizontal conservé */
+/* barre de raccourcis graphite, défilement horizontal conservé */
 #app.q-pearl .q-crystal-fixed-tools .st-qa, #app.q-pearl .st-ptools-p .st-qa {
   background: var(--pearl-graphite) !important; border-radius: 16px !important; margin: 0 8px !important;
   box-shadow: inset 0 1px #ffffff1f, 0 3px 8px #17212b33 !important; border: 0 !important;
@@ -36,26 +36,25 @@ body.qg-pearl-on #app.q-pearl #tbActions .q-alerts { display: none !important; }
 
 /* ---- cadre du graphique ---- */
 .qg.qg-pearl {
-  --bg: var(--pearl-surface, #205677); --surface: #205677; --card: #245978; --border: #69AECB;
-  --text: var(--pearl-ink, #F3FBFF); --muted: var(--pearl-muted, #CDE5F5);
-  --accent: #47E9FF; --core: #58D8F3;
+  --bg: var(--pearl-surface, #EFF0F2); --surface: #f6f7f8; --card: #f6f7f8; --border: #b9c2ca; --text: #17212B; --muted: #4E5B67;
+  --accent: #662577; --core: #7a2f8f;
   background: transparent; border: 0; box-shadow: none; padding: 0; color: var(--text);
 }
 .qg.qg-pearl .qg-head { display: none; }
 .qg.qg-pearl .qg-stage {
   margin: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
-  border: 2px solid var(--pearl-line, #58D8F3); border-radius: 24px;
-  background: radial-gradient(ellipse at 50% 42%, #285f82, #194c68 70%);
+  border: 2px solid var(--pearl-line, #087A90); border-radius: 24px;
+  background: radial-gradient(ellipse at 50% 42%, #f7f8f9, #eceef0 70%);
   box-shadow: inset 0 1px #ffffff, 0 4px 14px #17212b1a;
   min-height: calc(100dvh - 230px); padding: 12px 12px 10px;
 }
 .qg.qg-pearl button, .qg.qg-pearl select, .qg.qg-pearl input[type="search"] {
-  color: var(--text); background: linear-gradient(180deg, #285f82, #194c68); border: 1px solid var(--border); box-shadow: 0 2px 4px #17212b1f;
+  color: var(--text); background: linear-gradient(180deg, #fbfbfc, #e7e9ec); border: 1px solid #b9c2ca; box-shadow: 0 2px 4px #17212b1f;
 }
-.qg.qg-pearl .qg-pill svg, .qg.qg-pearl .qg-back svg { stroke: var(--text); }
-.qg.qg-pearl .qg-add svg { stroke: var(--accent); }
-.qg.qg-pearl .qg-back, .qg.qg-pearl .qg-fwd { border-style: dashed; border-color: var(--border); }
-.qg.qg-pearl button:is(:hover, :focus-visible) { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 1px; }
+.qg.qg-pearl .qg-pill svg, .qg.qg-pearl .qg-back svg { stroke: #2b3641; }
+.qg.qg-pearl .qg-add svg { stroke: #7a2f8f; }
+.qg.qg-pearl .qg-back, .qg.qg-pearl .qg-fwd { border-style: dashed; border-color: #3a4652; }
+.qg.qg-pearl button:is(:hover, :focus-visible) { border-color: #087A90; outline: 2px solid #087A90; outline-offset: 1px; }
 
 /* cloche or sur bordeaux, badge rouge, compteur réel */
 .qg.qg-pearl .qg-alert-bell { order: 9; width: auto; min-width: 64px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px;
@@ -78,29 +77,29 @@ body.qg-pearl-on #app.q-pearl #tbActions .q-alerts { display: none !important; }
 .qg.qg-pearl .qg-gloss { display: none; }
 .qg.qg-pearl svg.qg-pict { color: #fff; stroke: none; filter: none; }
 .qg.qg-pearl .qg-label { fill: #ffffff; stroke: none; font-weight: 700; letter-spacing: .1px; }
-.qg.qg-pearl .qg-node:focus-visible .qg-disc { stroke: #F3FBFF; stroke-width: 3.5; }
-.qg.qg-pearl .qg-core { fill: #205677; stroke: var(--core); stroke-width: 3; filter: drop-shadow(0 3px 6px #17212b33); }
-.qg.qg-pearl .qg-seg-ring { stroke: var(--core); }
-.qg.qg-pearl .qg-core-t { fill: var(--text); font: 800 17px var(--font-ui); }
+.qg.qg-pearl .qg-node:focus-visible .qg-disc { stroke: #17212B; stroke-width: 3.5; }
+.qg.qg-pearl .qg-core { fill: #fbfbfc; stroke: #7a2f8f; stroke-width: 3; filter: drop-shadow(0 3px 6px #17212b33); }
+.qg.qg-pearl .qg-seg-ring { stroke: #7a2f8f; }
+.qg.qg-pearl .qg-core-t { fill: #1d2b38; font: 800 17px var(--font-ui); }
 .qg.qg-pearl .qg-stat-bg { fill: #C32130; }
-.qg.qg-pearl .qg-late-t { fill: #FFD0DA; font-weight: 700; }
-.qg.qg-pearl .qg-list .qg-card { background: var(--card); border-color: var(--border); color: var(--text); }
-.qg.qg-pearl .qg-list .qg-card small { color: var(--muted); }
+.qg.qg-pearl .qg-late-t { fill: #922343; font-weight: 700; }
+.qg.qg-pearl .qg-list .qg-card { background: #f6f7f8; border-color: #c6ced6; color: #17212B; }
+.qg.qg-pearl .qg-list .qg-card small { color: #4E5B67; }
 .qg.qg-pearl .qg-glyph { background: var(--nc); border-radius: 12px; }
-.qg.qg-pearl .qg-empty, .qg.qg-pearl .qg-hud { color: var(--muted); }
-.qg.qg-pearl .qg-crumb b { color: var(--accent); }
+.qg.qg-pearl .qg-empty, .qg.qg-pearl .qg-hud { color: #4E5B67; }
+.qg.qg-pearl .qg-crumb b { color: #662577; }
 
 /* bas du cadre : nombre de catégories, puis Plans à gauche · Éco au centre · micro à droite */
 .qg.qg-pearl .qg-foot-row { display: block; padding-top: 6px; }
-.qg.qg-pearl .qg-count { display: block; color: var(--muted); font-size: 15px; margin: 0 4px 8px; }
+.qg.qg-pearl .qg-count { display: block; color: #2b3641; font-size: 15px; margin: 0 4px 8px; }
 .qg.qg-pearl .qg-footbar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
 .qg.qg-pearl .qg-fslot-left { justify-self: start; }
 .qg.qg-pearl .qg-fslot-right { justify-self: end; }
 .qg.qg-pearl .qg-fbtn { width: 58px; height: 58px; padding: 0; display: grid; place-items: center; border-radius: 18px; }
 .qg.qg-pearl .qg-fbtn[hidden] { display: none; }
-.qg.qg-pearl .qg-fbtn svg { width: 30px; height: 30px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.qg.qg-pearl .qg-eco { min-width: 76px; border-radius: 16px; color: var(--text) !important; font: 700 15px var(--font-ui) !important; letter-spacing: 0; }
-.qg.qg-pearl .qg-eco[aria-pressed="true"] { border-color: var(--accent); color: var(--accent) !important; }
+.qg.qg-pearl .qg-fbtn svg { width: 30px; height: 30px; fill: none; stroke: #0f5f74; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.qg.qg-pearl .qg-eco { min-width: 76px; border-radius: 16px; color: #17212B !important; font: 700 15px var(--font-ui) !important; letter-spacing: 0; }
+.qg.qg-pearl .qg-eco[aria-pressed="true"] { border-color: #087A90; color: #087A90 !important; }
 /* les boutons flottants qu'ils remplacent ne doublonnent pas le cadre */
 body.qg-pearl-on #plansFab, body.qg-pearl-on #st-ai-fab { display: none !important; }
 
@@ -124,82 +123,64 @@ body.qg-pearl-on #plansFab, body.qg-pearl-on #st-ai-fab { display: none !importa
 .qesp-sheet .qesp-kpi small { font-size: 11px; color: var(--muted, #5a6774); text-align: center; }
 @media (prefers-reduced-motion: reduce) { .qg.qg-pearl .qg-disc { transition: none; } }
 
-/* ================= 1.0.396 — Glassmorphism 2.0 =================
-   Verre dépoli sur fond océan « aurora » : surfaces translucides (flou + saturation), bord lumineux 1 px,
-   reflet interne discret, ombres en couches. Lisibilité des textes clairs ≥ 4,5:1, disques des catégories opaques.
+/* ================= 1.0.396 — Glassmorphism 2.0 (demande du propriétaire) =================
+   Verre dépoli clair sur fond perle « aurora » : surfaces translucides (flou + saturation), bord lumineux 1 px,
+   reflet interne discret, ombres en couches. Lisibilité d'abord : textes foncés ≥ 4,5:1, disques des catégories opaques.
    Économie : en mode Éco ou si l'utilisateur réduit la transparence, plus de flou (surfaces pleines). */
 #app.q-pearl {
-  --glass-fill: rgba(34, 89, 123, .78);
-  --glass-shadow: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 -1px 0 rgba(17, 60, 86, .06) inset, 0 8px 24px -8px rgba(17, 60, 86, .22), 0 2px 6px rgba(17, 60, 86, .08);
+  --glass-fill: rgba(255, 255, 255, .56); --glass-fill-strong: rgba(255, 255, 255, .72); --glass-edge: rgba(255, 255, 255, .85);
+  --glass-shadow: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 -1px 0 rgba(23, 33, 43, .06) inset, 0 8px 24px -8px rgba(23, 33, 43, .22), 0 2px 6px rgba(23, 33, 43, .08);
   --glass-blur: blur(18px) saturate(165%);
-  background-color: var(--pearl-bg) !important;
-  background-image: radial-gradient(42% 30% at 12% 18%, rgba(36, 167, 214, .42), transparent 70%),
-    radial-gradient(38% 28% at 92% 38%, rgba(26, 112, 214, .38), transparent 70%),
-    radial-gradient(46% 30% at 30% 92%, rgba(32, 151, 179, .34), transparent 70%),
-    radial-gradient(40% 26% at 85% 88%, rgba(39, 140, 216, .30), transparent 70%) !important;
+  background-color: #E5E6E8 !important;
+  background-image: radial-gradient(42% 30% at 12% 18%, rgba(8, 122, 144, .30), transparent 70%),
+    radial-gradient(38% 28% at 92% 38%, rgba(102, 37, 119, .26), transparent 70%),
+    radial-gradient(46% 30% at 30% 92%, rgba(255, 197, 54, .26), transparent 70%),
+    radial-gradient(40% 26% at 85% 88%, rgba(9, 90, 116, .22), transparent 70%) !important;
   background-attachment: fixed;
 }
 #app.q-pearl > .topbar {
-  background: linear-gradient(160deg, rgba(40, 95, 130, .90), rgba(24, 72, 103, .83)) !important;
+  background: linear-gradient(160deg, rgba(255, 255, 255, .78), rgba(255, 255, 255, .5)) !important;
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-  border: 2px solid rgba(102, 203, 238, .75) !important; box-shadow: var(--glass-shadow) !important;
+  border: 2px solid rgba(43, 54, 65, .85) !important; box-shadow: var(--glass-shadow) !important;
 }
 #app.q-pearl .q-crystal-fixed-tools .st-qa, #app.q-pearl .st-ptools-p .st-qa {
-  background: linear-gradient(160deg, rgba(27, 83, 111, .92), rgba(19, 63, 90, .86)) !important;
+  background: linear-gradient(160deg, rgba(57, 68, 79, .88), rgba(43, 52, 61, .80)) !important;
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
   border: 1px solid rgba(255, 255, 255, .22) !important;
   box-shadow: 0 1px 0 rgba(255, 255, 255, .18) inset, 0 10px 24px -10px rgba(23, 33, 43, .5) !important;
 }
 #app.q-pearl .st-qa .st-qa-b { box-shadow: 0 1px 0 rgba(255, 255, 255, .28) inset, 0 4px 10px -4px rgba(0, 0, 0, .45) !important; border: 1px solid rgba(255, 255, 255, .18) !important; }
 .qg.qg-pearl .qg-stage {
-  background: linear-gradient(165deg, rgba(40, 95, 130, .70), rgba(26, 77, 109, .62) 55%, rgba(33, 87, 120, .75)),
-    radial-gradient(60% 45% at 50% 45%, rgba(40, 120, 158, .34), transparent 75%);
+  background: linear-gradient(165deg, rgba(255, 255, 255, .62), rgba(255, 255, 255, .38) 55%, rgba(255, 255, 255, .5)),
+    radial-gradient(60% 45% at 50% 45%, rgba(255, 255, 255, .55), transparent 75%);
   -webkit-backdrop-filter: var(--glass-blur, blur(18px) saturate(165%)); backdrop-filter: var(--glass-blur, blur(18px) saturate(165%));
-  box-shadow: 0 1px 0 rgba(255, 255, 255, .95) inset, 0 0 0 1px rgba(111, 215, 245, .55) inset, 0 18px 40px -18px rgba(71, 213, 255, .45), 0 4px 12px rgba(23, 33, 43, .1);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .95) inset, 0 0 0 1px rgba(255, 255, 255, .55) inset, 0 18px 40px -18px rgba(8, 122, 144, .45), 0 4px 12px rgba(23, 33, 43, .1);
 }
 .qg.qg-pearl button, .qg.qg-pearl select, .qg.qg-pearl input[type="search"] {
-  background: linear-gradient(170deg, rgba(42, 98, 137, .90), rgba(23, 69, 101, .84));
+  background: linear-gradient(170deg, rgba(255, 255, 255, .82), rgba(255, 255, 255, .52));
   -webkit-backdrop-filter: blur(10px) saturate(150%); backdrop-filter: blur(10px) saturate(150%);
-  border: 1px solid rgba(111, 197, 229, .64); box-shadow: 0 1px 0 #b4edff80 inset, 0 0 0 1px rgba(23, 33, 43, .14), 0 6px 14px -6px rgba(23, 33, 43, .3);
+  border: 1px solid rgba(255, 255, 255, .9); box-shadow: 0 1px 0 #fff inset, 0 0 0 1px rgba(23, 33, 43, .14), 0 6px 14px -6px rgba(23, 33, 43, .3);
 }
-.qg.qg-pearl input[type="search"]::placeholder { color: var(--muted); }
-.qg.qg-pearl .qg-back, .qg.qg-pearl .qg-fwd { border: 1px dashed rgba(153, 216, 239, .7); }
+.qg.qg-pearl .qg-back, .qg.qg-pearl .qg-fwd { border: 1px dashed rgba(43, 54, 65, .7); }
 .qg.qg-pearl .qg-alert-bell { background: linear-gradient(160deg, rgba(94, 56, 66, .96), rgba(71, 47, 54, .96)) !important; background-color: #472F36 !important;
   box-shadow: 0 1px 0 rgba(255, 255, 255, .22) inset, 0 8px 18px -8px rgba(122, 42, 53, .8) !important; }
-.qg.qg-pearl .qg-core { fill: rgba(22, 72, 103, .90); }
+.qg.qg-pearl .qg-core { fill: rgba(255, 255, 255, .86); }
 .qg.qg-pearl .qg-disc2 { fill: #fff; fill-opacity: .1; stroke: #fff; stroke-opacity: .5; }
 .qg.qg-pearl .qg-disc { filter: drop-shadow(0 6px 8px rgba(23, 33, 43, .28)); }
-.qg.qg-pearl .qg-list .qg-card { background: var(--glass-fill, rgba(34, 89, 123, .78)); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-color: rgba(111, 197, 229, .64); }
+.qg.qg-pearl .qg-list .qg-card { background: var(--glass-fill, rgba(255, 255, 255, .56)); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-color: rgba(255, 255, 255, .85); }
 /* profil nominatif en verre */
-body.qg-pearl-on .qesp-sheet { background: linear-gradient(170deg, rgba(36, 90, 124, .96), rgba(22, 72, 103, .95)); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%);
-  border-top: 1px solid rgba(255, 255, 255, .9); box-shadow: 0 -10px 30px -12px rgba(23, 33, 43, .35); color: #F3FBFF; --muted: #CDE5F5; }
-body.qg-pearl-on .qesp-sheet :is(.qesp-row, .qesp-kpi > *, .qesp-tabs button:not(.on)) { background: rgba(45, 102, 139, .63); border-color: rgba(111, 197, 229, .47); }
+body.qg-pearl-on .qesp-sheet { background: linear-gradient(170deg, rgba(250, 251, 252, .9), rgba(238, 240, 243, .84)); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%);
+  border-top: 1px solid rgba(255, 255, 255, .9); box-shadow: 0 -10px 30px -12px rgba(23, 33, 43, .35); color: #17212B; }
+body.qg-pearl-on .qesp-sheet :is(.qesp-row, .qesp-kpi > *, .qesp-tabs button:not(.on)) { background: rgba(255, 255, 255, .6); border-color: rgba(23, 33, 43, .14); }
 /* économie et accessibilité : pas de flou (surfaces pleines équivalentes) */
 .qg.qg-pearl.qg-eco .qg-stage, .qg.qg-pearl.qg-eco button { -webkit-backdrop-filter: none; backdrop-filter: none; }
-.qg.qg-pearl.qg-eco .qg-stage { background: var(--bg); }
+.qg.qg-pearl.qg-eco .qg-stage { background: #EFF0F2; }
 @media (prefers-reduced-transparency: reduce) {
   #app.q-pearl > .topbar, #app.q-pearl .st-qa, .qg.qg-pearl .qg-stage, .qg.qg-pearl button, body.qg-pearl-on .qesp-sheet { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-  .qg.qg-pearl .qg-stage { background: var(--bg); }
-  #app.q-pearl > .topbar { background: var(--pearl-surface) !important; }
+  .qg.qg-pearl .qg-stage { background: #EFF0F2; }
+  #app.q-pearl > .topbar { background: #F3F4F6 !important; }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .qg.qg-pearl .qg-stage { background: var(--bg); }
-  #app.q-pearl > .topbar { background: var(--pearl-surface) !important; }
+  .qg.qg-pearl .qg-stage { background: #EFF0F2; }
+  #app.q-pearl > .topbar { background: #F3F4F6 !important; }
 }
-
-
-/* ==== 1.0.398 — fond graphite net, sans bleu ni flou (demande du propriétaire : « خلفية ضعيفة، حيد اللون الأزرق ») ====
-   Aplats opaques (aucun backdrop-filter, aucune tache « aurora »), filets argent, accent or ; les couleurs des catégories restent. */
-#app.q-pearl { --glass-fill: #22262D; background: #15181D !important; background-image: none !important; }
-#app.q-pearl > .topbar { background: #1E2228 !important; border: 2px solid #A7AFBA !important; box-shadow: 0 1px 0 #ffffff14 inset, 0 4px 12px #0006 !important; }
-#app.q-pearl .q-crystal-fixed-tools .st-qa, #app.q-pearl .st-ptools-p .st-qa { background: #22262D !important; border: 1px solid #3A4049 !important; box-shadow: none !important; }
-#app.q-pearl .st-qa .st-qa-b { border: 1px solid #ffffff1f !important; box-shadow: none !important; }
-.qg.qg-pearl { --bg: #1E2228; --surface: #1E2228; --card: #262B32; --border: #4A515C; --accent: #F2C14E; --core: #A7AFBA; }
-.qg.qg-pearl .qg-stage { background: #1A1D22 !important; border: 2px solid #A7AFBA !important; box-shadow: 0 1px 0 #ffffff12 inset, 0 6px 18px #0007 !important; }
-.qg.qg-pearl button, .qg.qg-pearl select, .qg.qg-pearl input[type="search"] { background: #262B32; border: 1px solid #4A515C; box-shadow: none; }
-.qg.qg-pearl .qg-back, .qg.qg-pearl .qg-fwd { border: 1px dashed #7D8693; }
-.qg.qg-pearl .qg-core { fill: #22262D; }
-.qg.qg-pearl .qg-list .qg-card { background: #22262D; border-color: #4A515C; }
-body.qg-pearl-on .qesp-sheet { background: #1E2228; border-top: 1px solid #A7AFBA; color: #F4F6F8; --muted: #C3C9D1; }
-body.qg-pearl-on .qesp-sheet :is(.qesp-row, .qesp-kpi > *, .qesp-tabs button:not(.on)) { background: #262B32; border-color: #4A515C; }
-#app.q-pearl > .topbar, #app.q-pearl .st-qa, .qg.qg-pearl .qg-stage, .qg.qg-pearl button, .qg.qg-pearl .qg-list .qg-card, body.qg-pearl-on .qesp-sheet { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }

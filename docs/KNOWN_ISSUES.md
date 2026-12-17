@@ -331,3 +331,8 @@ Le ZIP de préparation peut être conservé par son destinataire. Ses empreintes
 - Miniatures de plans régénérées au premier affichage (cache `thumbs-v2`) : premier passage plus lent sur un gros projet.
 - Pas de nouvelle règle Firestore dans ce lot ; les règles des versions 1.0.394 / 1.0.395 restent à publier par le propriétaire si ce n'est pas fait.
 - Rendu non validé sur téléphone réel.
+
+## 1.0.399
+- Le tableau du jour (plein écran) garde le thème de l'application ; la palette Perle s'applique à l'accueil, aux listes du service et aux Plans.
+- Coche PV = « PV reçu » (même donnée que le bouton Reçu existant).
+- Rendu non validé sur téléphone réel (polices agrandies Huawei à vérifier).
