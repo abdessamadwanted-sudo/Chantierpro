@@ -1,3 +1,8 @@
+## Palette Bleu Océan
+
+- Le Service Qualité utilise un fond océan et des reflets cyan pour les surfaces vitrées du Radial, de la Liste et des profils. Les pictogrammes, les couleurs des catégories et le mode Éco sont conservés.
+- Les commandes et la recherche de Plans utilisent une palette claire ou océan selon le thème actif. Les contrôles ont été vérifiés en navigateur, dont les tailles de téléphone et de tablette.
+
 ## Glassmorphism 2.0 (Service Qualité) 1.0.396
 
 - Rendu Perle en verre dépoli : fond perle « aurora » (pétrole, violet, or), en-tête, raccourcis, cadre, boutons et profil nominatif translucides (flou + saturation, bord lumineux, ombres en couches) ; disques des catégories opaques et textes foncés pour la lisibilité ; animation inchangée.

@@ -631,6 +631,95 @@ table.rec .rd-t { display: block; font-size: 11px; opacity: .8; }
 .ptile .im { background: #0a0f1d; border-radius: 8px; }
 .ptile .im img { background: #fff; }
 
+/* Plans et accès rapide : même palette de l’en-tête aux commandes de recherche. */
+:is(#app:has(> #content > #folders), .fullpage.plansq) {
+  --plans-canvas: #164968;
+  --plans-panel: #205677;
+  --plans-raised: #285f82;
+  --plans-field: #184664;
+  --plans-ink: #f3fbff;
+  --plans-muted: #cde5f5;
+  --plans-line: #6cb9dd;
+  --plans-focus: #47e9ff;
+  --plans-shadow: #103b535e;
+  background: var(--plans-canvas);
+  color: var(--plans-ink);
+}
+html.th-net:not(.th-std) :is(#app:has(> #content > #folders), .fullpage.plansq) {
+  --plans-canvas: #e3f2ff;
+  --plans-panel: #f5faff;
+  --plans-raised: #d4eaff;
+  --plans-field: #f5faff;
+  --plans-ink: #214b70;
+  --plans-muted: #456a88;
+  --plans-line: #527e9e;
+  --plans-focus: #067493;
+  --plans-shadow: #3d71942e;
+}
+:is(#app:has(> #content > #folders), .fullpage.plansq) > .topbar {
+  background: linear-gradient(155deg, var(--plans-raised), var(--plans-panel)) !important;
+  border-color: var(--plans-line);
+  color: var(--plans-ink) !important;
+  box-shadow: inset 0 -1px var(--plans-line), 0 4px 16px var(--plans-shadow);
+}
+#app:has(> #content > #folders) > .topbar :is(.tb-title span, .tb-crumb a) { color: var(--plans-muted); }
+/* Le dossier reste présent lorsque la recherche ne retourne aucun résultat. */
+:is(#content:has(> #folders), .fullpage.plansq) > .search {
+  background: var(--plans-field);
+  color: var(--plans-muted);
+  box-shadow: inset 0 0 0 1px var(--plans-line);
+}
+:is(#content:has(> #folders), .fullpage.plansq) > .search:focus-within {
+  box-shadow: inset 0 0 0 2px var(--plans-focus);
+}
+:is(#content:has(> #folders), .fullpage.plansq) > .search input {
+  color: var(--plans-ink);
+  caret-color: var(--plans-ink);
+}
+:is(#content:has(> #folders), .fullpage.plansq) > .search input::placeholder {
+  color: var(--plans-muted);
+  opacity: 1;
+}
+#content:has(> #folders) > .empty, .plansq .pq-body > .empty {
+  background: var(--plans-panel) !important;
+  border-color: var(--plans-line) !important;
+  box-shadow: none !important;
+  color: var(--plans-muted);
+}
+.plv {
+  background: linear-gradient(180deg, var(--plans-raised), var(--plans-canvas));
+  box-shadow: 0 8px 14px -8px var(--plans-shadow);
+}
+.plv :is(.plv-sel, .plv-sel .plv-act, .plv-fold, .plv-cat .lot-tbox),
+.plansq :is(.pq-tools .btn.ghost, .pq-h, .pq-t) {
+  background: var(--plans-panel);
+  border-color: var(--plans-line);
+  color: var(--plans-ink);
+}
+.plv :is(.plv-cur, .plv-mi.on) { color: var(--plans-ink); }
+.plv :is(.plv-chev, .plv-cur small, .plv-mi small, .lot-tbox small, .lot-tchev),
+.plansq :is(.pq-h span, .pq-h svg.i:last-child) { color: var(--plans-muted); }
+.plv .lot-tbox small { background: var(--plans-raised); }
+.plv :is(.plv-menu, .plv-cat .lot-pick) {
+  background: var(--plans-panel);
+  border-color: var(--plans-line);
+  color: var(--plans-ink);
+}
+.plv :is(.plv-mi, .lot-pick .lp-i, .lot-pick .lp-type, .lot-pick .lp-fam, .lot-pick .lp-acc) {
+  background: var(--plans-field);
+  color: var(--plans-ink);
+}
+.plv :is(.plv-mi, .lot-pick .lp-i, .lot-pick .lp-type, .lot-pick .lp-fam, .lot-pick .lp-acc):not(.on, .open) {
+  border-block-color: var(--plans-line);
+  border-inline-end-color: var(--plans-line);
+}
+.plv .lot-pick .lp-acc.all small { color: var(--plans-muted); }
+.plansq .pq-n { color: var(--plans-ink); }
+.plv :is(button, summary):focus-visible, .plansq :is(.pq-tools button, .pq-h, .pq-t):focus-visible {
+  outline: 2px solid var(--plans-focus);
+  outline-offset: -2px;
+}
+
 /* ===== 1.0.379 — Crystal Cyan : tableau de suivi technique, panneau de pièces, dossier qualité =====
    Surfaces vitrées claires (lisibles en plein soleil), cyan cristallin, émeraude, bleu électrique, ambre. */
 :root { --cc-cyan: #06b6d4; --cc-cyan2: #22d3ee; --cc-em: #10b981; --cc-blue: #2563eb; --cc-amb: #f59e0b; --cc-ink: #06323d; --cc-line: #8fd3df; --cc-glass: linear-gradient(160deg, #f4fdff, #dff6fb); }
