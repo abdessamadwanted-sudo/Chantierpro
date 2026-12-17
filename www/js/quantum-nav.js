@@ -78,7 +78,7 @@ const QuantumNav = (() => {
     const siblings = () => current()?.children || nodes;
     const motionOff = () => reduce.matches || state.eco;
     const arctic = options.title === 'Service Qualité' && state.theme === 'Quantum';
-    const shade = (index, node) => arctic ? ['#47e8ff','#3286ff','#43efb5','#ffbf61','#b099ff','#47e8ff','#43efb5','#b099ff'][index%8] : (node && node.color) || PALETTE[index % PALETTE.length];
+    const shade = (index, node) => (node && node.color) || PALETTE[index % PALETTE.length];
 
     const root = el(host, 'section', 'qg');
     root.setAttribute('aria-label', 'Navigation du service');
@@ -358,6 +358,10 @@ const QuantumNav = (() => {
         const x = +(CX + 141 * Math.cos(angle)).toFixed(1), y = +(CY + 151 * Math.sin(angle)).toFixed(1);
         const group = sv(svg, 'g', { class: 'qg-node', 'data-n': node.id, 'data-qhome': node.id, tabindex: 0, role: 'button', 'aria-label': node.label + (node.stat != null && node.stat !== '' ? ', ' + node.stat : '') + (node.children ? ', catégorie' : '') });
         group.style.setProperty('--nc', shade(i, node));
+        if (arctic) {
+          const accent = ['#47e8ff','#3286ff','#43efb5','#ffbf61','#b099ff','#47e8ff','#43efb5','#b099ff'][i%8];
+          sv(group,'circle',{cx:x,cy:y,r:NR+1.1,fill:'none',stroke:accent,'stroke-width':1.8,'pointer-events':'none'});
+        }
         const K = NR / 41;   // 1.0.374 : nœuds plus grands (taille selon le nombre de catégories, sans chevauchement)
         sv(group, 'circle', { cx: x, cy: y, r: NR + 3, class: 'qg-hit' });
         sv(group, 'circle', { cx: x, cy: y, r: NR, class: 'qg-disc' });
