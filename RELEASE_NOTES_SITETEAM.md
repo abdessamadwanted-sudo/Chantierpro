@@ -1,3 +1,11 @@
+## 1.0.398
+- Qualité et Plans : fond graphite net (bleu et flou retirés), pictogrammes nets, radial revenu au premier rendu, marque Qualité partout.
+- Labo / Topo / Listing : case « Terminé » sans PDF obligatoire (PDF ou photo toujours possible).
+- Suivi technique : graphique 3D retiré ; Matrice générale (barre du haut) par zone, niveau et type d'ouvrage avec nombres et % ; espace du technicien sans Matrice.
+- Matrice des pièces allégée (tableaux retirés, filtres et barres Zone / Niveau / Type).
+- Espaces : postes de l'organigramme visibles aussitôt ; invitation proposée après « Ajouter un poste ».
+- Plans : « Types » retiré (lots seulement), « Tous les niveaux », niveau ouvert déplié, miniatures plus nettes.
+
 ## SiteTeam : v1.0.397
 
 - Service Qualité : halo animé au centre du menu radial et contours lumineux Arctic Glass. Les couleurs de fond des catégories sont conservées.
