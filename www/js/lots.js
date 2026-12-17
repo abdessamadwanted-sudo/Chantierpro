@@ -125,9 +125,9 @@ function lotBarInto(card, f, ps, root) {
   const topOf = (arr) => arr.filter(l => !l.up || !lots.some(z => z.id === l.up));
   // une rangée : lots du niveau ; sous-lots du lot « en vue » juste après lui
   const rowOf = (arr) => topOf(arr).map(l => chipOf(l, focus === l.id || (sel !== '__all' && sel === l.id))).join('');
-  const inType = sel === '__all' ? lots : lots.filter(l => (l.cat || '') === tk);
+  const inType = sel === '__all' || App.lotNoTypes ? lots : lots.filter(l => (l.cat || '') === tk);   // 1.0.398 : écran Plans sans « Types » → tous les lots
   const chips = document.createElement('div'); chips.className = 'lot-chips';
-  if (sel !== '__none' && sel !== '__all') chips.innerHTML = `<button type="button" class="lot-c ${sel.startsWith('T:') ? 'on' : ''}" data-lp="${tk ? 'T:' + tk : '__all'}" style="--c:#334155">📚 Tous</button>` + rowOf(inType) + `<button type="button" class="lot-c add" data-lp="__add">＋ Lot</button>`;
+  if (sel !== '__none' && sel !== '__all') chips.innerHTML = `<button type="button" class="lot-c ${sel.startsWith('T:') ? 'on' : ''}" data-lp="${tk && !App.lotNoTypes ? 'T:' + tk : '__all'}" style="--c:#334155">📚 Tous</button>` + rowOf(inType) + `<button type="button" class="lot-c add" data-lp="__add">＋ Lot</button>`;
   // TOUT : tous les lots et sous-lots restent visibles ; toucher un lot filtre les plans sans quitter TOUT (⤢ = ouvrir le lot)
   if (sel === '__all') chips.innerHTML = `<button type="button" class="lot-c ${focus ? '' : 'on'}" data-lp="__f0" style="--c:#334155">📚 Tous</button>` + rowOf(lots) + (nNo ? `<button type="button" class="lot-c" data-lp="__none" style="--c:#64748b">📄 Sans lot <small>${nNo}</small></button>` : '');
   if (sel === '__none') chips.innerHTML = `<button type="button" class="lot-c on" data-lp="__none" style="--c:#64748b">📄 Sans lot <small>${nNo}</small></button>`;

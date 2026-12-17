@@ -36,12 +36,13 @@
   // ---------- Collecte « terminée / ouverte » (distincte du contrôle : terminé ≠ conforme) ----------
   const collState = (r, k) => { const c = (r.coll || {})[k]; return c && c.state === 'closed' ? { state: 'closed', by: c.by, at: c.at } : { state: 'open' }; };
   /** Terminer : refusé sans pièce (ni N/A justifié) ; tracé (auteur, date). */
-  function closeColl(r, k, { by = '', at = Date.now() } = {}) {
-    const na = ((r.ctl || {})[k] || {}).state === 'na';
-    if (!docIds(r, k).length && !na) return { ok: false, why: 'Aucune pièce : ajoutez un fichier ou marquez N/A avant de terminer.' };
+  // 1.0.398 : « Terminé » sans pièce possible (sansPiece) — Labo / Topo / Listing cochés terminés sans PDF ; la pièce reste facultative
+  function closeColl(r, k, { by = '', at = Date.now(), sansPiece = false } = {}) {
+    const na = ((r.ctl || {})[k] || {}).state === 'na', none = !docIds(r, k).length;
+    if (none && !na && !sansPiece) return { ok: false, why: 'Aucune pièce : ajoutez un fichier ou marquez N/A avant de terminer.' };
     if (collState(r, k).state === 'closed') return { ok: false, why: 'Déjà terminé.' };
     r.coll = r.coll || {}; r.collHist = r.collHist || [];
-    r.coll[k] = { state: 'closed', by, at }; r.collHist.push({ k, act: 'terminé', by, at }); if (r.collHist.length > 200) r.collHist = r.collHist.slice(-200);
+    r.coll[k] = { state: 'closed', by, at, ...(none && !na ? { sansPiece: true } : {}) }; r.collHist.push({ k, act: none && !na ? 'terminé (sans pièce)' : 'terminé', by, at }); if (r.collHist.length > 200) r.collHist = r.collHist.slice(-200);
     return { ok: true };
   }
   function reopenColl(r, k, { by = '', at = Date.now(), note = '' } = {}) {
@@ -51,6 +52,8 @@
     return { ok: true };
   }
   /** Topo terminé seulement si toutes les étapes requises sont terminées ou N/A. */
+  /** Terminé (avec ou sans pièce) : compte comme reçu dans les statistiques et la complétude. */
+  const isDone = (r, k) => collState(r, k).state === 'closed';
   const topoDone = (r, ks = ['impl', 'topo']) => ks.every(k => collState(r, k).state === 'closed' || ((r.ctl || {})[k] || {}).state === 'na');
 
   // ---------- Sous-types Topo / Labo (V7 phase 2) ----------
@@ -194,7 +197,7 @@
     if (f.size > MAX_FILE) return 'trop volumineux (max ' + human(MAX_FILE) + ')';
     return null;
   };
-  const core = { TOPO_SUBS, AGES, LABO_TXT, subLabel, setMeta, metaOf, addPrelev, removePrelev, laboRows, validYmd, addDaysYmd, collState, closeColl, reopenColl, topoDone, displayAuthor, LABEL, STATE_TXT, docIds, docSig, docState, invalidated, setControl, collect, loadFiles, toXlsx, pdfSummary, pdfCompile, imagesToPdf, human, checkImport, MAX_FILE };
+  const core = { isDone, TOPO_SUBS, AGES, LABO_TXT, subLabel, setMeta, metaOf, addPrelev, removePrelev, laboRows, validYmd, addDaysYmd, collState, closeColl, reopenColl, topoDone, displayAuthor, LABEL, STATE_TXT, docIds, docSig, docState, invalidated, setControl, collect, loadFiles, toXlsx, pdfSummary, pdfCompile, imagesToPdf, human, checkImport, MAX_FILE };
 
   if (!(root && root.document)) return core;
   // =====================================================  INTERFACE (navigateur / Android)  =====================================================
@@ -291,7 +294,8 @@
     const todayYmd = () => (root.QR ? root.QR.casaToday() : new Date().toISOString().slice(0, 10));
     async function draw() {
       const recs = (await loadFiles(ids(), getFile)), st = docState(r, k), inv = invalidated(r, k), c = (r.ctl || {})[k], coll = collState(r, k), closed = coll.state === 'closed';
-      box.innerHTML = `<div class="qd-st qd-${st}">${E(STATE_TXT[st])}${inv ? ' — pièce modifiée : à recontrôler' : ''}${c && c.by && (st === 'ok' || st === 'nc') ? `<small> · ${E(c.by)} · ${new Date(c.at).toLocaleDateString('fr-FR')}${c.note ? ' · ' + E(c.note) : ''}</small>` : ''}</div>
+      const tick = ['labo', 'topo', 'impl', 'listing'].includes(k) && !readOnly && lvl() >= 2;
+      box.innerHTML = (tick ? `<label class="qd-done ${closed ? 'on' : ''}"><input type="checkbox" data-a="done" ${closed ? 'checked' : ''}><span><b>Terminé</b><small>${closed ? (coll.sansPiece ? 'sans pièce jointe' : 'avec pièce(s)') + (coll.by ? ' · ' + E(displayAuthor(coll.by)) : '') + (coll.at ? ' · ' + new Date(coll.at).toLocaleDateString('fr-FR') : '') : 'Cochez sans charger de PDF ; la pièce (PDF ou photo) reste possible'}</small></span></label>` : '') + `<div class="qd-st qd-${st}">${E(STATE_TXT[st])}${inv ? ' — pièce modifiée : à recontrôler' : ''}${c && c.by && (st === 'ok' || st === 'nc') ? `<small> · ${E(c.by)} · ${new Date(c.at).toLocaleDateString('fr-FR')}${c.note ? ' · ' + E(c.note) : ''}</small>` : ''}</div>
         <div class="qd-coll qd-coll-${closed ? 'closed' : 'open'}"><span>${closed ? '🔒 Collecte terminée' + (coll.by ? ' · ' + E(displayAuthor(coll.by)) : '') + (coll.at ? ' · ' + new Date(coll.at).toLocaleDateString('fr-FR') : '') : 'Collecte ouverte'}</span>${can ? (closed ? '<button class="btn ghost small" data-a="reopen">↺ Réouvrir</button>' : '<button class="btn small" data-a="finish">✓ Terminer</button>') : ''}</div>
         ${closed ? '<small class="qd-hint">Terminé ne signifie pas conforme. Réouvrez pour ajouter ou retirer une pièce.</small>' : ''}
         ${can && !closed ? `<div class="qd-tools"><button class="btn small" data-a="add">${icon('upload')} Importer</button><button class="btn small" data-a="cam">${icon('camera')} Photo</button><button class="btn small" data-a="scan">${icon('pdf')} Scanner (PDF)</button></div>` : ''}
@@ -307,6 +311,11 @@
       const by = (sel, fn) => box.querySelectorAll(sel).forEach(b => b.onclick = () => fn(b));
       by('[data-nm]', b => { const o = b.classList.toggle('open'); b.setAttribute('aria-expanded', o ? 'true' : 'false'); });
       box.querySelectorAll('[data-nm]').forEach(b => b.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); b.click(); } });
+      { const cb = box.querySelector('[data-a=done]'); if (cb) cb.onchange = async () => {
+        const keys = k === 'topo' ? ['topo', 'impl'] : [k];   // Topo coché = les étapes topo (implantation comprise) terminées
+        if (cb.checked) { for (const kk of keys) if (collState(r, kk).state !== 'closed') closeColl(r, kk, { by: who(), sansPiece: true }); toast('Terminé ✓'); }
+        else { for (const kk of keys) if (collState(r, kk).state === 'closed') reopenColl(r, kk, { by: who(), note: 'case décochée' }); toast('Rouvert'); }
+        await persist(); draw(); }; }
       by('[data-a=finish]', async () => {
         const res0 = closeColl(JSON.parse(JSON.stringify(r)), k, { by: who() }); if (!res0.ok) return toast(res0.why);
         if (!await confirmBox(`Terminer « ${lab} » pour cet ouvrage ? Les pièces ne pourront plus être ajoutées ni retirées sans réouverture.`, 'Terminer')) return;

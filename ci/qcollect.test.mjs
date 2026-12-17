@@ -45,3 +45,13 @@ test('topoDone : exige toutes les étapes terminées ou N/A', () => {
   QD.closeColl(r2, 'topo', {}); // refusé sans pièce
   assert.equal(QD.topoDone(r2), false);
 });
+
+// 1.0.398 — Labo / Topo / Listing : case « Terminé » sans pièce jointe (traçée), la pièce reste possible ensuite
+test('closeColl sansPiece : terminé sans fichier, marqué et réouvrable', () => {
+  const r = { id: 'r1' };
+  assert.equal(QD.closeColl(r, 'labo', { by: 'A' }).ok, false, 'sans pièce et sans case : refusé comme avant');
+  assert.equal(QD.closeColl(r, 'labo', { by: 'A', sansPiece: true }).ok, true);
+  assert.ok(QD.isDone(r, 'labo')); assert.equal(r.coll.labo.sansPiece, true);
+  assert.match(r.collHist.at(-1).act, /sans pièce/);
+  QD.reopenColl(r, 'labo', { by: 'A', note: 'case décochée' }); assert.ok(!QD.isDone(r, 'labo'));
+});

@@ -591,3 +591,12 @@ Voir `docs/QUALITY_PRO.md`. Cellules photo / croquis / Topo / Labo / Listing →
 - Sélection multiple (feuille « Sélection » : tout sélectionner, statut en lot avec motif commun pour Réserve / Reporté, confirmation, historique par ligne) ; tri d'affichage ; logo société dans l'en-tête des PDF (Centre d'export) ; choix des pièces fichier par fichier (pièce entièrement retirée → N/A).
 - Scanner : détection automatique des bords, perspective, rotation, filtres existaient déjà (`scan.js`).
 - Testé : Node (70), Chromium (suites existantes + nouveaux tests). Non testé : Android / Huawei, rendu réel sur téléphone.
+
+## 1.0.398 — Lot qualité 12 (demandes du propriétaire du 17/12/2026)
+- Labo / Topo / Listing : case **Terminé** en tête de la feuille de pièces (sans PDF obligatoire, tracé « terminé (sans pièce) », décochable) ; le PDF ou la photo reste possible. Compté comme reçu dans la Matrice et les cellules (✓ vert).
+- Suivi technique : le graphique 3D (spirographe Arctic) est retiré. **Matrice générale** (raccourci de la barre du haut) : cartes Validé / Réserve / Attente / Reporté (nombre + %), répartition par Zone / Niveau / Type d'ouvrage (barre par statut, % validé, toucher = filtrer), pièces PV / Topo / Labo / Listing ; nouveau filtre **Type d'ouvrage** (Poteaux, Semelles, Voiles, Voiles courbes, Poutres, Dalles, Longrines…). **Espace du technicien** (radial) : seulement les jours et les ouvrages, sans Matrice ni analyse.
+- Matrice des pièces : tableau d'indicateurs, matrice en tableau et courbe d'évolution retirés ; filtres Zone / Niveau / Type et barres de répartition ; anneaux et export Excel conservés.
+- Radial Qualité : retour au premier rendu (halo et anneaux d'accent Arctic retirés), pictogrammes sans trait blanc ni ombre floue ; la Qualité porte partout la marque fiche cochée + casque (barre des services comprise).
+- Espaces : un poste créé dans l'organigramme apparaît aussitôt (volet Administratif / Terrain ; technicien et contrôleur au Terrain) ; « Ajouter un poste » propose l'invitation juste après la création.
+- Plans : « Types » retiré, seuls les lots restent (chaque lot garde son panneau d'avancement) ; « Tous les niveaux » ou un niveau précis ; le niveau choisi s'ouvre déplié ; fond en aplat net ; miniatures 960 px (cache renouvelé).
+- Testé : Node (qespaces, qcollect, qmatrix + suites existantes), Chromium (réception V9, visual-contract, pearl-quality, qdossier-ui, reception-docs, collab-ui, overlay, capture…). Non testé : Android / Huawei, rendu réel sur téléphone.

@@ -136,7 +136,9 @@ try {
       const m = await p.evaluate(() => ({ rings: [...document.querySelectorAll('.qm-ring')].map(x => x.getAttribute('aria-label')), over: document.querySelector('.qm').scrollWidth > document.querySelector('.qm').clientWidth + 1 }));
       ok(m.rings.length === 5 && /^PV : 1 reçues sur 2/.test(m.rings[0]) && /^Labo 7J : 0 reçues sur 0/.test(m.rings[2]) && /^Listing : 0 reçues sur 2/.test(m.rings[4]) && !m.over, 'Matrix : 5 anneaux PV · Topo · Labo 7J · Labo 28J · Listing sur données réelles (' + m.rings.map(x => x.split(',')[0]).join(' ; ') + ')');
       await p.screenshot({ path: path.join(out, '11-matrix.png') });
-      await p.locator('.qm-kr', { hasText: 'Reçues non livrées' }).locator('button').first().click(); await p.waitForSelector('.qm-dl'); await p.waitForTimeout(300);
+      // 1.0.398 (exigence du propriétaire) : plus de tableau d'indicateurs ni de matrice en tableau — détail par l'anneau (PV) et barres Zone / Niveau / Type
+      ok(await p.evaluate(() => !document.querySelector('.qm-kpi, .qm-heat, .qm-curve') && document.querySelectorAll('.qm-dims [data-dim]').length === 3 && document.querySelectorAll('.qm-ff select').length === 3), 'Matrix : sans tableaux lourds, filtres Zone / Niveau / Type et répartition par Zone / Niveau / Type');
+      await p.locator('.qm-ring[data-drill="PV|all"]').click(); await p.waitForSelector('.qm-dl'); await p.waitForTimeout(300);
       await p.click('.qm-it input'); await p.click('[data-a=tr]'); await p.waitForSelector('.sheet input[name=to]');
       await p.fill('.sheet input[name=to]', 'BET Structure'); await p.fill('.sheet input[name=ref]', 'BE-041'); await p.click('.sheet [data-a=ok]'); await p.waitForTimeout(600);
       const tr = await p.evaluate(async () => { const r = (await DB.get('receptions', __ids.did)).rows[0]; return r.livr && r.livr.pv && r.livr.pv.to + '|' + r.livr.pv.ref; });
