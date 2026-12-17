@@ -1,3 +1,9 @@
+## SiteTeam : v1.0.397
+
+- Service Qualité : halo animé au centre du menu radial et contours lumineux Arctic Glass. Les couleurs de fond des catégories sont conservées.
+- Réceptions : panneau repliable avec répartition des statuts, indicateurs par zone et champs documentaires renseignés sur les lignes filtrées. Touchez un statut puis une ligne pour ouvrir la fiche.
+- Bétonnage : décompte des décoffrages sur les éléments suivis. Les pourcentages du registre portent sur les lignes et ne mesurent pas l'avancement physique du chantier.
+
 ## SiteTeam : v1.0.396
 
 - **Glassmorphism 2.0** dans le Service Qualité : en-tête, raccourcis, cadre, boutons et espaces en verre dépoli sur un fond perle aux reflets doux ; catégories toujours bien lisibles, animation inchangée.
