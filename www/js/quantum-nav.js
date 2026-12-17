@@ -77,7 +77,8 @@ const QuantumNav = (() => {
     const current = () => state.path.length ? find(nodes, state.path.at(-1))?.at(-1) : null;
     const siblings = () => current()?.children || nodes;
     const motionOff = () => reduce.matches || state.eco;
-    const shade = (index, node) => (node && node.color) || PALETTE[index % PALETTE.length];
+    const arctic = options.title === 'Service Qualité' && state.theme === 'Quantum';
+    const shade = (index, node) => arctic ? ['#47e8ff','#3286ff','#43efb5','#ffbf61','#b099ff','#47e8ff','#43efb5','#b099ff'][index%8] : (node && node.color) || PALETTE[index % PALETTE.length];
 
     const root = el(host, 'section', 'qg');
     root.setAttribute('aria-label', 'Navigation du service');
@@ -390,6 +391,19 @@ const QuantumNav = (() => {
       });
       sv(svg, 'circle', { cx: CX, cy: CY, r: 57, class: 'qg-core' });
       sv(svg, 'circle', { cx: CX, cy: CY, r: 65, class: 'qg-orbit qg-seg-ring', 'pointer-events': 'none' });
+      if (options.title === 'Service Qualité') {
+        const halo = sv(svg,'g',{'pointer-events':'none','aria-hidden':'true'});
+        for(let j=0;j<32;j++) sv(halo,'ellipse',{
+          cx:CX,cy:CY,rx:60,ry:39+6*Math.sin(j*.63),
+          transform:'rotate('+j*5.625+' '+CX+' '+CY+')',
+          fill:'none',stroke:j%3?'#3286ff':'#47e8ff',opacity:'.42','stroke-width':'.85'
+        });
+        if(!motionOff() && halo.animate) {
+          halo.style.transformOrigin = CX+'px '+CY+'px';
+          halo.animate([{transform:'rotate(0deg)'},{transform:'rotate(360deg)'}],
+            {duration:24000,iterations:Infinity});
+        }
+      }
       if (!pearl) sv(svg, 'text', { x: CX, y: 182, class: 'qg-core-a' }, '// ACTIVE_MODULE');
       const head = words(label);
       const coreSize = pearl ? Math.max(11, Math.min(17, Math.floor(150 / Math.max(...head.map(l => l.length)) ))) : 0;
