@@ -50,14 +50,15 @@ for (const [name, w, h] of VIEWS) {
     const st = document.querySelector('.qg-stage'), r = st.getBoundingClientRect(), cs = getComputedStyle(st), app = getComputedStyle(document.getElementById('app'));
     const nodes = [...document.querySelectorAll('.qg-radial .qg-node')], discs = nodes.map(n => n.querySelector('.qg-disc').getBoundingClientRect());
     let overlap = 0; for (let i = 0; i < discs.length; i++) for (let j = i + 1; j < discs.length; j++) { const a = discs[i], c = discs[j]; if (a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1) overlap++; }
-    const fills = Object.fromEntries(nodes.map(n => [n.dataset.n, getComputedStyle(n.querySelector('.qg-disc')).fill]));
+    const fills = Object.fromEntries(nodes.map(n => [n.dataset.n, getComputedStyle(n.querySelector('.qg-disc')).stroke]));   // 1.0.400 : verre pastel — la teinte de la catégorie porte le contour
+    const glassOk = nodes.every(n => { const d = getComputedStyle(n.querySelector('.qg-disc')), sh = n.querySelector('.qg-shine'); return d.fill !== d.stroke && parseFloat(d.fillOpacity) < 1 && (!sh || getComputedStyle(sh).display === 'none'); });
     const text = document.querySelector('.qg-radial').textContent;
     const foot = document.querySelector('.qg-footbar'), inside = el => { const q = el.getBoundingClientRect(); return q.left >= r.left && q.right <= r.right && q.top >= r.top && q.bottom <= r.bottom; };
     const plans = document.querySelector('.qg-fplans'), eco = document.querySelector('.qg-eco'), mic = document.querySelector('.qg-fmic'), bell = document.querySelector('.qg-alert-bell');
     const pr = plans.getBoundingClientRect(), er = eco.getBoundingClientRect(), mr = mic.getBoundingClientRect(), br = bell.getBoundingClientRect(), nav = document.querySelector('.qg-navrow').getBoundingClientRect();
     const ring = document.querySelector('.qg-seg-ring');
     return { border: cs.borderTopColor, radius: cs.borderTopLeftRadius, appBg: app.backgroundColor, overflowX: document.documentElement.scrollWidth - innerWidth,
-      n: nodes.length, overlap, fills, hasTech: /ACTIVE_MODULE|NODES|SELECT CATEGORY/.test(text), core: [...document.querySelectorAll('.qg-core-t')].map(t => t.textContent).join(' '),
+      n: nodes.length, overlap, fills, glassOk, hasTech: /ACTIVE_MODULE|NODES|SELECT CATEGORY/.test(text), core: [...document.querySelectorAll('.qg-core-t')].map(t => t.textContent).join(' '),
       motion: document.querySelectorAll('.qg-radial animateMotion').length, particles: document.querySelectorAll('.qg-particle').length, ringAnim: getComputedStyle(ring).animationName,
       footIn: !!foot && inside(foot), order: pr.right <= er.left && er.right <= mr.left, mid: Math.abs((er.left + er.right) / 2 - (r.left + r.right) / 2) < 30,
       t44: [pr, er, mr, br].every(x => x.height >= 44 && x.width >= 44), bellRight: br.right > nav.right - 80 && br.top < r.top + 90, bellBadge: bell.querySelector('b').textContent,
@@ -84,7 +85,8 @@ for (const [name, w, h] of VIEWS) {
   ok(m.mark, `${name} : pictogramme Qualité (fiche cochée + casque) dans l'en-tête`);
   if (name === 'mobile-412') {
     const want = { technical: 'rgb(126, 34, 168)', library: 'rgb(21, 101, 184)', recolement: 'rgb(46, 125, 31)', direction: 'rgb(179, 90, 10)', espaces: 'rgb(10, 111, 143)', spatial: 'rgb(176, 36, 79)', planning: 'rgb(163, 35, 106)', more: 'rgb(0, 119, 125)' };   // 1.0.399 : teintes saturées (exigence du propriétaire)
-    ok(Object.entries(want).every(([k, v]) => m.fills[k] === v), 'couleurs des 8 catégories conformes à DESIGN.md ' + JSON.stringify(m.fills));
+    ok(Object.entries(want).every(([k, v]) => m.fills[k] === v), 'couleurs des 8 catégories (contour) ' + JSON.stringify(m.fills));
+    ok(m.glassOk, 'verre pastel : remplissage clair translucide, contour coloré, aucun reflet blanc');
     await p.click('.qg-fplans'); await p.click('.qg-fmic'); await p.click('.qg-alert-bell');
     ok(await p.evaluate(() => [window.__plans, window.__mic, window.__bell].join()) === '1,1,1', 'Plans, micro et cloche gardent leurs actions réelles');
     await p.screenshot({ path: path.join(out, name + '-accueil-perle.png') });

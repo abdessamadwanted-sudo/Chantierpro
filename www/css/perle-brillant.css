@@ -105,3 +105,33 @@ html body #app.q-pearl #content .search input { color: #17212B !important; }
 html body #app.q-pearl #content .search input::placeholder { color: #5A6773 !important; opacity: 1; }
 html body #app.q-pearl #content .fsel small { color: #4E5B67 !important; }
 html body #app.q-pearl #content .fsel.on { border-color: #7B2FBE !important; box-shadow: inset 0 0 0 1.5px #7B2FBE !important; }
+
+/* ==== 1.0.400 — « Verre pastel » (demande du propriétaire, 17/12 21:26) : plus aucun reflet blanc sur les catégories,
+   teintes light et chic en glassmorphism (verre teinté translucide sur fond perle à halos pastel), toujours sans flou. ==== */
+html body .qg.qg-pearl .qg-stage {
+  background:
+    radial-gradient(circle at 14% 18%, #EADCFB 0, transparent 38%),
+    radial-gradient(circle at 88% 26%, #D5EAFB 0, transparent 38%),
+    radial-gradient(circle at 22% 86%, #D8F2E6 0, transparent 40%),
+    radial-gradient(circle at 86% 84%, #FBE6D3 0, transparent 38%),
+    linear-gradient(170deg, #FBFBFD, #F1F2F6) !important;
+}
+html body .qg.qg-pearl :is(.qg-shine, .qg-gloss2, .qg-gloss) { display: none !important; }
+html body .qg.qg-pearl .qg-disc { fill: color-mix(in srgb, var(--c) 15%, #fff); fill-opacity: .78; stroke: var(--c); stroke-width: 2; }
+html body .qg.qg-pearl .qg-rim { stroke: color-mix(in srgb, var(--c) 28%, #fff); stroke-width: 4; stroke-opacity: .85; }
+html body .qg.qg-pearl .qg-disc2 { stroke: color-mix(in srgb, var(--c) 32%, #fff); stroke-opacity: 1; stroke-width: 1; }
+html body .qg.qg-pearl .qg-label { fill: color-mix(in srgb, var(--c) 78%, #000); stroke: none; font-weight: 750; }
+html body .qg.qg-pearl .qg-ray { stroke: color-mix(in srgb, var(--c) 60%, #fff); stroke-width: 2; opacity: 1; }
+html body .qg.qg-pearl .qg-dot { fill: var(--c); stroke: #fff; }
+html body .qg.qg-pearl .qg-core { fill: #FFFFFF; fill-opacity: .82; stroke: #9B6BD6; stroke-width: 2.4; }
+html body .qg.qg-pearl .qg-seg-ring { stroke: #B48CE3; }
+html body .qg.qg-pearl .qg-core-a { fill: #7B4FB8; }
+/* rail et tuiles de raccourcis : verre clair teinté (plus de tuiles saturées) */
+html body #app.q-pearl :is(.q-crystal-fixed-tools, .st-ptools-p) .st-qa { background: #FFFFFFB8 !important; border: 1px solid #DCE0E6 !important; box-shadow: 0 6px 16px -10px #17212B40 !important; }
+html body #app.q-pearl .st-qa .st-qa-b {
+  background: color-mix(in srgb, var(--c, #1F6FD1) 13%, #fff) !important; border: 1.5px solid color-mix(in srgb, var(--c, #1F6FD1) 42%, #fff) !important;
+  box-shadow: 0 1px 0 #fff inset, 0 3px 8px -5px color-mix(in srgb, var(--c, #1F6FD1) 60%, transparent) !important;
+}
+html body #app.q-pearl .st-qa .st-qa-b :is(i, i svg) { color: color-mix(in srgb, var(--c, #1F6FD1) 85%, #000) !important; stroke: currentColor; }
+html body #app.q-pearl .st-qa .st-qa-b span { color: color-mix(in srgb, var(--c, #1F6FD1) 70%, #000) !important; text-shadow: none; }
+html body .qg.qg-pearl .qg-alert-bell .bl { fill: #E5484D; stroke: #B4232A; }

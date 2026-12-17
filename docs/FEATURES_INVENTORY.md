@@ -610,3 +610,8 @@ Voir `docs/QUALITY_PRO.md`. Cellules photo / croquis / Topo / Labo / Listing →
 - Matrice générale : filtre rapide Type d'ouvrage / Niveau en puces avec effectifs ; filtre Type d'ouvrage aussi dans le tableau du jour.
 - Tableau du jour : case « Terminé » directement dans les colonnes PV / Topo / Labo / Listing (sans PDF ; PDF ou photo toujours possible en touchant la cellule) ; ligne « Complet ✓ » quand les quatre sont terminées ; décocher rouvre.
 - Testé : Node, Chromium (pearl-quality avec contrôle « rien hors du cadre », reception-v9-ui avec coches, visual-contract…). Non testé : téléphone réel.
+
+## 1.0.400 — Verre pastel (demande du propriétaire, 17/12 21:26)
+- Catégories du radial : plus aucun reflet blanc ; disques en verre teinté clair translucide (pastel), contour à la couleur de la catégorie, libellé foncé teinté, pictogrammes bicolores aux teintes profondes.
+- Cadre perle à halos pastel (violet, bleu, vert, pêche), sans flou ; rail et tuiles de raccourcis en verre clair teinté.
+- Testé : pearl-quality (verre pastel, aucun reflet, rien hors cadre), qespaces, reception-v9-ui, visual-contract… Non testé : téléphone réel.
