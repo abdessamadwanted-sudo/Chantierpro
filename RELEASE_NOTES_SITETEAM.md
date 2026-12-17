@@ -1,3 +1,7 @@
+## 1.0.400
+- Service Qualité « Verre pastel » : catégories sans reflet blanc, verre teinté clair et raffiné, contours colorés, pictogrammes nets aux teintes profondes.
+- Cadre perle à halos pastel, raccourcis en verre clair ; toujours aucun flou.
+
 ## 1.0.399
 - Service Qualité « Perle brillant » : fond perle clair, couleurs saturées, disques brillants vectoriels (nets, sans flou), centre ACTIVE_MODULE · 8 NODES, marque Qualité dans l'en-tête.
 - Alerte = cloche rouge avec compteur ; plus aucun bouton hors du cadre.
