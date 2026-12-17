@@ -140,16 +140,25 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
   const qst = !scope && typeof Team !== 'undefined' && Team.qcState ? Team.qcState(p.id) : null;
   const myZones = qst && qst.restricted ? qst.zones.slice() : String(me?.zone || '').split(/[,;\s]+/).map(z => z.replace(/^zone/i, '').trim()).filter(Boolean);
   view.recMine = view.recMine || {};
-  if (qst && App.recScope) { view.recMine[kind] = App.recScope === 'mine'; App.recScope = null; }
+  // 1.0.398 : d'où vient-on ? radial « Suivi technique » = espace du technicien (jours et ouvrages, sans Matrice) ;
+  // barre de raccourcis du haut = Matrice générale (analyse par zone, niveau, type d'ouvrage). Mémorisé par registre.
+  view.recRoute = view.recRoute || {};
+  if (App.recScope) view.recRoute[kind] = App.recScope;
+  const techSpace = !scope && view.recRoute[kind] === 'mine';
+  if (qst && App.recScope) view.recMine[kind] = App.recScope === 'mine';
+  App.recScope = null;
   const mineF = !scope && !!view.recMine[kind] && !!(myName || myZones.length || (qst && qst.restricted));
   view.recTech = view.recTech || {}; const techF = qst ? (view.recTech[kind] || '') : '';
+  view.recType = view.recType || {}; const typeF = view.recType[kind] || '';
+  const typeOfEl = el => (typeof QM !== 'undefined' && QM.typeOf) ? QM.typeOf(el) : '';
+  const typesL = [...new Set(all.flatMap(d => d.rows.filter(r => r.element).map(r => typeOfEl(r.element))).filter(Boolean))].sort((a, b) => (a === 'Autres') - (b === 'Autres') || a.localeCompare(b, 'fr'));
   const techs = qst ? [...new Set(all.flatMap(d => d.rows.map(r => r.qcCreatedBy).filter(Boolean)))] : [];
   const techName = uid => ((typeof Team !== 'undefined' && Team.members ? Team.members() : []).find(m => m.uid === uid) || {}).name || 'Collaborateur';
-  const nFilt = [nivF, zoneF, ...(scope ? [] : [stF, respF, monF, mineF, techF])].filter(Boolean).length;   // le pilote Qualité à périmètres garde ses deux filtres   // le pilote Qualité à périmètres garde ses deux filtres
+  const nFilt = [nivF, zoneF, ...(scope ? [] : [stF, respF, monF, mineF, techF, typeF])].filter(Boolean).length;   // le pilote Qualité à périmètres garde ses deux filtres   // le pilote Qualité à périmètres garde ses deux filtres
   const match = (r, d) => (!nivF || (r.niv || '').trim() === nivF) && (!zoneF || String(r.zone || '').trim() === zoneF) && (!stF || r.status === stF) &&
     (!respF || String(r.resp || '').trim() === respF) && (!monF || !d || regMonth(d) === monF) &&
     (!mineF || (qst && qst.restricted ? (!myZones.length || myZones.includes(String(r.zone || '').trim())) : ((myName && String(r.resp || '').trim().toLowerCase() === myName) || myZones.includes(String(r.zone || '').trim())))) &&
-    (!techF || r.qcCreatedBy === techF);
+    (!techF || r.qcCreatedBy === techF) && (!typeF || typeOfEl(r.element) === typeF);
   view.recPv = view.recPv || {}; const pvF = !isBeton(kind) && view.recPv[kind];
   const nMiss = isBeton(kind) ? 0 : all.reduce((a, d) => a + d.rows.filter(pvMissing).length, 0);
   const tba = scope ? null : $('#tbActions');
@@ -166,13 +175,14 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
       ${scope ? '' : `
       ${myName || myZones.length || qst ? `<button class="fsel ${mineF ? 'on' : ''}" data-f="mine"><small>${qst ? 'Vue' : 'Périmètre'}</small><b>${qst ? (mineF ? 'Mon suivi technique' : 'Matrice générale') : (mineF ? 'Mes ouvrages' : 'Tous')}</b>${icon('chevdown')}</button>` : ''}
       ${qst && techs.length ? `<button class="fsel ${techF ? 'on' : ''}" data-f="tech"><small>Technicien</small><b>${esc(techF ? techName(techF) : 'Tous')}</b>${icon('chevdown')}</button>` : ''}
+      ${typesL.length ? `<button class="fsel ${typeF ? 'on' : ''}" data-f="type"><small>Type d’ouvrage</small><b>${esc(typeF || 'Tous')}</b>${icon('chevdown')}</button>` : ''}
       <button class="fsel ${stF ? 'on' : ''}" data-f="st"><small>Statut</small><b>${esc(stF ? stLabel(kind, stF) : 'Tous')}</b>${icon('chevdown')}</button>
       <button class="fsel ${respF ? 'on' : ''}" data-f="resp"><small>Responsable</small><b>${esc(respF || 'Tous')}</b>${icon('chevdown')}</button>
       <button class="fsel ${monF ? 'on' : ''}" data-f="mon"><small>Date</small><b>${esc(monF ? monF.split('-').reverse().join('/') : 'Toutes')}</b>${icon('chevdown')}</button>`}
       ${nFilt ? `<button class="fclear" data-f="clear" title="Effacer">${icon('close')}</button>` : ''}
     </div>
     ${!isBeton(kind) && (nMiss || pvF) ? `<div class="chips niv"><button class="chip pvchip ${pvF ? 'on' : ''}" data-a="pvf">🔔 PV non reçus <b>${nMiss}</b></button></div>` : ''}
-    ${!scope && !isBeton(kind) && typeof QM !== 'undefined' && QM.open ? `<div class="chips niv"><button class="chip qmchip" data-a="qm">${icon('grid')} Quality Matrix 360°</button></div>` : ''}
+    ${!scope && !techSpace && !isBeton(kind) && typeof QM !== 'undefined' && QM.open ? `<div class="chips niv"><button class="chip qmchip" data-a="qm">${icon('grid')} Matrice des pièces (PV · Topo · Labo · Listing)</button></div>` : ''}
     <div id="recBody"></div>`;
   $$('.kseg [data-k]', root).forEach(b => b.onclick = () => { if (scope) return scope.switchKind(b.dataset.k === 'beton' ? 'Bétonnage' : 'Ferraillage'); if (App.section !== b.dataset.k) { App.section = b.dataset.k; renderSection(); } });
   if (!scope && typeof SuivisTabs !== 'undefined') SuivisTabs.bind(root, p);
@@ -192,12 +202,13 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
   $$('[data-f]', root).forEach(b => b.onclick = async () => {
     const f = b.dataset.f;
     if (f === 'mine') { view.recMine[kind] = !view.recMine[kind]; return redraw(); }
-    if (f === 'clear') { view.recMine[kind] = false; view.recNiv[kind] = ''; view.recZone[kind] = ''; view.recSt[kind] = ''; view.recResp[kind] = ''; view.recMonth[kind] = ''; view.recTech[kind] = ''; return redraw(); }
-    if (f === 'st' || f === 'resp' || f === 'mon' || f === 'tech') {
+    if (f === 'clear') { view.recMine[kind] = false; view.recNiv[kind] = ''; view.recZone[kind] = ''; view.recSt[kind] = ''; view.recResp[kind] = ''; view.recMonth[kind] = ''; view.recTech[kind] = ''; view.recType[kind] = ''; return redraw(); }
+    if (f === 'st' || f === 'resp' || f === 'mon' || f === 'tech' || f === 'type') {
       const cfg = { st: [view.recSt, stF, 'Filtrer par statut', 'Tous les statuts', statusesFor(kind).map(k => [k, stLabel(kind, k)])],
         resp: [view.recResp, respF, 'Filtrer par responsable', 'Tous les responsables', resps.map(x => [x, x])],
         mon: [view.recMonth, monF, 'Filtrer par mois', 'Toutes les dates', months.map(x => [x, x.split('-').reverse().join('/')])],
-        tech: [view.recTech, techF, 'Filtrer par technicien (créateur)', 'Tous les techniciens', techs.map(u => [u, techName(u)])] }[f];
+        tech: [view.recTech, techF, 'Filtrer par technicien (créateur)', 'Tous les techniciens', techs.map(u => [u, techName(u)])],
+        type: [view.recType, typeF, 'Filtrer par type d’ouvrage', 'Tous les types', typesL.map(x => [x, x])] }[f];
       const v2 = await menu(cfg[2], [{ label: cfg[3], icon: cfg[1] ? 'layers' : 'check', value: '__all' }, ...cfg[4].map(([val, lab]) => ({ label: lab, icon: cfg[1] === val ? 'check' : 'layers', value: val }))], { quality: glass });
       if (v2 == null) return;
       cfg[0][kind] = v2 === '__all' ? '' : v2; return redraw();
@@ -214,9 +225,8 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
 
   const radialHits = [];
     for (const d of all) d.rows.forEach(r => { if (r.element && match(r, d) && (!q || fuzzyHas(`${r.element} ${r.zone} ${r.niv} ${r.obs} ${r.resp || ''} ${r.topo || ''} ${r.labo || ''} ${r.listing || ''}`, q))) radialHits.push({ d, r }); });
-  if (!pvF && body) mountReceptionRadial(body, radialHits, kind, async (d,r) => {
-    await openDay(d,{focus:r.id}); if (!scope) redraw();
-  });
+  if (!pvF && body && !scope && !techSpace) mountRecAnalysis(body, radialHits, kind, async (d, r) => { await openDay(d, { focus: r.id }); redraw(); },
+    { zone: zoneF, niv: nivF, type: typeF, pick: (dim, v) => { ({ zone: view.recZone, niv: view.recNiv, type: view.recType })[dim][kind] = v; redraw(); } });
 
   if (pvF) {
     const hits = [];
@@ -397,8 +407,12 @@ statusIcon.label = (K, r) => (r.repFrom || r.report) && r.status !== 'ok' ? 'Rep
 const QDo = () => window.QD || { docIds: (r, k) => (r[k + 'Files'] || []), docState: (r, k) => ((r[k + 'Files'] || []).length ? 'todo' : 'absent') };
 const DOC_STATE_ICON = { ok: ['check', 'rd-ok', 'contrôlé conforme'], todo: ['eye', 'rd-chk', 'à contrôler'], nc: ['alert', 'rd-nc', 'non conforme'], na: [null, 'rd-na', 'sans objet'], absent: ['circle', 'rd-todo', 'pas encore fait'] };
 // 1.0.379 : coche verte seulement après contrôle autorisé ; pièce remplacée = à recontrôler
+// 1.0.398 : « Terminé » coché sans pièce (Labo, Topo, Listing) — visible dans la case, compté comme reçu
+const recDone = (r, k) => { const Q = QDo(); return !!(Q.isDone && Q.isDone(r, k)); };
+const doneTag = (lab) => `<span class="rd rd-done" title="${lab} : terminé" aria-label="${lab} : terminé">✓</span>`;
 const docMark = (r, k, lab) => {
   const n = QDo().docIds(r, k).length, st = QDo().docState(r, k), [ic, cl, tx] = DOC_STATE_ICON[st] || DOC_STATE_ICON.absent;
+  if (!n && st !== 'na' && recDone(r, k)) return doneTag(lab);
   if (st === 'na') return `<span class="rd rd-na" title="${lab} : sans objet" aria-label="${lab} : sans objet">N/A</span>`;
   if (st === 'absent') return `<span class="rd ${cl}" title="${lab} : ${tx}" aria-label="${lab} : ${tx}">${icon(ic)}</span>`;
   return `<span class="rd ${cl}" title="${lab} : ${tx} (${n})" aria-label="${lab} : ${tx}, ${n} fichier${n > 1 ? 's' : ''}">${icon(ic)}<b>${n}</b></span>`;
@@ -414,14 +428,14 @@ const phCell = (r, k, scoped, inner, cls = '') => `<td class="c ph ${cls}" ${sco
 // V7 : colonnes composites du tableau (Topo en 3 étapes, Labo 7J / 28J). Lecture seule des pièces existantes : aucune donnée créée ni conclue.
 const TOPO_STEPS = [['impl', 'Implantation'], ['coffrage', 'Impl. coffrage'], ['apres', 'Après coulage']];
 const topoStepsOf = (r) => { const Q = QDo(), meta = r.docMeta || {}, topo = Q.docIds(r, 'topo');
-  return TOPO_STEPS.map(([k, l]) => [l, k === 'impl' ? Q.docIds(r, 'impl').length > 0 : topo.some(id => (meta[id] || {}).sub === k)]); };
+  return TOPO_STEPS.map(([k, l]) => [l, k === 'impl' ? Q.docIds(r, 'impl').length > 0 || recDone(r, 'impl') : topo.some(id => (meta[id] || {}).sub === k) || recDone(r, 'topo')]); };
 const vTopoCell = (r, scoped) => {
   if (!r.element) return '<td class="c vt"></td>';
   const st = topoStepsOf(r), n = st.filter(x => x[1]).length, attr = scoped ? '' : 'data-rdoc="topo" role="button" tabindex="0"';
   const inner = n === 0 ? `<span class="vt-pill vt-0">○ 0/3</span>` : n === 3 ? `<span class="vt-pill vt-3">✓ 3/3</span>` : `<ul class="vt-l">${st.map(([l, ok]) => `<li class="${ok ? 'on' : ''}"><i></i>${l}</li>`).join('')}</ul>`;
   return `<td class="c vt" ${attr} title="Pièces déposées par étape (le dépôt n’indique pas la conformité)" aria-label="Topo : ${n} étape(s) sur 3 avec pièces">${inner}</td>`;
 };
-const vLaboState = (r, age) => { const Q = QDo(); if (!Q.laboRows) return 'none'; const today = (window.QR && QR.casaToday) ? QR.casaToday() : new Date().toISOString().slice(0, 10), rows = Q.laboRows(r, today).filter(x => x.age === age);
+const vLaboState = (r, age) => { const Q = QDo(); if (recDone(r, 'labo')) return 'recu'; if (!Q.laboRows) return 'none'; const today = (window.QR && QR.casaToday) ? QR.casaToday() : new Date().toISOString().slice(0, 10), rows = Q.laboRows(r, today).filter(x => x.age === age);
   if (rows.length) return rows.some(x => x.state === 'retard') ? 'retard' : rows.every(x => x.state === 'recu') ? 'recu' : 'avenir';
   const ids = new Set(Q.docIds(r, 'labo')); return Object.keys(r.docMeta || {}).some(id => ids.has(id) && r.docMeta[id].age === age) ? 'recu' : 'none'; };
 const VLAB_TXT = { none: 'aucun prélèvement ni résultat', avenir: 'à venir', retard: 'en retard', recu: 'reçu' };
@@ -1575,95 +1589,46 @@ async function pickPlanFor(projectId, niv, always = false) {
 // indice + date dans la même case : « P1 · 12/10/26 »
 function indCell(ind, d) { if (!ind && !d) return ''; const ds = d ? d.split('-').reverse().map((x, i) => i === 2 ? x.slice(2) : x).join('/') : ''; return `${esc(ind || '—')}${ds ? ` <small class="ix-d">· ${ds}</small>` : ''}`; }
 
-// Arctic Glass · rendered exclusively from the active register's filtered rows.
-function mountReceptionRadial(body, hits, kind, open) {
-  const panel = document.createElement('details');
-  panel.className = 'st-arctic';
-  panel.open = true;
-  const beton = isBeton(kind);
-  const colors = ['#43efb5','#ffbf61','#47e8ff','#b099ff','#3286ff'];
-  const names = [beton?'Bétonné':'Validé', 'Réserve','Attente','Reporté','En cours'];
-  const group = r => r.status === 'ok' ? 0 : r.repFrom || r.report ? 3 :
-    r.status === 'reserve' ? 1 : r.status === 'progress' ? 4 : 2;
-  const groups = names.map((_,i)=>hits.filter(({r})=>group(r)===i));
-  const pct = n => hits.length ? Math.round(n*100/hits.length)+'%' : '—';
-  panel.innerHTML = `<style>
-.st-arctic{background:radial-gradient(ellipse at 50% 34%,#0c395a,#071426 58%,#040b17);color:#e4f2ff;border:1px solid #8acaff38;border-radius:20px;margin:12px 0;padding:14px;box-sizing:border-box;width:100%;font:13px system-ui}
-.st-arctic summary{cursor:pointer;font-weight:600;padding:6px}
-.st-arctic button{background:linear-gradient(130deg,#17395599,#0a19257a);border:1px solid #8acaff33;color:#d6eaff;border-radius:14px;padding:10px;cursor:pointer;font:inherit}
-.st-arctic .ar-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,45%),1fr));gap:8px}
-.st-arctic .ar-grid b{display:block;color:var(--ar);font-size:22px}
-.st-arctic [aria-pressed=true]{border-color:var(--ar);box-shadow:inset 0 0 20px #47e8ff12}
-.st-arctic svg{display:block;margin:auto;width:min(100%,338px);height:auto;stroke:none;fill:none}
-.st-arctic .ar-doc{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-evenly;margin:13px 0;color:#9edaf8}
-.st-arctic .ar-zone{display:flex;align-items:end;overflow:auto;gap:6px;padding:6px 0}
-.st-arctic .ar-zone button{flex:1;min-width:54px;font-size:11px;padding:7px}
-.st-arctic .ar-zone i{display:block;background:linear-gradient(#47e8ff,#3286ff);width:13px;margin:5px auto;border-radius:4px}
-.st-arctic .ar-list{max-height:220px;overflow:auto}
-.st-arctic .ar-list button{display:block;width:100%;text-align:left;margin-top:5px}
-.st-arctic small{display:block;color:#a7bfd6;margin:9px 0}
-@media(prefers-reduced-motion:no-preference){.st-arctic[open] .ar-spin{animation:arcticSpin 22s linear infinite;transform-origin:150px 150px}}
-@keyframes arcticSpin{to{transform:rotate(360deg)}}
-</style><summary>Suivi · ${beton?'Bétonnage':'Ferraillage'} · ${hits.length} lignes</summary>
-<svg viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="143" stroke="#47e8ff" stroke-dasharray="1 6"/>
-<g class="ar-spin">${Array.from({length:30},(_,i)=>`<ellipse cx="150" cy="150" rx="114" ry="${67+12*Math.sin(i*.6)}" transform="rotate(${i*6} 150 150)" stroke="${i%3?'#3286ff':'#47e8ff'}" opacity=".34"/>`).join('')}</g>
-<g class="ar-rings" transform="rotate(-90 150 150)"></g>
-<text x="150" y="150" fill="#e4fbff" text-anchor="middle" font-size="34" font-weight="600"></text>
-<text x="150" y="172" text-anchor="middle" font-size="13"></text></svg>
-<div class="ar-grid"></div><div class="ar-list"></div>
-<small>Champs renseignés · lignes filtrées</small><div class="ar-doc"></div>
-<small>Par zone · ${names[0]} (%)</small><div class="ar-zone"></div>`;
-  const get = sel => panel.querySelector(sel);
-  const button = (parent,label,fn) => {
-    const b = document.createElement('button'); b.type='button'; b.textContent=label;
-    b.onclick=fn; get(parent).append(b); return b;
+// 1.0.398 — Matrice générale (barre du haut) : analyse réelle des lignes filtrées, sans graphique 3D.
+// Cartes Validé / Réserve / Attente / Reporté (nombre + %), répartition par zone, par niveau et par type d'ouvrage
+// (barre empilée par statut + % validé ; toucher = filtrer), pièces PV / Topo / Labo / Listing (Terminé compris).
+function mountRecAnalysis(body, hits, kind, open, F) {
+  const beton = isBeton(kind), Q = QDo();
+  const ST = [['ok', beton ? 'Bétonné' : 'Validé', '#16a34a'], ['reserve', 'Réserve', '#d97706'], ['pending', 'Attente', '#2563eb'], ['report', 'Reporté', '#7952D6']];
+  const grp = r => (r.repFrom || r.report) && r.status !== 'ok' ? 'report' : r.status === 'ok' ? 'ok' : r.status === 'reserve' ? 'reserve' : 'pending';
+  const N = hits.length, pc = n => N ? Math.round(n * 100 / N) + '%' : '—';
+  const typeOf = el => (typeof QM !== 'undefined' && QM.typeOf) ? QM.typeOf(el) : 'Autres';
+  const box = document.createElement('section'); box.className = 'ra'; box.setAttribute('aria-label', 'Analyse du suivi technique');
+  const cnt = k => hits.filter(h => grp(h.r) === k).length;
+  const by = (keyOf) => { const m = new Map(); for (const h of hits) { const k = keyOf(h) || '—'; if (!m.has(k)) m.set(k, []); m.get(k).push(h); } return [...m.entries()]; };
+  const sortNiv = (a, b) => { const ia = NIVEAUX.findIndex(n => n.toLowerCase() === String(a[0]).toLowerCase()), ib = NIVEAUX.findIndex(n => n.toLowerCase() === String(b[0]).toLowerCase()); return ((ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib)) || String(a[0]).localeCompare(String(b[0]), 'fr', { numeric: true }); };
+  const dims = {
+    zone: ['Par zone', by(h => String(h.r.zone || '').trim()).sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'fr', { numeric: true })), z => z === '—' ? 'Sans zone' : 'Zone ' + z],
+    niv: ['Par niveau', by(h => String(h.r.niv || '').trim()).sort(sortNiv), z => z === '—' ? 'Sans niveau' : z],
+    type: ['Par type d’ouvrage', by(h => typeOf(h.r.element)).sort((a, b) => b[1].length - a[1].length), z => z],
   };
-  function display(label,rows,color,expand) {
-    const [a,b] = panel.querySelectorAll('text');
-    a.textContent=pct(rows.length); b.textContent=label; b.setAttribute('fill',color);
-    const list=get('.ar-list'); list.replaceChildren();
-    if (expand) for (const {d,r} of rows)
-      button('.ar-list',[d.date,r.zone,r.element].filter(Boolean).join(' · '),()=>open(d,r));
-  }
-  let offset=0;
-  groups.forEach((rows,i)=>{
-    if(i===4 && !rows.length) return;
-    const size=hits.length ? rows.length*100/hits.length : 0;
-    if(size) get('.ar-rings').insertAdjacentHTML('beforeend',`<circle cx="150" cy="150" r="130" pathLength="100" stroke-width="5" stroke="${colors[i]}" stroke-dasharray="${size} 100" stroke-dashoffset="-${offset}"/>`);
-    offset+=size;
-    const b=button('.ar-grid',names[i],()=>{
-      for(const item of get('.ar-grid').children) item.setAttribute('aria-pressed',String(item===b));
-      display(names[i],rows,colors[i],true);
+  let dim = (App.raDim && App.raDim[kind]) || 'zone';
+  const bar = rows => `<span class="ra-stack" aria-hidden="true">${ST.map(([k, , c]) => { const n = rows.filter(h => grp(h.r) === k).length; return n ? `<i style="width:${(n * 100 / rows.length).toFixed(1)}%;background:${c}"></i>` : ''; }).join('')}</span>`;
+  const docs = [['PV', r => pvRec(r) || Q.docIds(r, 'pv').length > 0], ['Topo', r => Q.docIds(r, 'topo').length + Q.docIds(r, 'impl').length > 0 || recDone(r, 'topo')], ['Labo', r => Q.docIds(r, 'labo').length > 0 || recDone(r, 'labo')], ['Listing', r => Q.docIds(r, 'listing').length > 0 || recDone(r, 'listing')]];
+  const draw = () => {
+    const [title, rows, lab] = dims[dim];
+    box.innerHTML = `<div class="ra-cards">${ST.map(([k, l, c]) => `<button type="button" class="ra-card" data-st="${k}" style="--c:${c}"><span>${l}</span><b>${cnt(k)}</b><small>${pc(cnt(k))}</small></button>`).join('')}</div>
+      <div class="ra-tabs" role="tablist">${Object.entries(dims).map(([k, [t]]) => `<button type="button" role="tab" data-d="${k}" aria-selected="${k === dim}" class="${k === dim ? 'on' : ''}">${{ zone: 'Zone', niv: 'Niveau', type: 'Type' }[k]}</button>`).join('')}</div>
+      <div class="ra-rows">${rows.length ? rows.map(([k, L], i) => { const ok = L.filter(h => grp(h.r) === 'ok').length, on = F[dim] && F[dim] === k;
+        return `<button type="button" class="ra-row ${on ? 'on' : ''}" data-i="${i}"><span class="ra-l"><b>${esc(lab(k))}</b><small>${L.length} ouvrage${L.length > 1 ? 's' : ''}</small></span>${bar(L)}<span class="ra-p">${Math.round(ok * 100 / L.length)}%</span></button>`; }).join('') : '<p class="muted">Aucune ligne pour ces filtres.</p>'}</div>
+      <div class="ra-leg">${ST.map(([, l, c]) => `<span><i style="background:${c}"></i>${l}</span>`).join('')}<span class="ra-hint">% = ${ST[0][1].toLowerCase()}</span></div>
+      ${beton ? '' : `<div class="ra-docs">${docs.map(([l, t]) => { const n = hits.filter(h => t(h.r)).length; return `<span><b>${l}</b><i style="--p:${N ? n * 100 / N : 0}%"></i><small>${n}/${N}</small></span>`; }).join('')}</div>`}
+      <div class="ra-list" hidden></div>`;
+    box.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { dim = b.dataset.d; App.raDim = App.raDim || {}; App.raDim[kind] = dim; draw(); });
+    box.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { const k = rows[+b.dataset.i][0]; F.pick(dim, F[dim] === k || k === '—' ? '' : k); });
+    box.querySelectorAll('[data-st]').forEach(b => b.onclick = () => {
+      const list = box.querySelector('.ra-list'), L = hits.filter(h => grp(h.r) === b.dataset.st), was = b.classList.contains('on');
+      box.querySelectorAll('[data-st]').forEach(x => x.classList.remove('on'));
+      if (was || !L.length) { list.hidden = true; return; }
+      b.classList.add('on'); list.hidden = false; list.innerHTML = '';
+      for (const { d, r } of L.slice(0, 80)) { const x = document.createElement('button'); x.type = 'button'; x.className = 'ra-it'; x.innerHTML = `<b>${esc(r.element)}</b><small>${esc([fmtDate(d.date), r.zone && 'Zone ' + r.zone, r.niv, typeOf(r.element)].filter(Boolean).join(' · '))}</small>`; x.onclick = () => open(d, r); list.append(x); }
     });
-    b.style.setProperty('--ar',colors[i]); b.setAttribute('aria-pressed',String(!i));
-    b.insertAdjacentHTML('beforeend','<b>'+rows.length+'</b>'+pct(rows.length));
-  });
-  display(names[0],groups[0],colors[0],false);
-  for(const [label,test] of [['PV',pvRec],['Topo',r=>r.topo],['Labo',r=>r.labo],['Listing',r=>r.listing]]) {
-    const el=document.createElement('span'); el.textContent=label+' '+pct(hits.filter(({r})=>test(r)).length); get('.ar-doc').append(el);
-  }
-  const zones=new Map();
-  for(const h of hits){
-    const key=String(h.r.zone||'').trim()||'—';
-    if(!zones.has(key)) zones.set(key,[]);
-    zones.get(key).push(h);
-  }
-  for(const [zone,rows] of zones){
-    const rate=Math.round(100*rows.filter(h=>group(h.r)===0).length/rows.length);
-    const b=button('.ar-zone',zone,()=>{
-      get('.ar-list').replaceChildren();
-      for(const {d,r} of rows) button('.ar-list',zone+' · '+r.element,()=>open(d,r));
-      get('.ar-list').scrollIntoView({block:'nearest'});
-    });
-    b.insertAdjacentHTML('afterbegin',rate+'%<i style="height:'+rate*.55+'px"></i>');
-  }
-  if(beton){
-    const tracked=groups[0].filter(({r})=>decofOn(r));
-    const done=tracked.filter(({r})=>r.decofAt);
-    button('.ar-doc','Décoffrage · '+done.length+' / '+tracked.length,()=>{
-      get('.ar-list').replaceChildren();
-      for(const {d,r} of tracked) button('.ar-list',r.element+' · '+(r.decofAt?'Décoffré':'En attente'),()=>open(d,r));
-    });
-  }
-  body.before(panel);
+  };
+  draw();
+  body.before(box);
 }

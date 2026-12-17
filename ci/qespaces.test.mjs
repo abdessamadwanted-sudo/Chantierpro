@@ -41,3 +41,15 @@ test('catégories Perle : couleurs DESIGN.md et pictogrammes bicolores', () => {
   const colours = svg => new Set([...svg.matchAll(/#[0-9a-fA-F]{6}/g)].map(m => m[0].toLowerCase()));
   for (const k of ['technical', 'library', 'recolement', 'direction', 'espaces', 'spatial', 'planning', 'more']) assert.ok(colours(QE.ICONS[k]).size >= 2, k + ' bicolore');
 });
+
+// 1.0.398 — poste créé par le directeur dans l'organigramme : rangé aussitôt dans Espaces (branche, sinon volet, sinon technicien → Terrain)
+test('organigramme → Espaces : volet Administratif / Terrain et technicien sans équipe rangés', () => {
+  const g = QE.groupsOf([{ id: 'a', service: 'qual', poste: 'ingq', volet: 'adm', name: 'A' }, { id: 't', service: 'qual', poste: 'ctrl', volet: 'ter', name: 'T' },
+    { id: 'b', service: 'qual', poste: 'tsq', name: 'B' }, { id: 'c', service: 'qual', poste: 'tsq', branche: 'admin', volet: 'ter', name: 'C' }]);
+  assert.deepEqual(g.admin.map(m => m.id), ['a', 'c'], 'branche explicite prioritaire sur le volet');
+  assert.deepEqual(g.chantier.map(m => m.id), ['t', 'b']);
+  assert.equal(g.autres.length, 0);
+});
+test('pictogrammes personne / vacant / ajouter : aucun trait blanc', () => {
+  for (const k of ['person', 'vacant', 'add']) assert.doesNotMatch(QE.ICONS[k], /#ffffff/i, k);
+});

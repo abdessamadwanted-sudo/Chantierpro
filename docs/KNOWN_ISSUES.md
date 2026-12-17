@@ -324,3 +324,10 @@ Le ZIP de préparation peut être conservé par son destinataire. Ses empreintes
 - Logo société : stocké au niveau du projet (`qLogoId`), affiché dans les PDF ; absent de l'Excel / du ZIP. Pas de rendu validé sur téléphone.
 - Sélection multiple : statut seulement (pas de suppression en lot). Tri : vue du jour uniquement.
 - Rollback : release précédente (JS / CSS ; `docMeta`, `prelev`, `qLogoId` ignorés par les anciennes versions).
+
+## 1.0.398
+- Type d'ouvrage déduit du nom (Poteau, Semelle, Voile courbe…) ; un nom non reconnu est classé « Autres ».
+- « Tous les niveaux » affiche chaque niveau en carte ouverte (pas de repli global).
+- Miniatures de plans régénérées au premier affichage (cache `thumbs-v2`) : premier passage plus lent sur un gros projet.
+- Pas de nouvelle règle Firestore dans ce lot ; les règles des versions 1.0.394 / 1.0.395 restent à publier par le propriétaire si ce n'est pas fait.
+- Rendu non validé sur téléphone réel.

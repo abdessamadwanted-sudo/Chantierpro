@@ -22,8 +22,11 @@
     const out = { admin: [], chantier: [], resp: [], autres: [] };
     for (const m of people) {
       let placed = false;
-      if (m.branche === 'admin') { out.admin.push(m); placed = true; }
-      if (m.branche === 'chantier') { out.chantier.push(m); placed = true; }
+      // 1.0.398 : un poste créé par le directeur dans l'organigramme apparaît aussitôt dans Espaces —
+      // branche explicite, sinon volet choisi (Administratif / Terrain), sinon technicien et contrôleur rangés au Terrain.
+      const br = m.branche || (m.volet === 'adm' ? 'admin' : m.volet === 'ter' ? 'chantier' : ['tsq', 'ctrl'].includes(m.poste) ? 'chantier' : '');
+      if (br === 'admin') { out.admin.push(m); placed = true; }
+      if (br === 'chantier') { out.chantier.push(m); placed = true; }
       if (RESP_POSTES.includes(m.poste)) { out.resp.push(m); placed = true; }
       if (!placed) out.autres.push(m);
     }
@@ -79,9 +82,9 @@
     chantier: P('#ffc04d', '#5be4f4', '<path d="M4 15a8 8 0 0 1 16 0z" style="fill:$A;stroke:$A;stroke-width:1.5"/><path d="M3 15h18v2.5H3z" style="fill:$A;stroke:$A;stroke-width:1.2"/><path d="M12 7v4" style="stroke:$B;stroke-width:2"/>'),
     resp: P('#ffd34d', '#c39bff', '<circle cx="12" cy="8" r="4" style="fill:$B;stroke:$B;stroke-width:1.4"/><path d="M4 21a8 8 0 0 1 16 0" style="fill:$B;fill-opacity:.4;stroke:$B;stroke-width:1.6"/><path d="M12 1.8l1 2 2.2.3-1.6 1.5.4 2.2-2-1" style="fill:$A;stroke:none"/>'),
     autres: P('#d6dde6', '#7cc4ff', '<circle cx="9" cy="8" r="3.4" style="fill:$A;stroke:$A"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0" style="fill:$A;fill-opacity:.4;stroke:$A;stroke-width:1.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6 6 0 0 1 3.5 5.5" style="stroke:$B;stroke-width:1.6"/>'),
-    person: P('#ffffff', '#ffd34d', '<circle cx="12" cy="8" r="4" style="fill:$A;fill-opacity:.9;stroke:$A;stroke-width:1.3"/><path d="M4 21a8 8 0 0 1 16 0" style="fill:$A;fill-opacity:.55;stroke:$A;stroke-width:1.4"/>'),
-    vacant: P('#ffffff', '#ffd34d', '<circle cx="12" cy="8" r="4" style="stroke:$A;stroke-width:1.6;stroke-dasharray:2.5 2"/><path d="M4 21a8 8 0 0 1 16 0" style="stroke:$A;stroke-width:1.6;stroke-dasharray:2.5 2"/><path d="M18 3v5M15.5 5.5h5" style="stroke:$B;stroke-width:2"/>'),
-    add: P('#ffffff', '#ffd34d', '<circle cx="12" cy="12" r="9" style="fill:$A;fill-opacity:.15;stroke:$A;stroke-width:1.6"/><path d="M12 7.5v9M7.5 12h9" style="stroke:$B;stroke-width:2.4"/>'),
+    person: P('#5be4f4', '#ffd34d', '<circle cx="12" cy="8" r="4" style="fill:$A;fill-opacity:.9;stroke:$A;stroke-width:1.3"/><path d="M4 21a8 8 0 0 1 16 0" style="fill:$A;fill-opacity:.55;stroke:$A;stroke-width:1.4"/>'),
+    vacant: P('#a9bccb', '#ffd34d', '<circle cx="12" cy="8" r="4" style="stroke:$A;stroke-width:1.6;stroke-dasharray:2.5 2"/><path d="M4 21a8 8 0 0 1 16 0" style="stroke:$A;stroke-width:1.6;stroke-dasharray:2.5 2"/><path d="M18 3v5M15.5 5.5h5" style="stroke:$B;stroke-width:2"/>'),
+    add: P('#7ef0b8', '#ffd34d', '<circle cx="12" cy="12" r="9" style="fill:$A;fill-opacity:.15;stroke:$A;stroke-width:1.6"/><path d="M12 7.5v9M7.5 12h9" style="stroke:$B;stroke-width:2.4"/>'),
   };
   // couleurs des catégories (DESIGN.md) — contraste du libellé blanc ≥ 4,5:1 sur chaque disque
   const COLORS = { technical: '#662577', library: '#145889', recolement: '#326621', direction: '#874508', espaces: '#095A74', spatial: '#922343', planning: '#812354', more: '#006368',
@@ -160,6 +163,11 @@
     p.team.push(node);
     await save(p);
     toast('Poste créé ✓');
+    // 1.0.398 : créer puis inviter dans la foulée (Administratif ou Terrain) ; « Plus tard » reste possible depuis le profil.
+    if (!uid && typeof Team !== 'undefined' && Team.ready && Team.ready() && (!Team.canInviteNow || Team.canInviteNow())) {
+      const go = await menu('Poste créé — envoyer l’invitation au titulaire ?', [{ label: 'Envoyer l’invitation', icon: 'mail', value: 'inv' }, { label: 'Plus tard', icon: 'clock', value: 'later' }]);
+      if (go === 'inv') await invite(p, node);
+    }
     openProfile(p, node.id);
   }
 

@@ -764,8 +764,9 @@ const isRasterImage = (file) => /^image\/(jpeg|jpg|png|webp|gif|bmp|heic|heif)$/
 const Thumbs = (() => {
   const mem = new Map(), inflight = new Map(), why = new Map();   // why : raison de l'échec (affichée sur le placeholder)
   const no = (id, code) => { why.set(id, code); return ''; };
-  const cacheP = (window.caches ? caches.open('thumbs-v1').catch(() => null) : Promise.resolve(null));
+  const cacheP = (window.caches ? caches.open('thumbs-v2').catch(() => null) : Promise.resolve(null));
   let q = [], active = 0;
+  const TW = 960;   // 1.0.398 : miniatures nettes (480 px floutait les traits des plans) ; cache renouvelé (thumbs-v2)
   const run = () => { while (active < 4 && q.length) { const job = q.shift(); active++; job().finally(() => { active--; run(); }); } };
   async function make(id) {
     const c = await cacheP, key = '/thumb/' + id;
@@ -774,11 +775,11 @@ const Thumbs = (() => {
     const mime = f.mime || f.blob.type || '';
     let cv;
     if (/pdf/i.test(mime) || /\.pdf$/i.test(f.name || '')) {
-      // miniature d'un PDF (plans) : 1re page, 480 px max — tout échec laisse l'icône par défaut
+      // miniature d'un PDF (plans) : 1re page, TW px max (1.0.398 : 960 px, net sur écrans haute densité) — tout échec laisse l'icône par défaut
       if (!(await pdfReadyA())) return no(id, 'pdf.js indisponible');
       const doc = await pdfjsLib.getDocument({ data: new Uint8Array(await f.blob.arrayBuffer()) }).promise;
       try {
-        const pg = await doc.getPage(1), v1 = pg.getViewport({ scale: 1 }), k = 480 / Math.max(v1.width, v1.height), vp = pg.getViewport({ scale: k });
+        const pg = await doc.getPage(1), v1 = pg.getViewport({ scale: 1 }), k = TW / Math.max(v1.width, v1.height), vp = pg.getViewport({ scale: k });
         cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(vp.width)); cv.height = Math.max(1, Math.round(vp.height));
         const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
         await pg.render({ canvasContext: g, viewport: vp }).promise;
@@ -786,12 +787,12 @@ const Thumbs = (() => {
     } else {
       if (!/^image\//.test(mime)) return no(id, 'type ' + (mime || '?'));
       // plans A0 : décodage direct à taille réduite (mémoire bornée) ; repli sur l'ancien chemin
-      let bmp; try { bmp = await createImageBitmap(f.blob, { resizeWidth: 480, resizeQuality: 'medium' }); } catch (e) { bmp = await createImageBitmap(f.blob); }
-      const k = Math.min(1, 480 / Math.max(bmp.width, bmp.height));
+      let bmp; try { bmp = await createImageBitmap(f.blob, { resizeWidth: TW, resizeQuality: 'high' }); } catch (e) { bmp = await createImageBitmap(f.blob); }
+      const k = Math.min(1, TW / Math.max(bmp.width, bmp.height));
       cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
       const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(bmp, 0, 0, cv.width, cv.height); bmp.close && bmp.close();
     }
-    const tb = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.72));
+    const tb = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.86));
     if (c && tb) c.put(key, new Response(tb, { headers: { 'Content-Type': 'image/jpeg' } })).catch(() => {});
     return tb ? URL.createObjectURL(tb) : '';
   }

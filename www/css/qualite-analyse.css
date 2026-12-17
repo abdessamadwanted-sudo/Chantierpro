@@ -1,0 +1,78 @@
+/* 1.0.398 — Matrice générale du Suivi technique (analyse réelle, sans graphique 3D) et case « Terminé » des pièces.
+   Couleurs pleines et contrastées, aucune transparence floue : lisible sur fond clair comme sur fond sombre. */
+.ra { margin: 10px 0 12px; display: grid; gap: 10px; }
+.ra-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 380px) { .ra-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ra-card { display: grid; justify-items: center; gap: 2px; min-height: 84px; padding: 10px 6px; border-radius: 16px; cursor: pointer;
+  background: var(--card, #fff); color: var(--text, #17212B); border: 1.5px solid color-mix(in srgb, var(--c) 55%, transparent);
+  box-shadow: inset 0 3px 0 var(--c), 0 2px 6px rgba(0, 0, 0, .12); font: inherit; }
+.ra-card span { font-size: 13px; font-weight: 600; }
+.ra-card b { font-size: 26px; line-height: 1.1; color: var(--c); font-variant-numeric: tabular-nums; }
+.ra-card small { font-size: 13px; font-weight: 600; opacity: .85; }
+.ra-card.on { background: color-mix(in srgb, var(--c) 16%, var(--card, #fff)); border-color: var(--c); }
+.ra-tabs { display: flex; gap: 6px; }
+.ra-tabs button { flex: 1; min-height: 44px; border-radius: 12px; border: 1px solid var(--line, rgba(127, 140, 155, .45)); background: var(--card, #fff); color: var(--text, #17212B); font-weight: 600; font: inherit; font-weight: 600; cursor: pointer; }
+.ra-tabs button.on { background: #B8860B; border-color: #B8860B; color: #fff; }
+.ra-rows { display: grid; gap: 6px; }
+.ra-row { display: grid; grid-template-columns: minmax(84px, 1.1fr) 2fr auto; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; border-radius: 14px; cursor: pointer;
+  background: var(--card, #fff); color: var(--text, #17212B); border: 1px solid var(--line, rgba(127, 140, 155, .4)); font: inherit; text-align: left; }
+.ra-row.on { border-color: #B8860B; box-shadow: inset 0 0 0 1.5px #B8860B; }
+.ra-l b { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ra-l small { display: block; font-size: 12px; opacity: .78; }
+.ra-stack { display: flex; height: 12px; border-radius: 99px; overflow: hidden; background: rgba(127, 140, 155, .25); }
+.ra-stack i { display: block; height: 100%; }
+.ra-p { font-weight: 800; font-size: 15px; min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+.ra-leg { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; opacity: .9; }
+.ra-leg span { display: inline-flex; align-items: center; gap: 5px; }
+.ra-leg i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.ra-leg .ra-hint { margin-left: auto; opacity: .75; }
+.ra-docs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.ra-docs span { display: grid; gap: 4px; padding: 8px; border-radius: 12px; background: var(--card, #fff); border: 1px solid var(--line, rgba(127, 140, 155, .4)); color: var(--text, #17212B); text-align: center; }
+.ra-docs b { font-size: 13px; }
+.ra-docs i { display: block; height: 6px; border-radius: 99px; background: linear-gradient(90deg, #B8860B var(--p), rgba(127, 140, 155, .3) var(--p)); }
+.ra-docs small { font-size: 12px; font-variant-numeric: tabular-nums; }
+.ra-list { display: grid; gap: 6px; max-height: 300px; overflow: auto; }
+.ra-it { display: block; width: 100%; text-align: left; min-height: 48px; padding: 8px 12px; border-radius: 12px; background: var(--card, #fff); color: var(--text, #17212B); border: 1px solid var(--line, rgba(127, 140, 155, .4)); font: inherit; cursor: pointer; }
+.ra-it small { display: block; opacity: .78; font-size: 12px; }
+.ra button:focus-visible { outline: 2px solid #B8860B; outline-offset: 2px; }
+
+/* case « Terminé » (Labo, Topo, Listing) — sans PDF obligatoire */
+.qd-done { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px; margin: 0 0 10px; border-radius: 14px; border: 1.5px solid #9aa8b5; cursor: pointer; }
+.qd-done input { width: 26px; height: 26px; accent-color: #16a34a; flex: none; }
+.qd-done b { display: block; font-size: 16px; }
+.qd-done small { display: block; font-size: 12px; opacity: .8; }
+.qd-done.on { border-color: #16a34a; background: rgba(22, 163, 74, .1); }
+.rd.rd-done { display: inline-grid; place-items: center; min-width: 26px; height: 26px; border-radius: 8px; background: #16a34a; color: #fff; font-weight: 800; }
+
+/* Matrice des pièces : répartition par Zone / Niveau / Type (barres : reçu, livré) — remplace les tableaux */
+.qm-dims { display: flex; gap: 6px; margin: 6px 0 8px; }
+.qm-dims .qm-tab { flex: 1; min-height: 44px; }
+.qm-bars { display: grid; gap: 6px; }
+.qm-brow { display: grid; grid-template-columns: minmax(90px, 1.2fr) 2fr auto; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; border-radius: 14px;
+  background: var(--card, #fff); color: var(--text, #17212B); border: 1px solid var(--line, rgba(127, 140, 155, .4)); font: inherit; text-align: left; cursor: pointer; }
+.qm-bl b { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qm-bl small { display: block; font-size: 12px; opacity: .78; }
+.qm-bb { position: relative; height: 12px; border-radius: 99px; background: rgba(127, 140, 155, .25); overflow: hidden; }
+.qm-bb i { position: absolute; left: 0; top: 0; height: 100%; border-radius: 99px; }
+.qm-bb .qm-bb-r { background: #00865D; }
+.qm-bb .qm-bb-l { background: #1d6fd8; height: 50%; top: 25%; }
+.qm-bp { font-weight: 800; min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+.qm-ff { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.qm-ff select { width: 100%; min-height: 44px; }
+
+/* 1.0.398 — netteté des pictogrammes : aucun flou ni ombre portée sur les icônes (rendu vectoriel net sur Android WebView) */
+svg.q-pearl-mark.q-mark-dock { width: 22px; height: 22px; filter: none; }
+#app.q-pearl .q-service-mark svg.q-pearl-mark { filter: none; }
+.qg.qg-pearl .qg-disc, .qg.qg-pearl .qg-core { filter: none !important; }
+.qg.qg-pearl .qg-disc { stroke-width: 2.4; }
+.qg svg, .qg-ico svg, .qesp svg, .h2-svc svg, .sgd svg { shape-rendering: geometricPrecision; }
+.qg-ico, .qg-ico svg, .qesp-ico, .qesp-ico svg { filter: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+/* 1.0.398 — Plans : fond net (aplat, sans dégradé ni ombre diffuse), plans toujours lisibles sur carte claire */
+.plv { background: var(--plans-canvas, #164968); box-shadow: 0 1px 0 var(--plans-line, #6cb9dd); border-radius: 0 0 14px 14px; }
+#content:has(> #folders) #folders { background: transparent; }
+.fcard.lvl-all { background: var(--plans-panel, #205677) !important; border: 1px solid var(--plans-line, #6cb9dd) !important; box-shadow: none !important; }
+#content:has(> #folders) .fcard .ptile { background: var(--plans-panel, #205677); border: 1px solid var(--plans-line, #6cb9dd); box-shadow: none; }
+#content:has(> #folders) .fcard .ptile .im, #content:has(> #folders) .fcard .prow .im { background: #fff; }
+#content:has(> #folders) .fcard .ptile .im img { image-rendering: auto; }
+#content:has(> #folders) .fcard .ptile .im.no-thumb { background: var(--plans-field, #184664); }

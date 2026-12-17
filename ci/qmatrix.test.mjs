@@ -103,3 +103,15 @@ test('V9 : Listing obligatoire après contrôle, Labo 7J / 28J distincts, compl�
   const g = QM.group(QM.scope(o, QM.period('total', '2026-12-12'), { mode: 'cumul', today: '2026-12-12' }).list, 'cat');
   assert.deepEqual(g.map(x => x.key).sort(), ['Labo 7J', 'Listing', 'PV', 'Topo'].sort());
 });
+
+// 1.0.398 — type d'ouvrage (filtre et répartition) et « Terminé » sans pièce compté comme reçu
+test('typeOf : chaque type de partie d’ouvrage est distinct', () => {
+  const t = x => QM.typeOf(x);
+  assert.equal(t('Poteau P12'), 'Poteaux'); assert.equal(t('Semelle S4'), 'Semelles'); assert.equal(t('Voile courbe VC1'), 'Voiles courbes');
+  assert.equal(t('Voile V2'), 'Voiles'); assert.equal(t('Poutre 12'), 'Poutres'); assert.equal(t('Dalle R+1'), 'Dalles'); assert.equal(t('CR 77'), 'Autres');
+});
+test('doneOf : Listing terminé sans fichier = reçu ; type porté par chaque obligation', () => {
+  const d = { id: 'd', type: 'Ferraillage', date: '2026-12-10', rows: [{ id: 'a', element: 'Poteau P1', zone: '1', niv: 'R+1', status: 'ok', coll: { listing: { state: 'closed', sansPiece: true } } }] };
+  const L = QM.obligations([d]).filter(o => o.cat === 'Listing');
+  assert.equal(L.length, 1); assert.equal(L[0].received, true); assert.equal(L[0].type, 'Poteaux');
+});

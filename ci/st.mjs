@@ -3922,6 +3922,21 @@ try {
   log('Espaces Qualité', esOut);
   for (const k of ['ajout', 'deplacement', 'accesOk', 'lienOk', 'suiviOk', 'profilOk']) if (!esOut[k]) esErr.push('Espaces ' + k);
   log('errors v1.0.395', [...esErr, ...(QL ? QL.errs : [])]);
+  // ---- v1.0.398 : Labo / Topo / Listing « Terminé » sans pièce ; poste créé dans l'organigramme (volet) rangé aussitôt dans Espaces
+  const t398 = {}, e398 = [];
+  try {
+    Object.assign(t398, await QA.pg.evaluate(() => {
+      const r = { id: 'x', element: 'Poteau P1', status: 'ok' };
+      const refus = QD.closeColl(r, 'labo', { by: 'u' }).ok === false;
+      const ok = QD.closeColl(r, 'labo', { by: 'u', sansPiece: true }).ok === true && QD.isDone(r, 'labo') && r.coll.labo.sansPiece === true;
+      QD.reopenColl(r, 'labo', { by: 'u', note: 'case décochée' });
+      const g = QEspaces.groupsOf([{ id: 'a', service: 'qual', poste: 'ingq', volet: 'adm', name: 'A' }, { id: 'b', service: 'qual', poste: 'tsq', name: 'B' }]);
+      return { refus, ok, rouvert: !QD.isDone(r, 'labo'), admin: g.admin.some(m => m.id === 'a'), terrain: g.chantier.some(m => m.id === 'b') };
+    }));
+  } catch (e) { e398.push('v1.0.398 exception : ' + String(e.message || e).slice(0, 300)); }
+  log('Terminé sans pièce · organigramme → Espaces', t398);
+  for (const k of ['refus', 'ok', 'rouvert', 'admin', 'terrain']) if (!t398[k]) e398.push('v1.0.398 ' + k);
+  log('errors v1.0.398', e398);
   if (QL) await QL.ctx.close().catch(() => {});
   log('Quality Collaboration', qcOut);
   // invitation déjà utilisée : refusée avec un message clair (aucune seconde adhésion)

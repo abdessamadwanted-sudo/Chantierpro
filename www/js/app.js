@@ -947,10 +947,13 @@ async function renderPlans(root) {
   groups.sort((a, b) => dRank(a) - dRank(b));
   let lastDk = null; const anyTyped = groups.some(g => g.f.disc);
   // 1.0.366 : niveaux = un seul bouton déroulant (comme le choix de service) + catégorie (type) à côté + repli ; alertes par niveau ; icônes colorées en verre
-  const lvl = !q && groups.length ? (groups.find(g => g.f.id === App.planLevel) || groups[0]) : null;
+  // 1.0.398 : « Tous les niveaux » (App.planLevel = '__all') ou un niveau précis ; plus de « Types » : seulement les lots
+  App.lotNoTypes = true;
+  const allLv = !q && groups.length > 1 && App.planLevel === '__all';
+  const lvl = !q && groups.length ? (allLv ? groups[0] : (groups.find(g => g.f.id === App.planLevel) || groups[0])) : null;
   let plvCat = null, plvClose = null;
   if (lvl) {
-    App.planLevel = lvl.f.id; App.planFold = App.planFold || {};
+    App.planLevel = allLv ? '__all' : lvl.f.id; App.planFold = App.planFold || {};
     const LV_COL = ['#38bdf8', '#a78bfa', '#34d399', '#fbbf24', '#fb7185', '#f472b6', '#60a5fa', '#fb923c', '#2dd4bf', '#c084fc'];
     const alertBy = {};
     try {
@@ -962,13 +965,14 @@ async function renderPlans(root) {
     const nOf = g => g.plans.length + g.subs.reduce((a, s2) => a + s2.plans.length, 0);
     const colOf = (g, i) => (g.f.color && FOLDER_COLORS.find(x => x.k === g.f.color)?.c) || LV_COL[i % LV_COL.length];
     const badge = g => { const o = alertBy[g.f.id]; return o ? `<em class="plv-al${o.red ? ' red' : ''}" title="${o.n} alerte${o.n > 1 ? 's' : ''}">${icon('alert')}<b>${o.n}</b></em>` : ''; };
-    const idx = groups.indexOf(lvl), folded = !!App.planFold[lvl.f.id];
+    const idx = groups.indexOf(lvl), folded = !allLv && !!App.planFold[lvl.f.id];
+    const nTot = groups.reduce((a, g) => a + nOf(g), 0);
     const bar = document.createElement('nav'); bar.className = 'plv'; bar.setAttribute('aria-label', 'Niveaux');
-    bar.innerHTML = `<div class="plv-row"><div class="plv-sel"><button type="button" class="plv-cur" aria-haspopup="true" aria-expanded="false" style="--fc:${colOf(lvl, idx)}"><i class="plv-ic">${icon('folder')}</i><span><b>${esc(lvl.f.name)}</b><small>${nOf(lvl)} plan${nOf(lvl) > 1 ? 's' : ''}</small></span>${badge(lvl)}<u class="plv-chev">${icon('chevdown')}</u></button>`
-      + (lvl.f.id !== '_none' ? `<button type="button" class="plv-act plv-more" aria-label="Options du niveau : renommer, ordre, supprimer" title="Renommer · ordre · supprimer">${icon('more')}</button>` : '')
+    bar.innerHTML = `<div class="plv-row"><div class="plv-sel"><button type="button" class="plv-cur" aria-haspopup="true" aria-expanded="false" style="--fc:${allLv ? '#087A90' : colOf(lvl, idx)}"><i class="plv-ic">${icon(allLv ? 'layers' : 'folder')}</i><span><b>${allLv ? 'Tous les niveaux' : esc(lvl.f.name)}</b><small>${allLv ? nTot : nOf(lvl)} plan${(allLv ? nTot : nOf(lvl)) > 1 ? 's' : ''}</small></span>${allLv ? '' : badge(lvl)}<u class="plv-chev">${icon('chevdown')}</u></button>`
+      + (!allLv && lvl.f.id !== '_none' ? `<button type="button" class="plv-act plv-more" aria-label="Options du niveau : renommer, ordre, supprimer" title="Renommer · ordre · supprimer">${icon('more')}</button>` : '')
       + `<button type="button" class="plv-act plv-add" aria-label="Nouveau niveau" title="Nouveau niveau">${icon('plus')}</button></div>`   // 1.0.376 : ⋮ et + dans le cadre du niveau
       + `<button type="button" class="plv-fold" aria-label="${folded ? 'Déplier le niveau' : 'Replier le niveau'}" aria-expanded="${!folded}"><u>${icon('chevdown')}</u></button></div>`
-      + `<div class="plv-menu" role="menu" hidden>${groups.map((g, i) => `<button type="button" class="plv-mi${g === lvl ? ' on' : ''}" role="menuitem" data-fid="${esc(g.f.id)}" style="--fc:${colOf(g, i)}"><i class="plv-ic">${icon('folder')}</i><span><b>${esc(g.f.name)}</b><small>${nOf(g)} plan${nOf(g) > 1 ? 's' : ''}</small></span>${badge(g)}</button>`).join('')}</div>`
+      + `<div class="plv-menu" role="menu" hidden>${groups.length > 1 ? `<button type="button" class="plv-mi${allLv ? ' on' : ''}" role="menuitem" data-fid="__all" style="--fc:#087A90"><i class="plv-ic">${icon('layers')}</i><span><b>Tous les niveaux</b><small>${nTot} plan${nTot > 1 ? 's' : ''}</small></span></button>` : ''}${groups.map((g, i) => `<button type="button" class="plv-mi${!allLv && g === lvl ? ' on' : ''}" role="menuitem" data-fid="${esc(g.f.id)}" style="--fc:${colOf(g, i)}"><i class="plv-ic">${icon('folder')}</i><span><b>${esc(g.f.name)}</b><small>${nOf(g)} plan${nOf(g) > 1 ? 's' : ''}</small></span>${badge(g)}</button>`).join('')}</div>`
       + `<div class="plv-cat"></div>`;
     box.before(bar);
     plvCat = bar.querySelector('.plv-cat');
@@ -977,25 +981,27 @@ async function renderPlans(root) {
     const outside = e => { if (!bar.querySelector('.plv-sel').contains(e.target) && !menu.contains(e.target)) closeMenu(); };
     plvClose = closeMenu;   // 1.0.371 : accordéon — ouvrir « Types » referme « Niveau » (et inversement)
     cur.onclick = () => { const show = menu.hidden; if (show) { const t = plvCat && plvCat.querySelector('.lot-tacc'); if (t) t.open = false; } menu.hidden = !show; cur.setAttribute('aria-expanded', String(show)); if (show) document.addEventListener('pointerdown', outside, true); else document.removeEventListener('pointerdown', outside, true); };
-    bar.querySelectorAll('.plv-mi').forEach(b => { b.onclick = () => { document.removeEventListener('pointerdown', outside, true); const prevSel = lotSelOf(App.planLevel); App.planLevel = b.dataset.fid; if (prevSel) { App.lotSel = App.lotSel || {}; App.lotSel[b.dataset.fid] = prevSel; }   /* 1.0.376 : le lot choisi suit d'un niveau à l'autre (lotSelDefault le remplace par « Tous » s'il n'existe pas dans ce niveau) */ renderPlans(root); }; });
+    bar.querySelectorAll('.plv-mi').forEach(b => { b.onclick = () => { document.removeEventListener('pointerdown', outside, true); const prevSel = App.planLevel === '__all' ? '' : lotSelOf(App.planLevel); App.planLevel = b.dataset.fid; App.planFold[b.dataset.fid] = false; if (prevSel && !String(prevSel).startsWith('T:')) { App.lotSel = App.lotSel || {}; App.lotSel[b.dataset.fid] = prevSel; }   /* 1.0.376 : le lot choisi suit d'un niveau à l'autre (lotSelDefault le remplace par « Tous » s'il n'existe pas dans ce niveau) */ renderPlans(root); }; });
     bar.querySelector('.plv-add').onclick = () => newFolder(root, null);
     { const mb = bar.querySelector('.plv-more'); if (mb) mb.onclick = () => folderMenu(lvl.f, root); }
     const fold = bar.querySelector('.plv-fold');
+    if (allLv) fold.hidden = true;
     box.classList.toggle('plv-folded', folded); fold.classList.toggle('on', folded);
     fold.onclick = () => { const now = !App.planFold[lvl.f.id]; App.planFold[lvl.f.id] = now; box.classList.toggle('plv-folded', now); fold.classList.toggle('on', now); fold.setAttribute('aria-expanded', String(!now)); fold.setAttribute('aria-label', now ? 'Déplier le niveau' : 'Replier le niveau'); };
     $('[data-a=fold]')?.remove();
   }
   for (let { f, plans: ps, subs } of groups) {
-    if (lvl && f !== lvl.f) continue;
+    if (lvl && !allLv && f !== lvl.f) continue;
     // v1.0.99 : titre centré entre les groupes ; « Sans type » pour les niveaux sans type (si d'autres en ont un)
     // v1.0.100 : le type s'affiche dans la carte du niveau (plus de titres entre les groupes)
     // v1.0.85 : un sous-dossier créé dans un lot n'apparaît que dans ce lot (sans lot = partout)
+    if (f.id !== '_none' && String((App.lotSel || {})[f.id] || '').startsWith('T:')) App.lotSel[f.id] = '__all';   // 1.0.398 : plus de filtre par type
     if (f.id !== '_none') { const cl = lotSelDefault(f, ps.concat(...subs.map(s => s.plans))); subs = subs.filter(s => !s.f.lotId || s.f.lotId === cl); }
     const open = q || lvl ? true : App.openFolders[f.id];
     const card = document.createElement('div');
     const fc = FOLDER_COLORS.find(x => x.k === f.color) || FOLDER_COLORS[0];
     const nAll = ps.length + subs.reduce((a, s) => a + s.plans.length, 0);
-    card.className = 'card fcard' + (open ? ' open' : '') + (lvl ? ' lvl-only' : ''); card.dataset.fid = f.id; card.style.setProperty('--fc', fc.c);
+    card.className = 'card fcard' + (open ? ' open' : '') + (lvl && !allLv ? ' lvl-only' : '') + (allLv ? ' lvl-all' : ''); card.dataset.fid = f.id; card.style.setProperty('--fc', fc.c);
     card.innerHTML = `<div class="folder-head ${f.color ? '' : 'th-fold'}" style="${f.color || !document.documentElement.classList.contains('glass') ? `background:${fc.c}` : ''}"><span class="fh-ic">📁</span>
       <div class="grow"><div class="title">${esc(f.name)}${f.disc ? ` <span class="disc-tag">${esc(discLabel(f))}</span>` : ''}</div><div class="sub">${subs.length ? `${subs.length} dossier${subs.length > 1 ? 's' : ''} · ` : ''}${nAll} plan${nAll > 1 ? 's' : ''}</div></div>
       ${f.id !== '_none' ? `<button class="iconbtn" data-more>${icon('more')}</button>` : ''}
@@ -1010,7 +1016,7 @@ async function renderPlans(root) {
     if (more) more.onclick = () => folderMenu(f, root);
     if (!open) continue;
     if (f.id !== '_none' && !q && typeof lotBarInto === 'function') lotBarInto(card, f, ps.concat(...subs.map(s => s.plans)), root);
-    if (plvCat) { const tacc = card.querySelector('.lot-tacc'); if (tacc) { plvCat.append(tacc); tacc.addEventListener('toggle', () => { if (tacc.open && plvClose) plvClose(); }); } }
+    { const tacc = card.querySelector('.lot-tacc'); if (tacc) tacc.remove(); }   // 1.0.398 : « Types » retiré de l'écran Plans (demande du propriétaire) — seuls les lots restent
     const lotF = f.id !== '_none' ? f : null;
     const grid = $('.fbody > .plan-grid, .fbody > .plan-rows', card);
     if (grid) fillPlans(grid, ps, f, lotF);

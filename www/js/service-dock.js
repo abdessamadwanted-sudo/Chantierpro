@@ -55,7 +55,8 @@
   }
   const FALLBACK = { key: '', name: '', color: '#A4B0D7', tone: 'Titanium Silver', icon: 'building' };
   const meta = key => resolve(key) || FALLBACK;
-  const iconOf = def => ICONS[def.icon] || ICONS.building;
+  // 1.0.398 : la Qualité porte partout la même marque (fiche cochée + casque, QEspaces.BRAND) — l'ancien bouclier n'est plus affiché.
+  const iconOf = def => (def.key === 'qual' && typeof QEspaces !== 'undefined' && QEspaces.BRAND) ? QEspaces.BRAND.replace('class="q-pearl-mark"', 'class="q-pearl-mark q-mark-dock"') : (ICONS[def.icon] || ICONS.building);
 
   // Dock compact (1.0.363) : un seul bouton avec le service actif ; le menu vertical liste les autres services (gain de place, aligné à droite).
   function mount(host, opts) {
