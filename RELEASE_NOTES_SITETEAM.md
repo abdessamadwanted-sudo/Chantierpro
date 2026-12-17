@@ -1,3 +1,10 @@
+## 1.0.399
+- Service Qualité « Perle brillant » : fond perle clair, couleurs saturées, disques brillants vectoriels (nets, sans flou), centre ACTIVE_MODULE · 8 NODES, marque Qualité dans l'en-tête.
+- Alerte = cloche rouge avec compteur ; plus aucun bouton hors du cadre.
+- Matrice générale : filtre rapide par type d'ouvrage (Poteaux, Semelles…) et niveau.
+- Tableau du jour : coche « Terminé » directe PV / Topo / Labo / Listing (sans PDF obligatoire), ligne « Complet ✓ ».
+- Plans et pages du service dans la même palette.
+
 ## 1.0.398
 - Qualité et Plans : fond graphite net (bleu et flou retirés), pictogrammes nets, radial revenu au premier rendu, marque Qualité partout.
 - Labo / Topo / Listing : case « Terminé » sans PDF obligatoire (PDF ou photo toujours possible).
