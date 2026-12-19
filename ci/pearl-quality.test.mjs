@@ -50,16 +50,16 @@ for (const [name, w, h] of VIEWS) {
     const st = document.querySelector('.qg-stage'), r = st.getBoundingClientRect(), cs = getComputedStyle(st), app = getComputedStyle(document.getElementById('app'));
     const nodes = [...document.querySelectorAll('.qg-radial .qg-node')], discs = nodes.map(n => n.querySelector('.qg-disc').getBoundingClientRect());
     let overlap = 0; for (let i = 0; i < discs.length; i++) for (let j = i + 1; j < discs.length; j++) { const a = discs[i], c = discs[j]; if (a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1) overlap++; }
-    const fills = Object.fromEntries(nodes.map(n => [n.dataset.n, getComputedStyle(n.querySelector('.qg-disc')).stroke]));   // 1.0.400 : verre pastel — la teinte de la catégorie porte le contour
-    const glassOk = nodes.every(n => { const d = getComputedStyle(n.querySelector('.qg-disc')), sh = n.querySelector('.qg-shine'); return d.fill !== d.stroke && parseFloat(d.fillOpacity) < 1 && (!sh || getComputedStyle(sh).display === 'none'); });
+    const fills = Object.fromEntries(nodes.map(n => [n.dataset.n, getComputedStyle(n.querySelector('.qg-disc')).fill]));   // 1.0.400 : verre pastel — la teinte de la catégorie porte le contour
+    const glassOk = nodes.every(n => { const d = getComputedStyle(n.querySelector('.qg-disc')), sh = n.querySelector('.qg-shine'); return d.fill !== app.backgroundColor && d.fill !== cs.backgroundColor && !/255, 255, 255/.test(d.fill) && (!sh || getComputedStyle(sh).display === 'none'); });   // 1.0.402 : disque plein, jamais la couleur du fond
     const text = document.querySelector('.qg-radial').textContent;
     const foot = document.querySelector('.qg-footbar'), inside = el => { const q = el.getBoundingClientRect(); return q.left >= r.left && q.right <= r.right && q.top >= r.top && q.bottom <= r.bottom; };
     const plans = document.querySelector('.qg-fplans'), eco = document.querySelector('.qg-eco'), mic = document.querySelector('.qg-fmic'), bell = document.querySelector('.qg-alert-bell');
     const pr = plans.getBoundingClientRect(), er = eco.getBoundingClientRect(), mr = mic.getBoundingClientRect(), br = bell.getBoundingClientRect(), nav = document.querySelector('.qg-navrow').getBoundingClientRect();
     const ring = document.querySelector('.qg-seg-ring');
-    return { border: cs.borderTopColor, radius: cs.borderTopLeftRadius, appBg: app.backgroundColor, overflowX: document.documentElement.scrollWidth - innerWidth,
+    return { stageImg: cs.backgroundImage, border: cs.borderTopColor, radius: cs.borderTopLeftRadius, appBg: app.backgroundColor, overflowX: document.documentElement.scrollWidth - innerWidth,
       n: nodes.length, overlap, fills, glassOk, hasTech: /ACTIVE_MODULE|NODES|SELECT CATEGORY/.test(text), core: [...document.querySelectorAll('.qg-core-t')].map(t => t.textContent).join(' '),
-      motion: document.querySelectorAll('.qg-radial animateMotion').length, particles: document.querySelectorAll('.qg-particle').length, ringAnim: getComputedStyle(ring).animationName,
+      motion: document.querySelectorAll('.qg-radial animateMotion').length, particles: document.querySelectorAll('.qg-particle').length, ringGone: !ring, t3d: document.querySelectorAll('.qg-radial .qg-t3d').length, floatAnim: (document.querySelector('.qg-radial .qg-t3d') ? getComputedStyle(document.querySelector('.qg-radial .qg-t3d')).animationName : 'none'),
       footIn: !!foot && inside(foot), order: pr.right <= er.left && er.right <= mr.left, mid: Math.abs((er.left + er.right) / 2 - (r.left + r.right) / 2) < 30,
       t44: [pr, er, mr, br].every(x => x.height >= 44 && x.width >= 44), bellRight: br.right > nav.right - 80 && br.top < r.top + 90, bellBadge: bell.querySelector('b').textContent,
       bellBg: getComputedStyle(bell).backgroundColor, bellIn: inside(bell), stageW: r.width, shine: document.querySelectorAll('.qg-radial .qg-shine').length, dots: document.querySelectorAll('.qg-radial .qg-dot').length,
@@ -69,11 +69,13 @@ for (const [name, w, h] of VIEWS) {
   });
   ok(m.overflowX <= 0, `${name} : aucun défilement horizontal (${m.overflowX}px)`);
   ok(m.border === 'rgb(24, 166, 188)' && parseFloat(m.radius) >= 22, `${name} : cadre perle à filet turquoise #18A6BC, rayon ${m.radius}`);   // 1.0.399 Perle brillant
-  ok(m.appBg === 'rgb(229, 230, 232)', `${name} : fond gris perle #E5E6E8 (${m.appBg})`);
+  // 1.0.402 (exigence du propriétaire) : fond uni, ni dégradé de couleurs ni blanc, pour que les catégories ressortent
+  ok(m.appBg === 'rgb(238, 241, 245)' && m.stageImg === 'none', `${name} : fond clair uni #EEF1F5, cadre sans dégradé de couleurs (${m.appBg}, ${m.stageImg})`);
   ok(m.n === 8 && m.overlap === 0, `${name} : 8 catégories sans chevauchement (${m.n}, ${m.overlap})`);
   // 1.0.399 (exigence du propriétaire, maquette Perle brillant) : // ACTIVE_MODULE, 8 NODES et [ SELECT CATEGORY ] reviennent
-  ok(m.hasTech && /Service Qualité/.test(m.core), `${name} : centre « Service Qualité » avec ACTIVE_MODULE / NODES / SELECT CATEGORY (${m.core})`);
-  ok(m.motion === 8 && m.particles === 8 && m.ringAnim !== 'none', `${name} : animation conservée (${m.particles} points mobiles, anneau ${m.ringAnim})`);
+  // 1.0.402 (exigence du propriétaire) : plus de // ACTIVE_MODULE, NODES, [ SELECT CATEGORY ] ni d'anneau pointillé ; icônes 3D vectorielles
+  ok(!m.hasTech && /Service Qualité/.test(m.core) && m.ringGone, `${name} : centre « Service Qualité » seul, sans textes techniques ni anneau pointillé (${m.core})`);
+  ok(m.motion === 8 && m.particles === 8 && m.t3d === 8 && m.floatAnim !== 'none', `${name} : animation conservée (${m.particles} points mobiles) + 8 tuiles 3D flottantes (${m.floatAnim})`);
   ok(m.footIn && m.order && m.mid, `${name} : Plans · Éco · micro en bas, DANS le cadre, Éco centré`);
   // pc-1440 : le harnais place le cadre dans la colonne latérale (215 px) faute de barre latérale — contrôles de taille limités aux cadres ≥ 300 px
   if (m.stageW >= 300) ok(m.t44, `${name} : cibles Plans / Éco / micro / cloche ≥ 44 px`);
@@ -81,12 +83,12 @@ for (const [name, w, h] of VIEWS) {
   ok(m.fabsHidden && m.headerHidden, `${name} : boutons flottants et indicateur d'en-tête non doublonnés`);
   ok(m.glass.every(v => !/blur\(/.test(v)), `${name} : Perle brillant — cadre, en-tête et raccourcis nets, sans flou (${m.glass.join(' | ')})`);
   if (m.stageW >= 300) ok(!m.out.length, `${name} : aucun bouton ni pictogramme hors du cadre ${m.out.join(',')}`);
-  ok(m.shine === 8 && m.dots === 16, `${name} : disques brillants vectoriels et points d'attache (${m.shine} reflets, ${m.dots} points)`);
+  ok(m.shine === 0 && m.dots === 16, `${name} : aucun reflet blanc sur les catégories (1.0.400–402), points d'attache (${m.shine} reflets, ${m.dots} points)`);
   ok(m.mark, `${name} : pictogramme Qualité (fiche cochée + casque) dans l'en-tête`);
   if (name === 'mobile-412') {
     const want = { technical: 'rgb(126, 34, 168)', library: 'rgb(21, 101, 184)', recolement: 'rgb(46, 125, 31)', direction: 'rgb(179, 90, 10)', espaces: 'rgb(10, 111, 143)', spatial: 'rgb(176, 36, 79)', planning: 'rgb(163, 35, 106)', more: 'rgb(0, 119, 125)' };   // 1.0.399 : teintes saturées (exigence du propriétaire)
     ok(Object.entries(want).every(([k, v]) => m.fills[k] === v), 'couleurs des 8 catégories (contour) ' + JSON.stringify(m.fills));
-    ok(m.glassOk, 'verre pastel : remplissage clair translucide, contour coloré, aucun reflet blanc');
+    ok(m.glassOk, 'catégories : disque plein à leur couleur, distinct du fond, aucun reflet blanc');
     await p.click('.qg-fplans'); await p.click('.qg-fmic'); await p.click('.qg-alert-bell');
     ok(await p.evaluate(() => [window.__plans, window.__mic, window.__bell].join()) === '1,1,1', 'Plans, micro et cloche gardent leurs actions réelles');
     await p.screenshot({ path: path.join(out, name + '-accueil-perle.png') });

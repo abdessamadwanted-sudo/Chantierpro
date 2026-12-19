@@ -169,9 +169,10 @@ try {
   await baseline.locator('.fullpage [data-a=plus]').click();
   for (const label of ['Ajouter une ligne', 'Coller un texte', 'Importer Excel / CSV']) assert.equal(await baseline.locator('.sheet .opt', { hasText: label }).count(), 1, label);
   await baseline.keyboard.press('Escape'); await baseline.locator('.sheet .opt', { hasText: 'Importer Excel / CSV' }).waitFor({ state: 'detached' });
-  await baseline.locator('.fullpage [data-a=cols]').click(); await baseline.locator('.sheet .opt', { hasText: 'Vue compacte :' }).click();
+  // 1.0.402 (exigence du propriétaire) : « Colonnes » = un seul écran de choix ; la vue compacte y reste proposée
+  await baseline.locator('.fullpage [data-a=cols]').click(); await baseline.locator('.v9c [data-a=compact]').click();
   assert.deepEqual((await baseline.locator('.fullpage table.rec thead th').allTextContents()).map(t => t.trim()), ['Ouvrage', 'Statut', 'PV', 'Topo', 'Labo'], 'vue compacte disponible');
-  await baseline.locator('.fullpage [data-a=cols]').click(); await baseline.locator('.sheet .opt', { hasText: 'Vue complète :' }).click();
+  await baseline.locator('.fullpage [data-a=cols]').click(); await baseline.locator('.v9c').waitFor(); await baseline.keyboard.press('Escape'); await baseline.locator('.v9c').waitFor({ state: 'detached' });
 
   const standardQuality = await openWorkspace(accounts[0], 390);
   await standardQuality.evaluate(async () => { App.section = 'ptools'; await renderSection(); });

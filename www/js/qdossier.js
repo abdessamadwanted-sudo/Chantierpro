@@ -294,10 +294,10 @@
     const todayYmd = () => (root.QR ? root.QR.casaToday() : new Date().toISOString().slice(0, 10));
     async function draw() {
       const recs = (await loadFiles(ids(), getFile)), st = docState(r, k), inv = invalidated(r, k), c = (r.ctl || {})[k], coll = collState(r, k), closed = coll.state === 'closed';
-      const tick = ['labo', 'topo', 'impl', 'listing'].includes(k) && !readOnly && lvl() >= 2;
+      const tick = !readOnly && (can || lvl() >= 2);   // 1.0.402 : la case « Terminé » remplace la barre « Collecte ouverte / Terminer » (toutes catégories)
       box.innerHTML = (tick ? `<label class="qd-done ${closed ? 'on' : ''}"><input type="checkbox" data-a="done" ${closed ? 'checked' : ''}><span><b>Terminé</b><small>${closed ? (coll.sansPiece ? 'sans pièce jointe' : 'avec pièce(s)') + (coll.by ? ' · ' + E(displayAuthor(coll.by)) : '') + (coll.at ? ' · ' + new Date(coll.at).toLocaleDateString('fr-FR') : '') : 'Cochez sans charger de PDF ; la pièce (PDF ou photo) reste possible'}</small></span></label>` : '') + `<div class="qd-st qd-${st}">${E(STATE_TXT[st])}${inv ? ' — pièce modifiée : à recontrôler' : ''}${c && c.by && (st === 'ok' || st === 'nc') ? `<small> · ${E(c.by)} · ${new Date(c.at).toLocaleDateString('fr-FR')}${c.note ? ' · ' + E(c.note) : ''}</small>` : ''}</div>
-        <div class="qd-coll qd-coll-${closed ? 'closed' : 'open'}"><span>${closed ? '🔒 Collecte terminée' + (coll.by ? ' · ' + E(displayAuthor(coll.by)) : '') + (coll.at ? ' · ' + new Date(coll.at).toLocaleDateString('fr-FR') : '') : 'Collecte ouverte'}</span>${can ? (closed ? '<button class="btn ghost small" data-a="reopen">↺ Réouvrir</button>' : '<button class="btn small" data-a="finish">✓ Terminer</button>') : ''}</div>
-        ${closed ? '<small class="qd-hint">Terminé ne signifie pas conforme. Réouvrez pour ajouter ou retirer une pièce.</small>' : ''}
+        ${!tick && closed ? `<div class="qd-coll qd-coll-closed"><span>🔒 Terminé${coll.by ? ' · ' + E(displayAuthor(coll.by)) : ''}</span></div>` : ''}
+        ${closed ? '<small class="qd-hint">Terminé ne signifie pas conforme. Décochez « Terminé » pour ajouter ou retirer une pièce.</small>' : ''}
         ${can && !closed ? `<div class="qd-tools"><button class="btn small" data-a="add">${icon('upload')} Importer</button><button class="btn small" data-a="cam">${icon('camera')} Photo</button><button class="btn small" data-a="scan">${icon('pdf')} Scanner (PDF)</button></div>` : ''}
         ${k === 'labo' ? laboPanel(closed) : ''}
         <div class="qd-list">${recs.length ? recs.map((f, i) => `<div class="qd-f ${f.blob ? '' : 'qd-miss'}" data-i="${i}">
@@ -432,6 +432,38 @@
   }
     // --- Quality Export Center (1.0.381) : dossiers qualité journaliers / périodiques, sans PDF compilé, sans bloc de signature ---
   const companyName = p => { try { return p.company || p.entreprise || p.client || ((typeof Team !== 'undefined' && Team.company && Team.company()) || {}).name || ''; } catch (e) { return ''; } };
+  async function projectLogo(p) { if (!p.qLogoId) return null; try { const rec = await DB.get('files', p.qLogoId); if (!rec || !rec.blob) return null; let blob = rec.blob, fmt = /png/i.test(blob.type) ? 'PNG' : /jpe?g/i.test(blob.type) ? 'JPEG' : null; if (!fmt) { blob = await toJpeg(blob); fmt = 'JPEG'; } const dataUrl = await new Promise((ok, ko) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = ko; fr.readAsDataURL(blob); }); const bmp = await createImageBitmap(blob); const ratio = bmp.width / bmp.height; bmp.close && bmp.close(); return { dataUrl, fmt, ratio }; } catch (e) { return null; } }
+  // 1.0.402 — dossier d'UN ouvrage : on coche les catégories voulues et on exporte un PDF professionnel
+  // (en-tête SiteTeam + logo de la société, pièces jointes intégrées). Pas de « générer » : un bouton « Exporter en PDF ».
+  async function exportOuvrage(p, day, r) {
+    if (!root.QR) return alertBox('Module Export Qualité indisponible.');
+    if (lvl() < 1) return alertBox('Accès refusé : vous n’avez pas le droit d’exporter les réceptions de ce projet.');
+    const cats = new Set(QR.ALL_CATS.filter(k => k !== 'croquis' || docIds(r, k).length)), label = [r.zone && 'Zone ' + r.zone, r.niv, r.element].filter(Boolean).join(' · ');
+    const s = sheet('<div class="qd-g qxo"></div>', { title: 'Exporter le dossier' }); const box = $q('.qxo', s.el);
+    const draw = () => {
+      box.innerHTML = `<div class="qxo-h"><b>${E(r.element || 'Ouvrage')}</b><small>${E([r.zone && 'Zone ' + r.zone, r.niv, String(day.date || '').split('-').reverse().join('/')].filter(Boolean).join(' · '))}</small></div>
+        <fieldset class="qd-cats"><legend>Contenu du PDF</legend>${QR.ALL_CATS.map(k => { const n = docIds(r, k).length; return `<label class="qd-cat"><input type="checkbox" data-cat="${k}" ${cats.has(k) ? 'checked' : ''}><span>${E(QR.CAT_LABEL[k])}</span><b class="qxo-n${n ? '' : ' z'}">${n}</b></label>`; }).join('')}</fieldset>
+        <div class="qd-logo"><span>Logo de la société : <b>${p.qLogoId ? 'défini' : 'aucun'}</b></span><button class="btn ghost small" data-a="logo">${p.qLogoId ? 'Changer' : 'Ajouter'}</button></div>
+        <small class="qd-hint">En-tête : logo SiteTeam, logo de la société, projet, ouvrage et date. Les pièces (PDF, photos) sont intégrées à la suite.</small>
+        <button class="btn" data-go>${icon('pdf')} Exporter en PDF</button>`;
+      box.querySelectorAll('[data-cat]').forEach(el => el.onchange = () => { if (el.checked) cats.add(el.dataset.cat); else if (cats.size > 1) cats.delete(el.dataset.cat); else { el.checked = true; toast('Choisissez au moins un contenu'); } });
+      ($q('[data-a=logo]', box) || {}).onclick = async () => { const [f] = await pickFiles({ accept: 'image/png,image/jpeg,image/webp', multiple: false }); if (!f) return; const rec = await saveImageFile(p.id, f, 'logo'); p.qLogoId = rec.id; await DB.put('projects', p); draw(); };
+      $q('[data-go]', box).onclick = async () => { s.close();
+        const res = await guarded('Dossier ' + (r.element || 'ouvrage'), async prg => {
+          const jsPDF = await needJsPdf(), PL = await needPdfLibQ();
+          prg.set(0.04, 'Lecture des pièces…');
+          const items = await collect([day], { getFile, filter: (row, d) => row.id === r.id && d.id === day.id, withPv: true });
+          const out = await QR.build(items, { logo: await projectLogo(p), user: (() => { try { const m = (typeof Team !== 'undefined' && Team.ready && Team.ready() && Team.me && Team.me()) || {}; return displayAuthor(m.name || m.email || ''); } catch (e) { return ''; } })(),
+            kind: 'pdffull', jsPDF, PDFLib: PL, QFull: root.QFull, toJpeg, cats: cats.size < QR.ALL_CATS.length ? [...cats] : null, project: p.name, company: companyName(p), period: QR.period(day.date, day.date), layout: 'ouvrage',
+            filtersText: 'Ouvrage : ' + label, signal: prg.signal, onProgress: o => prg.set(0.05 + 0.8 * o.done / Math.max(1, o.total), QZip.safe(String(o.path || '').split('/').pop(), 34)) });
+          prg.set(0.92, 'Remise du fichier…');
+          const blob = out.blob || new Blob([out.bytes], { type: out.mime }), name = fname('Dossier_' + (r.element || 'ouvrage') + '_' + day.date) + '.pdf', d = await deliver(blob, name, { signal: prg.signal }); prg.set(1);
+          return { d, name };
+        }, true);
+        if (res) report(res.d, res.name); };
+    };
+    draw();
+  }
   async function openExportCenter(p, day, K) {
     if (!root.QR || !root.QXlsx) return alertBox('Module Export Qualité indisponible.');
     if (lvl() < 1) return alertBox('Accès refusé : vous n’avez pas le droit d’exporter les réceptions de ce projet.');
@@ -442,7 +474,7 @@
     const s = sheet('<div class="qd-g qx"></div>', { title: 'Dossier qualité' }); const box = $q('.qx', s.el); let seq = 0, last = null;
     const pieceList = () => { const rows = []; last.recs.forEach(r => { st.cats.forEach(k => { (((r.item.docs[k] || {}).files) || []).forEach(f => rows.push({ f, k, r })); }); }); if (!rows.length) return ''; const nEx = rows.filter(x => st.excl.has(x.f.id)).length;
       return `<details class="qd-pcs"><summary>Choisir les pièces <b>${rows.length - nEx}/${rows.length}</b></summary><div class="qd-pcl">${rows.map(({ f, k, r }) => `<label class="qd-pc"><input type="checkbox" data-fx="${E(f.id)}" ${st.excl.has(f.id) ? '' : 'checked'}><span><b>${E(f.name || 'Pièce')}</b><small>${E(QR.CAT_LABEL[k])} · ${E([r.ouvrage, r.niv, r.zone].filter(Boolean).join(' · '))}</small></span></label>`).join('')}</div></details>`; };
-    const logoMeta = async () => { if (!p.qLogoId) return null; try { const rec = await DB.get('files', p.qLogoId); if (!rec || !rec.blob) return null; let blob = rec.blob, fmt = /png/i.test(blob.type) ? 'PNG' : /jpe?g/i.test(blob.type) ? 'JPEG' : null; if (!fmt) { blob = await toJpeg(blob); fmt = 'JPEG'; } const dataUrl = await new Promise((ok, ko) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = ko; fr.readAsDataURL(blob); }); const bmp = await createImageBitmap(blob); const ratio = bmp.width / bmp.height; bmp.close && bmp.close(); return { dataUrl, fmt, ratio }; } catch (e) { return null; } };
+    const logoMeta = () => projectLogo(p);
     const per = () => st.mode === 'day' ? QR.period(st.du, st.du) : QR.period(st.du, st.au);
     const filt = () => ({ du: st.du, au: st.mode === 'day' ? st.du : st.au, zone: st.zone, niv: st.niv, lot: st.lot, type: st.type, statut: st.statut, etat: st.etat, tech: st.tech, ouvrages: st.sel });
     const opts = (arr, cur, all0) => `<option value="">${all0}</option>` + arr.map(v => `<option ${cur === v ? 'selected' : ''}>${E(v)}</option>`).join('');
@@ -456,13 +488,13 @@
         <div class="qd-2">${uniq(x => x.r.lot).length ? `<div class="fld">Lot<select data-f="lot">${opts(uniq(x => x.r.lot), st.lot, 'Tous')}</select></div>` : ''}<div class="fld">Technicien<select data-f="tech">${opts(uniq(x => x.r.resp), st.tech, 'Tous')}</select></div></div>
         <div class="fld">Contrôles<select data-f="etat"><option value="">Réalisés et planifiés</option><option value="realise" ${st.etat === 'realise' ? 'selected' : ''}>Réalisés (Validé, Réserve)</option><option value="planifie" ${st.etat === 'planifie' ? 'selected' : ''}>Planifiés ou reportés (Attente, Reporté)</option></select></div>
         <button class="btn ghost small" data-sel>Ouvrages : ${st.sel.size ? st.sel.size + ' choisi(s)' : 'tous'} …</button>
-        <div class="fld">Fichier à générer<select data-f="kind"><option value="zip" ${st.kind === 'zip' ? 'selected' : ''}>Dossier complet (ZIP : PDF + Excel + pièces par ouvrage)</option><option value="pdf" ${st.kind === 'pdf' ? 'selected' : ''}>PDF seul</option><option value="pdffull" ${st.kind === 'pdffull' ? 'selected' : ''}>PDF complet (synthèse + annexes originales)</option><option value="xlsx" ${st.kind === 'xlsx' ? 'selected' : ''}>Excel seul</option></select></div>
+        <div class="fld">Fichier à exporter<select data-f="kind"><option value="zip" ${st.kind === 'zip' ? 'selected' : ''}>Dossier complet (ZIP : PDF + Excel + pièces par ouvrage)</option><option value="pdf" ${st.kind === 'pdf' ? 'selected' : ''}>PDF seul</option><option value="pdffull" ${st.kind === 'pdffull' ? 'selected' : ''}>PDF complet (synthèse + annexes originales)</option><option value="xlsx" ${st.kind === 'xlsx' ? 'selected' : ''}>Excel seul</option></select></div>
         ${st.mode === 'period' && st.kind === 'zip' ? `<div class="fld">Classement des ouvrages<select data-f="layout"><option value="date" ${st.layout === 'date' ? 'selected' : ''}>Par date (un sous-dossier par jour)</option><option value="ouvrage" ${st.layout === 'ouvrage' ? 'selected' : ''}>Par ouvrage (avec les dates de contrôle)</option></select></div>` : ''}
         ${st.kind === 'zip' || st.kind === 'pdffull' ? `<fieldset class="qd-cats"><legend>Pièces à inclure</legend>${QR.ALL_CATS.map(k => `<label class="qd-cat"><input type="checkbox" data-cat="${k}" ${st.cats.has(k) ? 'checked' : ''}><span>${E(QR.CAT_LABEL[k])}${last ? ` <small>(${last.recs.reduce((n, x) => n + (((x.item.docs[k] || {}).files) || []).length, 0)})</small>` : ''}</span></label>`).join('')}</fieldset>` : ''}
         <div class="qd-logo"><span>Logo société : <b>${p.qLogoId ? 'défini' : 'aucun'}</b></span><button class="btn ghost small" data-a="logo">${p.qLogoId ? 'Changer' : 'Ajouter'}</button>${p.qLogoId ? '<button class="btn ghost small" data-a="nologo">Retirer</button>' : ''}</div>
         ${last && (st.kind === 'zip' || st.kind === 'pdffull') ? pieceList() : ''}
         <div class="qd-prev" aria-live="polite"><small>Calcul de l’aperçu…</small></div>
-        <button class="btn" data-go disabled>⬇ Générer</button>
+        <button class="btn" data-go disabled>⬇ Exporter</button>
         <small class="qd-hint">Aucun bloc de signature. Aucun PDF global compilé. Les pièces sont copiées telles quelles. <a href="#" data-legacy>Ancien générateur (catégories)</a></small>`;
       const mySeq = ++seq, go = $q('[data-go]', box);
       (async () => { const pv = $q('.qd-prev', box); if (!pr.ok) { if (pv) pv.innerHTML = ''; return; }
@@ -500,5 +532,5 @@
     draw();
   }
   cleanup();
-  return Object.assign(core, { manage, openGenerator, openExportCenter, saveOne, saveMany, deliver, progress, cleanup, generate });
+  return Object.assign(core, { manage, openGenerator, openExportCenter, exportOuvrage, saveOne, saveMany, deliver, progress, cleanup, generate });
 });

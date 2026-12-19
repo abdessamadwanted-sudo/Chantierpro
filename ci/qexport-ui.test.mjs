@@ -20,7 +20,7 @@ const errs = []; p.on('pageerror', e => { errs.push(String(e)); console.log('PAG
 await p.goto(base);
 for (const f of ['js/ui.js', 'js/db.js']) await p.addScriptTag({ url: base + f });
 await p.addScriptTag({ content: 'function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement("script");s.src=src;s.onload=res;s.onerror=()=>rej(new Error("chargement "+src));document.head.appendChild(s);});}' });
-for (const f of ['js/qzip.js', 'js/qdossier.js', 'js/qxlsx.js', 'js/qreport.js', 'js/tablesort.js', 'js/reception.js']) await p.addScriptTag({ url: base + f });
+for (const f of ['js/qzip.js', 'js/qdossier.js', 'js/qxlsx.js', 'js/qreport.js', 'js/qfullpdf.js', 'js/tablesort.js', 'js/reception.js']) await p.addScriptTag({ url: base + f });
 
 // --- fixtures : deux projets, trois jours, vrais fichiers (PDF, JPEG)
 const fx = await p.evaluate(async () => {
@@ -117,6 +117,15 @@ await p.waitForTimeout(300); await p.evaluate(() => { window.__shared = null; wi
 await openCenter(); await waitPrev(); await setF('du', '2026-12-11'); await p.click('.qx [data-go]'); await p.waitForFunction(() => /annulé/i.test(document.getElementById('toast').textContent), null, { timeout: 30000 }).catch(() => {});
 ok(await p.evaluate(() => /annulé — rien n’a été enregistré/.test(document.getElementById('toast').textContent)), 'Android : partage annulé → aucun succès annoncé');
 await p.evaluate(() => { delete window.Capacitor; });
+// 1.0.402 : dossier d'UN ouvrage → contenu au choix, « Exporter en PDF » (plus de « Générer »), PDF réel téléchargé
+{ await p.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(e => e.remove()));
+  await p.evaluate(async () => { const day = (await DB.byProject('receptions', window.__pr.id)).find(d => (d.rows || []).some(r => r.element)); const r = day.rows.find(x => x.element); QD.exportOuvrage(window.__pr, day, r); });
+  await p.waitForSelector('.qxo [data-go]'); const ui = await p.evaluate(() => ({ cats: document.querySelectorAll('.qxo [data-cat]').length, btn: document.querySelector('.qxo [data-go]').textContent.trim(), gen: /générer/i.test(document.querySelector('.qxo').textContent) }));
+  ok(ui.cats === 8 && /Exporter en PDF/.test(ui.btn) && !ui.gen, 'dossier ouvrage : 8 contenus à cocher, bouton « Exporter en PDF », jamais « générer » ' + JSON.stringify(ui));
+  await p.uncheck('.qxo [data-cat=photo]');
+  const [d] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), p.click('.qxo [data-go]')]); const f = path.join(tmp, d.suggestedFilename()); await d.saveAs(f);
+  const head = fs.readFileSync(f).subarray(0, 5).toString(); ok(head === '%PDF-' && /^Dossier_.*\.pdf$/.test(d.suggestedFilename()), 'dossier ouvrage : PDF réel (' + d.suggestedFilename() + ', ' + fs.statSync(f).size + ' o)');
+  fs.copyFileSync(f, 'ci-out/qd/dossier-ouvrage.pdf'); }
 // 8. accès refusé
 await p.evaluate(() => { document.querySelectorAll('.sheet-bg').forEach(e => e.remove()); window.Team = { lvl: () => 0 }; QD.openExportCenter(window.__pr, null, 'Ferraillage'); }); await p.waitForTimeout(400);
 ok(!(await p.$('.qx')) && /Accès refusé/.test(await p.evaluate(() => document.body.innerText)), 'accès révoqué : export refusé, aucun écran de génération');

@@ -327,11 +327,23 @@
     let b = nav.querySelector('.qg-alert-bell');
     if (!b) {
       b = document.createElement('button'); b.type = 'button'; b.className = 'qg-pill qg-alert-bell';
-      b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="bl" d="M12 3.2a1.6 1.6 0 0 1 1.6 1.6v.5a6 6 0 0 1 4.4 5.8v3.4l1.8 2.6H4.2L6 14.5v-3.4a6 6 0 0 1 4.4-5.8v-.5A1.6 1.6 0 0 1 12 3.2z"/><path class="bc" d="M9.8 18.6a2.2 2.2 0 0 0 4.4 0z"/></svg><b></b>';
+      // 1.0.402 : cloche jaune réaliste 100 % vectorielle (dégradés or, reflet, battant), pastille rouge du nombre de notifications
+      const u = 'qb' + Math.random().toString(36).slice(2, 7);
+      b.innerHTML = `<svg class="qbell" viewBox="0 0 32 32" aria-hidden="true"><defs>
+        <linearGradient id="${u}a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE57A"/><stop offset=".45" stop-color="#FFC21A"/><stop offset="1" stop-color="#D98A00"/></linearGradient>
+        <linearGradient id="${u}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E9A800"/><stop offset="1" stop-color="#A86400"/></linearGradient>
+        <linearGradient id="${u}c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+        <ellipse cx="16" cy="29.2" rx="8" ry="1.4" fill="#7a4b00" fill-opacity=".22"/>
+        <circle cx="16" cy="5" r="2.1" fill="url(#${u}b)"/>
+        <path class="qbl" fill="url(#${u}a)" stroke="#B87400" stroke-width=".7" d="M16 5.6c-4.6 0-8 3.6-8 8.3v4.6c0 1.4-.7 2.7-1.9 3.6l-.9.7c-.6.5-.3 1.4.5 1.4h20.6c.8 0 1.1-.9.5-1.4l-.9-.7c-1.2-.9-1.9-2.2-1.9-3.6v-4.6c0-4.7-3.4-8.3-8-8.3z"/>
+        <path d="M9.9 13.6c.3-3.2 2.5-5.6 5.6-6" fill="none" stroke="url(#${u}c)" stroke-width="1.8" stroke-linecap="round"/>
+        <rect x="6" y="21.6" width="20" height="2.6" rx="1.3" fill="url(#${u}b)"/>
+        <circle class="qbc" cx="16" cy="26.4" r="2.5" fill="url(#${u}b)"/></svg><b></b>`;
       nav.append(b);
     }
     b.onclick = onClick;
     const v = Math.max(0, +n || 0), badge = b.querySelector('b'); badge.textContent = v > 99 ? '99+' : String(v); badge.hidden = v === 0;
+    const prev = +(b.dataset.n || 0); b.dataset.n = v; if (v > prev) { b.classList.remove('ring'); void b.offsetWidth; b.classList.add('ring'); }   // la cloche sonne quand le nombre augmente
     b.setAttribute('aria-label', v ? `Alertes du projet : ${v}` : 'Alertes du projet : aucune');
     return b;
   }

@@ -123,12 +123,20 @@
   }
   // ---------- dessin PDF ----------
   const lat = s => String(s == null ? '' : s).normalize('NFC').replace(/œ/g, 'oe').replace(/Œ/g, 'OE').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/ /g, ' ').replace(/[^\x20-\xff]/g, '?').replace(/[\x00-\x08\x0b-\x1f]/g, ' ');
+  // 1.0.402 : marque SiteTeam = casque bleu de l'application (disque bleu, casque et équipe en blanc), 100 % vectoriel
   function logo(doc, x, y, s) {
-    doc.setFillColor(...rgb(COL.navy)); doc.roundedRect(x, y, s, s, s * 0.2, s * 0.2, 'F');
-    doc.setDrawColor(...rgb(COL.cyan)); doc.setLineWidth(s * 0.07);
-    doc.roundedRect(x + s * 0.2, y + s * 0.2, s * 0.6, s * 0.6, s * 0.06, s * 0.06, 'S'); doc.line(x + s * 0.2, y + s * 0.46, x + s * 0.8, y + s * 0.46); doc.line(x + s * 0.5, y + s * 0.46, x + s * 0.5, y + s * 0.8);
+    const cx = x + s / 2, cy = y + s / 2;
+    const half = (ox, oy, rx, ry) => { const n = 18, pts = []; for (let i = 0; i <= n; i++) { const a = Math.PI + Math.PI * i / n; pts.push([ox + rx * Math.cos(a), oy + ry * Math.sin(a)]); }
+      const seg = pts.slice(1).map((p, i) => [p[0] - pts[i][0], p[1] - pts[i][1]]); doc.lines(seg, pts[0][0], pts[0][1], [1, 1], 'F', true); };
+    doc.setFillColor(37, 99, 235); doc.circle(cx, cy, s / 2, 'F');
+    doc.setFillColor(255, 255, 255);
+    half(cx, y + s * 0.53, s * 0.26, s * 0.25);
+    doc.roundedRect(x + s * 0.23, y + s * 0.505, s * 0.54, s * 0.07, s * 0.035, s * 0.035, 'F');
+    doc.setFillColor(37, 99, 235); doc.rect(cx - s * 0.023, y + s * 0.275, s * 0.046, s * 0.235, 'F');
+    doc.setFillColor(255, 255, 255);
+    [-0.1, 0, 0.1].forEach(dx => { doc.circle(cx + s * dx, y + s * 0.64, s * 0.032, 'F'); half(cx + s * dx, y + s * 0.73, s * 0.052, s * 0.05); });
     doc.setFont('helvetica', 'bold'); doc.setFontSize(s * 1.7);
-    const tx = x + s * 1.25, ty = y + s * 0.62; doc.setTextColor(...rgb(COL.navy)); doc.text('SITE', tx, ty); const w = doc.getTextWidth('SITE'); doc.setTextColor(...rgb(COL.cyan)); doc.text('TEAM', tx + w, ty);
+    const tx = x + s * 1.25, ty = y + s * 0.62; doc.setTextColor(...rgb(COL.navy)); doc.text('SITE', tx, ty); const w = doc.getTextWidth('SITE'); doc.setTextColor(37, 99, 235); doc.text('TEAM', tx + w, ty);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(s * 0.5); doc.setTextColor(...rgb(COL.text)); doc.text('CONSTRUCTION MANAGEMENT', tx, y + s * 0.92);
   }
   /** icône vectorielle de statut centrée en (cx, cy), rayon r (mm) */
