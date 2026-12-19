@@ -1,3 +1,9 @@
+## 1.0.401
+- Verre pastel sur tout le Service Qualité : fond perle clair, en-tête et raccourcis clairs (plus de fond sombre).
+- Plans : panneau noir remplacé par du verre clair.
+- Matrice générale du Suivi technique : un seul tableau rangé par type d'ouvrage, niveau ou zone (PV / Topo / Labo / Listing, % complet) ; cartes de statut retirées ; filtres rapides.
+- Animations douces (entrée des catégories, zoom, retour tactile), coupées en mode Éco.
+
 ## 1.0.400
 - Service Qualité « Verre pastel » : catégories sans reflet blanc, verre teinté clair et raffiné, contours colorés, pictogrammes nets aux teintes profondes.
 - Cadre perle à halos pastel, raccourcis en verre clair ; toujours aucun flou.
