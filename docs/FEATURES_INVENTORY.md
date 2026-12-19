@@ -633,3 +633,6 @@ Voir `docs/QUALITY_PRO.md`. Cellules photo / croquis / Topo / Labo / Listing →
 - Pièces : la barre « Collecte ouverte / Terminer » est remplacée par la case « Terminé » ; textes foncés sur pastilles claires.
 - Dossier d'un ouvrage : « Exporter le dossier en PDF… » — contenu au choix, en-tête avec logo SiteTeam (casque bleu) et logo de la société, pièces intégrées ; plus de mot « générer ».
 - Testé : Node, Chromium (pearl-quality, reception-v9-ui, qdossier-ui, qexport-ui avec PDF réel, visual-contract…). Non testé : téléphone réel.
+
+## 1.0.403 — Plans radial toujours affiché
+- Le radial des niveaux s'affiche dès 1 niveau ; au-delà de 11 niveaux, une tuile « + N niveaux » ouvre la liste complète (avant : caché si 1 niveau ou plus de 12).

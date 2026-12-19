@@ -1009,8 +1009,11 @@ async function renderPlans(root) {
     box.before(bar);
     // 1.0.402 (maquette du propriétaire) : Plans en radial — au centre « Projet · Plans », autour les NIVEAUX en tuiles 3D
     // (couleur du niveau, nombre de plans) ; toucher un niveau l'ouvre avec ses plans, toucher le centre = tous les niveaux.
-    if (groups.length > 1 && groups.length <= 12) bar.before(planRadial(groups, allLv ? null : lvl, colOf, nOf, fid => {
-      App.planLevel = fid; App.planFold = App.planFold || {}; if (fid !== '__all') App.planFold[fid] = false; renderPlans(root); }));
+    // 1.0.403 : toujours affiché (dès 1 niveau) ; au-delà de 11 niveaux, une tuile « + N » ouvre la liste complète des niveaux
+    { const many = groups.length > 12, shown = many ? groups.slice(0, 11) : groups, more = many ? { f: { id: '__more', name: '+ ' + (groups.length - 11) + ' niveaux' }, plans: groups.slice(11).flatMap(g => g.plans.concat(...g.subs.map(s2 => s2.plans))), subs: [] } : null;
+      bar.before(planRadial(more ? shown.concat(more) : shown, allLv ? null : (shown.includes(lvl) ? lvl : null), (g, i) => g.f.id === '__more' ? '#4E5B67' : colOf(g, i), nOf, fid => {
+        if (fid === '__more') { const c = bar.querySelector('.plv-cur'); if (c) c.click(); return; }
+        App.planLevel = fid; App.planFold = App.planFold || {}; if (fid !== '__all') App.planFold[fid] = false; renderPlans(root); })); }
     plvCat = bar.querySelector('.plv-cat');
     const cur = bar.querySelector('.plv-cur'), menu = bar.querySelector('.plv-menu');
     const closeMenu = () => { menu.hidden = true; cur.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', outside, true); };
