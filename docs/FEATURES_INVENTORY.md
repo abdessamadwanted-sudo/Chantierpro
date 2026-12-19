@@ -615,3 +615,11 @@ Voir `docs/QUALITY_PRO.md`. Cellules photo / croquis / Topo / Labo / Listing →
 - Catégories du radial : plus aucun reflet blanc ; disques en verre teinté clair translucide (pastel), contour à la couleur de la catégorie, libellé foncé teinté, pictogrammes bicolores aux teintes profondes.
 - Cadre perle à halos pastel (violet, bleu, vert, pêche), sans flou ; rail et tuiles de raccourcis en verre clair teinté.
 - Testé : pearl-quality (verre pastel, aucun reflet, rien hors cadre), qespaces, reception-v9-ui, visual-contract… Non testé : téléphone réel.
+
+## 1.0.401 — Verre pastel partout + Matrice générale unifiée (vidéo du propriétaire, 19/12/2026)
+- Tout le Service Qualité reprend la qualité du radial : fond perle à halos pastel, en-tête clair, rail de raccourcis opaque clair et tuiles en verre pastel (plus de fond sombre ni d'en-tête bleu nuit).
+- Plans : panneau noir #0e1424 neutralisé dans le service → verre clair ; puces de lots, tuiles, « Ajouter un plan », sous-dossier, sélecteur de niveau en teintes claires.
+- Suivi technique : segment Réception / Bétonnage et cartes de mois en verre clair.
+- Matrice générale : cartes Validé / Réserve / Attente / Reporté supprimées ; un seul tableau rangé (regroupement Type / Niveau / Zone, ligne « Ensemble », PV / Topo / Labo / Listing en n/N avec barre, % complet ; toucher = filtrer) ; filtres rapides Type / Niveau / Zone sans doublon de sélecteurs ; « Détail des pièces » ouvre la matrice des pièces ; aucun bloc vide ; contenu dégagé de la barre « Partager ».
+- Animations : entrée des catégories en cascade, zoom doux à l'ouverture d'un niveau, retour tactile, contour qui s'intensifie ; coupées en mode Éco et en mouvement réduit.
+- Testé : Chromium (pearl-quality, reception-v9-ui avec contrôle de la Matrice générale, visual-contract…), Node. Non testé : téléphone réel.

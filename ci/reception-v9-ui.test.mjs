@@ -170,6 +170,18 @@ try {
     ok(!errs.length, `${w}px : aucune erreur JavaScript (${errs.join(' | ').slice(0, 200)})`);
     await ctx.close();
   }
+  // 1.0.401 : Matrice générale (barre du haut) = un seul tableau rangé, sans cartes de statut ; filtres rapides Type / Niveau / Zone
+  { const { p } = await page(412, 1150);
+    for (const f of ['css/pearl-quality.css', 'css/qualite-analyse.css', 'css/perle-brillant.css', 'css/verre-service.css']) await p.addStyleTag({ path: path.join(www, f) });
+    await p.evaluate(async () => { window.fab = () => {}; window.QualityReceptions = window.QualityReceptions || { glass: () => false, collab: () => null }; window.App = window.App || {}; App.project = await DB.get('projects', __ids.pid); App.recScope = 'all';
+      const host = document.createElement('div'); host.id = 'app'; host.className = 'q-pearl'; host.innerHTML = '<div id="content2" style="padding:10px"></div>'; document.body.replaceChildren(host); await renderReceptions(document.getElementById('content2'), 'Ferraillage'); });
+    await p.waitForTimeout(500);
+    const mx = await p.evaluate(() => { const w = document.querySelector('.rmx-w'); return { rows: document.querySelectorAll('.rmx tbody tr').length, cards: document.querySelectorAll('.ra-card, .ra-cards').length, fits: !!w && w.scrollWidth <= w.clientWidth + 2,
+      cols: [...document.querySelectorAll('.rmx thead th')].map(t => t.textContent.trim()), chips: ['type', 'niv', 'zone'].map(k => document.querySelectorAll(`[data-rqf=${k}]`).length > 1), selNiv: !!document.querySelector('.fbar [data-f=niv]') }; });
+    ok(mx.rows >= 2 && !mx.cards && mx.fits && mx.cols.join('|') === 'Type|PV|Topo|Labo|Listing|Complet' && mx.chips.every(Boolean) && !mx.selNiv, 'Matrice générale : tableau unique rangé, sans cartes, filtres rapides sans doublon ' + JSON.stringify(mx));
+    await p.click('.rmx-seg [data-d=niv]'); await p.waitForTimeout(150);
+    ok(await p.evaluate(() => document.querySelector('.rmx thead th').textContent.trim() === 'Niveau'), 'Matrice générale : regroupement par niveau');
+    await p.screenshot({ path: path.join(out, '12-matrice-generale.png') }); await p.close(); }
 } catch (e) { ok(false, 'exception : ' + (e.stack || e)); }
 await b.close(); srv.close();
 console.log(fails.length ? `${fails.length} échec(s)` : 'Réception V9 UI : tout est OK');
