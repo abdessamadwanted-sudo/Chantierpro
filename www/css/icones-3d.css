@@ -122,3 +122,7 @@ html body .qg.qg-pearl .qg-disc { fill: var(--c); fill-opacity: 1; stroke: color
 html body .qg.qg-pearl .qg-rim { stroke: color-mix(in srgb, var(--c) 30%, #fff); stroke-width: 4; }
 html body .qg.qg-pearl .qg-disc2 { stroke: color-mix(in srgb, var(--c) 55%, #fff); stroke-opacity: .7; }
 html body .qg.qg-pearl .qg-label { fill: #FFFFFF; stroke: color-mix(in srgb, var(--c) 70%, #000); stroke-width: 1.4px; paint-order: stroke; font-weight: 800; }
+/* rail de raccourcis : fond propre, distinct de la page (ardoise profonde), les tuiles saturées ressortent (19:30) */
+:is(html body #app.q-pearl, html body.qg-pearl-on #app) :is(.q-crystal-fixed-tools, .st-ptools-p) .st-qa {
+  background: linear-gradient(180deg, #3A4356 0%, #252C3A 100%) !important; border: 1px solid #1B2130 !important;
+  box-shadow: 0 1px 0 #FFFFFF2E inset, 0 8px 16px -10px #17212B99 !important; }
