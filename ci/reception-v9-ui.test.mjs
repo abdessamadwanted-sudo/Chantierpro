@@ -116,7 +116,8 @@ try {
       const srt = await p.evaluate(() => ({ a: document.querySelector('.fullpage table.rec thead th[aria-sort]')?.textContent.trim(), first: document.querySelector('tbody tr[data-i]:not([hidden]) td.el').textContent }));
       ok(srt.a && /Niveau/.test(srt.a), 'tri par Niveau (en-tête cliquable, aria-sort) (' + JSON.stringify(srt) + ')');
       // colonnes : ordre, masquage, largeur, par utilisateur
-      await p.click('[data-a=cols]'); await p.locator('.sheet .opt', { hasText: 'Ordre, affichage' }).click(); await p.waitForSelector('.v9c'); await p.waitForTimeout(450);
+      // 1.0.402 (exigence du propriétaire) : « Colonnes » ouvre directement le choix des colonnes ; ordre et largeur repliés
+      await p.click('[data-a=cols]'); await p.waitForSelector('.v9c'); await p.click('.v9c [data-a=adv]'); await p.waitForTimeout(450);
       ok(await onTop(p), 'réglage des colonnes au premier plan');
       await p.click('[data-mv="zone|-1"]'); await p.uncheck('[data-v=obs]'); await p.click('[data-w="listing|1"]'); await p.screenshot({ path: path.join(out, '04-colonnes.png') });
       await p.keyboard.press('Escape'); await p.waitForTimeout(300);
@@ -132,12 +133,13 @@ try {
       // dossier ouvrage
       await p.click('tbody tr[data-i="0"] [data-dos]'); await p.waitForSelector('.sheet .opt'); await p.waitForTimeout(300);
       const dos = await p.$$eval('.sheet .opt', l => l.map(x => x.textContent.trim()));
-      ok(dos.length === 8 && /PV de réception — 3 pièce/.test(dos[0]) && /Laboratoire 7J \/ 28J — 1 pièce/.test(dos[3]), 'dossier ouvrage : 8 catégories avec le nombre de pièces (' + dos.slice(0, 4).join(' ; ') + ')');
+      // 1.0.402 : « Exporter le dossier en PDF… » en tête, puis les 8 catégories
+      ok(dos.length === 9 && /Exporter le dossier en PDF/.test(dos[0]) && /PV de réception — 3 pièce/.test(dos[1]) && /Laboratoire 7J \/ 28J — 1 pièce/.test(dos[4]), 'dossier ouvrage : export PDF + 8 catégories avec le nombre de pièces (' + dos.slice(0, 5).join(' ; ') + ')');
       await p.screenshot({ path: path.join(out, '05-dossier-ouvrage.png') }); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
       // vue compacte toujours disponible
-      await p.click('[data-a=cols]'); await p.locator('.sheet .opt', { hasText: 'Vue compacte :' }).click(); await p.waitForTimeout(300);
+      await p.click('[data-a=cols]'); await p.waitForSelector('.v9c'); await p.click('.v9c [data-a=compact]'); await p.waitForTimeout(300);
       ok((await heads(p)).join('|') === 'Ouvrage|Statut|PV|Topo|Labo', 'vue compacte disponible (choix utilisateur)');
-      await p.click('[data-a=cols]'); await p.locator('.sheet .opt', { hasText: 'Vue complète :' }).click(); await p.waitForTimeout(300);
+      await p.click('[data-a=cols]'); await p.waitForSelector('.v9c'); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
       // plein écran : retour explicite
       await p.click('.rec-tools [data-a=full]'); await p.waitForSelector('.rec-exit'); await p.screenshot({ path: path.join(out, '06-plein-ecran.png') });
       await p.click('.rec-exit'); await p.waitForTimeout(300); ok(await p.evaluate(() => !document.querySelector('.rec-full') && !document.querySelector('.rec-exit')), 'plein écran : bouton « Quitter » explicite');
@@ -174,13 +176,23 @@ try {
   { const { p } = await page(412, 1150);
     for (const f of ['css/pearl-quality.css', 'css/qualite-analyse.css', 'css/perle-brillant.css', 'css/verre-service.css']) await p.addStyleTag({ path: path.join(www, f) });
     await p.evaluate(async () => { window.fab = () => {}; window.QualityReceptions = window.QualityReceptions || { glass: () => false, collab: () => null }; window.App = window.App || {}; App.project = await DB.get('projects', __ids.pid); App.recScope = 'all';
-      const host = document.createElement('div'); host.id = 'app'; host.className = 'q-pearl'; host.innerHTML = '<div id="content2" style="padding:10px"></div>'; document.body.replaceChildren(host); await renderReceptions(document.getElementById('content2'), 'Ferraillage'); });
+      const host = document.createElement('div'); host.id = 'app'; host.className = 'q-pearl'; host.innerHTML = '<div id="content2" style="padding:10px"></div>'; [...document.body.children].forEach(e => { if (!/^(SCRIPT|STYLE)$/.test(e.tagName) && !e.id) e.style.display = 'none'; }); document.body.prepend(host); await renderReceptions(document.getElementById('content2'), 'Ferraillage'); });
     await p.waitForTimeout(500);
     const mx = await p.evaluate(() => { const w = document.querySelector('.rmx-w'); return { rows: document.querySelectorAll('.rmx tbody tr').length, cards: document.querySelectorAll('.ra-card, .ra-cards').length, fits: !!w && w.scrollWidth <= w.clientWidth + 2,
-      cols: [...document.querySelectorAll('.rmx thead th')].map(t => t.textContent.trim()), chips: ['type', 'niv', 'zone'].map(k => document.querySelectorAll(`[data-rqf=${k}]`).length > 1), selNiv: !!document.querySelector('.fbar [data-f=niv]') }; });
-    ok(mx.rows >= 2 && !mx.cards && mx.fits && mx.cols.join('|') === 'Type|PV|Topo|Labo|Listing|Complet' && mx.chips.every(Boolean) && !mx.selNiv, 'Matrice générale : tableau unique rangé, sans cartes, filtres rapides sans doublon ' + JSON.stringify(mx));
-    await p.click('.rmx-seg [data-d=niv]'); await p.waitForTimeout(150);
-    ok(await p.evaluate(() => document.querySelector('.rmx thead th').textContent.trim() === 'Niveau'), 'Matrice générale : regroupement par niveau');
+      cols: [...document.querySelectorAll('.rmx thead th')].map(t => t.textContent.trim()), filt: document.querySelectorAll('.rf-btn').length, loose: document.querySelectorAll('.rqf, .fbar:not([hidden]) .fsel').length, rings: document.querySelectorAll('.rd-ring').length, al: document.querySelectorAll('.rd-al [data-al]').length }; });
+    // 1.0.402 (exigence du propriétaire) : filtres regroupés derrière une seule icône + tableau de bord (anneaux, alertes)
+    ok(mx.rows >= 2 && !mx.cards && mx.fits && mx.cols.join('|') === 'Type|PV|Topo|Labo|Listing|Complet' && mx.filt === 1 && !mx.loose && mx.rings === 4 && mx.al === 3, 'Matrice générale : une icône Filtres, anneaux PV/Topo/Labo/Listing, alertes, tableau rangé ' + JSON.stringify(mx));
+    await p.click('.rf-btn'); await p.waitForSelector('.rf-sheet'); const secs = await p.$$eval('.rf-sec h4', l => l.map(x => x.textContent));
+    ok(['Jour', 'Type d’ouvrage', 'Niveau', 'Zone', 'Statut'].every(x => secs.includes(x)), 'Filtres : une feuille rangée par section (' + secs.join(', ') + ')');
+    await p.locator('.rf-sec', { hasText: 'Type d’ouvrage' }).locator('.rf-c', { hasText: 'Poteaux' }).click(); await p.waitForTimeout(300);
+    await p.click('.rf-sheet [data-a=ok]'); await p.waitForTimeout(300);
+    const af = await p.evaluate(() => ({ pills: [...document.querySelectorAll('.rf-pill')].map(x => x.textContent.replace('✕', '').trim()), badge: (document.querySelector('.rf-btn b') || {}).textContent, n: +(document.querySelector('.rmx tbody tr th small') || { textContent: '0' }).textContent.match(/\d+/)[0] }));
+    ok(af.pills.join('|') === 'Poteaux' && af.badge === '1', 'Filtres : pastille « Poteaux » + compteur sur l’icône, tableau de bord recalculé ' + JSON.stringify(af));
+    await p.click('.rf-pill'); await p.waitForTimeout(300); ok(await p.evaluate(() => !document.querySelector('.rf-pill')), 'Filtres : toucher la pastille retire le filtre');
+    // 1.0.402 (exigence du propriétaire) : un seul filtre, en haut ; le regroupement du tableau suit le filtre (type choisi → par niveau)
+    ok(await p.evaluate(() => !document.querySelector('.rmx-seg') && document.querySelectorAll('.rf-3 [data-f]').length === 3), 'Matrice générale : filtre unique en haut (Zone · Type · Niveau), plus de sélecteur en bas');
+    await p.click('.rf-3 [data-f=type]'); await p.locator('.sheet .opt', { hasText: 'Poteaux' }).click(); await p.waitForTimeout(400);
+    ok(await p.evaluate(() => document.querySelector('.rmx thead th').textContent.trim() === 'Niveau'), 'Matrice générale : type choisi → tableau regroupé par niveau');
     await p.screenshot({ path: path.join(out, '12-matrice-generale.png') }); await p.close(); }
 } catch (e) { ok(false, 'exception : ' + (e.stack || e)); }
 await b.close(); srv.close();

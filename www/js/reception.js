@@ -150,15 +150,18 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
   const mineF = !scope && !!view.recMine[kind] && !!(myName || myZones.length || (qst && qst.restricted));
   view.recTech = view.recTech || {}; const techF = qst ? (view.recTech[kind] || '') : '';
   view.recType = view.recType || {}; const typeF = view.recType[kind] || '';
-  const typeOfEl = el => (typeof QM !== 'undefined' && QM.typeOf) ? QM.typeOf(el) : '';
-  const typesL = [...new Set(all.flatMap(d => d.rows.filter(r => r.element).map(r => typeOfEl(r.element))).filter(Boolean))].sort((a, b) => (a === 'Autres') - (b === 'Autres') || a.localeCompare(b, 'fr'));
+  view.recDay = view.recDay || {}; const dayF = !scope ? (view.recDay[kind] || '') : '';   // 1.0.402 : un jour précis (tableau de bord)
+  const gen = !scope && !techSpace;   // Matrice générale (barre du haut)
+  const typeOfEl = r => (typeof QM !== 'undefined' && QM.typeOfRow) ? QM.typeOfRow(r) : '';   // 1.0.402 : type saisi sur la ligne, sinon déduit du nom
+  const typesL = [...new Set(all.flatMap(d => d.rows.filter(r => r.element).map(r => typeOfEl(r))).filter(Boolean))].sort((a, b) => (a === 'Autres') - (b === 'Autres') || a.localeCompare(b, 'fr'));
   const techs = qst ? [...new Set(all.flatMap(d => d.rows.map(r => r.qcCreatedBy).filter(Boolean)))] : [];
   const techName = uid => ((typeof Team !== 'undefined' && Team.members ? Team.members() : []).find(m => m.uid === uid) || {}).name || 'Collaborateur';
-  const nFilt = [nivF, zoneF, ...(scope ? [] : [stF, respF, monF, mineF, techF, typeF])].filter(Boolean).length;   // le pilote Qualité à périmètres garde ses deux filtres   // le pilote Qualité à périmètres garde ses deux filtres
-  const match = (r, d) => (!nivF || (r.niv || '').trim() === nivF) && (!zoneF || String(r.zone || '').trim() === zoneF) && (!stF || r.status === stF) &&
-    (!respF || String(r.resp || '').trim() === respF) && (!monF || !d || regMonth(d) === monF) &&
+  const nFilt = [nivF, zoneF, ...(scope ? [] : [stF, respF, monF, mineF, techF, typeF, dayF])].filter(Boolean).length;   // le pilote Qualité à périmètres garde ses deux filtres   // le pilote Qualité à périmètres garde ses deux filtres
+  const matchX = (r, d, ignoreDay) => (!nivF || (r.niv || '').trim() === nivF) && (!zoneF || String(r.zone || '').trim() === zoneF) && (!stF || r.status === stF) &&
+    (!respF || String(r.resp || '').trim() === respF) && (!monF || !d || regMonth(d) === monF) && (ignoreDay || !dayF || !d || d.date === dayF) &&
     (!mineF || (qst && qst.restricted ? (!myZones.length || myZones.includes(String(r.zone || '').trim())) : ((myName && String(r.resp || '').trim().toLowerCase() === myName) || myZones.includes(String(r.zone || '').trim())))) &&
-    (!techF || r.qcCreatedBy === techF) && (!typeF || typeOfEl(r.element) === typeF);
+    (!techF || r.qcCreatedBy === techF) && (!typeF || typeOfEl(r) === typeF);
+  const match = (r, d) => matchX(r, d, false);
   view.recPv = view.recPv || {}; const pvF = !isBeton(kind) && view.recPv[kind];
   const nMiss = isBeton(kind) ? 0 : all.reduce((a, d) => a + d.rows.filter(pvMissing).length, 0);
   const tba = scope ? null : $('#tbActions');
@@ -169,8 +172,13 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
   root.innerHTML = `<div class="kseg ${svTabs ? 'sv' : ''} ${noRec && !svTabs ? 'solo' : ''}"><button class="${!isBeton(kind) ? 'on' : ''}" data-k="reception" ${noRec ? 'hidden' : ''}>${icon('layers')} Réception${nPvAll ? ` <i>${nPvAll}</i>` : ''}</button><button class="${isBeton(kind) ? 'on' : ''}" data-k="beton">${icon('calendar')} Bétonnage</button>${svTabs}</div>
     ${!scope && isBeton(kind) ? decofBanner(p, all) : ''}
     <div class="search">${icon('search')}<input placeholder="Rechercher un ouvrage (ex : CR 77, voile…)" value="${esc(view.recSearch[kind] || '')}"></div>
-    <div class="fbar ${scope ? '' : 'fbar-reg'}">
-      ${!scope && !techSpace ? '' : `<button class="fsel ${nivF ? 'on' : ''}" data-f="niv"><small>Niveau</small><b>${esc(nivF || 'Tous')}</b>${icon('chevdown')}</button>
+    ${gen ? (() => {   // 1.0.402 : filtres regroupés derrière UNE icône (plus de sélecteurs ni de puces éparpillés)
+      const pills = [[dayF, 'day', fmtDate(dayF)], [typeF, 'type', typeF], [nivF, 'niv', nivF], [zoneF, 'zone', 'Zone ' + zoneF], [stF, 'st', stF && stLabel(kind, stF)], [respF, 'resp', respF], [monF, 'mon', monF && monF.split('-').reverse().join('/')], [techF, 'tech', techF && techName(techF)], [mineF, 'mine', 'Mon suivi'], [pvF, 'pv', 'PV non reçus']].filter(x => x[0]);
+      const sel3 = `<div class="rf-3">${zonesL.length ? `<button type="button" class="fsel rf-sel${zoneF ? ' on' : ''}" data-f="zone"><small>Zone</small><b>${esc(zoneF ? 'Zone ' + zoneF : 'Toutes')}</b>${icon('chevdown')}</button>` : ''}${typesL.length ? `<button type="button" class="fsel rf-sel${typeF ? ' on' : ''}" data-f="type"><small>Type</small><b>${esc(typeF || 'Tous')}</b>${icon('chevdown')}</button>` : ''}${nivs.length ? `<button type="button" class="fsel rf-sel${nivF ? ' on' : ''}" data-f="niv"><small>Niveau</small><b>${esc(nivF || 'Tous')}</b>${icon('chevdown')}</button>` : ''}</div>`;
+      return sel3 + `<div class="rf-bar"><button type="button" class="rf-btn${pills.length ? ' on' : ''}" data-a="filt" aria-label="Filtres${pills.length ? ', ' + pills.length + ' actif(s)' : ''}">${FILTER_3D}<span>Filtres</span>${pills.length ? `<b>${pills.length}</b>` : ''}</button>
+        ${pills.length ? `<div class="rf-pills">${pills.map(([, k, lab]) => `<button type="button" class="rf-pill" data-rm="${k}" aria-label="Retirer ${esc(lab)}">${esc(lab)}<i aria-hidden="true">✕</i></button>`).join('')}<button type="button" class="rf-clr" data-rm="all">Effacer</button></div>` : ''}</div>`; })() : ''}
+    <div class="fbar ${scope ? '' : 'fbar-reg'}" ${gen ? 'hidden' : ''}>
+      ${gen ? '' : `<button class="fsel ${nivF ? 'on' : ''}" data-f="niv"><small>Niveau</small><b>${esc(nivF || 'Tous')}</b>${icon('chevdown')}</button>
       <button class="fsel ${zoneF ? 'on' : ''}" data-f="zone"><small>Zone</small><b>${esc(zoneF ? 'Zone ' + zoneF : 'Toutes')}</b>${icon('chevdown')}</button>`}
       ${scope ? '' : `
       ${myName || myZones.length || qst ? `<button class="fsel ${mineF ? 'on' : ''}" data-f="mine"><small>${qst ? 'Vue' : 'Périmètre'}</small><b>${qst ? (mineF ? 'Mon suivi technique' : 'Matrice générale') : (mineF ? 'Mes ouvrages' : 'Tous')}</b>${icon('chevdown')}</button>` : ''}
@@ -181,15 +189,15 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
       <button class="fsel ${monF ? 'on' : ''}" data-f="mon"><small>Date</small><b>${esc(monF ? monF.split('-').reverse().join('/') : 'Toutes')}</b>${icon('chevdown')}</button>`}
       ${nFilt ? `<button class="fclear" data-f="clear" title="Effacer">${icon('close')}</button>` : ''}
     </div>
-    ${!scope && !techSpace && (typesL.length || nivs.length || zonesL.length) ? (() => {   // 1.0.399 : filtre rapide (Matrice générale) — type d'ouvrage puis niveau, avec effectifs réels
+    ${false ? (() => {   // 1.0.399 : filtre rapide (Matrice générale) — type d'ouvrage puis niveau, avec effectifs réels
       const rowsAll = all.flatMap(d => d.rows.filter(r => r.element));
-      const nT = t => rowsAll.filter(r => typeOfEl(r.element) === t && (!nivF || r.niv === nivF)).length, nN = n => rowsAll.filter(r => r.niv === n && (!typeF || typeOfEl(r.element) === typeF)).length;
+      const nT = t => rowsAll.filter(r => typeOfEl(r) === t && (!nivF || r.niv === nivF)).length, nN = n => rowsAll.filter(r => r.niv === n && (!typeF || typeOfEl(r) === typeF)).length;
       const chip = (a, v, on, lab, n) => `<button type="button" class="rqf-c${on ? ' on' : ''}" data-rqf="${a}" data-v="${esc(v)}" aria-pressed="${on}"><span>${esc(lab)}</span>${n != null ? `<b>${n}</b>` : ''}</button>`;
       return `<div class="rqf" role="group" aria-label="Filtre rapide par type d’ouvrage et niveau">
         <div class="rqf-row"><em>Type</em><div class="rqf-s">${chip('type', '', !typeF, 'Tous', null)}${typesL.map(t => chip('type', t, typeF === t, t, nT(t))).join('')}</div></div>
         <div class="rqf-row"><em>Niveau</em><div class="rqf-s">${chip('niv', '', !nivF, 'Tous', null)}${nivs.map(n => chip('niv', n, nivF === n, n, nN(n))).join('')}</div></div>
-        ${zonesL.length ? `<div class="rqf-row"><em>Zone</em><div class="rqf-s">${chip('zone', '', !zoneF, 'Toutes', null)}${zonesL.map(z => chip('zone', z, zoneF === z, 'Zone ' + z, rowsAll.filter(r => String(r.zone || '').trim() === z && (!typeF || typeOfEl(r.element) === typeF) && (!nivF || r.niv === nivF)).length)).join('')}</div></div>` : ''}</div>`; })() : ''}
-    ${!isBeton(kind) && (nMiss || pvF) ? `<div class="chips niv"><button class="chip pvchip ${pvF ? 'on' : ''}" data-a="pvf">🔔 PV non reçus <b>${nMiss}</b></button></div>` : ''}
+        ${zonesL.length ? `<div class="rqf-row"><em>Zone</em><div class="rqf-s">${chip('zone', '', !zoneF, 'Toutes', null)}${zonesL.map(z => chip('zone', z, zoneF === z, 'Zone ' + z, rowsAll.filter(r => String(r.zone || '').trim() === z && (!typeF || typeOfEl(r) === typeF) && (!nivF || r.niv === nivF)).length)).join('')}</div></div>` : ''}</div>`; })() : ''}
+    ${!gen && !isBeton(kind) && (nMiss || pvF) ? `<div class="chips niv"><button class="chip pvchip ${pvF ? 'on' : ''}" data-a="pvf">🔔 PV non reçus <b>${nMiss}</b></button></div>` : ''}
     <div id="recBody"></div>`;
   $$('.kseg [data-k]', root).forEach(b => b.onclick = () => { if (scope) return scope.switchKind(b.dataset.k === 'beton' ? 'Bétonnage' : 'Ferraillage'); if (App.section !== b.dataset.k) { App.section = b.dataset.k; renderSection(); } });
   if (!scope && typeof SuivisTabs !== 'undefined') SuivisTabs.bind(root, p);
@@ -205,6 +213,29 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
     };
   }
   const pvb = $('[data-a=pvf]', root); if (pvb) pvb.onclick = () => { view.recPv[kind] = !pvF; redraw(); };
+  // 1.0.402 : retirer une pastille / ouvrir la feuille de filtres
+  const ST = { day: view.recDay, type: view.recType, niv: view.recNiv, zone: view.recZone, st: view.recSt, resp: view.recResp, mon: view.recMonth, tech: view.recTech };
+  $$('[data-rm]', root).forEach(b => b.onclick = () => { const k = b.dataset.rm;
+    if (k === 'all') { Object.values(ST).forEach(o => o[kind] = ''); view.recMine[kind] = false; view.recPv[kind] = false; }
+    else if (k === 'mine') view.recMine[kind] = false; else if (k === 'pv') view.recPv[kind] = false; else ST[k][kind] = '';
+    redraw(); });
+  ($('[data-a=filt]', root) || {}).onclick = () => {
+    const rowsAll = all.flatMap(d => d.rows.filter(r => r.element).map(r => ({ r, d })));
+    const cur = () => ({ day: view.recDay[kind] || '', type: view.recType[kind] || '', niv: view.recNiv[kind] || '', zone: view.recZone[kind] || '', st: view.recSt[kind] || '', resp: view.recResp[kind] || '', mon: view.recMonth[kind] || '', tech: view.recTech[kind] || '' });
+    const cnt = (k, v) => { const c = cur(); c[k] = v; return rowsAll.filter(({ r, d }) => (!c.day || d.date === c.day) && (!c.type || typeOfEl(r) === c.type) && (!c.niv || String(r.niv || '').trim() === c.niv) && (!c.zone || String(r.zone || '').trim() === c.zone) && (!c.st || r.status === c.st) && (!c.resp || String(r.resp || '').trim() === c.resp) && (!c.mon || regMonth(d) === c.mon)).length; };
+    const secs = () => [['day', 'Jour', all.slice(0, 21).map(d => [d.date, fmtDate(d.date)])], ['type', 'Type d’ouvrage', typesL.map(x => [x, x])], ['niv', 'Niveau', nivs.map(x => [x, x])], ['zone', 'Zone', zonesL.map(x => [x, 'Zone ' + x])],
+      ['st', 'Statut', statusesFor(kind).map(k => [k, stLabel(kind, k)])], ['resp', 'Responsable', resps.map(x => [x, x])], ['mon', 'Mois', months.map(x => [x, x.split('-').reverse().join('/')])], ...(qst && techs.length ? [['tech', 'Technicien', techs.map(u => [u, techName(u)])]] : [])].filter(x => x[2].length);
+    const s = sheet('<div class="rf-sheet"></div>', { title: 'Filtres', quality: glass }), box = $('.rf-sheet', s.el);
+    const draw = () => { const c = cur();
+      box.innerHTML = secs().map(([k, lab, opts]) => `<section class="rf-sec"><h4>${lab}</h4><div class="rf-ch"><button type="button" class="rf-c${!c[k] ? ' on' : ''}" data-k="${k}" data-v="">Tous</button>${opts.map(([v, l]) => { const n = cnt(k, v); return `<button type="button" class="rf-c${c[k] === v ? ' on' : ''}${n ? '' : ' zero'}" data-k="${k}" data-v="${esc(v)}">${esc(l)}<b>${n}</b></button>`; }).join('')}</div></section>`).join('')
+        + (!isBeton(kind) ? `<section class="rf-sec"><h4>Pièces</h4><div class="rf-ch"><button type="button" class="rf-c${view.recPv[kind] ? ' on' : ''}" data-k="pv">🔔 PV non reçus<b>${nMiss}</b></button>${myName || myZones.length || qst ? `<button type="button" class="rf-c${view.recMine[kind] ? ' on' : ''}" data-k="mine">Mon suivi uniquement</button>` : ''}</div></section>` : '')
+        + `<div class="btnrow"><button class="btn ghost" data-a="rz">Réinitialiser</button><button class="btn" data-a="ok">Voir ${cnt('day', c.day)} ouvrage(s)</button></div>`;
+      $$('[data-k]', box).forEach(b => b.onclick = () => { const k = b.dataset.k;
+        if (k === 'pv') view.recPv[kind] = !view.recPv[kind]; else if (k === 'mine') view.recMine[kind] = !view.recMine[kind]; else ST[k][kind] = b.dataset.v;
+        redraw(); draw(); });
+      ($('[data-a=rz]', box) || {}).onclick = () => { Object.values(ST).forEach(o => o[kind] = ''); view.recMine[kind] = false; view.recPv[kind] = false; redraw(); draw(); };
+      ($('[data-a=ok]', box) || {}).onclick = () => s.close(); };
+    draw(); };
   $$('[data-rqf]', root).forEach(b => b.onclick = () => { ({ type: view.recType, niv: view.recNiv, zone: view.recZone })[b.dataset.rqf][kind] = b.dataset.v; redraw(); });
   ($('[data-a=qm]', root)||{}).onclick = () => { if (typeof QM !== 'undefined') QM.open(p); };
   $$('[data-f]', root).forEach(b => b.onclick = async () => {
@@ -235,7 +266,11 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
     for (const d of all) d.rows.forEach(r => { if (r.element && match(r, d) && (!q || fuzzyHas(`${r.element} ${r.zone} ${r.niv} ${r.obs} ${r.resp || ''} ${r.topo || ''} ${r.labo || ''} ${r.listing || ''}`, q))) radialHits.push({ d, r }); });
   if (!pvF && body && !scope && !techSpace && radialHits.length) mountRecMatrix(body, radialHits, kind,
     { zone: zoneF, niv: nivF, type: typeF, pick: (dim, v) => { ({ zone: view.recZone, niv: view.recNiv, type: view.recType })[dim][kind] = v; redraw(); },
-      qm: !isBeton(kind) && typeof QM !== 'undefined' && QM.open ? () => QM.open(p) : null });
+      qm: !isBeton(kind) && typeof QM !== 'undefined' && QM.open ? () => QM.open(p) : null,
+      // 1.0.402 : tableau de bord relié — jours (sans le filtre jour), statut, PV manquants
+      day: dayF, days: all.map(d => ({ d, rows: d.rows.filter(r => r.element && matchX(r, d, true)) })).filter(x => x.rows.length).slice(0, 30),
+      pickDay: v => { view.recDay[kind] = view.recDay[kind] === v ? '' : v; redraw(); },
+      setSt: v => { view.recSt[kind] = view.recSt[kind] === v ? '' : v; redraw(); }, setPv: () => { view.recPv[kind] = true; redraw(); } });
 
   if (pvF) {
     const hits = [];
@@ -420,6 +455,10 @@ const DOC_STATE_ICON = { ok: ['check', 'rd-ok', 'contrôlé conforme'], todo: ['
 const recDone = (r, k) => { const Q = QDo(); return !!(Q.isDone && Q.isDone(r, k)); };
 // 1.0.399 : case « Terminé » directement dans le tableau (PV / Topo / Labo / Listing) — sans PDF obligatoire ; la pièce (PDF ou photo)
 // reste ajoutable en touchant la cellule. Ligne « Complète » quand les quatre sont cochées (ou reçues).
+// 1.0.402 — icône « Filtres » 3D vectorielle (entonnoir violet en relief, reflet net, aucun flou)
+const FILTER_3D = `<svg class="rf-ic" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="rfg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C49BF0"/><stop offset=".5" stop-color="#8B3FD1"/><stop offset="1" stop-color="#5B1F9A"/></linearGradient><linearGradient id="rfg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+  <rect x="2" y="3.6" width="28" height="27" rx="8" fill="#4A1880"/><rect x="2" y="2" width="28" height="27" rx="8" fill="url(#rfg1)" stroke="#D8BFF5" stroke-width=".8"/><rect x="4" y="3.4" width="24" height="10" rx="6" fill="url(#rfg2)" fill-opacity=".5"/>
+  <path d="M8.6 9.4h14.8l-5.6 6.9v5.4l-3.6 2v-7.4z" fill="#3D1170" fill-opacity=".35" transform="translate(.5 1)"/><path d="M8.6 9.4h14.8l-5.6 6.9v5.4l-3.6 2v-7.4z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
 const RCHK_LAB = { pv: 'PV', topo: 'Topo', labo: 'Labo', listing: 'Listing', impl: 'Implantation' };
 const rchkOn = (r, k) => k === 'pv' ? pvRec(r) || recDone(r, 'pv') : recDone(r, k);
 const rchkBtn = (r, k) => `<button type="button" class="rchk${rchkOn(r, k) ? ' on' : ''}" data-rchk="${k}" aria-pressed="${rchkOn(r, k)}" aria-label="${RCHK_LAB[k]} : ${rchkOn(r, k) ? 'terminé' : 'marquer terminé'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg></button>`;
@@ -596,8 +635,9 @@ const regMonth = (d) => String(d?.date || '').slice(0, 7);
 // V7 One Release : même vue (compacte / détaillée) pour le tableau projet et les tableaux partagés / individuels
 const recViewPref = (day) => { if (isBeton(kindOf(day))) return 'detail'; try { return localStorage.getItem('rec.view') === 'compact' ? 'compact' : 'complete'; } catch (e) { return 'complete'; } };
 // ---- V9 Réception : vue complète par défaut (toutes les colonnes de premier niveau, Ouvrage figé), colonnes ordonnables / masquables / largeur, par utilisateur ----
-const V9_COLS = [['date', 'Date'], ['zone', 'Zone'], ['niv', 'Niveau'], ['partie', 'Partie'], ['st', 'Statut'], ['pv', 'PV réception'], ['topo', 'Fiche Topo'], ['lab7', 'Labo 7J'], ['lab28', 'Labo 28J'], ['listing', 'Listing'], ['photos', 'Photos'], ['reserves', 'Réserves'], ['retours', 'Retours'], ['croquis', 'Croquis'], ['obs', 'Observation'], ['resp', 'Responsable'], ['compl', 'Complétude'], ['dossier', 'Dossier ouvrage'],
+const V9_COLS = [['date', 'Date'], ['zone', 'Zone'], ['niv', 'Niveau'], ['partie', 'Partie'], ['otype', 'Type d’ouvrage'], ['st', 'Statut'], ['pv', 'PV réception'], ['topo', 'Fiche Topo'], ['lab7', 'Labo 7J'], ['lab28', 'Labo 28J'], ['listing', 'Listing'], ['photos', 'Photos'], ['reserves', 'Réserves'], ['retours', 'Retours'], ['croquis', 'Croquis'], ['obs', 'Observation'], ['resp', 'Responsable'], ['compl', 'Complétude'], ['dossier', 'Dossier ouvrage'],
   ['impl', 'Implantation'], ['pin', 'Plan (📍)'], ['indc', 'Ind. coff.'], ['indf', 'Ind. fer.'], ['avec', 'Réceptionné avec'], ['refs', 'Réf. Topo / Labo']];
+const V9_ADMIN = ['pv', 'topo', 'impl', 'lab7', 'lab28', 'listing', 'dossier', 'compl', 'refs'];   // colonnes administratives (pièces)
 const v9Key = () => { let u = ''; try { const m = (typeof Team !== 'undefined' && Team.ready && Team.ready() && Team.me && Team.me()) || {}; u = m.uid || m.id || m.email || ''; } catch (e) {} return 'rec.cols9' + (u ? '.' + String(u).slice(0, 40) : ''); };
 const v9Prefs = () => { try { const o = JSON.parse(localStorage.getItem(v9Key()) || '{}') || {}; return { order: Array.isArray(o.order) ? o.order : [], hide: Array.isArray(o.hide) ? o.hide : [], w: o.w && typeof o.w === 'object' ? o.w : {} }; } catch (e) { return { order: [], hide: [], w: {} }; } };
 const v9Save = (o) => { try { localStorage.setItem(v9Key(), JSON.stringify(o)); } catch (e) {} };
@@ -636,7 +676,7 @@ function receptionGridV9(p, day, { moveSel = -1, selId = null, scoped = false, e
     reserves: r => phCell(r, 'photo', scoped, `${(r.anomIds || []).length ? `<span class="an">⚠ ${r.anomIds.length}</span>` : ''}${r.status === 'reserve' && r.reserve && r.reserve.motif ? `<small class="rv-m" title="${esc(r.reserve.motif)}">${esc(r.reserve.motif)}</small>` : ''}`, 'rv'),
     retours: r => phCell(r, 'retour', scoped, (r.retourIds || []).length ? `📷 ${r.retourIds.length}` : ''),
     croquis: r => phCell(r, 'croquis', scoped, !scoped && r.croquisId ? `<img data-sk="${r.croquisId}" alt="✏️">` : (r.croquisId ? '✏️' : ''), 'sk'),
-    obs: r => `<td class="ob">${esc(r.obs || '')}</td>`, resp: r => `<td class="c">${esc(r.resp || '')}</td>`,
+    obs: r => `<td class="ob">${esc(r.obs || '')}</td>`, otype: r => !r.element ? '<td class="c"></td>' : (r.otype ? `<td class="c otc">${esc(QM.typeOfRow(r))}</td>` : `<td class="c otc auto" title="Déduit du nom — touchez la ligne pour le préciser">${esc(typeof QM !== 'undefined' && QM.typeOf ? QM.typeOf(r.element) : '')}</td>`), resp: r => `<td class="c">${esc(r.resp || '')}</td>`,
     compl: r => complCell(day, r, others),
     dossier: (r, i) => !r.element ? '<td class="c"></td>' : `<td class="c dos">${scoped ? `<small>${nfiles(r)} pièce(s)</small>` : `<button type="button" class="rc-dos" data-dos="${i}" aria-label="Dossier de l’ouvrage ${esc(r.element)} : ${nfiles(r)} pièce(s)">${icon('folder')}<b>${nfiles(r)}</b></button>`}</td>`,
     pin: (r, i) => `<td class="c pinc">${!scoped && r.element ? `<button class="rc-pin ${r.pinId ? 'on' : ''}" data-rpin="${i}" title="${r.pinId ? 'Lié au plan — voir sur le plan' : 'Pas encore lié à un plan — placer sur le plan'}" aria-label="${r.pinId ? 'Lié au plan' : 'Non lié au plan'}">${icon('pin')}</button>` : ''}</td>`,
@@ -651,16 +691,31 @@ function receptionGridV9(p, day, { moveSel = -1, selId = null, scoped = false, e
     </tbody>
   </table>`;
 }
-function v9ColsSheet(done) {
-  const s = sheet('<div class="rc-cols v9c"></div>', { title: 'Colonnes du tableau (ordre, affichage, largeur)' }); const box = $('.rc-cols', s.el);
+// 1.0.402 (demande du propriétaire) : « Colonnes » = un seul écran — on coche les colonnes à afficher, c'est tout.
+// Raccourcis « Tout afficher » / « Vue compacte » ; ordre et largeur restent disponibles, repliés sous « Ordre et largeur ».
+function v9ColsSheet(done, { setView } = {}) {
+  const s = sheet('<div class="rc-cols v9c"></div>', { title: 'Colonnes affichées' }); const box = $('.rc-cols', s.el); let adv = false;
   const draw = () => {
-    const pr = v9Prefs(), cols = v9Cols(pr), hide = new Set(pr.hide);
-    box.innerHTML = `<p class="v9c-h">« Ouvrage » reste figée en première colonne. Réglage mémorisé pour votre compte sur cet appareil.</p>` + cols.map(([k, t], i) => `<div class="rcc-r"><label><input type="checkbox" data-v="${k}" ${hide.has(k) ? '' : 'checked'}> ${esc(t)}</label>
-      <span class="rcc-w"><button data-mv="${k}|-1" aria-label="Monter ${esc(t)}" ${i ? '' : 'disabled'}>↑</button><button data-mv="${k}|1" aria-label="Descendre ${esc(t)}" ${i < cols.length - 1 ? '' : 'disabled'}>↓</button><button data-w="${k}|-1" aria-label="Plus étroite">−</button><b>${pr.w[k] || 'auto'}</b><button data-w="${k}|1" aria-label="Plus large">+</button></span></div>`).join('') + '<div class="btnrow"><button class="btn ghost" data-a="reset">Réinitialiser</button><button class="btn" data-a="ok">Terminer</button></div>';
+    const pr = v9Prefs(), cols = v9Cols(pr), hide = new Set(pr.hide), nOn = cols.filter(([k]) => !hide.has(k)).length;
+    const keys = cols.map(c => c[0]), visible = new Set(keys.filter(k => !hide.has(k)));
+    const isSet = set => keys.every(k => set.has(k) === visible.has(k));
+    const P_ADMIN = new Set(V9_ADMIN.filter(k => keys.includes(k))), P_SANS = new Set(keys.filter(k => !V9_ADMIN.includes(k)));
+    box.innerHTML = `<div class="v9c-top" role="group" aria-label="Présélections"><button type="button" class="v9c-q${hide.size ? '' : ' on'}" data-a="all">${icon('grid')} Tout</button><button type="button" class="v9c-q${isSet(P_ADMIN) ? ' on' : ''}" data-a="admin">${icon('folder')} Administratif</button><button type="button" class="v9c-q${isSet(P_SANS) ? ' on' : ''}" data-a="sans">${icon('helmet')} Sans administratif</button>${setView ? `<button type="button" class="v9c-q" data-a="compact">${icon('layers')} Compacte</button>` : ''}<span class="v9c-n">${nOn}/${cols.length}</span></div>
+      <p class="v9c-h">Cochez les colonnes à afficher. « Ouvrage » reste toujours visible en première colonne.</p>
+      <div class="v9c-list">${cols.map(([k, t], i) => `<div class="rcc-r${hide.has(k) ? '' : ' on'}"><label><input type="checkbox" data-v="${k}" ${hide.has(k) ? '' : 'checked'}><span class="v9c-sw" aria-hidden="true"></span><span>${esc(t)}</span></label>${adv ? `
+        <span class="rcc-w"><button data-mv="${k}|-1" aria-label="Monter ${esc(t)}" ${i ? '' : 'disabled'}>↑</button><button data-mv="${k}|1" aria-label="Descendre ${esc(t)}" ${i < cols.length - 1 ? '' : 'disabled'}>↓</button><button data-w="${k}|-1" aria-label="Plus étroite">−</button><b>${pr.w[k] || 'auto'}</b><button data-w="${k}|1" aria-label="Plus large">+</button></span>` : ''}</div>`).join('')}</div>
+      <button type="button" class="v9c-adv" data-a="adv" aria-expanded="${adv}">${icon(adv ? 'chevup' : 'chevdown')} Ordre et largeur</button>
+      <div class="btnrow"><button class="btn ghost" data-a="reset">Réinitialiser</button><button class="btn" data-a="ok">Terminer</button></div>`;
     const save = (o) => { v9Save(o); done(); draw(); };
     $$('[data-v]', box).forEach(c => c.onchange = () => { const h = new Set(pr.hide); c.checked ? h.delete(c.dataset.v) : h.add(c.dataset.v); save({ ...pr, order: cols.map(x => x[0]), hide: [...h] }); });
     $$('[data-mv]', box).forEach(b => b.onclick = () => { const [k, d] = b.dataset.mv.split('|'), ord = cols.map(x => x[0]), i = ord.indexOf(k), j = i + (+d); if (j < 0 || j >= ord.length) return; [ord[i], ord[j]] = [ord[j], ord[i]]; save({ ...pr, order: ord }); });
     $$('[data-w]', box).forEach(b => b.onclick = () => { const [k, d] = b.dataset.w.split('|'), cur = pr.w[k] || 90; pr.w[k] = Math.max(44, Math.min(420, cur + (+d) * 20)); save({ ...pr, order: cols.map(x => x[0]) }); });
+    ($('[data-a=all]', box) || {}).onclick = () => { if (setView) setView('complete'); save({ ...pr, order: cols.map(x => x[0]), hide: [] }); };
+    // 1.0.402 : « Administratif » = seulement PV · Topo · Labo · Listing · Dossier ; « Sans administratif » = tout sauf ces colonnes
+    ($('[data-a=admin]', box) || {}).onclick = () => save({ ...pr, order: keys, hide: keys.filter(k => !P_ADMIN.has(k)) });
+    ($('[data-a=sans]', box) || {}).onclick = () => save({ ...pr, order: keys, hide: keys.filter(k => !P_SANS.has(k)) });
+    ($('[data-a=compact]', box) || {}).onclick = () => { s.close(); setView('compact'); };
+    ($('[data-a=adv]', box) || {}).onclick = () => { adv = !adv; draw(); };
     ($('[data-a=reset]', box) || {}).onclick = () => { try { localStorage.removeItem(v9Key()); } catch (e) {} done(); draw(); };
     ($('[data-a=ok]', box) || {}).onclick = () => s.close();
   };
@@ -669,7 +724,9 @@ function v9ColsSheet(done) {
 /** Dossier d'un ouvrage : toutes ses catégories, nombre de pièces, accès direct au gestionnaire de chaque catégorie */
 async function dossierFlow(day, r, K, ctx) {
   const Q = QDo(), cats = [['pv', 'PV de réception'], ['impl', 'Topographie — Implantation'], ['topo', 'Topographie — Coffrage / Après coulage'], ['labo', 'Laboratoire 7J / 28J'], ['listing', 'Listing'], ['photo', 'Photos et réserves'], ['retour', 'Retours'], ['croquis', 'Croquis']];
-  const v = await menu(`Dossier · ${[r.zone && 'Zone ' + r.zone, r.niv, r.element].filter(Boolean).join(' · ')}`, cats.map(([k, l]) => ({ label: `${l} — ${Q.docIds(r, k).length} pièce(s)`, icon: 'folder', value: k })));
+  // 1.0.402 : première entrée = exporter le dossier de l'ouvrage en PDF (contenu au choix, en-tête SiteTeam + logo société)
+  const v = await menu(`Dossier · ${[r.zone && 'Zone ' + r.zone, r.niv, r.element].filter(Boolean).join(' · ')}`, [...(Q.exportOuvrage ? [{ label: 'Exporter le dossier en PDF…', icon: 'pdf', value: '__pdf' }] : []), ...cats.map(([k, l]) => ({ label: `${l} — ${Q.docIds(r, k).length} pièce(s)`, icon: 'folder', value: k }))]);
+  if (v === '__pdf') { const p = (typeof App !== 'undefined' && App.project) || await DB.get('projects', day.projectId); return Q.exportOuvrage(p, day, r); }
   if (v) await recDocFlow(day, r, v, ctx);
 }
 function receptionGrid(p, day, { moveSel = -1, selId = null, scoped = false, editable = false, view = 'detail' } = {}) {
@@ -738,7 +795,7 @@ function openReceptionDay(day, opts = {}) {
     const fltBar = () => { const rows = day.rows.filter(r => r.element), uniq = f => [...new Set(rows.map(r => String(r[f] || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
       const sel = (k, lab, opts) => `<label>${lab}<select data-flt="${k}"><option value="">Tous</option>${opts.map(([v, l]) => `<option value="${esc(v)}" ${flt[k] === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
       return `<div class="rec-flt" role="search"><input data-flt="q" type="search" placeholder="Ouvrage, zone, niveau, responsable…" value="${esc(flt.q)}" aria-label="Rechercher dans le tableau">
-        ${sel('zone', 'Zone', uniq('zone').map(v => [v, 'Zone ' + v]))}${sel('niv', 'Niveau', uniq('niv').map(v => [v, v]))}${typeof QM !== 'undefined' && QM.typeOf ? sel('type', 'Type d’ouvrage', [...new Set(rows.map(r => QM.typeOf(r.element)))].sort((a, b) => (a === 'Autres') - (b === 'Autres') || a.localeCompare(b, 'fr')).map(v => [v, v])) : ''}${sel('st', 'Statut', [['ok', 'Validé'], ['reserve', 'Réserve'], ['pending', 'Attente'], ['report', 'Reporté']])}${sel('resp', 'Responsable', uniq('resp').map(v => [v, v]))}
+        ${sel('zone', 'Zone', uniq('zone').map(v => [v, 'Zone ' + v]))}${sel('niv', 'Niveau', uniq('niv').map(v => [v, v]))}${typeof QM !== 'undefined' && QM.typeOfRow ? sel('type', 'Type d’ouvrage', [...new Set(rows.map(r => QM.typeOfRow(r)))].sort((a, b) => (a === 'Autres') - (b === 'Autres') || a.localeCompare(b, 'fr')).map(v => [v, v])) : ''}${sel('st', 'Statut', [['ok', 'Validé'], ['reserve', 'Réserve'], ['pending', 'Attente'], ['report', 'Reporté']])}${sel('resp', 'Responsable', uniq('resp').map(v => [v, v]))}
         ${sel('doc', 'Documents', [['pv', 'PV non reçu'], ['topo', 'Topo incomplet'], ['labo', 'Labo en retard'], ['listing', 'Listing manquant'], ['compl', 'Complétude < 100 %']])}<span class="rf-c"><small data-fcount></small>${Object.values(flt).some(Boolean) ? '<button type="button" data-a="fclr">Effacer</button>' : ''}</span></div>`; };
     // V9 : filtres combinés d'affichage (recherche, zone, niveau, statut, responsable, documents) — n'altèrent jamais les données
     const flt = { q: '', zone: '', niv: '', type: '', st: '', resp: '', doc: '' }; let fltOpen = false, ringOpen = false;   // 1.0.399 : + type d'ouvrage
@@ -752,7 +809,7 @@ function openReceptionDay(day, opts = {}) {
       return true; };
     const fltMatch = r => { if (!r.element) return !Object.values(flt).some(Boolean);
       const q = flt.q.trim().toLowerCase();
-      return (!q || [r.element, r.zone, r.niv, r.partie, r.resp, r.obs].join(' ').toLowerCase().includes(q)) && (!flt.zone || String(r.zone || '').trim() === flt.zone) && (!flt.niv || String(r.niv || '').trim() === flt.niv) && (!flt.type || ((typeof QM !== 'undefined' && QM.typeOf) ? QM.typeOf(r.element) : '') === flt.type)
+      return (!q || [r.element, r.zone, r.niv, r.partie, r.resp, r.obs].join(' ').toLowerCase().includes(q)) && (!flt.zone || String(r.zone || '').trim() === flt.zone) && (!flt.niv || String(r.niv || '').trim() === flt.niv) && (!flt.type || ((typeof QM !== 'undefined' && QM.typeOf) ? QM.typeOfRow(r) : '') === flt.type)
         && (!flt.st || stKey(r) === flt.st) && (!flt.resp || String(r.resp || '').trim() === flt.resp) && (!flt.doc || docMiss(r, flt.doc)); };
     const applyFlt = () => { let shown = 0; $$('tbody tr[data-i]', el).forEach(tr => { const r = day.rows[+tr.dataset.i], okk = !!r && fltMatch(r); tr.hidden = !okk; if (okk && r.element) shown++; });
       const c = $('[data-fcount]', el); if (c) c.textContent = Object.values(flt).some(Boolean) ? `${shown} / ${day.rows.filter(x => x.element).length} affiché(s)` : ''; };
@@ -1014,9 +1071,10 @@ function openReceptionDay(day, opts = {}) {
       ($('[data-a=multi]', el)||{}).onclick = () => bulkStatusFlow(day, K, { save, refresh: () => render() });
       ($('[data-a=cols]', el)||{}).onclick = async () => {
         if (isBeton(K)) return recColsSheet(K, () => { const st = $('#rec-cols-css', el); if (st) st.textContent = recColsCss(K); });
-        const v = await menu('Vue du tableau', [{ label: 'Vue complète : toutes les colonnes, Ouvrage figé', icon: 'layers', value: 'complete', checked: recView === 'complete' }, { label: 'Vue compacte : Ouvrage · Statut · PV · Topo · Labo', icon: 'grid', value: 'compact', checked: recView === 'compact' }, { label: 'Ordre, affichage et largeur des colonnes…', icon: 'settings', value: 'cols' }]);
-        if (v === 'compact' || v === 'complete') { recView = v; try { localStorage.setItem('rec.view', v); } catch (e) {} return render(); }
-        if (v === 'cols') { if (recView !== 'complete') { recView = 'complete'; try { localStorage.setItem('rec.view', 'complete'); } catch (e) {} render(); } v9ColsSheet(() => render()); }
+        // 1.0.402 : un seul écran de choix des colonnes (cocher = afficher)
+        const setView = v => { recView = v; try { localStorage.setItem('rec.view', v); } catch (e) {} render(); };
+        if (recView !== 'complete') setView('complete');
+        v9ColsSheet(() => render(), { setView });
       };
       ($('[data-a=collab]', el)||{}).onclick = () => { if (typeof CollabApp !== 'undefined') CollabApp.open(p); };
       $$('[data-a=full]', el).forEach(b => b.onclick = () => { recFull = !recFull; try { if (recFull && el.requestFullscreen) el.requestFullscreen().catch(() => {}); else if (!recFull && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {} render(); });
@@ -1074,6 +1132,7 @@ function openReceptionDay(day, opts = {}) {
             <label>Niveau<input name="niv" list="dl-niv" value="${esc(r.niv)}" placeholder="R+5"></label>${isBeton(K) ? '' : `<label>Partie<input name="partie" value="${esc(r.partie || '')}" placeholder="A"></label>`}</div>
           <datalist id="dl-niv">${NIVEAUX.map(n => `<option value="${n}">`).join('')}</datalist>
           <label>Élément<input name="element" value="${esc(r.element)}" placeholder="Ex : Voile CR 77 Axe D2"></label>
+          ${isBeton(K) ? '' : `<label>Type d’ouvrage<input name="otype" list="dl-otype" value="${esc(r.otype || '')}" placeholder="${esc((typeof QM !== 'undefined' && QM.typeOf && r.element) ? 'Auto : ' + QM.typeOf(r.element) : 'Poteau, Voile, Semelle isolée, Gradin…')}"></label><datalist id="dl-otype">${((typeof QM !== 'undefined' && QM.OTYPES) || []).map(t => `<option value="${t}">`).join('')}</datalist>`}
           <button type="button" class="btn ghost small rc-place" data-a="place">📍 ${r.pinId ? 'Voir sur le plan / déplacer' : 'Placer cet ouvrage sur le plan'}</button>
           <div class="fld">Indice coffrage<div class="ind-dt"><input name="indCof" value="${esc(r.indCof || '')}" placeholder="P1" maxlength="8"><input name="indCofD" type="date" value="${esc(r.indCofD || '')}"></div></div>
           <div class="fld">Indice ferraillage<div class="ind-dt"><input name="indFer" value="${esc(r.indFer || '')}" placeholder="P1" maxlength="8"><input name="indFerD" type="date" value="${esc(r.indFerD || '')}"></div></div>
@@ -1619,11 +1678,13 @@ function indCell(ind, d) { if (!ind && !d) return ''; const ds = d ? d.split('-'
 // Ligne « Ensemble » en tête ; toucher un groupe = filtrer. Plus de cartes Validé / Réserve / Attente / Reporté.
 function mountRecMatrix(body, hits, kind, F) {
   const beton = isBeton(kind), Q = QDo();
-  const typeOf = el => (typeof QM !== 'undefined' && QM.typeOf) ? QM.typeOf(el) : 'Autres';
+  const typeOf = r => (typeof QM !== 'undefined' && QM.typeOfRow) ? QM.typeOfRow(r) : 'Autres';
   const COLS = beton ? [['Bétonné', r => r.status === 'ok']] : [['PV', r => rchkOn(r, 'pv') || Q.docIds(r, 'pv').length > 0], ['Topo', r => rchkOn(r, 'topo') || Q.docIds(r, 'topo').length + Q.docIds(r, 'impl').length > 0], ['Labo', r => rchkOn(r, 'labo') || Q.docIds(r, 'labo').length > 0], ['Listing', r => rchkOn(r, 'listing') || Q.docIds(r, 'listing').length > 0]];
   const sortNiv = (a, b) => { const ia = NIVEAUX.findIndex(n => n.toLowerCase() === String(a).toLowerCase()), ib = NIVEAUX.findIndex(n => n.toLowerCase() === String(b).toLowerCase()); return ((ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib)) || String(a).localeCompare(String(b), 'fr', { numeric: true }); };
-  const DIMS = { type: ['Type', h => typeOf(h.r.element), (a, b) => (a === 'Autres') - (b === 'Autres') || a.localeCompare(b, 'fr')], niv: ['Niveau', h => String(h.r.niv || '').trim() || '—', sortNiv], zone: ['Zone', h => String(h.r.zone || '').trim() || '—', (a, b) => String(a).localeCompare(String(b), 'fr', { numeric: true })] };
-  let dim = (App.rmxDim && App.rmxDim[kind]) || 'type';
+  const DIMS = { type: ['Type', h => typeOf(h.r), (a, b) => (a === 'Autres') - (b === 'Autres') || a.localeCompare(b, 'fr')], niv: ['Niveau', h => String(h.r.niv || '').trim() || '—', sortNiv], zone: ['Zone', h => String(h.r.zone || '').trim() || '—', (a, b) => String(a).localeCompare(String(b), 'fr', { numeric: true })] };
+  // 1.0.402 (demande du propriétaire) : un seul filtre, en haut — le regroupement du tableau suit ce filtre :
+  // aucun type choisi → par type ; type choisi → par niveau ; type + niveau → par zone.
+  const dim = F.type ? (F.niv ? 'zone' : 'niv') : 'type';
   const box = document.createElement('section'); box.className = 'rmx'; box.setAttribute('aria-label', 'Matrice du suivi technique');
   const cell = (L, t) => { const n = L.filter(h => t(h.r)).length, p = L.length ? Math.round(n * 100 / L.length) : 0;
     return `<td class="rmx-c${p === 100 ? ' full' : n ? '' : ' none'}"><b>${n}<small>/${L.length}</small></b><i style="--p:${p}%"></i></td>`; };
@@ -1633,14 +1694,40 @@ function mountRecMatrix(body, hits, kind, F) {
     for (const h of hits) { const k = keyOf(h); if (!m.has(k)) m.set(k, []); m.get(k).push(h); }
     const groups = [...m.entries()].sort((a, b) => cmp(a[0], b[0])), lab = k => dim === 'zone' && k !== '—' ? 'Zone ' + k : k === '—' ? (dim === 'zone' ? 'Sans zone' : 'Sans niveau') : k;
     const row = (k, L, tot) => `<tr class="${tot ? 'rmx-tot' : F[dim] === k ? 'on' : ''}" ${tot ? '' : `data-k="${esc(k)}" tabindex="0" role="button"`}><th scope="row"><b>${tot ? 'Ensemble' : esc(lab(k))}</b><small>${L.length} ouvrage${L.length > 1 ? 's' : ''}</small></th>${COLS.map(([, t]) => cell(L, t)).join('')}<td class="rmx-p"><span style="--p:${compl(L)}%">${compl(L)}%</span></td></tr>`;
-    box.innerHTML = `<header class="rmx-h"><div class="rmx-seg" role="tablist" aria-label="Regrouper par">${Object.entries(DIMS).map(([k, [l]]) => `<button type="button" role="tab" data-d="${k}" aria-selected="${k === dim}" class="${k === dim ? 'on' : ''}">${l}</button>`).join('')}</div>
+    box.innerHTML = `<header class="rmx-h"><b class="rmx-ttl">${dim === 'type' ? 'Par type d’ouvrage' : dim === 'niv' ? 'Par niveau · ' + esc(F.type) : 'Par zone · ' + esc(F.type + ' · ' + F.niv)}</b>
       ${F.qm ? `<button type="button" class="rmx-more" data-a="rmx-qm">${icon('grid')} Détail des pièces</button>` : ''}</header>
       <div class="rmx-w"><table class="rmx-t"><colgroup><col class="c0"></colgroup><thead><tr><th scope="col">${DIMS[dim][0]}</th>${COLS.map(([l]) => `<th scope="col">${l}</th>`).join('')}<th scope="col">${beton ? '%' : 'Complet'}</th></tr></thead>
       <tbody>${groups.length > 1 ? row('', hits, true) : ''}${groups.map(([k, L]) => row(k, L, false)).join('')}</tbody></table></div>`;
-    box.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { dim = b.dataset.d; App.rmxDim = App.rmxDim || {}; App.rmxDim[kind] = dim; draw(); });
     box.querySelectorAll('tr[data-k]').forEach(tr => { const go = () => { const k = tr.dataset.k; F.pick(dim, F[dim] === k || k === '—' ? '' : k); }; tr.onclick = go; tr.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
     const qb = box.querySelector('[data-a=rmx-qm]'); if (qb) qb.onclick = F.qm;
   };
   draw();
   body.before(box);
+  if (!beton) mountRecDash(box, hits, kind, F);
+}
+// 1.0.402 — tableau de bord de la Matrice générale (maquette du propriétaire) : anneaux PV / Topo / Labo / Listing,
+// alertes (réserves, PV manquants, labo à recevoir) et bande des jours ; tout est relié aux filtres (type, niveau, zone, jour).
+function mountRecDash(anchor, hits, kind, F) {
+  const Q = QDo(), N = hits.length, done = k => hits.filter(h => rchkOn(h.r, k) || (k === 'topo' ? Q.docIds(h.r, 'topo').length + Q.docIds(h.r, 'impl').length : Q.docIds(h.r, k).length) > 0).length;
+  const RING = [['pv', 'PV', '#16B981'], ['topo', 'Topo', '#2C9BE6'], ['labo', 'Labo', '#8B5CF6'], ['listing', 'Listing', '#F59E0B']];
+  const ring = ([k, lab, c]) => { const n = done(k), pc = N ? Math.round(n * 100 / N) : 0, C = 2 * Math.PI * 30;
+    return `<div class="rd-ring" style="--c:${c}"><svg viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="30" class="rd-tr"/><circle cx="38" cy="38" r="30" class="rd-v" style="stroke-dasharray:${C.toFixed(1)};--off:${(C * (1 - pc / 100)).toFixed(1)};--C:${C.toFixed(1)}"/></svg><b data-cnt="${pc}">${pc}%</b><span>${lab}</span><small class="rd-ok">${n} présent${n > 1 ? 's' : ''}</small><small class="rd-ko">${N - n} manquant${N - n > 1 ? 's' : ''}</small></div>`; };
+  const res = hits.filter(h => h.r.status === 'reserve').length, pvm = hits.filter(h => h.r.status !== 'pending' && !rchkOn(h.r, 'pv')).length, lab = N - done('labo'), tot = res + pvm + lab;
+  const AL = [['res', 'Réserves', res, '#F59E0B'], ['pv', 'PV manquants', pvm, '#EF4444'], ['lab', 'Labo à recevoir', lab, '#8B5CF6']];
+  let acc = 0; const C2 = 2 * Math.PI * 34, arcs = AL.map(([, , n, c]) => { const len = tot ? C2 * n / tot : 0, o = `<circle cx="44" cy="44" r="34" class="rd-arc" style="stroke:${c};stroke-dasharray:${Math.max(0, len - (len > 3 ? 2 : 0)).toFixed(1)} ${C2.toFixed(1)};stroke-dashoffset:${(-acc).toFixed(1)}"/>`; acc += len; return o; }).join('');
+  const days = (F.days || []).slice(0, 14);
+  const el = document.createElement('section'); el.className = 'rdb'; el.setAttribute('aria-label', 'Tableau de bord du suivi technique');
+  el.innerHTML = `${days.length > 1 ? `<div class="rd-days" role="group" aria-label="Jours"><button type="button" class="rd-day${!F.day ? ' on' : ''}" data-day=""><b>Tous</b><small>${(F.days || []).reduce((a, x) => a + x.rows.length, 0)} ouvr.</small></button>${days.map(({ d, rows }) => { const c = rows.filter(r => rowComplete(r)).length;
+      return `<button type="button" class="rd-day${F.day === d.date ? ' on' : ''}" data-day="${d.date}"><b>${String(d.date).slice(8, 10)}/${String(d.date).slice(5, 7)}</b><small>${rows.length} ouvr.</small><i style="--p:${rows.length ? Math.round(c * 100 / rows.length) : 0}%"></i></button>`; }).join('')}</div>` : ''}
+    <div class="rd-tot2"><b>${N}</b><span>ouvrage${N > 1 ? 's' : ''} au total</span><em>${hits.filter(h => rowComplete(h.r)).length} complet${hits.filter(h => rowComplete(h.r)).length > 1 ? 's' : ''}</em></div>
+    <div class="rd-rings">${RING.map(ring).join('')}</div>
+    <div class="rd-al"><div class="rd-al-h">${typeof QEspaces !== 'undefined' ? '' : ''}<span class="rd-bell" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0-6 6v3.6L4.4 15.2c-.4.6 0 1.3.7 1.3h13.8c.7 0 1.1-.7.7-1.3L18 12.6V9a6 6 0 0 0-6-6z" fill="#FFC21A" stroke="#B87400" stroke-width=".8"/><path d="M9.8 18.2a2.2 2.2 0 0 0 4.4 0z" fill="#B87400"/></svg></span><div><b>Alertes</b><small>Points à traiter${F.day ? ' · ' + fmtDate(F.day) : ''}</small></div></div>
+      <div class="rd-al-b"><svg class="rd-donut" viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="34" class="rd-tr"/>${arcs}</svg><div class="rd-tot"><b data-cnt="${tot}">${tot}</b><small>Alertes</small></div>
+        <ul>${AL.map(([k, l, n, c]) => `<li><button type="button" data-al="${k}" ${n ? '' : 'disabled'}><i style="background:${c}"></i><span>${l}</span><b style="color:${c}">${n}</b></button></li>`).join('')}</ul></div></div>`;
+  anchor.before(el);
+  el.querySelectorAll('[data-day]').forEach(b => b.onclick = () => F.pickDay(b.dataset.day));
+  el.querySelectorAll('[data-al]').forEach(b => b.onclick = () => { const k = b.dataset.al; if (k === 'res') F.setSt('reserve'); else if (k === 'pv') F.setPv(); else if (F.qm) F.qm(); });
+  // compteurs animés (0 → valeur), coupés en mouvement réduit / Éco
+  const calm = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches || document.body.classList.contains('qg-eco-on'); } catch (e) { return false; } })();
+  if (!calm) el.querySelectorAll('[data-cnt]').forEach(b => { const to = +b.dataset.cnt, pc = /%$/.test(b.textContent), t0 = performance.now(), step = t => { const k = Math.min(1, (t - t0) / 700), v = Math.round(to * (1 - Math.pow(1 - k, 3))); b.textContent = v + (pc ? '%' : ''); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); });
 }

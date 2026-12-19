@@ -32,6 +32,10 @@
     ['Longrines', /longrine|^LG?\s?\d/i], ['Poutres', /poutre|^PT?\s?\d|^N\s?\d/i], ['Dalles', /dalle|plancher|hourdis|prédalle/i], ['Radiers', /radier/i], ['Escaliers', /escalier|palier|volée/i],
     ['Raidisseurs', /raidisseur|^R\s?\d/i], ['Chaînages', /cha[iî]nage/i], ['Acrotères', /acrot[eè]re/i], ['Murs', /\bmur\b|soutènement|voile périph/i], ['Fondations', /fondation|puits|pieu|massif/i]];
   const typeOf = el => { const t = String(el || '').trim(); const hit = TYPES.find(([, re]) => re.test(t)); return hit ? hit[0] : 'Autres'; };
+  // 1.0.402 : type d'ouvrage saisi sur la ligne (colonne « Type d'ouvrage », ex. Poteau, Voile, Semelle isolée, Gradin) ;
+  // sinon déduit du nom. Le libellé saisi est conservé tel quel (première lettre en capitale) : c'est le choix du chantier.
+  const typeOfRow = r => { const t = String((r && r.otype) || '').trim().replace(/\s+/g, ' '); return t ? t.charAt(0).toUpperCase() + t.slice(1) : typeOf(r && r.element); };
+  const OTYPES = ['Poteau', 'Voile', 'Voile courbe', 'Semelle isolée', 'Semelle filante', 'Longrine', 'Poutre', 'Dalle', 'Radier', 'Gradin', 'Escalier', 'Raidisseur', 'Chaînage', 'Acrotère', 'Mur', 'Corbeau', 'Plancher'];
   /** état de contrôle d'un sous-ensemble de fichiers : la décision ne vaut que pour la révision contrôlée */
   function ctlState(r, k, ids) {
     const c = ctlOf(r, k);
@@ -88,7 +92,7 @@
       if (!okYmd(d.date)) continue;
       for (const r of d.rows || []) {
         if (!r.element) continue;
-        const base = { rowId: r.id, dayId: d.id, date: d.date, type: typeOf(r.element), zone: String(r.zone || '').trim(), niv: String(r.niv || '').trim(), partie: String(r.partie || '').trim(), element: String(r.element).trim(), resp: String(r.resp || '').trim(), tech: String(r.avec || '').trim(), status: r.status, row: r };
+        const base = { rowId: r.id, dayId: d.id, date: d.date, type: typeOfRow(r), zone: String(r.zone || '').trim(), niv: String(r.niv || '').trim(), partie: String(r.partie || '').trim(), element: String(r.element).trim(), resp: String(r.resp || '').trim(), tech: String(r.avec || '').trim(), status: r.status, row: r };
         const real = realised(r);
         // PV de réception : dû quand le contrôle est réalisé (Validé / Réserve)
         { const ids = docIds(r, 'pv'), rec = pvRec(r) || ids.length > 0, at = r.pvRecuAt && okYmd(r.pvRecuAt) ? Date.parse(r.pvRecuAt + 'T12:00:00Z') : firstAt(ids);
@@ -199,7 +203,7 @@
     const n = l.length, got = l.filter(o => o.received).length;
     return { n, r: got, rate: n ? got / n : null, futur: obligations([Object.assign({}, day, { rows: [r] })]).filter(o => !o.na && o.due && today && o.due > today).length };
   }
-  const core = { typeOf, TYPES: TYPES.map(t => t[0]).concat('Autres'), doneOf, rowCompletion, VCATS, catOf, CATS, TOPO, AGES, DIMS, FILTERS, okYmd, addDays, obligations, period, scope, calc, group, curve, pct, listRows, addTransmission, delivery, sig };
+  const core = { typeOf, typeOfRow, OTYPES, TYPES: TYPES.map(t => t[0]).concat('Autres'), doneOf, rowCompletion, VCATS, catOf, CATS, TOPO, AGES, DIMS, FILTERS, okYmd, addDays, obligations, period, scope, calc, group, curve, pct, listRows, addTransmission, delivery, sig };
   if (!(root && root.document)) return core;
 
   // =====================================================  INTERFACE  =====================================================

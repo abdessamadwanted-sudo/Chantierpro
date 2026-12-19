@@ -3959,6 +3959,23 @@ try {
     if (t401.charge && !t401.mx) e401.push('v1.0.401 mountRecMatrix absente'); if (t401.old) e401.push('v1.0.401 ancien panneau à cartes encore présent');
   } catch (e) { e401.push('v1.0.401 exception : ' + String(e.message || e).slice(0, 300)); }
   log('errors v1.0.401', e401);
+  // ---- v1.0.402 : Plans en radial par niveaux, type d'ouvrage saisi, export PDF d'un ouvrage
+  const e402 = [];
+  try {
+    const t402 = await QA.pg.evaluate(() => {
+      const G = ['RDC', 'R+1', 'R+2'].map((n, i) => ({ f: { id: 'f' + i, name: n }, plans: Array(i + 1).fill(0), subs: [] })); let picked = '';
+      const el = planRadial(G, null, () => '#1565B8', g => g.plans.length, fid => { picked = fid; }); document.body.append(el);
+      el.querySelector('.prad-n[data-fid="f1"]').dispatchEvent(new MouseEvent('click', { bubbles: true })); const a = picked;
+      el.querySelector('.prad-core').dispatchEvent(new MouseEvent('click', { bubbles: true })); const b = picked; el.remove();
+      const ty = typeof QM !== 'undefined' && QM.typeOfRow ? QM.typeOfRow({ element: 'X1', otype: 'gradin' }) : 'Gradin';
+      return { nodes: G.length, a, b, ty, pdf: typeof QD !== 'undefined' && typeof QD.exportOuvrage === 'function' };
+    });
+    log('Plans radial · type saisi · export ouvrage', t402);
+    if (t402.a !== 'f1' || t402.b !== '__all') e402.push('v1.0.402 radial des niveaux ' + JSON.stringify(t402));
+    if (t402.ty !== 'Gradin') e402.push('v1.0.402 type saisi ' + t402.ty);
+    if (!t402.pdf) e402.push('v1.0.402 export PDF ouvrage absent');
+  } catch (e) { e402.push('v1.0.402 exception : ' + String(e.message || e).slice(0, 300)); }
+  log('errors v1.0.402', e402);
   if (QL) await QL.ctx.close().catch(() => {});
   log('Quality Collaboration', qcOut);
   // invitation déjà utilisée : refusée avec un message clair (aucune seconde adhésion)

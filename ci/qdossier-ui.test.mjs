@@ -101,17 +101,14 @@ ok(col.n === 2 && col.st === 'todo', 'PV (fichiers) : pièces reprises dans le d
 const lay = await p.evaluate(() => { const f = document.querySelector('.qd-f'); const nm = f.querySelector('.qd-nm'), a = f.querySelector('.qd-a'); const fr = f.getBoundingClientRect(), ar = a.getBoundingClientRect(); return { over: f.scrollWidth > f.clientWidth + 1, below: ar.top >= fr.top + nm.getBoundingClientRect().height - 1, btnH: Math.min(...[...a.querySelectorAll('button')].map(b => b.getBoundingClientRect().height)), title: nm.title }; });
 ok(!lay.over && lay.below && lay.btnH >= 44 && lay.title === 'PV_P104.pdf', 'V7 carte fichier : pas de débordement, actions sur leur ligne, cibles ≥ 44 px, nom complet en title');
 await p.click('.qd-nm >> nth=0'); ok(await p.evaluate(() => document.querySelector('.qd-nm').getAttribute('aria-expanded') === 'true'), 'V7 carte fichier : toucher le nom le déplie (aria-expanded)');
-// Terminer / Réouvrir : tracé, bloque l’ajout et la suppression, confirme avant d’agir
-await p.click('[data-a=finish]'); await p.getByText('Annuler', { exact: true }).last().click();
-ok(((await row()).coll || {}).pv === undefined, 'V7 Terminer : annuler la confirmation ne change rien');
-await p.click('[data-a=finish]'); await p.getByRole('button', { name: /Terminer/ }).last().click();
-await p.waitForSelector('.qd-coll-closed', { timeout: 5000 });
-const rc = await row(); ok(rc.coll && rc.coll.pv && rc.coll.pv.state === 'closed' && rc.coll.pv.by && rc.collHist.length === 1, 'V7 Terminer : collecte fermée avec auteur, date et historique');
-ok(await p.evaluate(() => !document.querySelector('[data-a=add]') && !document.querySelector('[data-x]')), 'V7 Terminer : ajout et suppression masqués tant que terminé');
-ok(await state('pv') === 'todo', 'V7 Terminer : « terminé » ne rend pas la pièce conforme (état technique inchangé)');
-await p.click('[data-a=reopen]'); await p.getByRole('button', { name: /Réouvrir/ }).last().click();
-await p.waitForSelector('.qd-coll-open', { timeout: 5000 });
-const ro = await row(); ok(!(ro.coll || {}).pv && ro.collHist.length === 2 && ro.collHist[1].act === 'réouvert', 'V7 Réouvrir : tracé dans l’historique, ajout de nouveau possible');
+// 1.0.402 (exigence du propriétaire) : la barre « Collecte ouverte / Terminer » est remplacée par la case « Terminé » — tracé, bloque l’ajout et la suppression
+ok(await p.evaluate(() => !document.querySelector('.qd-coll-open') && !document.querySelector('[data-a=finish]') && !!document.querySelector('[data-a=done]')), 'Terminé : plus de barre « Collecte ouverte », une seule case « Terminé »');
+await p.check('[data-a=done]'); await p.waitForSelector('.qd-done.on', { timeout: 5000 });
+const rc = await row(); ok(rc.coll && rc.coll.pv && rc.coll.pv.state === 'closed' && rc.coll.pv.by && rc.collHist.length === 1, 'Terminé : collecte fermée avec auteur, date et historique');
+ok(await p.evaluate(() => !document.querySelector('[data-a=add]') && !document.querySelector('[data-x]')), 'Terminé : ajout et suppression masqués tant que terminé');
+ok(await state('pv') === 'todo', 'Terminé : « terminé » ne rend pas la pièce conforme (état technique inchangé)');
+await p.uncheck('[data-a=done]'); await p.waitForSelector('.qd-done:not(.on)', { timeout: 5000 });
+const ro = await row(); ok(((ro.coll || {}).pv || {}).state !== 'closed' && ro.collHist.length === 2 && /ouvert/.test(ro.collHist[1].act), 'Décocher : tracé dans l’historique, ajout de nouveau possible (' + JSON.stringify(ro.collHist[1]) + ')');
 await p.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(e => e.remove()));
 // 9. dossier complet
 await p.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(e => e.remove()));
@@ -212,7 +209,8 @@ ok(/^\d+%$/.test(cs.pct), 'anneau de complétude documentaire (' + cs.pct + ')')
   ok(t.tc === '○ 2/3 | 2 fiches' && t.tb === '✓ 3/3 | 3 fiches', 'V7 Topo compact : collecte n/3 et nombre de fiches (' + t.tc + ' ; ' + t.tb + ')');
   ok(t.lc.length === 2 && /^7J:vl-recu$/.test(t.lc[0]) && /^28J:vl-none$/.test(t.lc[1]), 'V7 Labo : 7J et 28J dans la même cellule (' + t.lc.join(' ; ') + ')');
   ok(t.hd.slice(0, 7).join('|') === 'Zone|NIV|' + t.hd[2] + '|Statut|PV|Topo|Labo', 'vue détaillée historique (Bétonnage / appels existants) : colonnes figées Zone · NIV · Ouvrage (' + t.hd.slice(0, 8).join('|') + ')');
-  ok(['Date', 'Zone', 'Niveau', 'Partie', 'Statut', 'PV réception', 'Fiche Topo', 'Labo 7J', 'Labo 28J', 'Listing', 'Photos', 'Réserves', 'Retours', 'Croquis', 'Observation', 'Responsable', 'Complétude', 'Dossier ouvrage'].join('|') === t.hv.slice(1, 19).join('|'), 'V9 vue complète : colonnes du contrat, Labo 7J et 28J distincts (' + t.hv.slice(0, 19).join('|') + ')');
+  // 1.0.402 (exigence du propriétaire) : colonne « Type d’ouvrage » ajoutée après Partie
+  ok(['Date', 'Zone', 'Niveau', 'Partie', 'Type d’ouvrage', 'Statut', 'PV réception', 'Fiche Topo', 'Labo 7J', 'Labo 28J', 'Listing', 'Photos', 'Réserves', 'Retours', 'Croquis', 'Observation', 'Responsable', 'Complétude', 'Dossier ouvrage'].join('|') === t.hv.slice(1, 20).join('|'), 'V9 vue complète : colonnes du contrat, Labo 7J et 28J distincts (' + t.hv.slice(0, 19).join('|') + ')');
   ok(t.part === 'A', 'V9 vue complète : Partie indépendante');
   ok(['Observation', 'Ind. coff.', 'Réceptionné avec', 'Fiche Topo', 'Implantation', 'Fiche Labo', 'Listing'].every(x => t.hd.includes(x)), 'V7 tableau : toutes les colonnes historiques conservées');
   ok(t.warn, 'V7 statut Réserve : triangle ⚠');

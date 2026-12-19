@@ -340,3 +340,8 @@ Le ZIP de préparation peut être conservé par son destinataire. Ses empreintes
 ## 1.0.401
 - Le cercle gris visible en haut à droite sur la vidéo du propriétaire est le « dock de navigation » du système Huawei (bouton flottant), pas un élément de SiteTeam : il se désactive dans les réglages du téléphone (Accessibilité › Dock de navigation).
 - Le tableau du jour plein écran garde le thème de l'application.
+
+## 1.0.402
+- Le radial des Plans s'affiche de 2 à 12 niveaux ; au-delà, seul le sélecteur de niveau reste.
+- Le type d'ouvrage saisi est conservé tel quel (« Semelle isolée » et « Semelle filante » restent distincts) ; sans saisie, il est déduit du nom.
+- Rendu non validé sur téléphone réel.
