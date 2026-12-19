@@ -876,7 +876,7 @@ function fab(root, onClick) {
 
 // ---------- Plans ----------
 /** 1.0.402 — radial des niveaux (SVG vectoriel : tuiles 3D en dégradé, extrusion, reflet, glyphe blanc ; aucun flou) */
-function planRadial(groups, cur, colOf, nOf, pick) {
+function planRadial(groups, cur, colOf, nOf, pick, opt = {}) {
   // 1.0.403 : au-delà de 8 niveaux, deux orbites alternées (intérieure / extérieure) — aucune étiquette ne se chevauche
   const n = groups.length, two = n > 8, W = 360, H = two ? 440 : 300, CX = 180, CY = H / 2, T = n <= 6 ? 50 : two ? 38 : 44, RC = two ? 40 : 47;
   // angles réguliers ; rayons alternés intérieur / extérieur (n impair : le dernier, voisin de deux « intérieurs », prend un rayon médian)
@@ -885,7 +885,7 @@ function planRadial(groups, cur, colOf, nOf, pick) {
     return [+(CX + r * Math.cos(a)).toFixed(1), +(CY + r * (two ? 1.2 : .92) * Math.sin(a)).toFixed(1)]; };
   const mix = (c, t, to) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(c).trim()); if (!m) return c; const v = [0, 2, 4].map(k => parseInt(m[1].slice(k, k + 2), 16)), w = to === 'w' ? 255 : 0; return '#' + v.map(x => Math.round(x + (w - x) * t).toString(16).padStart(2, '0')).join(''); };
   const glyph = '<path d="M4 5.5 9 4l6 2 5-1.5v14.5L15 20.5l-6-2-5 1.5z" /><path d="M9 4v14.5M15 6v14.5"/>';
-  const total = groups.reduce((a, g) => a + nOf(g), 0), cc = cur ? colOf(cur, groups.indexOf(cur)) : '#0E8A9C';
+  const total = groups.reduce((a, g) => a + nOf(g), 0), cc = opt.color || (cur ? colOf(cur, groups.indexOf(cur)) : '#0E8A9C');
   // tuile 3D franche : couleur saturée (peu éclaircie), extrusion épaisse, biseau clair en haut, ombre au sol
   const tile = (x, y, c, sz, id) => `<defs><linearGradient id="prg${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mix(c, .16, 'w')}"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="${mix(c, .3, 'k')}"/></linearGradient></defs>
     <ellipse cx="${x}" cy="${y + sz / 2 + 7}" rx="${sz * .46}" ry="3.4" fill="#000" fill-opacity=".35"/>
@@ -903,12 +903,12 @@ function planRadial(groups, cur, colOf, nOf, pick) {
       ${on ? `<rect x="${x - T / 2 - 5}" y="${y - 4 - T / 2 - 5}" width="${T + 10}" height="${T + 13}" rx="${T * .34}" fill="${c}" fill-opacity=".14" stroke="${c}" stroke-width="2.2"/>` : ''}${tile(x, y - 4, c, T, i)}
       <text x="${x}" y="${y + T / 2 + 14}" class="prad-l">${esc(String(g.f.name).slice(0, 12))}</text>
       <g transform="translate(${x + T / 2 - 4} ${y - T / 2 - 6})"><rect x="-11" y="-9" width="22" height="18" rx="9" fill="#fff" stroke="${c}" stroke-width="1.2"/><text x="0" y="4" class="prad-c">${k}</text></g></g>`; });
-  html += `<g class="prad-core" data-fid="__all" role="button" tabindex="0" aria-label="Tous les niveaux, ${total} plans">
+  html += `<g class="prad-core" data-fid="${opt.coreId || '__all'}" role="button" tabindex="0" aria-label="${esc(opt.coreLabel || 'Tous les niveaux')}, ${total} plans">
     <defs><radialGradient id="prgc" cx="38%" cy="30%" r="80%"><stop offset="0" stop-color="${mix(cc, .45, 'w')}"/><stop offset=".6" stop-color="${cc}"/><stop offset="1" stop-color="${mix(cc, .3, 'k')}"/></radialGradient></defs>
     <circle cx="${CX}" cy="${CY + 5}" r="${RC}" fill="${mix(cc, .45, 'k')}"/><circle cx="${CX}" cy="${CY}" r="${RC}" fill="url(#prgc)" stroke="${mix(cc, .55, 'w')}" stroke-width="1.2"/>
     <svg x="${CX - 12}" y="${CY - RC * .66}" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round">${glyph}</svg>
-    <text x="${CX}" y="${CY + RC * .2}" class="prad-k">${cur ? 'NIVEAU' : 'PROJET'}</text><text x="${CX}" y="${CY + RC * .2 + 16}" class="prad-t">${esc(cur ? String(cur.f.name).slice(0, 10) : 'Plans')}</text></g></svg>
-    ${cur ? `<button type="button" class="prad-back" data-fid="__all">↩ Tous les niveaux</button>` : `<p class="prad-hint">Touchez un niveau : ses plans s’affichent juste en dessous</p>`}`;
+    <text x="${CX}" y="${CY + RC * .2}" class="prad-k">${esc(opt.kicker || (cur ? 'NIVEAU' : 'PROJET'))}</text><text x="${CX}" y="${CY + RC * .2 + 16}" class="prad-t">${esc(String(opt.title || (cur ? cur.f.name : 'Plans')).slice(0, 10))}</text></g></svg>
+    ${opt.back ? `<button type="button" class="prad-back" data-fid="${opt.back[0]}">↩ ${esc(opt.back[1])}</button>` : cur ? `<button type="button" class="prad-back" data-fid="__all">↩ Tous les niveaux</button>` : `<p class="prad-hint">${esc(opt.hint || 'Touchez un niveau : ses lots s’affichent')}</p>`}`;
   const el = document.createElement('section'); el.className = 'prad'; el.innerHTML = html;
   el.querySelectorAll('[data-fid]').forEach(nd => { const go = () => pick(nd.dataset.fid); nd.addEventListener('click', go); nd.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }); });
   return el;
@@ -1015,12 +1015,24 @@ async function renderPlans(root) {
     box.before(bar);
     // 1.0.402 (maquette du propriétaire) : Plans en radial — au centre « Projet · Plans », autour les NIVEAUX en tuiles 3D
     // (couleur du niveau, nombre de plans) ; toucher un niveau l'ouvre avec ses plans, toucher le centre = tous les niveaux.
-    // 1.0.403 : toujours affiché (dès 1 niveau) ; au-delà de 11 niveaux, une tuile « + N » ouvre la liste complète des niveaux
-    { const many = groups.length > 12, shown = many ? groups.slice(0, 11) : groups, more = many ? { f: { id: '__more', name: '+ ' + (groups.length - 11) + ' niveaux' }, plans: groups.slice(11).flatMap(g => g.plans.concat(...g.subs.map(s2 => s2.plans))), subs: [] } : null;
-      bar.before(planRadial(more ? shown.concat(more) : shown, allLv ? null : (shown.includes(lvl) ? lvl : null), (g, i) => g.f.id === '__more' ? '#4E5B67' : colOf(g, i), nOf, fid => {
+    // 1.0.403 : toujours affiché (dès 1 niveau) ; au-delà de 11 niveaux, une tuile « + N » ouvre la liste complète des niveaux.
+    // Niveau choisi → radial des LOTS de ce niveau (centre = le niveau, toucher un lot = ses plans juste en dessous).
+    const goTop = () => renderPlans(root).then(() => { const r2 = root.querySelector('.prad'); if (r2) r2.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+    if (!allLv && lvl && lvl.f.id !== '_none' && typeof planLots === 'function') {
+      const lvPlans = lvl.plans.concat(...lvl.subs.map(s2 => s2.plans)), lots = (typeof lotsVis === 'function' ? lotsVis(lvl.f, planLots(App.project)) : planLots(App.project)).filter(l => !l.up);
+      const kids = l => (typeof lotIdsWithKids === 'function' ? lotIdsWithKids(App.project, l.id) : [l.id]);
+      const lg = lots.map(l => ({ f: { id: 'L:' + l.id, name: l.name }, plans: lvPlans.filter(pl => kids(l).includes(pl.lotId)), subs: [], c: l.c })).filter(g => g.plans.length || lots.length <= 12);
+      const curSel = (App.lotSel || {})[lvl.f.id], curG = lg.find(g => g.f.id === 'L:' + curSel) || null, lvIdx = groups.indexOf(lvl);
+      if (lg.length) bar.before(planRadial(lg.slice(0, 12), curG, g => g.c || '#4E5B67', g => g.plans.length, fid => {
+        if (fid === '__levels') { App.planLevel = '__all'; return goTop(); }
+        App.lotSel = App.lotSel || {}; App.lotSel[lvl.f.id] = fid === '__lv' || (curG && curG.f.id === fid) ? '__all' : fid.slice(2); goTop();
+      }, { kicker: 'NIVEAU', title: lvl.f.name, color: colOf(lvl, lvIdx), coreId: '__levels', coreLabel: 'Revenir aux niveaux', back: curG ? ['__lv', 'Tous les lots de ' + lvl.f.name] : ['__levels', 'Tous les niveaux'], hint: '' }));
+    } else {
+      const many = groups.length > 12, shown = many ? groups.slice(0, 11) : groups, more = many ? { f: { id: '__more', name: '+ ' + (groups.length - 11) + ' niveaux' }, plans: groups.slice(11).flatMap(g => g.plans.concat(...g.subs.map(s2 => s2.plans))), subs: [] } : null;
+      bar.before(planRadial(more ? shown.concat(more) : shown, null, (g, i) => g.f.id === '__more' ? '#4E5B67' : colOf(g, i), nOf, fid => {
         if (fid === '__more') { const c = bar.querySelector('.plv-cur'); if (c) c.click(); return; }
-        App.planLevel = fid; App.planFold = App.planFold || {}; if (fid !== '__all') App.planFold[fid] = false;
-        renderPlans(root).then(() => { const r2 = root.querySelector('.prad'); if (r2) r2.scrollIntoView({ block: 'start', behavior: 'smooth' }); }); })); }
+        App.planLevel = fid; App.planFold = App.planFold || {}; if (fid !== '__all') App.planFold[fid] = false; goTop(); }, { hint: 'Touchez un niveau : ses lots s’affichent' }));
+    }
     plvCat = bar.querySelector('.plv-cat');
     const cur = bar.querySelector('.plv-cur'), menu = bar.querySelector('.plv-menu');
     const closeMenu = () => { menu.hidden = true; cur.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', outside, true); };
