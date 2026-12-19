@@ -1,3 +1,9 @@
+## 1.0.403
+
+- Plans : le radial des niveaux s'affiche toujours, en UN cercle parfait et régulier dont le diamètre grandit avec le nombre de niveaux (13 niveaux sans chevauchement), tuiles 3D saturées sur fond nuit profonde.
+- Toucher un niveau ouvre un second radial : les lots de ce niveau (couleur et pictogramme du lot sur pastille blanche, nombre de plans) ; toucher un lot affiche ses plans juste en dessous ; « ↩ Tous les lots » / « ↩ Tous les niveaux ».
+- Tablette : radial centré et proportionné, tableau de bord de la Matrice agrandi, feuilles Filtres / Export centrées.
+
 ## 1.0.402
 - Icônes 3D vectorielles sur les catégories (couleur pleine, distinctes du fond), cloche jaune avec pastille, Plans et micro en relief, raccourcis sur rail ardoise.
 - Plans en radial par niveaux.
