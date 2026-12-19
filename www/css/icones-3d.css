@@ -149,3 +149,6 @@ html body .qg.qg-pearl .qg-label { fill: #FFFFFF; stroke: color-mix(in srgb, var
 @media (min-width: 1000px) {
   .prad-svg { max-width: 640px; }
 }
+/* 1.0.403 — lots : pictogramme sur pastille blanche à l'intérieur de la tuile ; fond du radial distinct de l'accueil (nuit profonde + halo) */
+.prad { background: radial-gradient(120% 70% at 50% 42%, #2C3E5C 0%, #1C2539 55%, #141B2B 100%) !important; }
+.prad .prad-e { dominant-baseline: central; }
