@@ -877,30 +877,27 @@ function fab(root, onClick) {
 // ---------- Plans ----------
 /** 1.0.402 — radial des niveaux (SVG vectoriel : tuiles 3D en dégradé, extrusion, reflet, glyphe blanc ; aucun flou) */
 function planRadial(groups, cur, colOf, nOf, pick, opt = {}) {
-  // 1.0.403 : au-delà de 8 niveaux, deux orbites alternées (intérieure / extérieure) — aucune étiquette ne se chevauche
-  const n = groups.length, two = n > 8, W = 360, H = two ? 440 : 300, CX = 180, CY = H / 2, T = n <= 6 ? 50 : two ? 38 : 44, RC = two ? 40 : 47;
-  // angles réguliers ; rayons alternés intérieur / extérieur (n impair : le dernier, voisin de deux « intérieurs », prend un rayon médian)
-  const pos = i => { const a = -Math.PI / 2 + i * 2 * Math.PI / n;
-    const r = !two ? (n <= 6 ? 108 : 118) : (n % 2 && i === n - 1) ? 122 : (i % 2 ? 146 : 92);
-    return [+(CX + r * Math.cos(a)).toFixed(1), +(CY + r * (two ? 1.2 : .92) * Math.sin(a)).toFixed(1)]; };
+  // 1.0.403 (demande du propriétaire) : UN cercle parfait, régulier, dont le diamètre grandit avec le nombre de niveaux / lots
+  const n = groups.length, W = 420, H = 420, CX = 210, CY = 210, R = n <= 6 ? 128 : n <= 10 ? 150 : 166, T = n <= 8 ? 46 : n <= 12 ? 38 : 34, RC = n <= 8 ? 52 : 46;
+  const pos = i => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [+(CX + R * Math.cos(a)).toFixed(1), +(CY + R * Math.sin(a)).toFixed(1)]; };
   const mix = (c, t, to) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(c).trim()); if (!m) return c; const v = [0, 2, 4].map(k => parseInt(m[1].slice(k, k + 2), 16)), w = to === 'w' ? 255 : 0; return '#' + v.map(x => Math.round(x + (w - x) * t).toString(16).padStart(2, '0')).join(''); };
   const glyph = '<path d="M4 5.5 9 4l6 2 5-1.5v14.5L15 20.5l-6-2-5 1.5z" /><path d="M9 4v14.5M15 6v14.5"/>';
   const total = groups.reduce((a, g) => a + nOf(g), 0), cc = opt.color || (cur ? colOf(cur, groups.indexOf(cur)) : '#0E8A9C');
   // tuile 3D franche : couleur saturée (peu éclaircie), extrusion épaisse, biseau clair en haut, ombre au sol
-  const tile = (x, y, c, sz, id) => `<defs><linearGradient id="prg${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mix(c, .16, 'w')}"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="${mix(c, .3, 'k')}"/></linearGradient></defs>
+  const tile = (x, y, c, sz, id, emo) => `<defs><linearGradient id="prg${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mix(c, .16, 'w')}"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="${mix(c, .3, 'k')}"/></linearGradient></defs>
     <ellipse cx="${x}" cy="${y + sz / 2 + 7}" rx="${sz * .46}" ry="3.4" fill="#000" fill-opacity=".35"/>
     <rect x="${x - sz / 2}" y="${y - sz / 2 + 5}" width="${sz}" height="${sz}" rx="${sz * .28}" fill="${mix(c, .5, 'k')}"/>
     <rect x="${x - sz / 2}" y="${y - sz / 2}" width="${sz}" height="${sz}" rx="${sz * .28}" fill="url(#prg${id})"/>
     <rect x="${x - sz / 2 + .8}" y="${y - sz / 2 + .8}" width="${sz - 1.6}" height="${sz - 1.6}" rx="${sz * .26}" fill="none" stroke="${mix(c, .55, 'w')}" stroke-width="1.2" stroke-opacity=".9"/>
     <path d="M${x - sz / 2 + sz * .2} ${y - sz / 2 + 2.6}h${sz * .6}" stroke="#fff" stroke-opacity=".75" stroke-width="1.6" stroke-linecap="round"/>
-    <svg x="${x - sz * .3 + .8}" y="${y - sz * .3 + 1.6}" width="${sz * .6}" height="${sz * .6}" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-opacity=".38" stroke-width="2.3" stroke-linejoin="round">${glyph}</svg>
-    <svg x="${x - sz * .3}" y="${y - sz * .3}" width="${sz * .6}" height="${sz * .6}" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.3" stroke-linejoin="round">${glyph}</svg>`;
+    ${emo ? `<text x="${x}" y="${y + sz * .2}" font-size="${(sz * .56).toFixed(1)}" text-anchor="middle" class="prad-e">${emo}</text>` : `<svg x="${x - sz * .3 + .8}" y="${y - sz * .3 + 1.6}" width="${sz * .6}" height="${sz * .6}" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-opacity=".38" stroke-width="2.3" stroke-linejoin="round">${glyph}</svg>
+    <svg x="${x - sz * .3}" y="${y - sz * .3}" width="${sz * .6}" height="${sz * .6}" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.3" stroke-linejoin="round">${glyph}</svg>`}`;
   let html = `<svg class="prad-svg" viewBox="0 0 ${W} ${H}" role="group" aria-label="Niveaux du projet">`;
   groups.forEach((g, i) => { const [x, y] = pos(i), c = colOf(g, i);
     html += `<line x1="${CX}" y1="${CY}" x2="${x}" y2="${y}" stroke="${mix(c, .45, 'w')}" stroke-width="1.6" stroke-dasharray="2 4" stroke-linecap="round"/>`; });
   groups.forEach((g, i) => { const [x, y] = pos(i), c = colOf(g, i), on = cur === g, k = nOf(g);
     html += `<g class="prad-n${on ? ' on' : ''}" style="--i:${i}" data-fid="${esc(g.f.id)}" role="button" tabindex="0" aria-label="${esc(g.f.name)}, ${k} plan${k > 1 ? 's' : ''}" aria-pressed="${on}">
-      ${on ? `<rect x="${x - T / 2 - 5}" y="${y - 4 - T / 2 - 5}" width="${T + 10}" height="${T + 13}" rx="${T * .34}" fill="${c}" fill-opacity=".14" stroke="${c}" stroke-width="2.2"/>` : ''}${tile(x, y - 4, c, T, i)}
+      ${on ? `<rect x="${x - T / 2 - 5}" y="${y - 4 - T / 2 - 5}" width="${T + 10}" height="${T + 13}" rx="${T * .34}" fill="${c}" fill-opacity=".14" stroke="${c}" stroke-width="2.2"/>` : ''}${tile(x, y - 4, c, T, i, g.e)}
       <text x="${x}" y="${y + T / 2 + 14}" class="prad-l">${esc(String(g.f.name).slice(0, 12))}</text>
       <g transform="translate(${x + T / 2 - 4} ${y - T / 2 - 6})"><rect x="-11" y="-9" width="22" height="18" rx="9" fill="#fff" stroke="${c}" stroke-width="1.2"/><text x="0" y="4" class="prad-c">${k}</text></g></g>`; });
   html += `<g class="prad-core" data-fid="${opt.coreId || '__all'}" role="button" tabindex="0" aria-label="${esc(opt.coreLabel || 'Tous les niveaux')}, ${total} plans">
@@ -1021,7 +1018,7 @@ async function renderPlans(root) {
     if (!allLv && lvl && lvl.f.id !== '_none' && typeof planLots === 'function') {
       const lvPlans = lvl.plans.concat(...lvl.subs.map(s2 => s2.plans)), lots = (typeof lotsVis === 'function' ? lotsVis(lvl.f, planLots(App.project)) : planLots(App.project)).filter(l => !l.up);
       const kids = l => (typeof lotIdsWithKids === 'function' ? lotIdsWithKids(App.project, l.id) : [l.id]);
-      const lg = lots.map(l => ({ f: { id: 'L:' + l.id, name: l.name }, plans: lvPlans.filter(pl => kids(l).includes(pl.lotId)), subs: [], c: l.c })).filter(g => g.plans.length || lots.length <= 12);
+      const lg = lots.map(l => ({ f: { id: 'L:' + l.id, name: l.name }, plans: lvPlans.filter(pl => kids(l).includes(pl.lotId)), subs: [], c: l.c, e: l.e })).filter(g => g.plans.length || lots.length <= 12);
       const curSel = (App.lotSel || {})[lvl.f.id], curG = lg.find(g => g.f.id === 'L:' + curSel) || null, lvIdx = groups.indexOf(lvl);
       if (lg.length) bar.before(planRadial(lg.slice(0, 12), curG, g => g.c || '#4E5B67', g => g.plans.length, fid => {
         if (fid === '__levels') { App.planLevel = '__all'; return goTop(); }
