@@ -877,32 +877,38 @@ function fab(root, onClick) {
 // ---------- Plans ----------
 /** 1.0.402 — radial des niveaux (SVG vectoriel : tuiles 3D en dégradé, extrusion, reflet, glyphe blanc ; aucun flou) */
 function planRadial(groups, cur, colOf, nOf, pick) {
-  const W = 360, H = 300, CX = 180, CY = 150, n = groups.length, R = n <= 6 ? 108 : 118, T = n <= 6 ? 50 : n <= 9 ? 44 : 38;
+  // 1.0.403 : au-delà de 8 niveaux, deux orbites alternées (intérieure / extérieure) — aucune étiquette ne se chevauche
+  const n = groups.length, two = n > 8, W = 360, H = two ? 440 : 300, CX = 180, CY = H / 2, T = n <= 6 ? 50 : two ? 38 : 44, RC = two ? 40 : 47;
+  // angles réguliers ; rayons alternés intérieur / extérieur (n impair : le dernier, voisin de deux « intérieurs », prend un rayon médian)
+  const pos = i => { const a = -Math.PI / 2 + i * 2 * Math.PI / n;
+    const r = !two ? (n <= 6 ? 108 : 118) : (n % 2 && i === n - 1) ? 122 : (i % 2 ? 146 : 92);
+    return [+(CX + r * Math.cos(a)).toFixed(1), +(CY + r * (two ? 1.2 : .92) * Math.sin(a)).toFixed(1)]; };
   const mix = (c, t, to) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(c).trim()); if (!m) return c; const v = [0, 2, 4].map(k => parseInt(m[1].slice(k, k + 2), 16)), w = to === 'w' ? 255 : 0; return '#' + v.map(x => Math.round(x + (w - x) * t).toString(16).padStart(2, '0')).join(''); };
   const glyph = '<path d="M4 5.5 9 4l6 2 5-1.5v14.5L15 20.5l-6-2-5 1.5z" /><path d="M9 4v14.5M15 6v14.5"/>';
   const total = groups.reduce((a, g) => a + nOf(g), 0), cc = cur ? colOf(cur, groups.indexOf(cur)) : '#0E8A9C';
-  const tile = (x, y, c, sz, id) => `<defs><linearGradient id="prg${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mix(c, .36, 'w')}"/><stop offset=".55" stop-color="${c}"/><stop offset="1" stop-color="${mix(c, .28, 'k')}"/></linearGradient></defs>
-    <ellipse cx="${x}" cy="${y + sz / 2 + 4}" rx="${sz * .42}" ry="3" fill="${mix(c, .3, 'k')}" fill-opacity=".22"/>
-    <rect x="${x - sz / 2}" y="${y - sz / 2 + 3.5}" width="${sz}" height="${sz}" rx="${sz * .28}" fill="${mix(c, .42, 'k')}"/>
-    <rect x="${x - sz / 2}" y="${y - sz / 2}" width="${sz}" height="${sz}" rx="${sz * .28}" fill="url(#prg${id})" stroke="${mix(c, .5, 'w')}" stroke-width=".9"/>
-    <rect x="${x - sz / 2 + 3}" y="${y - sz / 2 + 2}" width="${sz - 6}" height="${sz * .4}" rx="${sz * .22}" fill="#fff" fill-opacity=".28"/>
-    <svg x="${x - sz * .3 + .6}" y="${y - sz * .3 + 1.2}" width="${sz * .6}" height="${sz * .6}" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-opacity=".28" stroke-width="2.2" stroke-linejoin="round">${glyph}</svg>
-    <svg x="${x - sz * .3}" y="${y - sz * .3}" width="${sz * .6}" height="${sz * .6}" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round">${glyph}</svg>`;
+  // tuile 3D franche : couleur saturée (peu éclaircie), extrusion épaisse, biseau clair en haut, ombre au sol
+  const tile = (x, y, c, sz, id) => `<defs><linearGradient id="prg${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mix(c, .16, 'w')}"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="${mix(c, .3, 'k')}"/></linearGradient></defs>
+    <ellipse cx="${x}" cy="${y + sz / 2 + 7}" rx="${sz * .46}" ry="3.4" fill="#000" fill-opacity=".35"/>
+    <rect x="${x - sz / 2}" y="${y - sz / 2 + 5}" width="${sz}" height="${sz}" rx="${sz * .28}" fill="${mix(c, .5, 'k')}"/>
+    <rect x="${x - sz / 2}" y="${y - sz / 2}" width="${sz}" height="${sz}" rx="${sz * .28}" fill="url(#prg${id})"/>
+    <rect x="${x - sz / 2 + .8}" y="${y - sz / 2 + .8}" width="${sz - 1.6}" height="${sz - 1.6}" rx="${sz * .26}" fill="none" stroke="${mix(c, .55, 'w')}" stroke-width="1.2" stroke-opacity=".9"/>
+    <path d="M${x - sz / 2 + sz * .2} ${y - sz / 2 + 2.6}h${sz * .6}" stroke="#fff" stroke-opacity=".75" stroke-width="1.6" stroke-linecap="round"/>
+    <svg x="${x - sz * .3 + .8}" y="${y - sz * .3 + 1.6}" width="${sz * .6}" height="${sz * .6}" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-opacity=".38" stroke-width="2.3" stroke-linejoin="round">${glyph}</svg>
+    <svg x="${x - sz * .3}" y="${y - sz * .3}" width="${sz * .6}" height="${sz * .6}" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.3" stroke-linejoin="round">${glyph}</svg>`;
   let html = `<svg class="prad-svg" viewBox="0 0 ${W} ${H}" role="group" aria-label="Niveaux du projet">`;
-  groups.forEach((g, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n, x = +(CX + R * Math.cos(a)).toFixed(1), y = +(CY + R * .92 * Math.sin(a)).toFixed(1), c = colOf(g, i);
+  groups.forEach((g, i) => { const [x, y] = pos(i), c = colOf(g, i);
     html += `<line x1="${CX}" y1="${CY}" x2="${x}" y2="${y}" stroke="${mix(c, .45, 'w')}" stroke-width="1.6" stroke-dasharray="2 4" stroke-linecap="round"/>`; });
-  groups.forEach((g, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n, x = +(CX + R * Math.cos(a)).toFixed(1), y = +(CY + R * .92 * Math.sin(a)).toFixed(1), c = colOf(g, i), on = cur === g, k = nOf(g);
+  groups.forEach((g, i) => { const [x, y] = pos(i), c = colOf(g, i), on = cur === g, k = nOf(g);
     html += `<g class="prad-n${on ? ' on' : ''}" style="--i:${i}" data-fid="${esc(g.f.id)}" role="button" tabindex="0" aria-label="${esc(g.f.name)}, ${k} plan${k > 1 ? 's' : ''}" aria-pressed="${on}">
       ${on ? `<rect x="${x - T / 2 - 5}" y="${y - 4 - T / 2 - 5}" width="${T + 10}" height="${T + 13}" rx="${T * .34}" fill="${c}" fill-opacity=".14" stroke="${c}" stroke-width="2.2"/>` : ''}${tile(x, y - 4, c, T, i)}
-      <text x="${x}" y="${y + T / 2 + 12}" class="prad-l">${esc(String(g.f.name).slice(0, 14))}</text>
+      <text x="${x}" y="${y + T / 2 + 14}" class="prad-l">${esc(String(g.f.name).slice(0, 12))}</text>
       <g transform="translate(${x + T / 2 - 4} ${y - T / 2 - 6})"><rect x="-11" y="-9" width="22" height="18" rx="9" fill="#fff" stroke="${c}" stroke-width="1.2"/><text x="0" y="4" class="prad-c">${k}</text></g></g>`; });
   html += `<g class="prad-core" data-fid="__all" role="button" tabindex="0" aria-label="Tous les niveaux, ${total} plans">
     <defs><radialGradient id="prgc" cx="38%" cy="30%" r="80%"><stop offset="0" stop-color="${mix(cc, .45, 'w')}"/><stop offset=".6" stop-color="${cc}"/><stop offset="1" stop-color="${mix(cc, .3, 'k')}"/></radialGradient></defs>
-    <circle cx="${CX}" cy="${CY + 4}" r="47" fill="${mix(cc, .4, 'k')}"/><circle cx="${CX}" cy="${CY}" r="47" fill="url(#prgc)" stroke="${mix(cc, .55, 'w')}" stroke-width="1.2"/>
-    <ellipse cx="${CX}" cy="${CY - 24}" rx="30" ry="13" fill="#fff" fill-opacity=".26"/>
-    <svg x="${CX - 13}" y="${CY - 30}" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round">${glyph}</svg>
-    <text x="${CX}" y="${CY + 10}" class="prad-k">${cur ? 'NIVEAU' : 'PROJET'}</text><text x="${CX}" y="${CY + 27}" class="prad-t">${esc(cur ? String(cur.f.name).slice(0, 12) : 'Plans')}</text></g></svg>
-    <p class="prad-hint">${cur ? 'Touchez le centre pour voir tous les niveaux' : 'Touchez un niveau pour ouvrir ses plans'}</p>`;
+    <circle cx="${CX}" cy="${CY + 5}" r="${RC}" fill="${mix(cc, .45, 'k')}"/><circle cx="${CX}" cy="${CY}" r="${RC}" fill="url(#prgc)" stroke="${mix(cc, .55, 'w')}" stroke-width="1.2"/>
+    <svg x="${CX - 12}" y="${CY - RC * .66}" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round">${glyph}</svg>
+    <text x="${CX}" y="${CY + RC * .2}" class="prad-k">${cur ? 'NIVEAU' : 'PROJET'}</text><text x="${CX}" y="${CY + RC * .2 + 16}" class="prad-t">${esc(cur ? String(cur.f.name).slice(0, 10) : 'Plans')}</text></g></svg>
+    ${cur ? `<button type="button" class="prad-back" data-fid="__all">↩ Tous les niveaux</button>` : `<p class="prad-hint">Touchez un niveau : ses plans s’affichent juste en dessous</p>`}`;
   const el = document.createElement('section'); el.className = 'prad'; el.innerHTML = html;
   el.querySelectorAll('[data-fid]').forEach(nd => { const go = () => pick(nd.dataset.fid); nd.addEventListener('click', go); nd.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }); });
   return el;
@@ -1013,7 +1019,8 @@ async function renderPlans(root) {
     { const many = groups.length > 12, shown = many ? groups.slice(0, 11) : groups, more = many ? { f: { id: '__more', name: '+ ' + (groups.length - 11) + ' niveaux' }, plans: groups.slice(11).flatMap(g => g.plans.concat(...g.subs.map(s2 => s2.plans))), subs: [] } : null;
       bar.before(planRadial(more ? shown.concat(more) : shown, allLv ? null : (shown.includes(lvl) ? lvl : null), (g, i) => g.f.id === '__more' ? '#4E5B67' : colOf(g, i), nOf, fid => {
         if (fid === '__more') { const c = bar.querySelector('.plv-cur'); if (c) c.click(); return; }
-        App.planLevel = fid; App.planFold = App.planFold || {}; if (fid !== '__all') App.planFold[fid] = false; renderPlans(root); })); }
+        App.planLevel = fid; App.planFold = App.planFold || {}; if (fid !== '__all') App.planFold[fid] = false;
+        renderPlans(root).then(() => { const r2 = root.querySelector('.prad'); if (r2) r2.scrollIntoView({ block: 'start', behavior: 'smooth' }); }); })); }
     plvCat = bar.querySelector('.plv-cat');
     const cur = bar.querySelector('.plv-cur'), menu = bar.querySelector('.plv-menu');
     const closeMenu = () => { menu.hidden = true; cur.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', outside, true); };

@@ -636,3 +636,4 @@ Voir `docs/QUALITY_PRO.md`. Cellules photo / croquis / Topo / Labo / Listing →
 
 ## 1.0.403 — Plans radial toujours affiché
 - Le radial des niveaux s'affiche dès 1 niveau ; au-delà de 11 niveaux, une tuile « + N niveaux » ouvre la liste complète (avant : caché si 1 niveau ou plus de 12).
+- Plus de 8 niveaux : deux orbites alternées (aucune étiquette ni pastille ne se chevauche) ; tuiles 3D saturées (extrusion épaisse, biseau, ombre) sur fond ardoise uni ; après le choix d'un niveau, le radial reste visible avec les plans juste en dessous et un bouton « ↩ Tous les niveaux ».
