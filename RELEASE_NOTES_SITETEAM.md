@@ -1,3 +1,7 @@
+## 1.0.404
+
+- Plans (radial des niveaux et des lots) : fond professionnel de ton moyen, acier bleuté uni, ni clair ni sombre et sans quadrillage, distinct de l'accueil ; les tuiles de couleur ressortent nettement ; étiquettes blanches détourées ; bouton retour clair en relief.
+
 ## 1.0.403
 
 - Plans : le radial des niveaux s'affiche toujours, en UN cercle parfait et régulier dont le diamètre grandit avec le nombre de niveaux (13 niveaux sans chevauchement), tuiles 3D saturées sur fond nuit profonde.
