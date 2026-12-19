@@ -642,4 +642,4 @@ Voir `docs/QUALITY_PRO.md`. Cellules photo / croquis / Topo / Labo / Listing →
 - Lots : pictogramme sur pastille blanche bien à l'intérieur de la tuile (lisible sur toute couleur) ; fond du radial « nuit profonde » avec halo, distinct de l'accueil.
 
 ## 1.0.404
-- Plans (radial niveaux et lots) : fond professionnel de ton moyen, ni clair ni sombre (acier bleuté + fine trame de plan), distinct de l'accueil gris clair ; les tuiles ressortent nettement ; étiquettes blanches détourées ; bouton retour clair en relief.
+- Plans (radial niveaux et lots) : fond professionnel de ton moyen, ni clair ni sombre (acier bleuté uni, sans quadrillage), distinct de l'accueil gris clair ; les tuiles ressortent nettement ; étiquettes blanches détourées ; bouton retour clair en relief.

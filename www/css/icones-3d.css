@@ -152,9 +152,9 @@ html body .qg.qg-pearl .qg-label { fill: #FFFFFF; stroke: color-mix(in srgb, var
 /* 1.0.403 — lots : pictogramme sur pastille blanche à l'intérieur de la tuile ; fond du radial distinct de l'accueil (nuit profonde + halo) */
 .prad { background: radial-gradient(120% 70% at 50% 42%, #2C3E5C 0%, #1C2539 55%, #141B2B 100%) !important; }
 .prad .prad-e { dominant-baseline: central; }
-/* 1.0.404 — demande du propriétaire : fond PROFESSIONNEL ni clair ni sombre (acier bleuté moyen + fine trame de plan),
+/* 1.0.404 — demande du propriétaire : fond PROFESSIONNEL ni clair ni sombre (acier bleuté moyen, sans quadrillage),
    distinct de l'accueil gris clair, les tuiles de couleur ressortent nettement ; étiquettes blanches détourées */
-.prad{background:linear-gradient(#FFFFFF17 1px,transparent 1px) 0 0/22px 22px,linear-gradient(90deg,#FFFFFF17 1px,transparent 1px) 0 0/22px 22px,radial-gradient(95% 65% at 50% 42%,#8EA2B8 0%,#7489A2 55%,#62778F 100%)!important;border:2px solid #18A6BC!important;box-shadow:0 1px 0 #FFFFFF40 inset,0 12px 24px -16px #1B2A3C99!important }
+.prad{background:radial-gradient(95% 65% at 50% 42%,#8EA2B8 0%,#7489A2 55%,#62778F 100%)!important;border:2px solid #18A6BC!important;box-shadow:0 1px 0 #FFFFFF40 inset,0 12px 24px -16px #1B2A3C99!important }
 .prad .prad-l{fill:#fff;stroke:#2B3A4D;stroke-width:3px;paint-order:stroke }
 .prad-back{background:linear-gradient(180deg,#FFFFFF,#EAF0F6);color:#1B3A5C;border:1px solid #C9D6E4 }
 .prad line{stroke-opacity:1 }
