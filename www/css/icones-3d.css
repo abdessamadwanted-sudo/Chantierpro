@@ -102,3 +102,13 @@ html body .qg.qg-pearl.qg-eco :is(.qg-t3d, .qg-alert-bell svg.qbell) { animation
 .prad-t { font: 800 15px var(--font-ui, system-ui); fill: #fff; text-anchor: middle; }
 .prad-hint { margin: 0; text-align: center; font-size: 12.5px; color: #4E5B67; }
 @media (prefers-reduced-motion: reduce) { .prad-n { animation: none; } }
+
+/* ---- 1.0.402 (demande du propriétaire, 19:23) : fond de l'accueil UNI — ni dégradé de couleurs, ni blanc —
+   pour que les catégories ressortent. Gris bleuté neutre en aplat ; disques plus couvrants, contour plus franc. ---- */
+:is(html body #app.q-pearl, html body.qg-pearl-on #app) { background: #DDE2E8 !important; background-image: none !important; background-color: #DDE2E8 !important; }
+html body .qg.qg-pearl .qg-stage { background: #D3D9E1 !important; background-image: none !important; }
+html body .qg.qg-pearl .qg-disc { fill: color-mix(in srgb, var(--c) 18%, #F7F8FA); fill-opacity: .97; stroke-width: 2.4; }
+html body .qg.qg-pearl .qg-rim { stroke: color-mix(in srgb, var(--c) 34%, #fff); stroke-width: 4.5; stroke-opacity: 1; }
+html body .qg.qg-pearl .qg-core { fill: #F7F8FA; fill-opacity: 1; }
+html body .qg.qg-pearl .qg-ray { stroke: color-mix(in srgb, var(--c) 75%, #fff); stroke-width: 2.2; }
+.prad { background: #D3D9E1 !important; }

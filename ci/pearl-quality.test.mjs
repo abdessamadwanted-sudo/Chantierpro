@@ -57,7 +57,7 @@ for (const [name, w, h] of VIEWS) {
     const plans = document.querySelector('.qg-fplans'), eco = document.querySelector('.qg-eco'), mic = document.querySelector('.qg-fmic'), bell = document.querySelector('.qg-alert-bell');
     const pr = plans.getBoundingClientRect(), er = eco.getBoundingClientRect(), mr = mic.getBoundingClientRect(), br = bell.getBoundingClientRect(), nav = document.querySelector('.qg-navrow').getBoundingClientRect();
     const ring = document.querySelector('.qg-seg-ring');
-    return { border: cs.borderTopColor, radius: cs.borderTopLeftRadius, appBg: app.backgroundColor, overflowX: document.documentElement.scrollWidth - innerWidth,
+    return { stageImg: cs.backgroundImage, border: cs.borderTopColor, radius: cs.borderTopLeftRadius, appBg: app.backgroundColor, overflowX: document.documentElement.scrollWidth - innerWidth,
       n: nodes.length, overlap, fills, glassOk, hasTech: /ACTIVE_MODULE|NODES|SELECT CATEGORY/.test(text), core: [...document.querySelectorAll('.qg-core-t')].map(t => t.textContent).join(' '),
       motion: document.querySelectorAll('.qg-radial animateMotion').length, particles: document.querySelectorAll('.qg-particle').length, ringGone: !ring, t3d: document.querySelectorAll('.qg-radial .qg-t3d').length, floatAnim: (document.querySelector('.qg-radial .qg-t3d') ? getComputedStyle(document.querySelector('.qg-radial .qg-t3d')).animationName : 'none'),
       footIn: !!foot && inside(foot), order: pr.right <= er.left && er.right <= mr.left, mid: Math.abs((er.left + er.right) / 2 - (r.left + r.right) / 2) < 30,
@@ -69,7 +69,8 @@ for (const [name, w, h] of VIEWS) {
   });
   ok(m.overflowX <= 0, `${name} : aucun défilement horizontal (${m.overflowX}px)`);
   ok(m.border === 'rgb(24, 166, 188)' && parseFloat(m.radius) >= 22, `${name} : cadre perle à filet turquoise #18A6BC, rayon ${m.radius}`);   // 1.0.399 Perle brillant
-  ok(m.appBg === 'rgb(229, 230, 232)', `${name} : fond gris perle #E5E6E8 (${m.appBg})`);
+  // 1.0.402 (exigence du propriétaire) : fond uni, ni dégradé de couleurs ni blanc, pour que les catégories ressortent
+  ok(m.appBg === 'rgb(221, 226, 232)' && m.stageImg === 'none', `${name} : fond uni gris bleuté #DDE2E8, cadre sans dégradé (${m.appBg}, ${m.stageImg})`);
   ok(m.n === 8 && m.overlap === 0, `${name} : 8 catégories sans chevauchement (${m.n}, ${m.overlap})`);
   // 1.0.399 (exigence du propriétaire, maquette Perle brillant) : // ACTIVE_MODULE, 8 NODES et [ SELECT CATEGORY ] reviennent
   // 1.0.402 (exigence du propriétaire) : plus de // ACTIVE_MODULE, NODES, [ SELECT CATEGORY ] ni d'anneau pointillé ; icônes 3D vectorielles
