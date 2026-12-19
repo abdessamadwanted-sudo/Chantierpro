@@ -1,3 +1,11 @@
+## 1.0.402
+- Icônes 3D vectorielles sur les catégories (couleur pleine, distinctes du fond), cloche jaune avec pastille, Plans et micro en relief, raccourcis sur rail ardoise.
+- Plans en radial par niveaux.
+- Matrice générale : filtre unique Zone · Type · Niveau, total, présents / manquants PV · Topo · Labo · Listing, alertes, jours.
+- Colonne « Type d'ouvrage » ; Colonnes : Tout / Administratif / Sans administratif.
+- Case « Terminé » à la place de « Collecte ouverte » ; textes plus lisibles.
+- Dossier d'un ouvrage exporté en PDF avec logos SiteTeam et société.
+
 ## 1.0.401
 - Verre pastel sur tout le Service Qualité : fond perle clair, en-tête et raccourcis clairs (plus de fond sombre).
 - Plans : panneau noir remplacé par du verre clair.
