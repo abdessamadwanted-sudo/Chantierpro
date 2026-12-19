@@ -2,8 +2,8 @@
    Tout est dessiné en SVG / dégradés CSS : net à toute densité d'écran ; aucun flou (pas de blur ni de backdrop-filter). */
 
 /* ---- radial : glyphe blanc + ombre nette dans la tuile 3D (dessinée par quantum-nav.js) ---- */
-html body .qg.qg-pearl .qg-g3d { color: #fff; stroke: #fff; stroke-width: 2.3; fill: none; filter: none !important; overflow: visible; }
-html body .qg.qg-pearl .qg-g3d-s { color: #000; stroke: #000; stroke-opacity: .28; }
+html body .qg.qg-pearl .qg-g3d { stroke-width: 2.4; fill: none; filter: none !important; overflow: visible; }
+html body .qg.qg-pearl .qg-g3d-s { color: #000; stroke: #000; stroke-opacity: .12; }
 html body .qg.qg-pearl .qg-pict { filter: none !important; }
 html body .qg.qg-pearl .qg-t3d { transform-box: fill-box; transform-origin: center; animation: qgFloat 3.4s ease-in-out infinite alternate; animation-delay: calc(var(--i, 0) * -.45s); }
 @keyframes qgFloat { from { transform: translateY(.8px); } to { transform: translateY(-1.8px); } }
@@ -112,3 +112,13 @@ html body .qg.qg-pearl .qg-rim { stroke: color-mix(in srgb, var(--c) 34%, #fff);
 html body .qg.qg-pearl .qg-core { fill: #F7F8FA; fill-opacity: 1; }
 html body .qg.qg-pearl .qg-ray { stroke: color-mix(in srgb, var(--c) 75%, #fff); stroke-width: 2.2; }
 .prad { background: #D3D9E1 !important; }
+
+/* ---- 1.0.402 (19:27) : les catégories ne prennent plus la couleur du fond — disque PLEIN à la couleur de la catégorie
+   (dégradé de sa propre teinte, sans reflet blanc), libellé blanc ; tuile d'icône claire à glyphe coloré ; fond clair neutre. ---- */
+:is(html body #app.q-pearl, html body.qg-pearl-on #app) { background: #EEF1F5 !important; background-color: #EEF1F5 !important; }
+html body .qg.qg-pearl .qg-stage { background: #F4F6F9 !important; }
+.prad { background: #F4F6F9 !important; }
+html body .qg.qg-pearl .qg-disc { fill: var(--c); fill-opacity: 1; stroke: color-mix(in srgb, var(--c) 70%, #000); stroke-width: 1.6; }
+html body .qg.qg-pearl .qg-rim { stroke: color-mix(in srgb, var(--c) 30%, #fff); stroke-width: 4; }
+html body .qg.qg-pearl .qg-disc2 { stroke: color-mix(in srgb, var(--c) 55%, #fff); stroke-opacity: .7; }
+html body .qg.qg-pearl .qg-label { fill: #FFFFFF; stroke: color-mix(in srgb, var(--c) 70%, #000); stroke-width: 1.4px; paint-order: stroke; font-weight: 800; }

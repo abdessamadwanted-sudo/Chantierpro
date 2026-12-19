@@ -50,8 +50,8 @@ for (const [name, w, h] of VIEWS) {
     const st = document.querySelector('.qg-stage'), r = st.getBoundingClientRect(), cs = getComputedStyle(st), app = getComputedStyle(document.getElementById('app'));
     const nodes = [...document.querySelectorAll('.qg-radial .qg-node')], discs = nodes.map(n => n.querySelector('.qg-disc').getBoundingClientRect());
     let overlap = 0; for (let i = 0; i < discs.length; i++) for (let j = i + 1; j < discs.length; j++) { const a = discs[i], c = discs[j]; if (a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1) overlap++; }
-    const fills = Object.fromEntries(nodes.map(n => [n.dataset.n, getComputedStyle(n.querySelector('.qg-disc')).stroke]));   // 1.0.400 : verre pastel — la teinte de la catégorie porte le contour
-    const glassOk = nodes.every(n => { const d = getComputedStyle(n.querySelector('.qg-disc')), sh = n.querySelector('.qg-shine'); return d.fill !== d.stroke && parseFloat(d.fillOpacity) < 1 && (!sh || getComputedStyle(sh).display === 'none'); });
+    const fills = Object.fromEntries(nodes.map(n => [n.dataset.n, getComputedStyle(n.querySelector('.qg-disc')).fill]));   // 1.0.400 : verre pastel — la teinte de la catégorie porte le contour
+    const glassOk = nodes.every(n => { const d = getComputedStyle(n.querySelector('.qg-disc')), sh = n.querySelector('.qg-shine'); return d.fill !== app.backgroundColor && d.fill !== cs.backgroundColor && !/255, 255, 255/.test(d.fill) && (!sh || getComputedStyle(sh).display === 'none'); });   // 1.0.402 : disque plein, jamais la couleur du fond
     const text = document.querySelector('.qg-radial').textContent;
     const foot = document.querySelector('.qg-footbar'), inside = el => { const q = el.getBoundingClientRect(); return q.left >= r.left && q.right <= r.right && q.top >= r.top && q.bottom <= r.bottom; };
     const plans = document.querySelector('.qg-fplans'), eco = document.querySelector('.qg-eco'), mic = document.querySelector('.qg-fmic'), bell = document.querySelector('.qg-alert-bell');
@@ -70,7 +70,7 @@ for (const [name, w, h] of VIEWS) {
   ok(m.overflowX <= 0, `${name} : aucun défilement horizontal (${m.overflowX}px)`);
   ok(m.border === 'rgb(24, 166, 188)' && parseFloat(m.radius) >= 22, `${name} : cadre perle à filet turquoise #18A6BC, rayon ${m.radius}`);   // 1.0.399 Perle brillant
   // 1.0.402 (exigence du propriétaire) : fond uni, ni dégradé de couleurs ni blanc, pour que les catégories ressortent
-  ok(m.appBg === 'rgb(221, 226, 232)' && m.stageImg === 'none', `${name} : fond uni gris bleuté #DDE2E8, cadre sans dégradé (${m.appBg}, ${m.stageImg})`);
+  ok(m.appBg === 'rgb(238, 241, 245)' && m.stageImg === 'none', `${name} : fond clair uni #EEF1F5, cadre sans dégradé de couleurs (${m.appBg}, ${m.stageImg})`);
   ok(m.n === 8 && m.overlap === 0, `${name} : 8 catégories sans chevauchement (${m.n}, ${m.overlap})`);
   // 1.0.399 (exigence du propriétaire, maquette Perle brillant) : // ACTIVE_MODULE, 8 NODES et [ SELECT CATEGORY ] reviennent
   // 1.0.402 (exigence du propriétaire) : plus de // ACTIVE_MODULE, NODES, [ SELECT CATEGORY ] ni d'anneau pointillé ; icônes 3D vectorielles
@@ -88,7 +88,7 @@ for (const [name, w, h] of VIEWS) {
   if (name === 'mobile-412') {
     const want = { technical: 'rgb(126, 34, 168)', library: 'rgb(21, 101, 184)', recolement: 'rgb(46, 125, 31)', direction: 'rgb(179, 90, 10)', espaces: 'rgb(10, 111, 143)', spatial: 'rgb(176, 36, 79)', planning: 'rgb(163, 35, 106)', more: 'rgb(0, 119, 125)' };   // 1.0.399 : teintes saturées (exigence du propriétaire)
     ok(Object.entries(want).every(([k, v]) => m.fills[k] === v), 'couleurs des 8 catégories (contour) ' + JSON.stringify(m.fills));
-    ok(m.glassOk, 'verre pastel : remplissage clair translucide, contour coloré, aucun reflet blanc');
+    ok(m.glassOk, 'catégories : disque plein à leur couleur, distinct du fond, aucun reflet blanc');
     await p.click('.qg-fplans'); await p.click('.qg-fmic'); await p.click('.qg-alert-bell');
     ok(await p.evaluate(() => [window.__plans, window.__mic, window.__bell].join()) === '1,1,1', 'Plans, micro et cloche gardent leurs actions réelles');
     await p.screenshot({ path: path.join(out, name + '-accueil-perle.png') });

@@ -389,15 +389,14 @@ const QuantumNav = (() => {
         if (pearl) {   // tuile 3D (aucun reflet blanc sur la catégorie, aucun trait parasite)
           const c = shade(i, node), T = +(30 * K).toFixed(1), tx = +(x - T / 2).toFixed(1), ty = +(y - 30 * K).toFixed(1), rr = +(T * 0.3).toFixed(1);
           const tg = sv(defs, 'linearGradient', { id: gid + 't' + i, x1: '0', y1: '0', x2: '0', y2: '1' });
-          [['0%', mixC(c, .34, 'w')], ['52%', mixC(c, 0, 'w')], ['100%', mixC(c, .26, 'k')]].forEach(([o, col]) => sv(tg, 'stop', { offset: o, 'stop-color': col }));
+          [['0%', '#FFFFFF'], ['60%', mixC(c, .9, 'w')], ['100%', mixC(c, .78, 'w')]].forEach(([o, col]) => sv(tg, 'stop', { offset: o, 'stop-color': col }));   // tuile claire sur disque plein
           const t3 = sv(group, 'g', { class: 'qg-t3d', 'pointer-events': 'none' });
           sv(t3, 'ellipse', { cx: x, cy: +(ty + T + 3.2 * K).toFixed(1), rx: +(T * 0.42).toFixed(1), ry: +(2.4 * K).toFixed(1), fill: mixC(c, .3, 'k'), 'fill-opacity': .22 });
-          sv(t3, 'rect', { x: tx, y: +(ty + 2.6 * K).toFixed(1), width: T, height: T, rx: rr, fill: mixC(c, .42, 'k') });
-          sv(t3, 'rect', { x: tx, y: ty, width: T, height: T, rx: rr, fill: 'url(#' + gid + 't' + i + ')', stroke: mixC(c, .5, 'w'), 'stroke-width': .9, 'stroke-opacity': .9 });
-          sv(t3, 'rect', { x: +(tx + 2 * K).toFixed(1), y: +(ty + 1.6 * K).toFixed(1), width: +(T - 4 * K).toFixed(1), height: +(T * 0.42).toFixed(1), rx: +(rr * 0.8).toFixed(1), fill: 'url(#' + gid + 'g)', 'fill-opacity': .42 });
+          sv(t3, 'rect', { x: tx, y: +(ty + 2.6 * K).toFixed(1), width: T, height: T, rx: rr, fill: mixC(c, .45, 'k') });
+          sv(t3, 'rect', { x: tx, y: ty, width: T, height: T, rx: rr, fill: 'url(#' + gid + 't' + i + ')', stroke: mixC(c, .6, 'w'), 'stroke-width': .9 });
           const gz = +(T * 0.6).toFixed(1), gx = +(x - gz / 2).toFixed(1), gy = +(ty + (T - gz) / 2).toFixed(1), inner = svgInner(icon(glyphOf(node)));
           const sh = sv(t3, 'svg', { x: +(gx + 0.5).toFixed(1), y: +(gy + 1.1).toFixed(1), width: gz, height: gz, viewBox: '0 0 24 24', class: 'qg-g3d qg-g3d-s' }); sh.innerHTML = inner;
-          const gl = sv(t3, 'svg', { x: gx, y: gy, width: gz, height: gz, viewBox: '0 0 24 24', class: 'i qg-pict qg-g3d' }); gl.innerHTML = inner;
+          const gl = sv(t3, 'svg', { x: gx, y: gy, width: gz, height: gz, viewBox: '0 0 24 24', class: 'i qg-pict qg-g3d' }); gl.innerHTML = inner; gl.style.color = c; gl.style.stroke = c;
         } else {
           sv(group, 'path', { d: `M${+(x - 23 * K).toFixed(1)} ${+(y - 25 * K).toFixed(1)}Q${x} ${+(y - 40 * K).toFixed(1)} ${+(x + 23 * K).toFixed(1)} ${+(y - 25 * K).toFixed(1)}`, class: 'qg-gloss' });
           const pz = +(24 * K).toFixed(1), picture = sv(group, 'svg', { x: +(x - pz / 2).toFixed(1), y: +(y - 28 * K).toFixed(1), width: pz, height: pz, viewBox: '0 0 24 24', class: 'i qg-pict' });
