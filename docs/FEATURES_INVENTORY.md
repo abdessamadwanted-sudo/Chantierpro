@@ -640,3 +640,6 @@ Voir `docs/QUALITY_PRO.md`. Cellules photo / croquis / Topo / Labo / Listing →
 - Niveau choisi → second radial : les LOTS de ce niveau (centre = le niveau à sa couleur, chaque lot à sa couleur avec son nombre de plans) ; toucher un lot affiche ses plans juste en dessous ; « ↩ Tous les lots » / « ↩ Tous les niveaux » ; le centre revient aux niveaux.
 - Tablette (≥ 700 px) : radial Plans / lots centré et proportionné (max 600 px), tableau de bord de la Matrice agrandi (anneaux, jours), feuilles Filtres / Export centrées.
 - Lots : pictogramme sur pastille blanche bien à l'intérieur de la tuile (lisible sur toute couleur) ; fond du radial « nuit profonde » avec halo, distinct de l'accueil.
+
+## 1.0.404
+- Plans (radial niveaux et lots) : fond professionnel clair « papier de plan » (blanc + fine trame bleue), distinct de l'accueil gris ; étiquettes sombres détourées de blanc ; bouton retour clair en relief.
