@@ -19,7 +19,7 @@ html body.qg-pearl-on #app .q-brand-title { color: #17212B !important; } html bo
 html body.qg-pearl-on #app .tb-crumb { color: #3A4651 !important; }
 /* rail de raccourcis opaque (le contenu ne transparaît plus en défilant), tuiles en verre pastel */
 :is(html body #app.q-pearl, html body.qg-pearl-on #app) :is(.q-crystal-fixed-tools, .st-ptools-p) .st-qa { background: #F7F8FA !important; border: 1px solid #DCE0E6 !important; }
-html body.qg-pearl-on #app .st-qa .st-qa-b { background: color-mix(in srgb, var(--c, #1F6FD1) 13%, #fff) !important; border: 1.5px solid color-mix(in srgb, var(--c, #1F6FD1) 42%, #fff) !important; box-shadow: 0 1px 0 #fff inset !important; }
+html body.qg-pearl-on #app .st-qa .st-qa-b { background: linear-gradient(180deg, color-mix(in srgb, var(--c, #1F6FD1) 8%, #fff), color-mix(in srgb, var(--c, #1F6FD1) 17%, #fff)) !important; border: 1.5px solid color-mix(in srgb, var(--c, #1F6FD1) 42%, #fff) !important; box-shadow: 0 1px 0 #fff inset !important; }
 html body.qg-pearl-on #app .st-qa .st-qa-b :is(i, i svg) { background: none !important; color: color-mix(in srgb, var(--c, #1F6FD1) 85%, #000) !important; stroke: currentColor; }
 html body.qg-pearl-on #app .st-qa .st-qa-b span { color: color-mix(in srgb, var(--c, #1F6FD1) 70%, #000) !important; text-shadow: none !important; }
 
