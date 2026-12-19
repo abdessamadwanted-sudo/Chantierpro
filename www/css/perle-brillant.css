@@ -129,7 +129,7 @@ html body .qg.qg-pearl .qg-core-a { fill: #7B4FB8; }
 /* rail et tuiles de raccourcis : verre clair teinté (plus de tuiles saturées) */
 html body #app.q-pearl :is(.q-crystal-fixed-tools, .st-ptools-p) .st-qa { background: #FFFFFFB8 !important; border: 1px solid #DCE0E6 !important; box-shadow: 0 6px 16px -10px #17212B40 !important; }
 html body #app.q-pearl .st-qa .st-qa-b {
-  background: color-mix(in srgb, var(--c, #1F6FD1) 13%, #fff) !important; border: 1.5px solid color-mix(in srgb, var(--c, #1F6FD1) 42%, #fff) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c, #1F6FD1) 8%, #fff), color-mix(in srgb, var(--c, #1F6FD1) 17%, #fff)) !important; border: 1.5px solid color-mix(in srgb, var(--c, #1F6FD1) 42%, #fff) !important;
   box-shadow: 0 1px 0 #fff inset, 0 3px 8px -5px color-mix(in srgb, var(--c, #1F6FD1) 60%, transparent) !important;
 }
 html body #app.q-pearl .st-qa .st-qa-b :is(i, i svg) { color: color-mix(in srgb, var(--c, #1F6FD1) 85%, #000) !important; stroke: currentColor; }

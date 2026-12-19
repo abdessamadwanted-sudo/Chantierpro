@@ -368,7 +368,7 @@ const QuantumNav = (() => {
       entries.forEach((node, i) => {
         const angle = -Math.PI / 2 + i * 2 * Math.PI / count;
         const x = +(CX + 141 * Math.cos(angle)).toFixed(1), y = +(CY + 151 * Math.sin(angle)).toFixed(1);
-        const group = sv(svg, 'g', { class: 'qg-node', 'data-n': node.id, 'data-qhome': node.id, tabindex: 0, role: 'button', 'aria-label': node.label + (node.stat != null && node.stat !== '' ? ', ' + node.stat : '') + (node.children ? ', catégorie' : '') });
+        const group = sv(svg, 'g', { class: 'qg-node', style: '--i:' + i, 'data-n': node.id, 'data-qhome': node.id, tabindex: 0, role: 'button', 'aria-label': node.label + (node.stat != null && node.stat !== '' ? ', ' + node.stat : '') + (node.children ? ', catégorie' : '') });
         group.style.setProperty('--nc', shade(i, node));
         const K = NR / 41;   // 1.0.374 : nœuds plus grands (taille selon le nombre de catégories, sans chevauchement)
         sv(group, 'circle', { cx: x, cy: y, r: NR + 3, class: 'qg-hit' });

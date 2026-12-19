@@ -3951,6 +3951,14 @@ try {
     if (t399.type !== 'Semelles') e399.push('v1.0.399 type ' + t399.type);
   } catch (e) { e399.push('v1.0.399 exception : ' + String(e.message || e).slice(0, 300)); }
   log('errors v1.0.399', e399);
+  // ---- v1.0.401 : Verre pastel sur tout le service ; Matrice générale en un tableau (fonction exposée par reception.js)
+  const e401 = [];
+  try {
+    const t401 = await QA.pg.evaluate(() => ({ charge: typeof renderReceptions === 'function', mx: typeof mountRecMatrix === 'function', old: typeof mountRecAnalysis === 'function' }));
+    log('Matrice générale unifiée', t401);
+    if (t401.charge && !t401.mx) e401.push('v1.0.401 mountRecMatrix absente'); if (t401.old) e401.push('v1.0.401 ancien panneau à cartes encore présent');
+  } catch (e) { e401.push('v1.0.401 exception : ' + String(e.message || e).slice(0, 300)); }
+  log('errors v1.0.401', e401);
   if (QL) await QL.ctx.close().catch(() => {});
   log('Quality Collaboration', qcOut);
   // invitation déjà utilisée : refusée avec un message clair (aucune seconde adhésion)

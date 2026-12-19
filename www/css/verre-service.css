@@ -1,0 +1,76 @@
+/* 1.0.401 — « Verre pastel » sur TOUT le Service Qualité (demande du propriétaire, vidéo du 19/12) :
+   même fond perle à halos pastel que le radial, en-tête et rail clairs (jamais sombres), Plans sans panneau noir,
+   Matrice générale rangée. Aucun flou (pas de backdrop-filter) : verre = teinte claire translucide + filet net. */
+:is(html body #app.q-pearl, html body.qg-pearl-on #app) {
+  background:
+    radial-gradient(circle at 8% 6%, #EEE3FC 0, transparent 34%),
+    radial-gradient(circle at 96% 18%, #DCEDFB 0, transparent 34%),
+    radial-gradient(circle at 10% 92%, #DDF3E9 0, transparent 36%),
+    radial-gradient(circle at 92% 96%, #FCEADB 0, transparent 34%),
+    linear-gradient(170deg, #F8F9FB, #EEF0F4) !important;
+  background-attachment: fixed !important; background-color: #E5E6E8 !important; color: #17212B;
+}
+html body.qg-pearl-on #app > .topbar {
+  background: linear-gradient(180deg, #FFFFFF, #F3F4F7) !important; color: #17212B !important; border: 1px solid #DCE0E6 !important;
+  box-shadow: 0 6px 14px -8px #17212B40 !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+html body.qg-pearl-on #app > .topbar :is(button, .iconbtn) { color: #17212B !important; }
+html body.qg-pearl-on #app .q-brand-title { color: #17212B !important; } html body.qg-pearl-on #app .q-brand-title em { color: #00A6BD !important; }
+html body.qg-pearl-on #app .tb-crumb { color: #3A4651 !important; }
+/* rail de raccourcis opaque (le contenu ne transparaît plus en défilant), tuiles en verre pastel */
+:is(html body #app.q-pearl, html body.qg-pearl-on #app) :is(.q-crystal-fixed-tools, .st-ptools-p) .st-qa { background: #F7F8FA !important; border: 1px solid #DCE0E6 !important; }
+html body.qg-pearl-on #app .st-qa .st-qa-b { background: linear-gradient(180deg, color-mix(in srgb, var(--c, #1F6FD1) 8%, #fff), color-mix(in srgb, var(--c, #1F6FD1) 17%, #fff)) !important; border: 1.5px solid color-mix(in srgb, var(--c, #1F6FD1) 42%, #fff) !important; box-shadow: 0 1px 0 #fff inset !important; }
+html body.qg-pearl-on #app .st-qa .st-qa-b :is(i, i svg) { background: none !important; color: color-mix(in srgb, var(--c, #1F6FD1) 85%, #000) !important; stroke: currentColor; }
+html body.qg-pearl-on #app .st-qa .st-qa-b span { color: color-mix(in srgb, var(--c, #1F6FD1) 70%, #000) !important; text-shadow: none !important; }
+
+/* Plans : panneau du niveau en verre clair (le panneau noir #0e1424 hérité de 1.0.376 est neutralisé dans le service) */
+html body #app.q-pearl #content .fcard { background: #FFFFFFC7 !important; border: 1px solid #DCE0E6 !important; box-shadow: 0 8px 20px -14px #17212B59 !important; color: #17212B; }
+html body #app.q-pearl #content .fcard:not(.open) { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+html body #app.q-pearl #content .fcard.lvl-only { background: #FFFFFFC7 !important; border: 1px solid #DCE0E6 !important; border-radius: 20px; padding: 10px; }
+html body #app.q-pearl #content .fcard .ptile { background: #FFFFFF; border: 1px solid #D5DAE0; color: #17212B; box-shadow: 0 4px 10px -8px #17212B66; }
+html body #app.q-pearl #content .fcard .ptile .im, html body #app.q-pearl #content .fcard .prow .im { background: #FFFFFF; border-color: #E1E5EA; }
+html body #app.q-pearl #content .fcard .ptile.add { background: #F4EEFB; border: 1.5px dashed #9B6BD6; color: #6A35AE; }
+html body #app.q-pearl #content .fcard .prow { color: #17212B; }
+html body #app.q-pearl #content .fcard .plan-rows .prow + .prow { border-top: 1px solid #E4E7EB; }
+html body #app.q-pearl #content .fcard :is(.lot-empty, .fb-btn) { color: #4E5B67; }
+html body #app.q-pearl #content .fcard .fb-btn { background: #FFFFFF; border: 1.5px dashed #B4BCC6; }
+html body #app.q-pearl #content .fcard .lot-c { color: color-mix(in srgb, var(--c) 72%, #000); background: color-mix(in srgb, var(--c) 12%, #fff); border: 1.5px solid color-mix(in srgb, var(--c) 45%, #fff); }
+html body #app.q-pearl #content .fcard .lot-c.on { color: #fff; background: var(--c); border-color: var(--c); }
+html body #app.q-pearl #content .fcard .lot-c small { background: #FFFFFFD9; color: #334155; }
+html body #app.q-pearl #content .rb-card.rb-mini { background: #F4EEFB; border: 1px solid #D9C6F2; color: #3B2366; }
+html body #app.q-pearl #content .plv { background: #FFFFFFC7 !important; border: 1px solid #DCE0E6; border-radius: 18px; box-shadow: none; }
+html body #app.q-pearl #content .plv :is(.plv-cur, .plv-btn, .plv-more, .plv-fold, button) { color: #17212B; }
+
+/* Matrice générale : le contenu ne passe plus sous la barre « Partager » */
+html body #app.q-pearl #content:has(.rmx) { padding-bottom: 110px; }
+
+/* ==== Animations (1.0.401) — fluides, courtes, coupées en mode Éco et en mouvement réduit ==== */
+@keyframes qgNodeIn { from { opacity: 0; transform: scale(.72); } to { opacity: 1; transform: scale(1); } }
+@keyframes qgCoreIn { from { opacity: 0; transform: scale(.86); } to { opacity: 1; transform: scale(1); } }
+@keyframes qgZoomIn { from { opacity: .2; transform: scale(.94); } to { opacity: 1; transform: scale(1); } }
+html body .qg.qg-pearl .qg-radial .qg-node { transform-box: fill-box; transform-origin: center; animation: qgNodeIn .42s cubic-bezier(.2, .9, .25, 1.15) both; animation-delay: calc(var(--i, 0) * 45ms + 80ms); }
+html body .qg.qg-pearl .qg-radial > svg { animation: qgZoomIn .32s ease-out both; }
+html body .qg.qg-pearl .qg-radial .qg-core { transform-box: fill-box; transform-origin: center; animation: qgCoreIn .36s ease-out both; }
+html body .qg.qg-pearl .qg-radial .qg-node :is(.qg-disc, .qg-rim) { transition: stroke-width .16s ease, fill-opacity .16s ease; }
+html body .qg.qg-pearl .qg-radial .qg-node:active { transform: scale(.94); transition: transform .1s ease; }
+html body .qg.qg-pearl .qg-radial .qg-node:is(:hover, :focus-visible) .qg-rim { stroke-width: 5.5; stroke-opacity: 1; }
+html body .qg.qg-pearl .qg-radial .qg-node:is(:hover, :focus-visible) .qg-disc { fill-opacity: .92; }
+:is(html body #app.q-pearl) #content > * { animation: qgZoomIn .24s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  html body .qg.qg-pearl :is(.qg-radial .qg-node, .qg-radial > svg, .qg-radial .qg-core), html body #app.q-pearl #content > * { animation: none !important; }
+}
+html body .qg.qg-pearl.qg-eco :is(.qg-radial .qg-node, .qg-radial > svg, .qg-radial .qg-core), html body.qg-eco-on #app.q-pearl #content > * { animation: none !important; }
+
+/* Suivi technique dans le service : segment Réception / Bétonnage et cartes de mois en verre clair (plus de blocs sombres) */
+html body #app.q-pearl #content .kseg { background: #FFFFFFB3; border: 1px solid #DCE0E6; }
+html body #app.q-pearl #content .kseg button { color: #4E5B67; }
+html body #app.q-pearl #content .kseg button.on { background: linear-gradient(180deg, #9A4BD1, #7B2FBE 55%, #5E1F94); color: #fff; box-shadow: 0 3px 8px -4px #5E1F94; }
+html body #app.q-pearl #content .card.mcard { background: #FFFFFFD9 !important; border: 1px solid #DCE0E6 !important; box-shadow: 0 8px 18px -14px #17212B59 !important; color: #17212B; }
+html body #app.q-pearl #content .card.mcard > .folder-head { background: linear-gradient(180deg, #F7F1FD, #EFE6FA) !important; color: #2E1A52 !important; border-bottom: 1px solid #E3D6F5; }
+html body #app.q-pearl #content .card.mcard > .folder-head :is(.title, .sub) { color: inherit !important; }
+html body #app.q-pearl #content .card.mcard > .folder-head .fh-ic { background: #7B2FBE !important; color: #fff !important; }
+html body #app.q-pearl #content .card.mcard > .folder-head svg { stroke: currentColor; }
+html body #app.q-pearl #content .card.mcard .prow { color: #17212B; border-color: #EDF0F3; }
+html body #app.q-pearl #content .card.mcard .daybox { background: #F4EEFB; color: #5B2A9A; border: 1px solid #E3D6F5; }
+html body #app.q-pearl #content :is(.plv-ic) { background: color-mix(in srgb, var(--fc, #7B2FBE) 16%, #fff) !important; color: color-mix(in srgb, var(--fc, #7B2FBE) 85%, #000) !important; border: 1px solid color-mix(in srgb, var(--fc, #7B2FBE) 40%, #fff) !important; box-shadow: none !important; }
+html body #app.q-pearl #content .plv-ic svg { stroke: currentColor; }

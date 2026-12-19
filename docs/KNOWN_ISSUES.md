@@ -336,3 +336,7 @@ Le ZIP de préparation peut être conservé par son destinataire. Ses empreintes
 - Le tableau du jour (plein écran) garde le thème de l'application ; la palette Perle s'applique à l'accueil, aux listes du service et aux Plans.
 - Coche PV = « PV reçu » (même donnée que le bouton Reçu existant).
 - Rendu non validé sur téléphone réel (polices agrandies Huawei à vérifier).
+
+## 1.0.401
+- Le cercle gris visible en haut à droite sur la vidéo du propriétaire est le « dock de navigation » du système Huawei (bouton flottant), pas un élément de SiteTeam : il se désactive dans les réglages du téléphone (Accessibilité › Dock de navigation).
+- Le tableau du jour plein écran garde le thème de l'application.
