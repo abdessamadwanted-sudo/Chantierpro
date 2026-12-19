@@ -76,7 +76,7 @@ html body .qg.qg-pearl :is(.qg-fplans, .qg-fmic) svg :is(rect, path, circle) { s
 html body .qg.qg-pearl .qg-fbtn:active { transform: translateY(3px); }
 
 /* ---- en-tête : l'alerte est la cloche du cadre (le triangle d'en-tête reste dans le DOM, masqué) ---- */
-:is(html body #app.q-pearl, html body.qg-pearl-on #app) > .topbar .q-alerts { display: none !important; }
+:is(html body #app.q-pearl, html body.qg-pearl-on #app) > .topbar .q-alerts { position: absolute !important; width: 1px !important; height: 1px !important; min-width: 0 !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip: rect(0 0 0 0) !important; clip-path: inset(50%) !important; border: 0 !important; white-space: nowrap; }   /* masqué à l'œil, conservé pour l'accessibilité (la cloche du cadre fait foi) */
 
 /* ---- messages : en haut de l'écran, ils ne couvrent plus les boutons du bas ---- */
 html body.qg-pearl-on #toast, html body #app.q-pearl ~ #toast { top: calc(env(safe-area-inset-top, 0px) + 86px); bottom: auto; }
