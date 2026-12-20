@@ -87,10 +87,12 @@ for (const [name, w, h] of VIEWS) {
   ok(m.mark, `${name} : pictogramme Qualité (fiche cochée + casque) dans l'en-tête`);
   if (name === 'mobile-412') {
     const artwork = await p.evaluate(async () => {
-      const icons = [...document.querySelectorAll('.qg-node svg.crystal-radial > image')];
-      const frames = new Set(icons.map(image => image.parentNode.getAttribute('viewBox')));
+      const icons = [...document.querySelectorAll('.qg-node svg.crystal-radial .crystal-face')];
+      const frames = new Set(icons.map(face => face.style.backgroundPosition));
       const planche = new Image();
-      planche.src = icons[0]?.getAttribute('href') || '';
+      const url = icons[0] && getComputedStyle(icons[0]).backgroundImage.match(/url\("(.*)"\)/)?.[1];
+      if (!url) throw Error('Planche des icônes cristal introuvable');
+      planche.src = url;
       await planche.decode();
       return { distinct: frames.size, size: [planche.width, planche.height].join('x'),
         shortcuts: document.querySelectorAll('.qg-fbtn .crystal-icon').length,

@@ -239,6 +239,14 @@ html body svg.crystal-icon {
   pointer-events: none;
 }
 html body svg.crystal-radial { width: 100%; height: 100%; }
+html body .crystal-face {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background-image: url("../assets/icons-3d/qualite.webp");
+  background-repeat: no-repeat;
+  background-size: 400% 1400%;
+}
 html body .qg.qg-pearl .qg-fbtn svg.crystal-icon { --crystal-size: 40px; }
 html body .qg.qg-pearl .qg-pill:not(.qg-alert-bell) svg.crystal-icon { --crystal-size: 25px; }
 html body .qg.qg-pearl .qg-pill:is(.qg-back, .qg-fwd):not(:disabled) svg {

@@ -150,9 +150,11 @@
   function badge(key, fallback = '', cls = '') {
     const position = CRYSTAL.indexOf(ALIASES.get(key) || key);
     if (position < 0) return fallback;
-    const x = (position % 4) * 96;
-    const y = Math.floor(position / 4) * 96;
-    return `<svg class="crystal-icon ${cls}" viewBox="${x} ${y} 96 96" aria-hidden="true" focusable="false"><image href="assets/icons-3d/qualite.webp" width="384" height="1344"/></svg>`;
+    const columns = 4, rows = CRYSTAL.length / columns;
+    const x = (position % columns) * 100 / (columns - 1);
+    const y = Math.floor(position / columns) * 100 / (rows - 1);
+    // Garder une boîte SVG de 24 px : le débordement de la planche ne doit pas agrandir la cible radiale.
+    return `<svg class="crystal-icon ${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><foreignObject width="24" height="24"><div xmlns="http://www.w3.org/1999/xhtml" class="crystal-face" style="background-position:${x}% ${y}%"></div></foreignObject></svg>`;
   }
   // Les lots du projet qui ont un emoji personnalisé gardent leur propre symbole.
   function lotBadge(lot) {
