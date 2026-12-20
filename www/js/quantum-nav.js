@@ -41,6 +41,7 @@ const QuantumNav = (() => {
     // 1.0.376 : racine temporaire (ex. « Tableaux ») affichée DANS le même radial ; la flèche retour ramène à la racine d'origine
     const baseRoot = { title, nodes, open }; let isOverlay = false;
     // Un nœud peut fournir son pictogramme tel quel (node.svg) : utilisé par les services dont les outils portent déjà leur icône.
+    const crystal = (key, fallback, cls) => pearl ? globalThis.DockIcons3D?.badge(key, fallback, cls) || fallback : fallback;
     const pic = node => node.svg || icon(node.picture);
     // 1.0.402 — pictogrammes 3D vectoriels (Perle) : tuile arrondie en dégradé de la couleur de la catégorie, extrusion,
     // reflet, glyphe blanc avec ombre portée nette. Tout en SVG : net à toute densité d'écran, aucun flou.
@@ -100,7 +101,7 @@ const QuantumNav = (() => {
     // 1.0.371 : accueil, recherche, retour et avant vivent DANS le cadre (rangée .qg-navrow) ; l'en-tête garde « + », le service et 🔔
     const navrow = document.createElement('div'); navrow.className = 'qg-navrow';
     const home = el(navrow, 'button', 'qg-pill qg-home'); home.type = 'button'; home.setAttribute('aria-label', 'Accueil du service');
-    home.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6 10v10h12V10M10 20v-6h4v6"/></svg>';
+    home.innerHTML = crystal('qhome', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6 10v10h12V10M10 20v-6h4v6"/></svg>');
     // 1.0.374 : « + » et 🔔 vivent DANS le cadre (rangée .qg-actrow) ; le sélecteur de service n'est plus dans le cadre (barre des services de l'accueil)
     // 1.0.375 : une seule rangée dans le cadre : « + » · accueil · recherche · 🔔 · retour · avant (gain de place)
     const tools = document.createElement('div'); tools.className = 'qg-tools';   // « + » (ajouter une catégorie)
@@ -111,13 +112,13 @@ const QuantumNav = (() => {
     const findToggle = el(navrow, 'button', 'qg-pill qg-find-toggle');
     el(navrow, 'span', 'qg-navgap').setAttribute('aria-hidden', 'true');
     const back = el(navrow, 'button', 'qg-pill qg-back'); back.type = 'button'; back.setAttribute('aria-label', 'Retour');
-    back.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l-6 6 6 6M4 12h16"/></svg>';
+    back.innerHTML = crystal('back', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l-6 6 6 6M4 12h16"/></svg>');
     const fwdBtn = el(navrow, 'button', 'qg-pill qg-fwd'); fwdBtn.type = 'button'; fwdBtn.setAttribute('aria-label', 'Avancer');
-    fwdBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l6 6-6 6M20 12H4"/></svg>';
+    fwdBtn.innerHTML = crystal('forward', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l6 6-6 6M20 12H4"/></svg>');
     const fwd = [];   // pile « avancer » : alimentée par Retour, vidée dès qu'on navigue ailleurs
  findToggle.type = 'button';
     findToggle.setAttribute('aria-label', 'Rechercher ou aller à un module'); findToggle.setAttribute('aria-expanded', 'false');
-    findToggle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>';
+    findToggle.innerHTML = crystal('search', '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>');
     // 1.0.365 : « + » = ajouter une catégorie n'importe où (au niveau affiché), vide ou liée à une page/outil/catégorie existants.
     const custom = { key: customKey ? 'st.qg.cat.' + customKey : null };
     const loadCustom = () => { if (!custom.key) return []; try { const v = JSON.parse(store.get(custom.key, '[]')); return Array.isArray(v) ? v.filter(c => c && c.id && c.label) : []; } catch { return []; } };
@@ -140,7 +141,7 @@ const QuantumNav = (() => {
     if (custom.key) {
       const add = el(tools, 'button', 'qg-pill qg-add'); add.type = 'button';
       add.setAttribute('aria-label', 'Ajouter une catégorie'); add.title = 'Ajouter une catégorie';
-      add.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+      add.innerHTML = crystal('add', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>');
       add.addEventListener('click', () => manager());
     }
     function manager() {
@@ -386,7 +387,14 @@ const QuantumNav = (() => {
         if (pearl) sv(group, 'circle', { cx: x, cy: y, r: +(NR + 1.6).toFixed(1), class: 'qg-rim' });
         sv(group, 'circle', { cx: x, cy: y, r: NR, class: 'qg-disc' });
         sv(group, 'circle', { cx: x, cy: y, r: +(NR - 5).toFixed(1), class: 'qg-disc2' });
-        if (pearl) {   // tuile 3D (aucun reflet blanc sur la catégorie, aucun trait parasite)
+        const badge = crystal(node.link || node.id, '', 'crystal-radial');
+        if (badge) {
+          const size = +(39 * K).toFixed(1);
+          const tile = sv(group, 'g', { class: 'qg-t3d', 'pointer-events': 'none' });
+          const art = sv(tile, 'svg', { x: x - size / 2, y: y - 35 * K, width: size, height: size,
+            viewBox: '0 0 24 24', 'pointer-events': 'none', 'aria-hidden': 'true' });
+          art.innerHTML = badge;
+        } else if (pearl) {   // tuile 3D (aucun reflet blanc sur la catégorie, aucun trait parasite)
           const c = shade(i, node), T = +(30 * K).toFixed(1), tx = +(x - T / 2).toFixed(1), ty = +(y - 30 * K).toFixed(1), rr = +(T * 0.3).toFixed(1);
           const tg = sv(defs, 'linearGradient', { id: gid + 't' + i, x1: '0', y1: '0', x2: '0', y2: '1' });
           [['0%', '#FFFFFF'], ['60%', mixC(c, .9, 'w')], ['100%', mixC(c, .78, 'w')]].forEach(([o, col]) => sv(tg, 'stop', { offset: o, 'stop-color': col }));   // tuile claire sur disque plein

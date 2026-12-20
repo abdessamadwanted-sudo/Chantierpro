@@ -546,7 +546,7 @@ async function renderSection() {
   $('#app').classList.remove('with-bnav', 'q-premium-shell', 'q-service-brand', 'q-pearl');
   $('#app').innerHTML = `
     <div class="topbar dark">
-      <button class="iconbtn" data-a="drawer">${icon('menu')}</button>
+      <button class="iconbtn" data-a="drawer" aria-label="Menu du projet">${globalThis.DockIcons3D?.badge('menu') || icon('menu')}</button>
       ${s.title ? `<div class="tb-title"><b>${esc(s.title)}</b><span class="tb-crumb">${Team.ready() && (Team.company() || {}).name ? `<a data-a="crumb">${esc(Team.company().name)}</a> › ` : ''}${svcContext}${esc(App.project.name)}</span></div><div class="tb-actions" id="tbActions"></div>`
         : (Team.ready() && (Team.company() || {}).name ? `<div class="tb-title"><b>${esc(App.project.name)}</b><span class="tb-crumb"><a data-a="crumb">${esc(Team.company().name)}</a> › ${svcContext}${esc(s.label || '')}</span></div><button class="iconbtn" data-a="home">${icon('home')}</button>` : `<h1>${esc(App.project.name)}</h1><button class="iconbtn" data-a="home">${icon('home')}</button>`)}
     </div>
@@ -578,8 +578,8 @@ function renderProjectHeader() {
   const actions = $('#tbActions');
   if (!actions) return;
   if ($('#app').classList.contains('q-premium-shell')) {
-    actions.innerHTML = `<button class="iconbtn q-alerts" data-a="alerts" aria-label="Alertes du projet">${icon('alert')}<b hidden></b></button>
-      <button class="iconbtn" data-a="profile" aria-label="Mon compte">${icon('user')}</button>`;
+    actions.innerHTML = `<button class="iconbtn q-alerts" data-a="alerts" aria-label="Alertes du projet">${globalThis.DockIcons3D?.badge('bell') || icon('alert')}<b hidden></b></button>
+      <button class="iconbtn" data-a="profile" aria-label="Mon compte">${globalThis.DockIcons3D?.badge('profile') || icon('user')}</button>`;
     ($('[data-a=alerts]', actions) || {}).onclick = () => openDataFolder();
     ($('[data-a=profile]', actions) || {}).onclick = () => Team.openCompany('me');
   } else {
@@ -870,7 +870,7 @@ async function openDrawer(opts = {}) {
 
 function fab(root, onClick) {
   const b = document.createElement('button');
-  b.className = 'fab'; b.innerHTML = icon('plus'); b.onclick = onClick;
+  b.className = 'fab'; b.setAttribute('aria-label', 'Ajouter'); b.innerHTML = globalThis.DockIcons3D?.badge('add') || icon('plus'); b.onclick = onClick;
   root.appendChild(b);
 }
 
@@ -940,14 +940,14 @@ async function renderPlans(root) {
   const anyOpen = groups.some(g => App.openFolders[g.f.id]);
   const tba = $('#tbActions');
   if (tba) tba.innerHTML = `
-      <button class="iconbtn" data-a="fold" title="Tout ouvrir / fermer">${icon('collapse')}</button>
-      <button class="iconbtn" data-a="view" title="Vue">${icon(App.planView === 'grid' ? 'rows' : 'grid')}</button>
-      <button class="iconbtn" data-a="recent" title="Récents">${icon('history')}</button>`;
+      <button class="iconbtn" data-a="fold" title="Tout ouvrir / fermer">${globalThis.DockIcons3D?.badge('collapse') || icon('collapse')}</button>
+      <button class="iconbtn" data-a="view" title="Vue">${App.planView === 'grid' ? (globalThis.DockIcons3D?.badge('table') || icon('rows')) : (globalThis.DockIcons3D?.badge('dashboard') || icon('grid'))}</button>
+      <button class="iconbtn" data-a="recent" title="Récents">${globalThis.DockIcons3D?.badge('history') || icon('history')}</button>`;
   root.innerHTML = `
     <div style="height:8px"></div>
-    <div class="search">${icon('search')}<input placeholder="Rechercher des plans" value="${esc(App.search)}"></div>
+    <div class="search">${globalThis.DockIcons3D?.badge('search') || icon('search')}<input placeholder="Rechercher des plans" value="${esc(App.search)}"></div>
     ${groups.length ? '' : `<div class="empty">Aucun plan.<br>Appuyez sur <b>+</b> pour importer un plan (PDF ou image).</div>`}
-    ${typeof featOn === 'function' && featOn('reception') && sectionOn('reception') && !q && (() => { try { return localStorage.getItem('plans.daybox') === '1'; } catch (e) { return false; } })() ? `<button class="rb-card rb-mini" data-a="recbox" style="display:none"><span class="rb-ic">📚</span><span class="grow"><b>Plans des ouvrages du jour</b><small>Programme de réception d'aujourd'hui · <span class="rb-n">…</span></small></span>${icon('chevright')}</button>` : ''}
+    ${typeof featOn === 'function' && featOn('reception') && sectionOn('reception') && !q && (() => { try { return localStorage.getItem('plans.daybox') === '1'; } catch (e) { return false; } })() ? `<button class="rb-card rb-mini" data-a="recbox" style="display:none"><span class="rb-ic">${globalThis.DockIcons3D?.badge('planstack') || '📚'}</span><span class="grow"><b>Plans des ouvrages du jour</b><small>Programme de réception d'aujourd'hui · <span class="rb-n">…</span></small></span>${icon('chevright')}</button>` : ''}
     <div id="folders"></div>`;
   const rbc = $('[data-a=recbox]', root);
   if (rbc) {
@@ -955,7 +955,7 @@ async function renderPlans(root) {
     DB.byProject('receptions', pid).then(ds => { const n = ds.filter(d => d.date === todayISO() && kindOf(d) === 'Ferraillage').reduce((a, d) => a + d.rows.filter(r => r.element).length, 0); const x = $('.rb-n', rbc); if (x) x.textContent = n ? `${n} ouvrage(s) — touchez pour ajouter / ouvrir les plans` : 'aucun ouvrage aujourd\'hui'; if (n) rbc.style.display = ''; }).catch(() => {});   // v1.0.47 : seulement si activé et s'il y a des ouvrages
   }
   const box = $('#folders', root);
-  const lotOf = (p) => { const L = p.lotId && planLots(App.project).find(l => l.id === p.lotId); return L ? `<span class="lot-dot" style="background:${L.c}" title="${esc(L.name)}">${L.e}</span>` : ''; };
+  const lotOf = (p) => { const L = p.lotId && planLots(App.project).find(l => l.id === p.lotId); return L ? `<span class="lot-dot" style="background:${L.c}" title="${esc(L.name)}">${globalThis.DockIcons3D?.lotBadge(L) ?? L.e}</span>` : ''; };
   // remplit une grille / liste de plans + la tuile « Ajouter un plan »
   const fillPlans = (grid, ps, f, lotF) => {
     const list = typeof lotFilter === 'function' && !q && lotF ? lotFilter(ps, lotF) : ps;
@@ -971,7 +971,7 @@ async function renderPlans(root) {
     Thumbs.fill(grid);
     const add = document.createElement('div');
     add.className = App.planView === 'grid' ? 'ptile add' : 'prow';
-    add.innerHTML = App.planView === 'grid' ? `${icon('plus')}<span>Ajouter un plan</span>` : `<span class="pic" style="color:var(--accent)">${icon('plus')}</span><div class="nm" style="color:var(--accent)">Ajouter un plan</div>`;
+    add.innerHTML = App.planView === 'grid' ? `${globalThis.DockIcons3D?.badge('add') || icon('plus')}<span>Ajouter un plan</span>` : `<span class="pic" style="color:var(--accent)">${icon('plus')}</span><div class="nm" style="color:var(--accent)">Ajouter un plan</div>`;
     add.onclick = async () => { const sel = lotF ? lotSelOf(lotF.id) : ''; App.newPlanLot = sel && sel !== '__none' && sel !== '__all' && !sel.startsWith('T:') ? sel : null; try { await addPlanTo(f.id === '_none' ? null : f.id, folders, root); } finally { App.newPlanLot = null; } if (sel) renderPlans(root); };   // le plan reste dans le lot ouvert
     if (lotF && lotSelOf(lotF.id) && !list.length && ps.length) grid.insertAdjacentHTML('afterbegin', `<div class="lot-empty">Aucun plan de ce lot ici.</div>`);
     grid.appendChild(add);
@@ -999,16 +999,16 @@ async function renderPlans(root) {
     } catch (e) { /* alertes facultatives */ }
     const nOf = g => g.plans.length + g.subs.reduce((a, s2) => a + s2.plans.length, 0);
     const colOf = (g, i) => (g.f.color && FOLDER_COLORS.find(x => x.k === g.f.color)?.c) || LV_COL[i % LV_COL.length];
-    const badge = g => { const o = alertBy[g.f.id]; return o ? `<em class="plv-al${o.red ? ' red' : ''}" title="${o.n} alerte${o.n > 1 ? 's' : ''}">${icon('alert')}<b>${o.n}</b></em>` : ''; };
+    const badge = g => { const o = alertBy[g.f.id]; return o ? `<em class="plv-al${o.red ? ' red' : ''}" title="${o.n} alerte${o.n > 1 ? 's' : ''}">${globalThis.DockIcons3D?.badge('warning') || icon('alert')}<b>${o.n}</b></em>` : ''; };
     const idx = groups.indexOf(lvl), folded = !allLv && !!App.planFold[lvl.f.id];
     const nTot = groups.reduce((a, g) => a + nOf(g), 0);
     // 1.0.405 : l'icône du niveau est le plan 3D du rail (même dessin), à la couleur du niveau ; repli = icône historique
     const plvIc = fb => { const d3 = typeof DockIcons3D !== 'undefined' ? DockIcons3D.svg('plansqa', fb) : ''; return d3 ? `<i class="plv-ic ic3d">${d3}</i>` : `<i class="plv-ic">${icon(fb)}</i>`; };
     const bar = document.createElement('nav'); bar.className = 'plv'; bar.setAttribute('aria-label', 'Niveaux');
-    bar.innerHTML = `<div class="plv-row"><div class="plv-sel"><button type="button" class="plv-cur" aria-haspopup="true" aria-expanded="false" style="--fc:${allLv ? '#087A90' : colOf(lvl, idx)}">${plvIc(allLv ? 'layers' : 'folder')}<span><b>${allLv ? 'Tous les niveaux' : esc(lvl.f.name)}</b><small>${allLv ? nTot : nOf(lvl)} plan${(allLv ? nTot : nOf(lvl)) > 1 ? 's' : ''}</small></span>${allLv ? '' : badge(lvl)}<u class="plv-chev">${icon('chevdown')}</u></button>`
-      + (!allLv && lvl.f.id !== '_none' ? `<button type="button" class="plv-act plv-more" aria-label="Options du niveau : renommer, ordre, supprimer" title="Renommer · ordre · supprimer">${icon('more')}</button>` : '')
-      + `<button type="button" class="plv-act plv-add" aria-label="Nouveau niveau" title="Nouveau niveau">${icon('plus')}</button></div>`   // 1.0.376 : ⋮ et + dans le cadre du niveau
-      + `<button type="button" class="plv-fold" aria-label="${folded ? 'Déplier le niveau' : 'Replier le niveau'}" aria-expanded="${!folded}"><u>${icon('chevdown')}</u></button></div>`
+    bar.innerHTML = `<div class="plv-row"><div class="plv-sel"><button type="button" class="plv-cur" aria-haspopup="true" aria-expanded="false" style="--fc:${allLv ? '#087A90' : colOf(lvl, idx)}">${plvIc(allLv ? 'layers' : 'folder')}<span><b>${allLv ? 'Tous les niveaux' : esc(lvl.f.name)}</b><small>${allLv ? nTot : nOf(lvl)} plan${(allLv ? nTot : nOf(lvl)) > 1 ? 's' : ''}</small></span>${allLv ? '' : badge(lvl)}<u class="plv-chev">${globalThis.DockIcons3D?.badge('down') || icon('chevdown')}</u></button>`
+      + (!allLv && lvl.f.id !== '_none' ? `<button type="button" class="plv-act plv-more" aria-label="Options du niveau : renommer, ordre, supprimer" title="Renommer · ordre · supprimer">${globalThis.DockIcons3D?.badge('options') || icon('more')}</button>` : '')
+      + `<button type="button" class="plv-act plv-add" aria-label="Nouveau niveau" title="Nouveau niveau">${globalThis.DockIcons3D?.badge('add') || icon('plus')}</button></div>`   // 1.0.376 : ⋮ et + dans le cadre du niveau
+      + `<button type="button" class="plv-fold" aria-label="${folded ? 'Déplier le niveau' : 'Replier le niveau'}" aria-expanded="${!folded}"><u>${globalThis.DockIcons3D?.badge('down') || icon('chevdown')}</u></button></div>`
       + `<div class="plv-menu" role="menu" hidden>${groups.length > 1 ? `<button type="button" class="plv-mi${allLv ? ' on' : ''}" role="menuitem" data-fid="__all" style="--fc:#087A90">${plvIc('layers')}<span><b>Tous les niveaux</b><small>${nTot} plan${nTot > 1 ? 's' : ''}</small></span></button>` : ''}${groups.map((g, i) => `<button type="button" class="plv-mi${!allLv && g === lvl ? ' on' : ''}" role="menuitem" data-fid="${esc(g.f.id)}" style="--fc:${colOf(g, i)}">${plvIc('folder')}<span><b>${esc(g.f.name)}</b><small>${nOf(g)} plan${nOf(g) > 1 ? 's' : ''}</small></span>${badge(g)}</button>`).join('')}</div>`
       + `<div class="plv-cat"></div>`;
     box.before(bar);
@@ -2397,7 +2397,7 @@ function initSwipeBack() {
 
 // ---------- Bouton « Plans » accessible partout ----------
 function initPlansButton() {
-  const b = document.createElement('button'); b.id = 'plansFab'; b.title = 'Plans'; b.innerHTML = icon('plans');
+  const b = document.createElement('button'); b.id = 'plansFab'; b.title = 'Plans'; b.innerHTML = globalThis.DockIcons3D?.badge('dashboard') || icon('plans');
   document.body.appendChild(b);
   b.onclick = () => {
     if (document.body.classList.contains('pq-on')) { for (let i = 0; i < 12 && document.querySelector('.plansq'); i++) if (!navBack()) break; return; }
@@ -2406,7 +2406,7 @@ function initPlansButton() {
   let was = null;
   const upd = () => { b.style.display = App.project && !document.querySelector('.av-page') ? '' : 'none';
     const on = !!document.querySelector('.plansq'); document.body.classList.toggle('pq-on', on);
-    if (on !== was) { was = on; b.innerHTML = icon(on ? 'close' : 'plans'); b.classList.toggle('on', on); } };
+    if (on !== was) { was = on; b.innerHTML = on ? icon('close') : (globalThis.DockIcons3D?.badge('dashboard') || icon('plans')); b.classList.toggle('on', on); } };
   setInterval(upd, 300); upd();
 }
 async function openPlansQuick() {

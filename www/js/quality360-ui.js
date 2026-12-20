@@ -1506,8 +1506,8 @@
         title: 'Service Qualité', nodes, icon, signal, customKey: 'qual:' + (project && project.id ? project.id : 'p'), pearl: !!QE,
         // bas du cadre : Plans à gauche, Éco au centre, micro à droite — mêmes actions que les boutons flottants qu'ils remplacent ici
         footActions: [
-          { place: 'left', cls: 'qg-fplans', label: 'Plans', html: icon('plans'), onClick: () => click('#plansFab') },
-          { place: 'right', cls: 'qg-fmic', label: 'Assistant vocal', html: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M4 8v5M20 8v5M2 10v1M22 10v1"/></svg>', onClick: () => click('#st-ai-fab'), visible: () => { const f = document.getElementById('st-ai-fab'); return !!f && !f.hidden; } },
+          { place: 'left', cls: 'qg-fplans', label: 'Plans', html: globalThis.DockIcons3D?.badge('dashboard') || icon('plans'), onClick: () => click('#plansFab') },
+          { place: 'right', cls: 'qg-fmic', label: 'Assistant vocal', html: globalThis.DockIcons3D?.badge('voice') || '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M4 8v5M20 8v5M2 10v1M22 10v1"/></svg>', onClick: () => click('#st-ai-fab'), visible: () => { const f = document.getElementById('st-ai-fab'); return !!f && !f.hidden; } },
         ],
         open: key => { if (!live()) return; if (QE && QE.open(key, project.id)) return; Quality360Route.navigate(key); },
       });
