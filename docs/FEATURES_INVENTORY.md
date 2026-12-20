@@ -654,3 +654,4 @@ Voir `docs/QUALITY_PRO.md`. Cellules photo / croquis / Topo / Labo / Listing →
 - Rail de raccourcis : plus de fond sombre, tuiles de verre teintées plus petites autour des objets 3D. En-tête : couleur d'origine, cadre épais arc-en-ciel.
 - Plans : retoucher le lot en vue (mode « Tous les types ») garde sa barre de sous-lots au lieu de la fermer.
 - Test : `ci/reception-v9-ui.test.mjs` vérifie que les 6 cercles ont le même dénominateur et qu'un ouvrage en attente n'est pas compté. Non testé : rendu sur téléphone réel.
+- Déconnexion : les projets et ajouts restent sur le téléphone (jamais effacés) ; les données non envoyées partent vers le cloud avant la déconnexion (sinon l'utilisateur choisit) ; le point de reprise de la synchro est gardé pour le compte, donc pas de retéléchargement complet à la reconnexion. Non testé : parcours complet déconnexion/reconnexion sur appareil (émulateurs Firebase non lancés ici).
