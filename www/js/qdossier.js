@@ -531,6 +531,74 @@
     };
     draw();
   }
+  // 1.0.405 — Export du Suivi technique : un ouvrage / une période / tout (filtres actifs), contenu au choix, PDF avec en-tête + cercles + pièces manquantes, ou Excel (feuilles au choix).
+  async function openExportX(p, ctx = {}) {
+    if (!root.QR) return alertBox('Module Export Qualité indisponible.');
+    if (lvl() < 1) return alertBox('Accès refusé : vous n’avez pas le droit d’exporter les réceptions de ce projet.');
+    const days = (ctx.all || await DB.byProject('receptions', p.id)).filter(d => (d.rows || []).some(r => r.element));
+    const rowsAll = days.flatMap(d => d.rows.filter(r => r.element).map(r => ({ d, r }))), key = x => x.d.id + '|' + x.r.id;
+    const base = (ctx.hits && ctx.hits.length ? ctx.hits : rowsAll), dates = base.map(x => x.d.date).filter(Boolean).sort();
+    const st = { scope: ctx.one ? 'one' : 'all', one: ctx.one ? key(ctx.one) : '', du: dates[0] || QR.casaToday(), au: dates[dates.length - 1] || QR.casaToday(), fmt: 'pdf', stats: true, miss: true, cats: new Set(), xs: new Set(['syn', 'recs', 'miss']) };
+    const label = x => [x.r.zone && 'Zone ' + x.r.zone, x.r.niv, x.r.element].filter(Boolean).join(' · ') + ' — ' + String(x.d.date || '').split('-').reverse().join('/');
+    const pick = () => st.scope === 'one' ? rowsAll.filter(x => key(x) === st.one) : st.scope === 'period' ? rowsAll.filter(x => x.d.date >= st.du && x.d.date <= st.au) : base;
+    const s = sheet('<div class="qd-g qxx"></div>', { title: 'Exporter' }), box = $q('.qxx', s.el);
+    const draw = () => {
+      const n = pick().length, one = st.scope === 'one';
+      const chk = (k, l, on, cls = 'x') => `<label class="qd-cat"><input type="checkbox" data-${cls}="${k}" ${on ? 'checked' : ''}><span>${E(l)}</span></label>`;
+      box.innerHTML = `<div class="seg" role="group" aria-label="Portée">${[['one', 'Un ouvrage'], ['period', 'Une période'], ['all', 'Tous (filtres actifs)']].map(([k, l]) => `<button type="button" data-sc="${k}" class="${st.scope === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+        ${one ? `<div class="fld">Ouvrage<select data-f="one"><option value="">Choisir…</option>${base.slice(0, 400).map(x => `<option value="${E(key(x))}" ${st.one === key(x) ? 'selected' : ''}>${E(label(x))}</option>`).join('')}</select></div>` : ''}
+        ${st.scope === 'period' ? `<div class="qd-2"><div class="fld">Du<input type="date" data-f="du" value="${E(st.du)}"></div><div class="fld">Au<input type="date" data-f="au" value="${E(st.au)}"></div></div>` : ''}
+        ${st.scope === 'all' && ctx.filterText ? `<small class="qd-hint">Filtres : ${E(ctx.filterText)}</small>` : ''}
+        <div class="fld">Format<select data-f="fmt"><option value="pdf" ${st.fmt === 'pdf' ? 'selected' : ''}>PDF (en-tête, cercles, pièces)</option><option value="xlsx" ${st.fmt === 'xlsx' ? 'selected' : ''}>Excel (mêmes icônes que le tableau)</option></select></div>
+        ${st.fmt === 'pdf' ? `<fieldset class="qd-cats"><legend>Contenu du PDF</legend>${chk('stats', 'Statistiques (cercles PV reçus / livrés / manquants, Topo, Labo, Listing)', st.stats, 'p')}${chk('miss', 'Pièces manquantes', st.miss, 'p')}${QR.ALL_CATS.map(k => chk(k, QR.CAT_LABEL[k], st.cats.has(k), 'cat')).join('')}</fieldset>`
+        : `<fieldset class="qd-cats"><legend>Feuilles Excel</legend>${[['syn', 'Synthèse (chiffres PV, statuts, pièces)'], ['recs', 'Réceptions (tableau complet)'], ['miss', 'Pièces manquantes']].map(([k, l]) => chk(k, l, st.xs.has(k), 'xs')).join('')}</fieldset>`}
+        <div class="qd-logo"><span>Logo de la société : <b>${p.qLogoId ? 'défini' : 'aucun'}</b></span><button class="btn ghost small" data-a="logo">${p.qLogoId ? 'Changer' : 'Ajouter'}</button></div>
+        <div class="qd-prev"><b>${n}</b> ouvrage(s) sélectionné(s)</div>
+        <button class="btn" data-go ${n ? '' : 'disabled'}>⬇ Exporter</button>
+        <small class="qd-hint">Pour le dossier complet en ZIP (pièces classées par ouvrage), <a href="#" data-zip>ouvrir le Dossier qualité</a>.</small>`;
+      box.querySelectorAll('[data-sc]').forEach(b => b.onclick = () => { st.scope = b.dataset.sc; draw(); });
+      box.querySelectorAll('[data-f]').forEach(el => el.onchange = () => { st[el.dataset.f] = el.value; draw(); });
+      box.querySelectorAll('[data-p]').forEach(el => el.onchange = () => { st[el.dataset.p === 'stats' ? 'stats' : 'miss'] = el.checked; });
+      box.querySelectorAll('[data-cat]').forEach(el => el.onchange = () => { if (el.checked) st.cats.add(el.dataset.cat); else st.cats.delete(el.dataset.cat); });
+      box.querySelectorAll('[data-xs]').forEach(el => el.onchange = () => { if (el.checked) st.xs.add(el.dataset.xs); else if (st.xs.size > 1) st.xs.delete(el.dataset.xs); else { el.checked = true; toast('Choisissez au moins une feuille'); } });
+      ($q('[data-a=logo]', box) || {}).onclick = async () => { const [f] = await pickFiles({ accept: 'image/png,image/jpeg,image/webp', multiple: false }); if (!f) return; const rec = await saveImageFile(p.id, f, 'logo'); p.qLogoId = rec.id; await DB.put('projects', p); draw(); };
+      ($q('[data-zip]', box) || {}).onclick = e => { e.preventDefault(); s.close(); openExportCenter(p, null, null); };
+      ($q('[data-go]', box) || {}).onclick = async () => {
+        const sel = pick(); if (!sel.length) return;
+        if (st.fmt === 'pdf' && !st.stats && !st.miss && !st.cats.size) return toast('Choisissez au moins un contenu');
+        s.close();
+        const keys = new Set(sel.map(key)), dts = sel.map(x => x.d.date).filter(Boolean).sort(), du = dts[0] || QR.casaToday(), au = dts[dts.length - 1] || du, fmt = st.fmt;
+        const res = await guarded('Export suivi technique', async prg => {
+          const jsPDF = fmt === 'pdf' ? await needJsPdf() : null, F = fmt === 'xlsx' ? await needFflate() : null, PL = fmt === 'pdf' && st.cats.size ? await needPdfLibQ() : null;
+          prg.set(0.05, 'Lecture des pièces…');
+          const items = await collect(days, { getFile, filter: (row, d) => keys.has(d.id + '|' + row.id), withPv: st.cats.has('pv') });
+          const who = (() => { try { const m = (typeof Team !== 'undefined' && Team.ready && Team.ready() && Team.me && Team.me()) || {}; return displayAuthor(m.name || m.email || ''); } catch (e) { return ''; } })();
+          const S = typeof recStats === 'function' ? recStats(sel) : null, ft = st.scope === 'one' ? 'Ouvrage : ' + label(sel[0]) : st.scope === 'period' ? 'Période du ' + QR.frDate(du) + ' au ' + QR.frDate(au) : (ctx.filterText || 'Aucun filtre');
+          const common = { logo: await projectLogo(p), user: who, project: p.name, company: companyName(p), period: QR.period(du, au), filtersText: ft, signal: prg.signal, allowEmpty: true };
+          const nm = fname('Suivi_technique_' + (st.scope === 'one' ? sel[0].r.element : st.scope === 'period' ? du + '_au_' + au : 'filtres'));
+          if (fmt === 'xlsx') {
+            const out = await QR.build(items, Object.assign({ kind: 'xlsx', fflate: F, only: st.xs, pv: S ? S.pv : null }, common));
+            const d = await deliver(new Blob([out.bytes], { type: out.mime }), nm + '.xlsx', { signal: prg.signal }); prg.set(1); return { d, name: nm + '.xlsx' };
+          }
+          const recs = QR.model(items), c = QR.counts(recs), frN = QR.frDateTime(Date.now());
+          const meta = { logo: common.logo, project: p.name || 'Projet', company: common.company, user: String(who || '').slice(0, 60), periodLabel: du === au ? 'Date : ' + QR.frDate(du) : 'Du ' + QR.frDate(du) + ' au ' + QR.frDate(au), sub: '', filters: ft, generated: frN, ref: 'ST-' + du.replace(/-/g, '') + '-' + (Date.now() % 46656).toString(36).toUpperCase().padStart(3, '0') };
+          const parts = [];
+          if (st.stats || st.miss) parts.push(QR.statsPdf(S, QR.missingRecs(recs), jsPDF, meta, { stats: st.stats && !!S, missing: st.miss }));
+          if (st.cats.size) {
+            prg.set(0.2, 'Assemblage des pièces…');
+            const out = await QR.build(items, Object.assign({ kind: 'pdffull', jsPDF: await needJsPdf(), PDFLib: PL, QFull: root.QFull, toJpeg, cats: [...st.cats], layout: 'ouvrage', onProgress: o => prg.set(0.2 + 0.65 * o.done / Math.max(1, o.total), '') }, common));
+            parts.push(out.bytes);
+          }
+          let bytes = parts[0];
+          if (parts.length > 1) { const PD = PL.PDFDocument, m = await PD.create(); for (const b of parts) { const src = await PD.load(b); (await m.copyPages(src, src.getPageIndices())).forEach(pg => m.addPage(pg)); } bytes = await m.save(); }
+          prg.set(0.92, 'Remise du fichier…');
+          const d = await deliver(new Blob([bytes], { type: 'application/pdf' }), nm + '.pdf', { signal: prg.signal }); prg.set(1); void c; return { d, name: nm + '.pdf' };
+        }, true);
+        if (res) report(res.d, res.name);
+      };
+    };
+    draw();
+  }
   cleanup();
-  return Object.assign(core, { manage, openGenerator, openExportCenter, exportOuvrage, saveOne, saveMany, deliver, progress, cleanup, generate });
+  return Object.assign(core, { manage, openGenerator, openExportCenter, openExportX, exportOuvrage, saveOne, saveMany, deliver, progress, cleanup, generate });
 });

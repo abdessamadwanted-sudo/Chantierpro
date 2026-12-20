@@ -179,20 +179,29 @@ try {
       const host = document.createElement('div'); host.id = 'app'; host.className = 'q-pearl'; host.innerHTML = '<div id="content2" style="padding:10px"></div>'; [...document.body.children].forEach(e => { if (!/^(SCRIPT|STYLE)$/.test(e.tagName) && !e.id) e.style.display = 'none'; }); document.body.prepend(host); await renderReceptions(document.getElementById('content2'), 'Ferraillage'); });
     await p.waitForTimeout(500);
     const mx = await p.evaluate(() => { const w = document.querySelector('.rmx-w'); return { rows: document.querySelectorAll('.rmx tbody tr').length, cards: document.querySelectorAll('.ra-card, .ra-cards').length, fits: !!w && w.scrollWidth <= w.clientWidth + 2,
-      cols: [...document.querySelectorAll('.rmx thead th')].map(t => t.textContent.trim()), filt: document.querySelectorAll('.rf-btn').length, loose: document.querySelectorAll('.rqf, .fbar:not([hidden]) .fsel').length, rings: document.querySelectorAll('.rd-ring').length, al: document.querySelectorAll('.rd-al [data-al]').length }; });
+      cols: [...document.querySelectorAll('.rmx thead th')].map(t => t.textContent.trim()), filt: document.querySelectorAll('.rf-btn[data-a=filt]').length, exp: document.querySelectorAll('.rf-exp').length, tot: document.querySelectorAll('.rmx-tot').length, days: document.querySelectorAll('.rd-day, .rd-days').length, sel3: document.querySelectorAll('.rf-3').length, loose: document.querySelectorAll('.rqf, .fbar:not([hidden]) .fsel').length, rings: document.querySelectorAll('.rd-ring').length, al: document.querySelectorAll('.rd-al [data-al]').length }; });
     // 1.0.402 (exigence du propriétaire) : filtres regroupés derrière une seule icône + tableau de bord (anneaux, alertes)
-    ok(mx.rows >= 2 && !mx.cards && mx.fits && mx.cols.join('|') === 'Type|PV|Topo|Labo|Listing|Complet' && mx.filt === 1 && !mx.loose && mx.rings === 4 && mx.al === 3, 'Matrice générale : une icône Filtres, anneaux PV/Topo/Labo/Listing, alertes, tableau rangé ' + JSON.stringify(mx));
-    await p.click('.rf-btn'); await p.waitForSelector('.rf-sheet'); const secs = await p.$$eval('.rf-sec h4', l => l.map(x => x.textContent));
-    ok(['Jour', 'Type d’ouvrage', 'Niveau', 'Zone', 'Statut'].every(x => secs.includes(x)), 'Filtres : une feuille rangée par section (' + secs.join(', ') + ')');
-    await p.locator('.rf-sec', { hasText: 'Type d’ouvrage' }).locator('.rf-c', { hasText: 'Poteaux' }).click(); await p.waitForTimeout(300);
+    ok(mx.rows >= 2 && !mx.cards && mx.fits && mx.cols.join('|') === 'Type|PV|Topo|Labo|Listing|Complet' && mx.filt === 1 && mx.exp === 1 && !mx.tot && !mx.days && !mx.sel3 && !mx.loose && mx.rings === 6 && mx.al === 2, '1.0.405 : une icône Filtres + Exporter, 6 cercles (PV reçus/livrés/manquants, Topo, Labo, Listing), alertes sans doublon, sans ligne Ensemble ni bande de jours ' + JSON.stringify(mx));
+    await p.click('.rf-btn[data-a=filt]'); await p.waitForSelector('.rf-sheet'); const secs = await p.$$eval('.rf-sec h4', l => l.map(x => x.textContent));
+    ok(['Jour', 'Type d’ouvrage', 'Niveau', 'Zone', 'Statut'].every(x => secs.includes(x)) && await p.evaluate(() => !document.querySelector('.rf-body')), 'Filtres : un menu déroulant fermé par critère (' + secs.join(', ') + ')');
+    await p.locator('.rf-sec', { hasText: 'Jour' }).first().locator('.rf-h').click(); await p.waitForTimeout(150);
+    { const dd = await p.$$eval('.rf-sec.open .rf-o:not(.rf-all) span', l => l.map(x => x.textContent)); ok(dd.length > 0 && new Set(dd).size === dd.length, 'Filtres : chaque jour n’apparaît qu’une fois ' + JSON.stringify(dd)); }
+    await p.locator('.rf-sec', { hasText: 'Type d’ouvrage' }).locator('.rf-h').click(); await p.waitForTimeout(150);
+    await p.locator('.rf-sec', { hasText: 'Type d’ouvrage' }).locator('.rf-o', { hasText: 'Poteaux' }).click(); await p.waitForTimeout(300);
     await p.click('.rf-sheet [data-a=ok]'); await p.waitForTimeout(300);
-    const af = await p.evaluate(() => ({ pills: [...document.querySelectorAll('.rf-pill')].map(x => x.textContent.replace('✕', '').trim()), badge: (document.querySelector('.rf-btn b') || {}).textContent, n: +(document.querySelector('.rmx tbody tr th small') || { textContent: '0' }).textContent.match(/\d+/)[0] }));
+    const af = await p.evaluate(() => ({ pills: [...document.querySelectorAll('.rf-pill')].map(x => x.textContent.replace('✕', '').trim()), badge: (document.querySelector('.rf-btn[data-a=filt] b') || {}).textContent, n: +(document.querySelector('.rmx tbody tr th small') || { textContent: '0' }).textContent.match(/\d+/)[0] }));
     ok(af.pills.join('|') === 'Poteaux' && af.badge === '1', 'Filtres : pastille « Poteaux » + compteur sur l’icône, tableau de bord recalculé ' + JSON.stringify(af));
     await p.click('.rf-pill'); await p.waitForTimeout(300); ok(await p.evaluate(() => !document.querySelector('.rf-pill')), 'Filtres : toucher la pastille retire le filtre');
     // 1.0.402 (exigence du propriétaire) : un seul filtre, en haut ; le regroupement du tableau suit le filtre (type choisi → par niveau)
-    ok(await p.evaluate(() => !document.querySelector('.rmx-seg') && document.querySelectorAll('.rf-3 [data-f]').length === 3), 'Matrice générale : filtre unique en haut (Zone · Type · Niveau), plus de sélecteur en bas');
-    await p.click('.rf-3 [data-f=type]'); await p.locator('.sheet .opt', { hasText: 'Poteaux' }).click(); await p.waitForTimeout(400);
+    ok(await p.evaluate(() => !document.querySelector('.rmx-seg') && !document.querySelector('.rf-3')), 'Matrice générale : tous les filtres derrière l’icône Filtres (plus de sélecteurs en haut)');
+    await p.click('.rf-btn[data-a=filt]'); await p.locator('.rf-sec', { hasText: 'Type d’ouvrage' }).locator('.rf-h').click(); await p.locator('.rf-o', { hasText: 'Poteaux' }).click(); await p.click('.rf-sheet [data-a=ok]'); await p.waitForTimeout(400);
     ok(await p.evaluate(() => document.querySelector('.rmx thead th').textContent.trim() === 'Niveau'), 'Matrice générale : type choisi → tableau regroupé par niveau');
+    // 1.0.405 : feuille d'export (portée, format, contenu)
+    await p.evaluate(() => { document.querySelectorAll('.sheet-bg').forEach(e => e.remove()); });
+    await p.click('.rf-exp'); await p.waitForSelector('.qxx [data-go]');
+    const xs = await p.evaluate(() => ({ sc: document.querySelectorAll('.qxx [data-sc]').length, p: document.querySelectorAll('.qxx [data-p]').length, cats: document.querySelectorAll('.qxx [data-cat]').length }));
+    ok(xs.sc === 3 && xs.p === 2 && xs.cats >= 5, 'Export : portée (ouvrage/période/tout), statistiques + pièces manquantes + pièces au choix ' + JSON.stringify(xs));
+    await p.selectOption('.qxx [data-f=fmt]', 'xlsx'); ok(await p.evaluate(() => document.querySelectorAll('.qxx [data-xs]').length === 3), 'Export Excel : trois feuilles au choix');
     await p.screenshot({ path: path.join(out, '12-matrice-generale.png') }); await p.close(); }
 } catch (e) { ok(false, 'exception : ' + (e.stack || e)); }
 await b.close(); srv.close();
