@@ -1,3 +1,10 @@
+## 1.0.405
+
+- Suivi technique : tous les filtres sont derrière l'icône Filtres (menus déroulants à cocher, jours sans doublon), pastilles amovibles et bouton Exporter.
+- Tableau de bord : cercles PV reçus / livrés / manquants + Topo / Labo / Listing ; plus de ligne « Ensemble » ni de bande de jours.
+- Export : un ouvrage, une période ou tout ; PDF avec en-tête, cercles et pièces manquantes ; Excel avec feuilles au choix.
+- Rail de raccourcis : icônes 3D en SVG sans reflet blanc ; écran Plans épuré (radial masqué, barre de niveau ardoise).
+
 ## 1.0.404
 
 - Plans (radial des niveaux et des lots) : fond professionnel de ton moyen, acier bleuté uni, ni clair ni sombre et sans quadrillage, distinct de l'accueil ; les tuiles de couleur ressortent nettement ; étiquettes blanches détourées ; bouton retour clair en relief.
