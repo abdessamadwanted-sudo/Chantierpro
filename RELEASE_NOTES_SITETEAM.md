@@ -1,3 +1,10 @@
+## 1.0.406
+
+- Suivi technique : une seule règle de calcul — les 6 cercles (PV reçus / livrés / manquants, Topo, Labo, Listing) comptent uniquement les ouvrages réceptionnés (validés + réserve) ; l'en-tête affiche « N ouvrages au total » et « X réceptionnés ». Mêmes chiffres dans le PDF et l'Excel.
+- Rail de raccourcis : icônes 3D plus fines dans un cadre vitré, sans fond sombre ; en-tête avec cadre arc-en-ciel.
+- Plans : toucher à nouveau un lot garde la barre des sous-lots.
+- Déconnexion : envoi des données avant de quitter, message de confirmation, projets conservés sur le téléphone.
+
 ## 1.0.405
 
 - Suivi technique : tous les filtres sont derrière l'icône Filtres (menus déroulants à cocher, jours sans doublon), pastilles amovibles et bouton Exporter.
