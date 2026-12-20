@@ -196,6 +196,12 @@ try {
     ok(await p.evaluate(() => !document.querySelector('.rmx-seg') && !document.querySelector('.rf-3')), 'Matrice générale : tous les filtres derrière l’icône Filtres (plus de sélecteurs en haut)');
     await p.click('.rf-btn[data-a=filt]'); await p.locator('.rf-sec', { hasText: 'Type d’ouvrage' }).locator('.rf-h').click(); await p.locator('.rf-o', { hasText: 'Poteaux' }).click(); await p.click('.rf-sheet [data-a=ok]'); await p.waitForTimeout(400);
     ok(await p.evaluate(() => document.querySelector('.rmx thead th').textContent.trim() === 'Niveau'), 'Matrice générale : type choisi → tableau regroupé par niveau');
+    // 1.0.405 : feuille d'export (portée, format, contenu)
+    await p.evaluate(() => { document.querySelectorAll('.sheet-bg').forEach(e => e.remove()); });
+    await p.click('.rf-exp'); await p.waitForSelector('.qxx [data-go]');
+    const xs = await p.evaluate(() => ({ sc: document.querySelectorAll('.qxx [data-sc]').length, p: document.querySelectorAll('.qxx [data-p]').length, cats: document.querySelectorAll('.qxx [data-cat]').length }));
+    ok(xs.sc === 3 && xs.p === 2 && xs.cats >= 5, 'Export : portée (ouvrage/période/tout), statistiques + pièces manquantes + pièces au choix ' + JSON.stringify(xs));
+    await p.selectOption('.qxx [data-f=fmt]', 'xlsx'); ok(await p.evaluate(() => document.querySelectorAll('.qxx [data-xs]').length === 3), 'Export Excel : trois feuilles au choix');
     await p.screenshot({ path: path.join(out, '12-matrice-generale.png') }); await p.close(); }
 } catch (e) { ok(false, 'exception : ' + (e.stack || e)); }
 await b.close(); srv.close();
