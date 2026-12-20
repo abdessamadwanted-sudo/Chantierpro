@@ -167,20 +167,20 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
   view.recPv = view.recPv || {}; const pvF = !isBeton(kind) && view.recPv[kind];
   const nMiss = isBeton(kind) ? 0 : all.reduce((a, d) => a + d.rows.filter(pvMissing).length, 0);
   const tba = scope ? null : $('#tbActions');
-  if (tba) tba.innerHTML = `<button class="iconbtn" data-a="sync" title="Google Sheets">${icon('grid')}</button>`;
+  if (tba) tba.innerHTML = `<button class="iconbtn" data-a="sync" title="Google Sheets">${globalThis.DockIcons3D?.badge('table') || icon('grid')}</button>`;
 
   const nPvAll = nMiss;
   const svTabs = !scope && typeof SuivisTabs !== 'undefined' ? await SuivisTabs.tabsHtml(p) : '';   // onglets des suivis personnalisés
-  root.innerHTML = `<div class="kseg ${svTabs ? 'sv' : ''} ${noRec && !svTabs ? 'solo' : ''}"><button class="${!isBeton(kind) ? 'on' : ''}" data-k="reception" ${noRec ? 'hidden' : ''}>${icon('layers')} Réception${nPvAll ? ` <i>${nPvAll}</i>` : ''}</button><button class="${isBeton(kind) ? 'on' : ''}" data-k="beton">${icon('calendar')} Bétonnage</button>${svTabs}</div>
+  root.innerHTML = `<div class="kseg ${svTabs ? 'sv' : ''} ${noRec && !svTabs ? 'solo' : ''}"><button class="${!isBeton(kind) ? 'on' : ''}" data-k="reception" ${noRec ? 'hidden' : ''}>${globalThis.DockIcons3D?.badge('inspection') || icon('layers')} Réception${nPvAll ? ` <i>${nPvAll}</i>` : ''}</button><button class="${isBeton(kind) ? 'on' : ''}" data-k="beton">${globalThis.DockIcons3D?.badge('beton') || icon('calendar')} Bétonnage</button>${svTabs}</div>
     ${!scope && isBeton(kind) ? decofBanner(p, all) : ''}
-    <div class="search">${icon('search')}<input placeholder="Rechercher un ouvrage (ex : CR 77, voile…)" value="${esc(view.recSearch[kind] || '')}"></div>
+    <div class="search">${globalThis.DockIcons3D?.badge('search') || icon('search')}<input placeholder="Rechercher un ouvrage (ex : CR 77, voile…)" value="${esc(view.recSearch[kind] || '')}"></div>
     ${gen ? (() => {   // 1.0.405 : TOUS les filtres derrière l'icône « Filtres » (feuille en menus déroulants à cases) ; ici une seule ligne compacte
       const P = [];   // pastilles : une par valeur choisie
       dayA.forEach(v => P.push(['day', v, fmtDate(v)])); typeA.forEach(v => P.push(['type', v, v])); nivA.forEach(v => P.push(['niv', v, v])); zoneA.forEach(v => P.push(['zone', v, 'Zone ' + v]));
       stA.forEach(v => P.push(['st', v, stLabel(kind, v)])); respA.forEach(v => P.push(['resp', v, v])); monA.forEach(v => P.push(['mon', v, v.split('-').reverse().join('/')])); techA.forEach(v => P.push(['tech', v, techName(v)]));
       if (mineF) P.push(['mine', '', 'Mon suivi']); if (pvF) P.push(['pv', '', 'PV non reçus']);
-      return `<div class="rf-bar"><button type="button" class="rf-btn${P.length ? ' on' : ''}" data-a="filt" aria-label="Filtres${P.length ? ', ' + P.length + ' actif(s)' : ''}">${FILTER_3D}<span>Filtres</span>${P.length ? `<b>${P.length}</b>` : ''}</button>
-        <button type="button" class="rf-btn rf-exp" data-a="export" aria-label="Exporter : PDF, Excel, pièces">${icon('share')}<span>Exporter</span></button>
+      return `<div class="rf-bar"><button type="button" class="rf-btn${P.length ? ' on' : ''}" data-a="filt" aria-label="Filtres${P.length ? ', ' + P.length + ' actif(s)' : ''}">${globalThis.DockIcons3D?.badge('filter', '', 'rf-ic') || FILTER_3D}<span>Filtres</span>${P.length ? `<b>${P.length}</b>` : ''}</button>
+        <button type="button" class="rf-btn rf-exp" data-a="export" aria-label="Exporter : PDF, Excel, pièces">${globalThis.DockIcons3D?.badge('export') || icon('share')}<span>Exporter</span></button>
         ${P.length ? `<div class="rf-pills">${P.map(([k, v, lab]) => `<button type="button" class="rf-pill" data-rm="${k}" data-v="${esc(v)}" aria-label="Retirer ${esc(lab)}">${esc(lab)}<i aria-hidden="true">✕</i></button>`).join('')}<button type="button" class="rf-clr" data-rm="all">Effacer</button></div>` : ''}</div>`; })() : ''}
     <div class="fbar ${scope ? '' : 'fbar-reg'}" ${gen ? 'hidden' : ''}>
       ${gen ? '' : `<button class="fsel ${nivF ? 'on' : ''}" data-f="niv"><small>Niveau</small><b>${esc(nivF || 'Tous')}</b>${icon('chevdown')}</button>
@@ -202,14 +202,14 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
         <div class="rqf-row"><em>Type</em><div class="rqf-s">${chip('type', '', !typeF, 'Tous', null)}${typesL.map(t => chip('type', t, typeF === t, t, nT(t))).join('')}</div></div>
         <div class="rqf-row"><em>Niveau</em><div class="rqf-s">${chip('niv', '', !nivF, 'Tous', null)}${nivs.map(n => chip('niv', n, nivF === n, n, nN(n))).join('')}</div></div>
         ${zonesL.length ? `<div class="rqf-row"><em>Zone</em><div class="rqf-s">${chip('zone', '', !zoneF, 'Toutes', null)}${zonesL.map(z => chip('zone', z, zoneF === z, 'Zone ' + z, rowsAll.filter(r => String(r.zone || '').trim() === z && (!typeF || typeOfEl(r) === typeF) && (!nivF || r.niv === nivF)).length)).join('')}</div></div>` : ''}</div>`; })() : ''}
-    ${!gen && !isBeton(kind) && (nMiss || pvF) ? `<div class="chips niv"><button class="chip pvchip ${pvF ? 'on' : ''}" data-a="pvf">🔔 PV non reçus <b>${nMiss}</b></button></div>` : ''}
+    ${!gen && !isBeton(kind) && (nMiss || pvF) ? `<div class="chips niv"><button class="chip pvchip ${pvF ? 'on' : ''}" data-a="pvf">${globalThis.DockIcons3D?.badge('bell') || '🔔'} PV non reçus <b>${nMiss}</b></button></div>` : ''}
     <div id="recBody"></div>`;
   $$('.kseg [data-k]', root).forEach(b => b.onclick = () => { if (scope) return scope.switchKind(b.dataset.k === 'beton' ? 'Bétonnage' : 'Ferraillage'); if (App.section !== b.dataset.k) { App.section = b.dataset.k; renderSection(); } });
   if (!scope && typeof SuivisTabs !== 'undefined') SuivisTabs.bind(root, p);
   // barre de partage unique (suit le tableau choisi)
   if (!scope) {
     const sb = document.createElement('div'); sb.className = 'sharebar';
-    sb.innerHTML = `<button data-sb>${icon('share')} Partager ${isBeton(kind) ? 'le bétonnage' : 'la réception'}…</button>`;
+    sb.innerHTML = `<button data-sb>${globalThis.DockIcons3D?.badge('share') || icon('share')} Partager ${isBeton(kind) ? 'le bétonnage' : 'la réception'}…</button>`;
     root.appendChild(sb);
     ($('[data-sb]', sb)||{}).onclick = async () => {
       if (!all.length) return toast('Aucun tableau');
@@ -350,8 +350,8 @@ ${!scope && !isBeton(kind) ? `<button class="btn ghost small cp-bet" data-cp="${
       const card = document.createElement('div'); card.className = 'card mcard';
       const open = view.openMonths[key];
       const mPv = isBeton(kind) ? 0 : ds.reduce((a, d) => a + d.rows.filter(pvMissing).length, 0);
-      card.innerHTML = `<div class="folder-head"><span class="fh-ic">${icon('calendar')}</span>
-        <div class="grow"><div class="title">${monthLabel(m)}</div><div class="sub">${mPv ? `<span class="mpv">🔔 ${mPv} PV</span> · ` : ''}${ds.length} jour(s) · ${nEl} élément(s)${nRs ? ` · <span style="color:${isBeton(kind) ? '#3b82f6' : '#f59e0b'}">${nRs} ${isBeton(kind) ? 'en cours' : 'réserve(s)'}</span>` : ''}</div></div>
+      card.innerHTML = `<div class="folder-head"><span class="fh-ic">${globalThis.DockIcons3D?.badge('calendar') || icon('calendar')}</span>
+        <div class="grow"><div class="title">${monthLabel(m)}</div><div class="sub">${mPv ? `<span class="mpv">${globalThis.DockIcons3D?.badge('bell') || '🔔'} ${mPv} PV</span> · ` : ''}${ds.length} jour(s) · ${nEl} élément(s)${nRs ? ` · <span style="color:${isBeton(kind) ? '#3b82f6' : '#f59e0b'}">${nRs} ${isBeton(kind) ? 'en cours' : 'réserve(s)'}</span>` : ''}</div></div>
         <span class="fh-chev" style="transform:rotate(${open ? 180 : 0}deg)">${icon('chevdown')}</span></div>
         ${open ? `<div class="plan-rows">${ds.map(d => {
           const n = d.rows.filter(r => r.element).length, ok = d.rows.filter(r => r.status === 'ok').length, rs = d.rows.filter(r => r.status === (isBeton(kind) ? 'progress' : 'reserve')).length, np = d.rows.filter(pvMissing).length;
@@ -454,6 +454,8 @@ const RDOC_LABEL = { pv: 'PV', topo: 'Fiche Topo', impl: 'Implantation', labo: '
 const V9_ST = { ok: '#00865D', reserve: '#B46C00', pending: '#0875D1', report: '#7952D6' };
 const REPORT_COLOR = V9_ST.report;
 const WAIT_COLOR = V9_ST.pending;
+const REC_CRYSTAL = { st_rep: 'deferred', st_warn: 'reserve', st_wait: 'waiting',
+  check: 'valid', history: 'history', clock: 'waiting' };
 const statusIcon = (K, r) => {
   let ic, color, label; const B = isBeton(K);
   if ((r.repFrom || r.report) && r.status !== 'ok') { ic = 'st_rep'; color = REPORT_COLOR; label = 'Reporté'; }
@@ -461,7 +463,7 @@ const statusIcon = (K, r) => {
   else if (r.status === 'reserve') { ic = 'st_warn'; color = B ? REC_STATUS.reserve.color : V9_ST.reserve; label = resLabel(K); }
   else if (r.status === 'progress') { ic = 'history'; color = REC_STATUS.progress.color; label = 'En cours'; }
   else { ic = B ? 'clock' : 'st_wait'; color = B ? REC_STATUS.pending.color : WAIT_COLOR; label = 'Attente'; }
-  return `<span class="rs-i" data-s="${ic}" style="--c:${color}" title="${esc(label)}" role="img" aria-label="${esc(label)}">${icon(ic)}</span>`;
+  return `<span class="rs-i" data-s="${ic}" style="--c:${color}" title="${esc(label)}" role="img" aria-label="${esc(label)}">${globalThis.DockIcons3D?.badge(REC_CRYSTAL[ic]) || icon(ic)}</span>`;
 };
 statusIcon.label = (K, r) => (r.repFrom || r.report) && r.status !== 'ok' ? 'Reporté' : r.status === 'ok' ? (isBeton(K) ? stLabel(K, 'ok') : 'Validé') : r.status === 'reserve' ? resLabel(K) : r.status === 'progress' ? 'En cours' : 'Attente';
 const QDo = () => window.QD || { docIds: (r, k) => (r[k + 'Files'] || []), docState: (r, k) => ((r[k + 'Files'] || []).length ? 'todo' : 'absent') };
@@ -902,7 +904,7 @@ function openReceptionDay(day, opts = {}) {
           </div>
           <div class="fc-box" id="fcBox"></div>`}${isBeton(K) ? '<div class="fc-box bn-box" id="bnBox"></div>' : ''}
         </div>
-        <div class="rec-bbar" role="toolbar" aria-label="Tableau"><small>${n} ouvrage${n > 1 ? 's' : ''}</small><span class="rz"><button type="button" data-z="-" aria-label="Réduire">−</button><button type="button" data-z="v" aria-label="Zoom 100 %">${Math.round((setZoom.get ? setZoom.get() : 1) * 100)} %</button><button type="button" data-z="+" aria-label="Agrandir">+</button><button type="button" data-z="fit" aria-label="Ajuster à la largeur">${icon('expand')}</button></span>${recFull ? `<button type="button" class="rec-exit" data-a="full" aria-label="Quitter le plein écran">${icon('close')} Quitter</button>` : ''}<button type="button" class="rec-plus" data-a="plus" aria-label="Ajouter : ligne, texte collé, import Excel">${icon('plus')}</button></div>
+        <div class="rec-bbar" role="toolbar" aria-label="Tableau"><small>${n} ouvrage${n > 1 ? 's' : ''}</small><span class="rz"><button type="button" data-z="-" aria-label="Réduire">−</button><button type="button" data-z="v" aria-label="Zoom 100 %">${Math.round((setZoom.get ? setZoom.get() : 1) * 100)} %</button><button type="button" data-z="+" aria-label="Agrandir">+</button><button type="button" data-z="fit" aria-label="Ajuster à la largeur">${icon('expand')}</button></span>${recFull ? `<button type="button" class="rec-exit" data-a="full" aria-label="Quitter le plein écran">${icon('close')} Quitter</button>` : ''}<button type="button" class="rec-plus" data-a="plus" aria-label="Ajouter : ligne, texte collé, import Excel">${globalThis.DockIcons3D?.badge('add') || icon('plus')}</button></div>
         ${moveSel >= 0 ? `<div class="movebar"><span>Déplacer la ligne ${moveSel + 1}</span>
           <button data-mv="top" title="Tout en haut">⤒</button><button data-mv="up">▲</button><button data-mv="down">▼</button><button data-mv="bottom" title="Tout en bas">⤓</button>
           <button data-mv="done" class="ok">${icon('check')}</button></div>` : ''}`;
@@ -1711,7 +1713,7 @@ function mountRecMatrix(body, hits, kind, F) {
     const groups = [...m.entries()].sort((a, b) => cmp(a[0], b[0])), lab = k => dim === 'zone' && k !== '—' ? 'Zone ' + k : k === '—' ? (dim === 'zone' ? 'Sans zone' : 'Sans niveau') : k;
     const row = (k, L, tot) => `<tr class="${tot ? 'rmx-tot' : F[dim] === k ? 'on' : ''}" ${tot ? '' : `data-k="${esc(k)}" tabindex="0" role="button"`}><th scope="row"><b>${tot ? 'Ensemble' : esc(lab(k))}</b><small>${L.length} ouvrage${L.length > 1 ? 's' : ''}</small></th>${COLS.map(([, t]) => cell(L, t)).join('')}<td class="rmx-p"><span style="--p:${compl(L)}%">${compl(L)}%</span></td></tr>`;
     box.innerHTML = `<header class="rmx-h"><b class="rmx-ttl">${dim === 'type' ? 'Par type d’ouvrage' : dim === 'niv' ? 'Par niveau · ' + esc(F.type) : 'Par zone · ' + esc(F.type + ' · ' + F.niv)}</b>
-      ${F.qm ? `<button type="button" class="rmx-more" data-a="rmx-qm">${icon('grid')} Détail des pièces</button>` : ''}</header>
+      ${F.qm ? `<button type="button" class="rmx-more" data-a="rmx-qm">${globalThis.DockIcons3D?.badge('grid') || icon('grid')} Détail des pièces</button>` : ''}</header>
       <div class="rmx-w"><table class="rmx-t"><colgroup><col class="c0"></colgroup><thead><tr><th scope="col">${DIMS[dim][0]}</th>${COLS.map(([l]) => `<th scope="col">${l}</th>`).join('')}<th scope="col">${beton ? '%' : 'Complet'}</th></tr></thead>
       <tbody>${groups.map(([k, L]) => row(k, L, false)).join('')}</tbody></table></div>`;
     box.querySelectorAll('tr[data-k]').forEach(tr => { const go = () => { const k = tr.dataset.k; F.pick(dim, F[dim] === k || k === '—' ? '' : k); }; tr.onclick = go; tr.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
@@ -1752,7 +1754,7 @@ function mountRecDash(anchor, hits, kind, F) {
   const el = document.createElement('section'); el.className = 'rdb'; el.setAttribute('aria-label', 'Tableau de bord du suivi technique');
   el.innerHTML = `<div class="rd-tot2"><b>${N}</b><span>ouvrage${N > 1 ? 's' : ''} au total</span><i class="rd-rec"><b>${D}</b> réceptionné${D > 1 ? 's' : ''}</i><em>${S.complet} complet${S.complet > 1 ? 's' : ''}</em></div>
     <div class="rd-rings">${RING.map(ring).join('')}</div>
-    <div class="rd-al"><div class="rd-al-h"><span class="rd-bell" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0-6 6v3.6L4.4 15.2c-.4.6 0 1.3.7 1.3h13.8c.7 0 1.1-.7.7-1.3L18 12.6V9a6 6 0 0 0-6-6z" fill="#FFC21A" stroke="#B87400" stroke-width=".8"/><path d="M9.8 18.2a2.2 2.2 0 0 0 4.4 0z" fill="#B87400"/></svg></span><div><b>Alertes</b><small>Points à traiter</small></div></div>
+    <div class="rd-al"><div class="rd-al-h"><span class="rd-bell" aria-hidden="true">${globalThis.DockIcons3D?.badge('bell') || '<svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0-6 6v3.6L4.4 15.2c-.4.6 0 1.3.7 1.3h13.8c.7 0 1.1-.7.7-1.3L18 12.6V9a6 6 0 0 0-6-6z" fill="#FFC21A" stroke="#B87400" stroke-width=".8"/><path d="M9.8 18.2a2.2 2.2 0 0 0 4.4 0z" fill="#B87400"/></svg>'}</span><div><b>Alertes</b><small>Points à traiter</small></div></div>
       <div class="rd-al-b"><svg class="rd-donut" viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="34" class="rd-tr"/>${arcs}</svg><div class="rd-tot"><b data-cnt="${tot}">${tot}</b><small>Alertes</small></div>
         <ul>${AL.map(([k, l, n, c]) => `<li><button type="button" data-al="${k}" ${n ? '' : 'disabled'}><i style="background:${c}"></i><span>${l}</span><b style="color:${c}">${n}</b></button></li>`).join('')}</ul></div></div>`;
   anchor.before(el);

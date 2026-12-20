@@ -120,16 +120,16 @@ function lotBarInto(card, f, ps, root) {
   bar.appendChild(tacc);
   // rangée des lots du type choisi (ou de tous les lots pour TOUT)
   const chipOf = (l, on, sub) => { const D = (f.lotData || {})[l.id] || {}, di = dueInfo(D), po = lotStarted(l, D) ? paOpen(l, D).length : 0;
-    return `<button type="button" class="lot-c ${on ? 'on' : ''} ${sub ? 'sub' : ''}" data-lp="${l.id}" style="--c:${l.c};--t:${tint(l.c, .16)}">${sub ? '↳ ' : l.e + ' '}${esc(l.name)}${cnt(l.id) ? ` <small>${cnt(l.id)}</small>` : ''}${po ? `<i class="lc-pa">🛑${po}</i>` : ''}${di && di.cls !== 'ok' ? `<i class="lc-due ${di.cls}">⏳</i>` : ''}${avB(l)}${sel === '__all' && on ? `<i class="lc-open" data-open="${l.id}" title="Ouvrir le lot">⤢</i>` : ''}</button>`; };
+    return `<button type="button" class="lot-c ${on ? 'on' : ''} ${sub ? 'sub' : ''}" data-lp="${l.id}" style="--c:${l.c};--t:${tint(l.c, .16)}">${sub ? '↳ ' : (globalThis.DockIcons3D?.lotBadge(l) ?? l.e) + ' '}${esc(l.name)}${cnt(l.id) ? ` <small>${cnt(l.id)}</small>` : ''}${po ? `<i class="lc-pa">🛑${po}</i>` : ''}${di && di.cls !== 'ok' ? `<i class="lc-due ${di.cls}">⏳</i>` : ''}${avB(l)}${sel === '__all' && on ? `<i class="lc-open" data-open="${l.id}" title="Ouvrir le lot">⤢</i>` : ''}</button>`; };
   const kidsOf = (L) => lots.filter(x => x.up === L.id);
   const topOf = (arr) => arr.filter(l => !l.up || !lots.some(z => z.id === l.up));
   // une rangée : lots du niveau ; sous-lots du lot « en vue » juste après lui
   const rowOf = (arr) => topOf(arr).map(l => chipOf(l, focus === l.id || (sel !== '__all' && sel === l.id))).join('');
   const inType = sel === '__all' || App.lotNoTypes ? lots : lots.filter(l => (l.cat || '') === tk);   // 1.0.398 : écran Plans sans « Types » → tous les lots
   const chips = document.createElement('div'); chips.className = 'lot-chips';
-  if (sel !== '__none' && sel !== '__all') chips.innerHTML = `<button type="button" class="lot-c ${sel.startsWith('T:') ? 'on' : ''}" data-lp="${tk && !App.lotNoTypes ? 'T:' + tk : '__all'}" style="--c:#334155">📚 Tous</button>` + rowOf(inType) + `<button type="button" class="lot-c add" data-lp="__add">＋ Lot</button>`;
+  if (sel !== '__none' && sel !== '__all') chips.innerHTML = `<button type="button" class="lot-c ${sel.startsWith('T:') ? 'on' : ''}" data-lp="${tk && !App.lotNoTypes ? 'T:' + tk : '__all'}" style="--c:#334155">${globalThis.DockIcons3D?.badge('planstack') || '📚'} Tous</button>` + rowOf(inType) + `<button type="button" class="lot-c add" data-lp="__add">＋ Lot</button>`;
   // TOUT : tous les lots et sous-lots restent visibles ; toucher un lot filtre les plans sans quitter TOUT (⤢ = ouvrir le lot)
-  if (sel === '__all') chips.innerHTML = `<button type="button" class="lot-c ${focus ? '' : 'on'}" data-lp="__f0" style="--c:#334155">📚 Tous</button>` + rowOf(lots) + (nNo ? `<button type="button" class="lot-c" data-lp="__none" style="--c:#64748b">📄 Sans lot <small>${nNo}</small></button>` : '');
+  if (sel === '__all') chips.innerHTML = `<button type="button" class="lot-c ${focus ? '' : 'on'}" data-lp="__f0" style="--c:#334155">${globalThis.DockIcons3D?.badge('planstack') || '📚'} Tous</button>` + rowOf(lots) + (nNo ? `<button type="button" class="lot-c" data-lp="__none" style="--c:#64748b">📄 Sans lot <small>${nNo}</small></button>` : '');
   if (sel === '__none') chips.innerHTML = `<button type="button" class="lot-c on" data-lp="__none" style="--c:#64748b">📄 Sans lot <small>${nNo}</small></button>`;
   bar.appendChild(chips);
   // accordéon des sous-lots du lot en vue : métiers (haut) puis divisions (Zone, Bloc, Tranche…), avec nombre de plans

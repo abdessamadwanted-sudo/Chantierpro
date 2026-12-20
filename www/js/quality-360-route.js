@@ -168,7 +168,7 @@ const Quality360Route = (() => {
       title.classList.add('q-brand-title');
       title.innerHTML = 'SITE<em>TEAM</em>';
       const mark = document.createElement('span');
-      mark.className = 'q-service-mark'; mark.setAttribute('aria-label', 'Service Qualité'); mark.innerHTML = typeof QEspaces !== 'undefined' ? QEspaces.BRAND : icon('shield');
+      mark.className = 'q-service-mark'; mark.setAttribute('aria-label', 'Service Qualité'); mark.innerHTML = globalThis.DockIcons3D?.badge('quality', '', 'q-pearl-mark') || (typeof QEspaces !== 'undefined' ? QEspaces.BRAND : icon('shield'));
       title.append(mark);
     }
     const crumb = appEl.querySelector('.tb-crumb');

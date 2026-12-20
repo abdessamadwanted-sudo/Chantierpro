@@ -18,7 +18,7 @@
   </defs>`;
   const wrap = (id, body) => `<svg class="d3i" viewBox="0 0 48 48" aria-hidden="true" focusable="false">${defs(id)}${body}</svg>`;
   const SH = 'fill="#0b1a33" fill-opacity=".28"';   // ombre portée plate sous l'objet (pas de flou)
-  const badge = (id, cx, cy, r, glyph) => `<circle cx="${cx}" cy="${cy + 1.2}" r="${r}" ${SH}/><circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${id}a)" stroke="#ffffff" stroke-width="1.4"/><ellipse cx="${cx}" cy="${cy - r * .4}" rx="${r * .66}" ry="${r * .36}" fill="url(#${id}g)"/>${glyph}`;
+  const seal = (id, cx, cy, r, glyph) => `<circle cx="${cx}" cy="${cy + 1.2}" r="${r}" ${SH}/><circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${id}a)" stroke="#ffffff" stroke-width="1.4"/><ellipse cx="${cx}" cy="${cy - r * .4}" rx="${r * .66}" ry="${r * .36}" fill="url(#${id}g)"/>${glyph}`;
 
   const ART = {
     // Plans : feuille de plan en perspective (inclinée, avec épaisseur et piles derrière) dont la face montre un vrai dessin d'architecte :
@@ -49,7 +49,7 @@
         ${slab(26.5, `url(#${id}f)`, '#98abc9', '#7d93b6')}
         ${slab(20, `url(#${id}t)`, '#bccbe2', '#9fb2cf')}
         <path d="M24 12.4l-6.2 3.1 6.2 3.1 6.2-3.1z" fill="url(#${id}a)" opacity=".92"/>
-        ${badge(id, 36.2, 11.6, 7.2, `<path d="M32.6 11.8l2.5 2.5 4.6-4.9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`)}`);
+        ${seal(id, 36.2, 11.6, 7.2, `<path d="M32.6 11.8l2.5 2.5 4.6-4.9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`)}`);
     },
     // Maquette 3D : cube plein, fenêtres du bâtiment à la teinte du raccourci
     cube: id => wrap(id, `
@@ -118,7 +118,7 @@
       <path d="M29 6L37 14H32a3 3 0 0 1-3-3z" fill="url(#${id}s)"/>
       <rect x="14" y="17" width="12" height="3" rx="1.5" fill="url(#${id}k)"/>
       <rect x="14" y="23.4" width="18" height="2.6" rx="1.3" fill="#9fb2cf"/><rect x="14" y="29" width="18" height="2.6" rx="1.3" fill="#9fb2cf"/><rect x="14" y="34.6" width="9" height="2.6" rx="1.3" fill="#9fb2cf"/>
-      ${badge(id, 35.6, 36.4, 8, `<path d="M35.6 32.4v8M31.6 36.4h8" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>`)}`),
+      ${seal(id, 35.6, 36.4, 8, `<path d="M35.6 32.4v8M31.6 36.4h8" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>`)}`),
     // Photos : deux cadres, paysage, soleil
     photos: id => wrap(id, `
       <g transform="rotate(-9 24 24)"><rect x="6" y="9" width="28" height="22" rx="3.4" fill="url(#${id}s)" stroke="#fff" stroke-opacity=".7" stroke-width="1"/></g>
@@ -132,10 +132,39 @@
   // clé de raccourci → dessin ; à défaut, nom de l'icône filaire historique → dessin
   const BY_KEY = { plansqa: 'plans', reception: 'stack', maquette: 'cube', models3d: 'model', avancement: 'bars', planning: 'gantt', qhome: 'house', avjour: 'gauge', newpv: 'doc', pbatch: 'photos' };
   const BY_ICON = { layers: 'stack', cube: 'cube', grid: 'bars', gantt: 'gantt', home: 'house', trend: 'gauge', form: 'doc', camera: 'photos' };
+  // Planche WebP locale (56 cellules de 96 px, quatre par rangée).
+  const CRYSTAL = [
+    'plansqa', 'reception', 'maquette', 'models3d', 'avancement', 'reports', 'qhome', 'quality',
+    'library', 'recolement', 'direction', 'espaces', 'spatial', 'planning', 'more', 'bell',
+    'inspection', 'beton', 'filter', 'export', 'share', 'dashboard', 'voice', 'search',
+    'add', 'profile', 'history', 'table', 'planstack', 'structural', 'screed', 'maintenance',
+    'pv', 'topo', 'labo', 'listing', 'valid', 'reserve', 'waiting', 'deferred',
+    'menu', 'back', 'forward', 'down', 'up', 'options', 'warning', 'check',
+    'grid', 'document', 'upload', 'calendar', 'collapse', 'close', 'next', 'message',
+  ];
+  const ALIASES = new Map([
+    ['technical', 'reception'], ['rapports', 'reports'], ['avjour', 'avancement'],
+    ['newpv', 'pv'], ['laboratory', 'labo'], ['histo', 'history'],
+    ['admin', 'espaces'], ['person', 'profile'], ['vacant', 'profile'],
+  ]);
+  function badge(key, fallback = '', cls = '') {
+    const position = CRYSTAL.indexOf(ALIASES.get(key) || key);
+    if (position < 0) return fallback;
+    const x = (position % 4) * 96;
+    const y = Math.floor(position / 4) * 96;
+    return `<svg class="crystal-icon ${cls}" viewBox="${x} ${y} 96 96" aria-hidden="true" focusable="false"><image href="assets/icons-3d/qualite.webp" width="384" height="1344"/></svg>`;
+  }
+  // Les lots du projet qui ont un emoji personnalisé gardent leur propre symbole.
+  function lotBadge(lot) {
+    const labels = { '🏗️': 'structural', '🏗': 'structural', '🪣': 'screed', '🔧': 'maintenance' };
+    return badge(Object.prototype.hasOwnProperty.call(labels, lot.e) ? labels[lot.e] : '', lot.e || '');
+  }
   function svg(key, iconName) {
+    const crystal = badge(key);
+    if (crystal) return crystal;
     const art = ART[BY_KEY[key]] || ART[BY_ICON[iconName]];
     return art ? art('d3' + (++seq).toString(36)) : '';
   }
-  root.DockIcons3D = { svg, keys: Object.keys(BY_KEY), art: Object.keys(ART) };
+  root.DockIcons3D = { svg, badge, lotBadge, keys: Object.keys(BY_KEY), art: Object.keys(ART) };
   if (typeof module === 'object' && module.exports) module.exports = root.DockIcons3D;
 })(typeof self !== 'undefined' ? self : this);

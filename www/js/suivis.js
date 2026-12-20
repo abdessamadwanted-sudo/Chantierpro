@@ -299,7 +299,7 @@
   async function tabsHtml(p) {
     if (typeof DocumentStudio === 'undefined') return '';
     const list = await actifs(p), act = App.recTab && App.recTab.pid === p.id ? App.recTab.id : null;
-    return list.map(m => `<button class="${act === m.id ? 'on' : ''}" data-sv="${esc(m.id)}">${icon('grid')} ${esc(m.nom)}</button>`).join('') + `<button class="sv-plus" data-sv-new title="Nouveau suivi">＋</button>`;
+    return list.map(m => `<button class="${act === m.id ? 'on' : ''}" data-sv="${esc(m.id)}">${icon('grid')} ${esc(m.nom)}</button>`).join('') + `<button class="sv-plus" data-sv-new title="Nouveau suivi" aria-label="Nouveau suivi">${globalThis.DockIcons3D?.badge('add') || '＋'}</button>`;
   }
   function bindTabs(root, p) {
     const go = (id) => { App.recTab = id ? { pid: p.id, id } : null; renderSection(); };
@@ -485,7 +485,7 @@
     const nivs = cN ? [...new Set(toutes.map(d => val(d, cN)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true })) : [], zones = cZ ? [...new Set(toutes.map(d => val(d, cZ)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true })) : [];
     const L = toutes.filter(d => (!F.niv || val(d, cN) === F.niv) && (!F.zone || val(d, cZ) === F.zone) && (!q || AutoNorm(texteLigne(m, d)).includes(q)));
     const jours = [...new Set(L.map(jourOf))].sort().reverse(), mois = [...new Set(jours.map(j => j.slice(0, 7)))];
-    const seg = `<div class="kseg sv"><button data-k="reception" ${dispo('reception') ? '' : 'hidden'}>${icon('layers')} Réception</button><button data-k="beton" ${dispo('beton') ? '' : 'hidden'}>${icon('calendar')} Bétonnage</button>${await tabsHtml(p)}</div>`;
+    const seg = `<div class="kseg sv"><button data-k="reception" ${dispo('reception') ? '' : 'hidden'}>${globalThis.DockIcons3D?.badge('inspection') || icon('layers')} Réception</button><button data-k="beton" ${dispo('beton') ? '' : 'hidden'}>${globalThis.DockIcons3D?.badge('beton') || icon('calendar')} Bétonnage</button>${await tabsHtml(p)}</div>`;
     const fsel = (f, lab, cur, all) => `<button class="fsel ${cur ? 'on' : ''}" data-f="${f}"><small>${lab}</small><b>${esc(cur || all)}</b>${icon('chevdown')}</button>`;
     root.innerHTML = `${seg}
       <div class="search">${icon('search')}<input placeholder="Rechercher dans « ${esc(m.nom)} »…" value="${esc(F.q)}"></div>
