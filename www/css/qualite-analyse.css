@@ -257,3 +257,8 @@ tr.rcomplete > td.el::after { content: 'Complet ✓'; display: inline-block; mar
 .rd-rings { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 14px; }
 button.rd-ring { border: 0; background: none; font: inherit; color: inherit; cursor: pointer; padding: 0; }
 button.rd-ring:focus-visible { outline: 2px solid #EF4444; outline-offset: 2px; border-radius: 12px; }
+
+/* 1.0.406 — total « réceptionnés » à côté du total d'ouvrages */
+.rd-tot2 .rd-rec { font-style: normal; font-size: 13px; font-weight: 600; color: #0B5C8A; background: #E1F1FA; border-radius: 99px; padding: 3px 10px; }
+.rd-tot2 .rd-rec b { font-size: 14px; }
+.rd-tot2 { flex-wrap: wrap; }

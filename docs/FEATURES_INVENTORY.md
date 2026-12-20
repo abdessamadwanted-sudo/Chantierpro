@@ -643,3 +643,15 @@ Voir `docs/QUALITY_PRO.md`. Cellules photo / croquis / Topo / Labo / Listing →
 
 ## 1.0.404
 - Plans (radial niveaux et lots) : fond professionnel de ton moyen, ni clair ni sombre (acier bleuté uni, sans quadrillage), distinct de l'accueil gris clair ; les tuiles ressortent nettement ; étiquettes blanches détourées ; bouton retour clair en relief.
+
+## 1.0.405 — Suivi technique : filtres, cercles, export (testé : tests UI et unitaires ; non testé : téléchargement réel PDF/Excel dans cet environnement)
+- Tous les filtres sont derrière l'icône Filtres (menus déroulants à cocher, jours sans doublon), pastilles amovibles, bouton Exporter.
+- Export `QD.openExportX` : un ouvrage / une période / tout ; PDF avec en-tête, cercles, pièces manquantes ; Excel à feuilles au choix.
+
+## 1.0.406 — Règle unique « réceptionnés » pour les 6 cercles, rail 3D plus fin, en-tête à cadre arc-en-ciel
+- Cercles PV reçus / PV livrés / PV manquants / Topo / Labo / Listing : même total = ouvrages réceptionnés (validés + réserve, hors reportés). Les ouvrages en attente ne sont comptés ni au total ni dans les manquants. Exemple : 18 ouvrages dont 7 réceptionnés → « x / 7 réceptionnés ». Le tableau de bord affiche « 18 ouvrages au total » et « 7 réceptionnés ». L'alerte « Labo à recevoir » suit la même règle (`recStats` dans `reception.js`).
+- Exports : mêmes chiffres dans le PDF (cercles et légende) et dans la synthèse Excel.
+- Rail de raccourcis : plus de fond sombre, tuiles de verre teintées plus petites autour des objets 3D. En-tête : couleur d'origine, cadre épais arc-en-ciel.
+- Plans : retoucher le lot en vue (mode « Tous les types ») garde sa barre de sous-lots au lieu de la fermer.
+- Test : `ci/reception-v9-ui.test.mjs` vérifie que les 6 cercles ont le même dénominateur et qu'un ouvrage en attente n'est pas compté. Non testé : rendu sur téléphone réel.
+- Déconnexion : les projets et ajouts restent sur le téléphone (jamais effacés) ; les données non envoyées partent vers le cloud avant la déconnexion (sinon l'utilisateur choisit) ; le point de reprise de la synchro est gardé pour le compte, donc pas de retéléchargement complet à la reconnexion. Non testé : parcours complet déconnexion/reconnexion sur appareil (émulateurs Firebase non lancés ici).

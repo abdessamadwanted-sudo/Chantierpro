@@ -218,7 +218,8 @@ function lotBarInto(card, f, ps, root) {
   if (sel === '__all') chips.querySelectorAll('[data-lp]').forEach(b => { const id = b.dataset.lp; if (id === '__none' || /^__add/.test(id)) return;
     b.onclick = (e) => { e.stopPropagation(); App.lotF = App.lotF || {};
       const op = e.target.closest && e.target.closest('[data-open]'); if (op) { App.lotSel[f.id] = op.dataset.open; App.lotF[f.id] = ''; App.keepScrollY = ($('#content') || {}).scrollTop || 0; return renderPlans(root); }
-      App.lotF[f.id] = (id === '__f0' || App.lotF[f.id] === id) ? '' : id; App.keepScrollY = ($('#content') || {}).scrollTop || 0; renderPlans(root); }; });
+      App.lotF[f.id] = id === '__f0' ? '' : id;   // 1.0.406 : retoucher le lot en vue garde sa barre de sous-lots (avant, elle disparaissait ; « Tous » sert à la fermer)
+      App.keepScrollY = ($('#content') || {}).scrollTop || 0; renderPlans(root); }; });
   // balayage gauche / droite dans le dossier = type suivant / précédent (TOUT compris)
   card.classList.add('lot-swipe');   // le balayage dans ce dossier change de type : il n'ouvre pas le menu (voir app.js)
   if (!card._swipe) { card._swipe = true; let x0 = null, y0 = 0;
