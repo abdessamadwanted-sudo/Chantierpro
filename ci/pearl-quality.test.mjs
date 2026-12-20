@@ -23,10 +23,9 @@ ${css.map(f => `<link rel="stylesheet" href="file://${www}/${f}">`).join('\n')}<
 <nav class="q-premium-shell q-crystal-fixed-tools"><div class="st-qa qa-m">${['Plans', 'Suivi technique', 'Maquette 3D', 'Modèles 3D', 'Avancement', 'Planning'].map((l, i) => `<button class="st-qa-b" style="--c:#2563eb"><i>${i}</i><span>${l}</span></button>`).join('')}</div></nav>
 <div class="content" id="content"><div class="q360"><div class="q-project-layout"><main class="q-project-content"><div class="q-home-cats" id="h"></div></main></div></div></div></div>
 <button id="plansFab">P</button><button id="st-ai-fab" class="ai-fab">M</button>
-<script src="file://${www}/js/dock-icons3d.js"></script><script src="file://${www}/js/quantum-nav.js"></script><script src="file://${www}/js/qespaces.js"></script>
+<script src="file://${www}/js/ui.js"></script><script src="file://${www}/js/dock-icons3d.js"></script><script src="file://${www}/js/quantum-nav.js"></script><script src="file://${www}/js/qespaces.js"></script>
 <script>
 window.__opened = []; window.__team = ${JSON.stringify(team)};
-const icon = n => '<svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>';
 document.getElementById('mark').innerHTML = DockIcons3D.badge('quality', '', 'q-pearl-mark');
 const entries = [['home','Accueil','home'],['team','Espaces professionnels','team'],['admin','Espaces administratifs','folder'],['spatial','Périmètres terrain','layers'],['direction','Organigramme','team'],['technical','Suivi technique','layers'],['administrative','Suivi administratif','table'],['laboratory','Laboratoire','form'],['library','Bibliothèque générale','folder'],['recolement','Récolement','folder'],['planning','Planning','calendar'],['tasks','Mes tâches','tasks']];
 const espaces = QEspaces.radialNode({ team: window.__team });
@@ -68,7 +67,7 @@ for (const [name, w, h] of VIEWS) {
       headerHidden: getComputedStyle(document.querySelector('#tbActions .q-alerts')).display === 'none', mark: !!document.querySelector('#mark svg.q-pearl-mark'), stageBottom: r.bottom, vh: innerHeight };
   });
   ok(m.overflowX <= 0, `${name} : aucun défilement horizontal (${m.overflowX}px)`);
-  ok(m.border === 'rgb(24, 166, 188)' && parseFloat(m.radius) >= 22, `${name} : cadre perle à filet turquoise #18A6BC, rayon ${m.radius}`);   // 1.0.399 Perle brillant
+  ok(m.border === 'rgb(206, 217, 229)' && parseFloat(m.radius) >= 22, `${name} : cadre perle à filet bleu-gris #CED9E5, rayon ${m.radius}`);   // 1.0.399 Perle brillant
   // 1.0.402 (exigence du propriétaire) : fond uni, ni dégradé de couleurs ni blanc, pour que les catégories ressortent
   ok(m.appBg === 'rgb(238, 241, 245)' && m.stageImg === 'none', `${name} : fond clair uni #EEF1F5, cadre sans dégradé de couleurs (${m.appBg}, ${m.stageImg})`);
   ok(m.n === 8 && m.overlap === 0, `${name} : 8 catégories sans chevauchement (${m.n}, ${m.overlap})`);
@@ -86,22 +85,16 @@ for (const [name, w, h] of VIEWS) {
   ok(m.shine === 0 && m.dots === 16, `${name} : aucun reflet blanc sur les catégories (1.0.400–402), points d'attache (${m.shine} reflets, ${m.dots} points)`);
   ok(m.mark, `${name} : pictogramme Qualité (fiche cochée + casque) dans l'en-tête`);
   if (name === 'mobile-412') {
-    const artwork = await p.evaluate(async () => {
-      const icons = [...document.querySelectorAll('.qg-node svg.crystal-radial .crystal-face')];
-      const frames = new Set(icons.map(face => face.style.backgroundPosition));
-      const planche = new Image();
-      const url = icons[0] && getComputedStyle(icons[0]).backgroundImage.match(/url\("(.*)"\)/)?.[1];
-      if (!url) throw Error('Planche des icônes cristal introuvable');
-      planche.src = url;
-      await planche.decode();
-      return { distinct: frames.size, size: [planche.width, planche.height].join('x'),
+    const artwork = await p.evaluate(() => {
+      const icons = [...document.querySelectorAll('.qg-node svg.crystal-radial')];
+      return { distinct: new Set(icons.map(icon => icon.dataset.picture)).size,
+        discs: icons.filter(icon => icon.querySelector('foreignObject')).length,
         shortcuts: document.querySelectorAll('.qg-fbtn .crystal-icon').length,
         bell: !!document.querySelector('.qg-alert-bell .crystal-icon') };
     });
-    ok(artwork.distinct === 8 && artwork.size === '384x1344' && artwork.shortcuts === 2 && artwork.bell,
-      'Les 8 catégories ont leur image, la planche WebP se décode, Plans, micro et cloche utilisent les icônes cristal');
-    const want = { technical: 'rgb(126, 34, 168)', library: 'rgb(21, 101, 184)', recolement: 'rgb(46, 125, 31)', direction: 'rgb(179, 90, 10)', espaces: 'rgb(10, 111, 143)', spatial: 'rgb(176, 36, 79)', planning: 'rgb(163, 35, 106)', more: 'rgb(0, 119, 125)' };   // 1.0.399 : teintes saturées (exigence du propriétaire)
-    ok(Object.entries(want).every(([k, v]) => m.fills[k] === v), 'couleurs des 8 catégories (contour) ' + JSON.stringify(m.fills));
+    ok(artwork.distinct === 8 && artwork.discs === 0 && artwork.shortcuts === 2 && artwork.bell,
+      'Les huit pictogrammes vectoriels, Plans, micro et cloche sont affichés sans médaillon bitmap');
+    ok(Object.values(m.fills).every(fill => fill === 'rgb(237, 242, 248)'), 'Le radial utilise un fond pastel commun');
     ok(m.glassOk, 'catégories : disque plein à leur couleur, distinct du fond, aucun reflet blanc');
     await p.click('.qg-fplans'); await p.click('.qg-fmic'); await p.click('.qg-alert-bell');
     ok(await p.evaluate(() => [window.__plans, window.__mic, window.__bell].join()) === '1,1,1', 'Plans, micro et cloche gardent leurs actions réelles');

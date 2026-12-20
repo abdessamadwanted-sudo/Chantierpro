@@ -227,26 +227,17 @@ html body #app.q-pearl > .topbar {
   box-shadow: 0 10px 20px -12px #17212B66 !important;
 }
 
-/* Icônes cristal du service Qualité. Le viewport isole une cellule de la planche. */
+/* Pictogrammes Qualité transparents. */
 html body svg.crystal-icon {
   display: inline-block;
   width: var(--crystal-size, 24px);
   height: var(--crystal-size, 24px);
   flex: none;
-  border-radius: 50%;
   overflow: hidden !important;
   vertical-align: middle;
   pointer-events: none;
 }
 html body svg.crystal-radial { width: 100%; height: 100%; }
-html body .crystal-face {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  background-image: url("../assets/icons-3d/qualite.webp");
-  background-repeat: no-repeat;
-  background-size: 400% 1400%;
-}
 html body .qg.qg-pearl .qg-fbtn svg.crystal-icon { --crystal-size: 40px; }
 html body .qg.qg-pearl .qg-pill:not(.qg-alert-bell) svg.crystal-icon { --crystal-size: 25px; }
 html body .qg.qg-pearl .qg-pill:is(.qg-back, .qg-fwd):not(:disabled) svg {
@@ -260,3 +251,64 @@ html body :is(.rs-i, .lot-c, .lot-dot, .mpv) svg.crystal-icon { --crystal-size: 
 html body .rs-i:has(> .crystal-icon) { background: transparent; box-shadow: none; }
 html body .lot-dot:has(> .crystal-icon) { background: transparent !important; }
 html body :is(.st-qa-b, .plv-ic) .crystal-icon { stroke: none !important; }
+
+
+/* Qualité : surfaces claires et une seule famille de couleurs de navigation. */
+html body #app.q-service-brand > .topbar,
+html body #app.q-pearl > .topbar {
+  background: #F8FAFC !important;
+  border: 1px solid #CED9E5 !important;
+  box-shadow: 0 3px 10px #263C5120 !important;
+}
+
+:is(html body #app.q-pearl, html body.qg-pearl-on #app)
+:is(.q-crystal-fixed-tools, .st-ptools-p) .st-qa {
+  background: transparent !important;
+}
+
+html body #app .st-qa .st-qa-b:has(> i.ic3d) {
+  --c: #58769A !important;
+  background: linear-gradient(#F9FBFD, #EDF2F8) !important;
+  border: 1px solid #CFDBE7 !important;
+  box-shadow: 0 2px 5px #263C5114 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html body #app .st-qa .st-qa-b > i.ic3d svg {
+  filter: drop-shadow(0 1px 1px #263C5129) !important;
+}
+
+html body .qg.qg-pearl .qg-stage {
+  background: #F8FAFC !important;
+  border-color: #CED9E5 !important;
+}
+
+html body .qg.qg-pearl .qg-disc {
+  fill: #EDF2F8;
+  stroke: #C8D5E4;
+  stroke-width: 1.1;
+}
+
+html body .qg.qg-pearl :is(.qg-rim, .qg-disc2) { stroke: none; }
+
+html body .qg.qg-pearl .qg-label {
+  fill: #233950;
+  stroke: none;
+  font-weight: 700;
+}
+
+html body .qg.qg-pearl :is(.qg-ray, .qg-core) { stroke: #C8D5E4; }
+html body .qg.qg-pearl :is(.qg-dot, .qg-particle) { fill: #819AB4; }
+html body .qg.qg-pearl .qg-fbtn:is(.qg-fplans, .qg-fmic) {
+  background: #EDF2F8 !important;
+  border: 1px solid #CED9E5 !important;
+  box-shadow: 0 2px 5px #263C5114 !important;
+}
+html body .qg.qg-pearl .qg-navrow .qg-alert-bell { background: #FAF3E3 !important; }
+html body #app.q-pearl .fab:has(.crystal-icon),
+html body #app.q-pearl .sharebar button:has(.crystal-icon) {
+  color: #233950;
+  background: #E7EFF8 !important;
+  border: 1px solid #BACCE0;
+}
