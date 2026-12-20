@@ -3220,7 +3220,7 @@ const Team = (() => {
     if (!S.ready) return { records: [], now: Date.now() };
     // Ne pas poursuivre les requêtes de tous les projets si Firestore refuse déjà la première.
     await refreshMembers(true);
-    const since = LS.get('pullAt', {}), out = [];
+    const since = LS.get('pullAt') || LS.get('pullAt.' + (S.user && S.user.uid)) || {}, out = [];   // 1.0.406 : reprise du point gardé à la déconnexion (même compte)
     await loadShared(true);
     const own = await withTimeout(projectIds(), 30000), shp = (S.shared || []).filter(x => x.status === 'actif' && canProject(x.pid)).map(x => x.pid);
     const pids = [...own, ...shp.filter(x => !own.includes(x))];
@@ -4214,8 +4214,18 @@ const Team = (() => {
   }
 
   async function logout() {
-    if (!await confirmBox('Se déconnecter de SiteTeam sur ce téléphone ?', 'Se déconnecter')) return;
-    const uid0 = S.user && S.user.uid; await auth.signOut(); try { Access.clearAll(localStorage, uid0); } catch (e) {} try { Overlay.closeAll("déconnexion"); } catch (e) {} try { sessionStorage.removeItem('st.packasked'); sessionStorage.removeItem('st.preview'); } catch (e) {} ['me', 'cid', 'company', 'members', 'profile', 'pullAt'].forEach(LS.del); location.reload();
+    if (!await confirmBox('Se déconnecter de SiteTeam sur ce téléphone ?\n\nVos projets et vos ajouts restent enregistrés sur ce téléphone : à la reconnexion avec le même compte, vous les retrouvez.', 'Se déconnecter')) return;
+    // 1.0.406 : on envoie d'abord ce qui n'est pas encore parti vers le cloud ; si l'envoi échoue, l'utilisateur décide (rien n'est jamais effacé du téléphone)
+    if (S.ready && typeof Sync !== 'undefined' && Sync.run) {
+      let sent = false; const ld = typeof loading === 'function' ? loading('Envoi de vos données avant la déconnexion…') : null;
+      try { if (navigator.onLine !== false) { await withTimeout(Sync.run({ quiet: true, force: true }), 45000, 'envoi trop long'); sent = true; } } catch (e) { console.warn('envoi avant déconnexion', e); }
+      finally { if (ld) ld.close(); }
+      if (!sent && !await confirmBox('Vos dernières modifications ne sont pas encore envoyées au cloud (hors ligne ou envoi impossible).\n\nElles restent sur ce téléphone et partiront à la prochaine connexion. Se déconnecter quand même ?', 'Se déconnecter')) return;
+    }
+    const uid0 = S.user && S.user.uid;
+    // le point de reprise de la synchro est gardé pour CE compte : à la reconnexion, on ne retélécharge pas tout
+    try { const pa = LS.get('pullAt'); if (pa && uid0) LS.set('pullAt.' + uid0, pa); } catch (e) {}
+    await auth.signOut(); try { Access.clearAll(localStorage, uid0); } catch (e) {} try { Overlay.closeAll("déconnexion"); } catch (e) {} try { sessionStorage.removeItem('st.packasked'); sessionStorage.removeItem('st.preview'); } catch (e) {} ['me', 'cid', 'company', 'members', 'profile', 'pullAt'].forEach(LS.del); location.reload();
   }
 
   // bandeau de lecture seule
