@@ -269,7 +269,61 @@
       return { bytes: b, ext: /jp/i.test(m[1]) ? 'jpeg' : 'png', ratio: lg.ratio || 1 };
     } catch (e) { return null; }
   }
-  function workbook(recs, meta, fflate, { links, perDay = true } = {}) {
+  /** 1.0.405 — page(s) de synthèse : cercles (PV reçus / livrés / manquants, Topo, Labo, Listing) et tableau des pièces manquantes, avec l'en-tête commun.
+   *  S = recStats() (reception.js) ; missing = missingRecs(model(items)) ; o = { stats, missing, title }. */
+  function statsPdf(S, missing, jsPDF, meta, o = {}) {
+    const doc = new jsPDF({ unit: 'mm', format: 'a4' }), W = 210, H = 297, M = 12, CW = W - 2 * M;
+    let y = pageHead(doc, W, M, meta, false);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.setTextColor(...rgb(COL.navy)); doc.text(lat(o.title || 'STATISTIQUES DU SUIVI TECHNIQUE'), M, y + 2); y += 8;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...rgb(COL.text));
+    doc.text(lat(meta.periodLabel + (meta.sub ? '  |  ' + meta.sub : '')), M, y); y += 4.4; doc.text(lat('Filtres : ' + (meta.filters || 'Aucun filtre')), M, y, { maxWidth: CW }); y += 8;
+    const arc = (cx, cy, r, pc, hex) => {
+      doc.setLineWidth(3.2); doc.setDrawColor(226, 232, 240); doc.circle(cx, cy, r, 'S');
+      if (!(pc > 0)) return; doc.setDrawColor(...rgb(hex));
+      if (pc >= 100) { doc.circle(cx, cy, r, 'S'); return; }
+      const n = Math.max(3, Math.ceil(pc * 1.2)); let a0 = -Math.PI / 2, px = cx + r * Math.cos(a0), py = cy + r * Math.sin(a0);
+      for (let i = 1; i <= n; i++) { const a = -Math.PI / 2 + 2 * Math.PI * (pc / 100) * i / n, x = cx + r * Math.cos(a), yy = cy + r * Math.sin(a); doc.line(px, py, x, yy); px = x; py = yy; }
+    };
+    if (o.stats !== false && S) {
+      const P = S.pv, R = [['PV reçus', P.recu, P.due, '16B981', 'attendus'], ['PV livrés', P.livre, P.due, '2C9BE6', 'attendus'], ['PV manquants', P.manque, P.due, 'EF4444', 'attendus'],
+        ['Topo', S.topo.n, S.N, '0EA5C6', 'ouvrages'], ['Labo', S.labo.n, S.N, '8B5CF6', 'ouvrages'], ['Listing', S.listing.n, S.N, 'F59E0B', 'ouvrages']];
+      const cw = CW / 3;
+      doc.setFillColor(...rgb(COL.alt)); doc.roundedRect(M, y, CW, 14, 2.5, 2.5, 'F'); doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(...rgb(COL.navy));
+      doc.text(lat(`${S.N} ouvrage${S.N > 1 ? 's' : ''}  |  ${S.complet} complet${S.complet > 1 ? 's' : ''}  |  ${S.reserves} réserve${S.reserves > 1 ? 's' : ''}`), M + 5, y + 8.6); y += 20;
+      R.forEach(([lab, n, tot, hex, unit], i) => {
+        const col = i % 3, row = Math.floor(i / 3), cx = M + cw * (col + 0.5), cy = y + 16 + row * 52, pc = tot ? Math.round(n * 100 / tot) : 0;
+        arc(cx, cy, 13, pc, hex);
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(...rgb(COL.navy)); doc.text(pc + ' %', cx, cy + 1.8, { align: 'center' });
+        doc.setFontSize(9.5); doc.text(lat(lab), cx, cy + 22, { align: 'center' });
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...rgb(COL.text)); doc.text(lat(`${n} / ${tot} ${unit}`), cx, cy + 26.5, { align: 'center' });
+      });
+      y += 2 * 52 + 2;
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...rgb(COL.text));
+      doc.text(lat('PV : attendus = ouvrages validés ou avec réserve ; reçus = PV reçu ; livrés = PV transmis ; manquants = attendus − reçus. Topo / Labo / Listing : part des ouvrages avec la pièce.'), M, y, { maxWidth: CW }); y += 10;
+    }
+    if (o.missing !== false) {
+      const ensure = h => { if (y + h > H - 16) { doc.addPage(); y = pageHead(doc, W, M, meta, true) + 2; } };
+      ensure(30); doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(...rgb(COL.navy)); doc.text('PIÈCES MANQUANTES', M, y); y += 6;
+      const widths = [22, 14, 20, 66, CW - 122], heads = ['Date', 'Zone', 'Niveau', 'Ouvrage', 'Pièces manquantes'];
+      const head = () => { doc.setFillColor(...rgb(COL.navy)); doc.rect(M, y, CW, 7, 'F'); doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(255, 255, 255); let x = M; heads.forEach((h, i) => { doc.text(lat(h), x + 2, y + 4.8); x += widths[i]; }); y += 7; };
+      if (!missing || !missing.length) { doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(...rgb(COL.text)); doc.text('Aucune pièce manquante sur cette sélection.', M, y + 4); y += 10; }
+      else {
+        head(); let a = 0;
+        missing.forEach(r => {
+          const miss = DOC_COLS.filter(([k]) => r.docs[k].state === 'Manquant' || r.docs[k].state === 'Inaccessible').map(([k, l]) => l + (r.docs[k].state === 'Inaccessible' ? ' (inaccessible)' : '')).join(', ');
+          const cells = [frDate(r.date), r.zone, r.niv, r.ouvrage, miss], lines = cells.map((c, i) => doc.splitTextToSize(lat(c), widths[i] - 3)), h = Math.max(...lines.map(l => l.length)) * 3.7 + 2.6;
+          if (y + h > H - 16) { doc.addPage(); y = pageHead(doc, W, M, meta, true) + 2; head(); a = 0; }
+          if (a % 2) { doc.setFillColor(...rgb(COL.alt)); doc.rect(M, y, CW, h, 'F'); }
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(30, 41, 59); let x = M; lines.forEach((l, i) => { doc.text(l, x + 2, y + 4.2); x += widths[i]; });
+          doc.setDrawColor(...rgb(COL.line)); doc.setLineWidth(0.15); doc.line(M, y + h, W - M, y + h); y += h; a++;
+        });
+      }
+    }
+    const total = doc.getNumberOfPages(); for (let i = 1; i <= total; i++) { doc.setPage(i); pageFoot(doc, W, H, M, meta, i, total); }
+    return new Uint8Array(doc.output('arraybuffer'));
+  }
+
+  function workbook(recs, meta, fflate, { links, perDay = true, only = null, pv = null } = {}) {
     const used = new Set(), sheets = [];
     const nm = sheetName('Réceptions', used), c = counts(recs), nS = 4 + recs.length, rg = `'${nm}'!`;
     const R = (col) => `${rg}${col}5:${col}${Math.max(5, nS)}`;
@@ -285,10 +339,12 @@
       [{ v: 'Légende', s: 'head' }, { v: '', s: 'head' }],
       [{ v: 'Statuts : ⚠️ Réserve · ✅ Validé · ⏳ Attente · ↪ Reporté. Documents : Disponible / Manquant / En attente (contrôle non réalisé) / Inaccessible / N/A (exclu du dénominateur).', s: 'leg' }],
       [{ v: 'Complétude documentaire = pièces disponibles ÷ pièces requises (hors N/A). La réception technique n’équivaut pas à la conformité documentaire.', s: 'leg' }]];
-    sheets.push({ name: sheetName('Synthèse', used), tab: COL.navy, rows: syn, widths: [52, 16], merges: ['A1:B1', 'A2:B2', 'A3:B3'], heights: { 1: 22, 2: 18, 4: 6 }, portrait: true, paper: 9, footer: `&LSiteTeam / Quality Management - ${meta.ref}&RPage &P / &N` });
-    sheets.push({ ...dataSheet(nm, 'RÉCEPTIONS', recs, meta, links), name: nm }); used.add(nm.toLowerCase());
-    const miss = missingRecs(recs); sheets.push(dataSheet(sheetName('Pièces manquantes', used), 'PIÈCES MANQUANTES', miss, meta, links));
-    if (perDay && meta.period && meta.period.days > 1 && meta.period.days <= 31) [...new Set(recs.map(r => r.date))].forEach(d => sheets.push(dataSheet(sheetName('Jour ' + d, used), 'JOURNALIER ' + frDate(d), recs.filter(r => r.date === d), meta, links)));
+    if (pv) { const li = syn.findIndex(r => r[0] && r[0].v === 'Légende'), add = [[{ v: 'PV (réception)', s: 'head' }, { v: 'Nombre', s: 'head' }], [{ v: 'PV attendus (validés + réserve)', s: 'kpiL' }, { v: pv.due, s: 'kpi' }], [{ v: 'PV reçus', s: 'kpiL' }, { v: pv.recu, s: 'kpi' }], [{ v: 'PV livrés', s: 'kpiL' }, { v: pv.livre, s: 'kpi' }], [{ v: 'PV manquants', s: 'kpiL' }, { v: pv.manque, s: 'kpi' }], []]; syn.splice(li < 0 ? syn.length : li, 0, ...add); }
+    const want = k => !only || only.has(k);
+    if (want('syn')) sheets.push({ name: sheetName('Synthèse', used), tab: COL.navy, rows: syn, widths: [52, 16], merges: ['A1:B1', 'A2:B2', 'A3:B3'], heights: { 1: 22, 2: 18, 4: 6 }, portrait: true, paper: 9, footer: `&LSiteTeam / Quality Management - ${meta.ref}&RPage &P / &N` });
+    if (want('recs')) { sheets.push({ ...dataSheet(nm, 'RÉCEPTIONS', recs, meta, links), name: nm }); used.add(nm.toLowerCase()); }
+    const miss = missingRecs(recs); if (want('miss')) sheets.push(dataSheet(sheetName('Pièces manquantes', used), 'PIÈCES MANQUANTES', miss, meta, links));
+    if (perDay && !only && meta.period && meta.period.days > 1 && meta.period.days <= 31) [...new Set(recs.map(r => r.date))].forEach(d => sheets.push(dataSheet(sheetName('Jour ' + d, used), 'JOURNALIER ' + frDate(d), recs.filter(r => r.date === d), meta, links)));
     return QXlsx.build(sheets, { fflate, logo: logoBytes(meta.logo), styles: XSTYLES, dxfs: DXFS, title: 'Suivi qualité ' + meta.project, now: meta.now });
   }
 
@@ -353,7 +409,7 @@
     const signal = o.signal, check = () => { if (signal && signal.aborted) throw QZip.abortError(); };
     const base = QZip.slug(o.project || 'Projet', 40) + '_Qualite_' + (p.du === p.au ? p.du : `${p.du}_au_${p.au}`);
     if (o.kind === 'pdf') { check(); return { kind: 'pdf', name: base + '.pdf', mime: 'application/pdf', bytes: reportPdf(recs, o.jsPDF, meta), recs, counts: c, meta, missing: [] }; }
-    if (o.kind === 'xlsx') { check(); return { kind: 'xlsx', name: base + '.xlsx', mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', bytes: workbook(recs, meta, o.fflate), recs, counts: c, meta, missing: [] }; }
+    if (o.kind === 'xlsx') { check(); return { kind: 'xlsx', name: base + '.xlsx', mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', bytes: workbook(recs, meta, o.fflate, { only: o.only || null, pv: o.pv || null }), recs, counts: c, meta, missing: [] }; }
     if (o.kind === 'pdffull') {
       // PDF complet : synthèse + annexes originales, un chapitre par ouvrage, un séparateur par catégorie (titres exacts)
       check(); const QF = o.QFull; if (!QF) throw new Error('Module PDF complet indisponible');
@@ -391,5 +447,5 @@
     const z = await QZip.zip(all, { signal, onProgress: o.onProgress, forceZip64: o.forceZip64, sha: false });
     return { kind: 'zip', name: base + '.zip', mime: 'application/zip', blob: z.blob, recs, counts: c, meta, missing: pl.missing, manifest: man, files: z.files, zip64: z.zip64 };
   }
-  return { excludeFiles, subTitle, TZ, COL, STATUS, STATUS_ORDER, DOC_STATE, DOC_COLS, FOLDER, CAT_LABEL, ALL_CATS, statusOf, realised, casaYmd, casaToday, casaStartMs, addDays, frDate, frDateTime, period, inPeriod, rowFilter, filterText, ouvKey, docCell, model, counts, missingRecs, reportPdf, fichePdf, workbook, plan, build, lat, humanSize };
+  return { excludeFiles, subTitle, TZ, COL, STATUS, STATUS_ORDER, DOC_STATE, DOC_COLS, FOLDER, CAT_LABEL, ALL_CATS, statusOf, realised, casaYmd, casaToday, casaStartMs, addDays, frDate, frDateTime, period, inPeriod, rowFilter, filterText, ouvKey, docCell, model, counts, missingRecs, reportPdf, statsPdf, fichePdf, workbook, plan, build, lat, humanSize };
 });

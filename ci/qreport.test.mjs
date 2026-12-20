@@ -202,3 +202,18 @@ test('V9 : Excel avec toutes les colonnes de premier niveau (Partie, Labo 7J/28J
   const row5 = (s.match(/<row r="5"[\s\S]*?<\/row>/) || [''])[0];
   assert.ok(/<c r="P5"[^>]*><v>1<\/v>/.test(row5) && /<c r="Q5"[^>]*><v>0<\/v>/.test(row5) && /<c r="R5"[^>]*><v>2<\/v>/.test(row5) && /<c r="S5"[^>]*><v>1<\/v>/.test(row5), 'Labo 7J = 1, Labo 28J = 0, Photos = 2, Réserves = 1');
 });
+
+// ---- 1.0.405 : export du Suivi technique (cercles PV + pièces manquantes, Excel à feuilles au choix) ----
+test('statsPdf : PDF avec en-tête, cercles PV et pièces manquantes ; Excel : feuilles au choix + chiffres PV', async () => {
+  const items = [item('a', '2026-12-10', 'A', 'RDC', 'Poteau P1', 'ok', null, {}), item('b', '2026-12-10', 'A', 'RDC', 'Poteau P2', 'reserve', null, {})];
+  const recs = QR.model(items), S = { N: 2, complet: 0, reserves: 1, pv: { due: 2, recu: 1, livre: 0, manque: 1 }, topo: { n: 1 }, labo: { n: 0 }, listing: { n: 2 } };
+  const meta = { project: 'Grand Stade', company: 'ACME', user: 'T', periodLabel: 'Date : 10/12/2026', filters: 'Aucun filtre', generated: '10/12/2026', ref: 'ST-1' };
+  const pdf = QR.statsPdf(S, QR.missingRecs(recs), jsPDF, meta, {});
+  assert.equal(Buffer.from(pdf.slice(0, 4)).toString(), '%PDF'); assert.ok(pdf.length > 2000);
+  const pdf2 = QR.statsPdf(S, [], jsPDF, meta, { stats: false }); assert.equal(Buffer.from(pdf2.slice(0, 4)).toString(), '%PDF');
+  const full = await QR.build(items, { ...base, kind: 'xlsx', period: day('2026-12-10'), pv: S.pv });
+  const only = await QR.build(items, { ...base, kind: 'xlsx', period: day('2026-12-10'), only: new Set(['miss']) });
+  assert.ok(full.bytes.length > only.bytes.length, 'moins de feuilles = fichier plus petit');
+  const names = b => Object.keys(fflate.unzipSync(b)).filter(k => k.startsWith('xl/worksheets/sheet'));
+  assert.equal(names(only.bytes).length, 1); assert.ok(names(full.bytes).length >= 3);
+});

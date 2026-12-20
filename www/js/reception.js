@@ -126,12 +126,13 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
   const all = (scope ? scope.days : await DB.byProject('receptions', p.id)).filter(d => kindOf(d) === kind).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   view.recSearch = view.recSearch || {}; view.openMonths = view.openMonths || {};
   const q = (view.recSearch[kind] || '').trim().toLowerCase();
-  view.recNiv = view.recNiv || {}; const nivF = view.recNiv[kind] || '';
+  const arr = v => Array.isArray(v) ? v.filter(Boolean) : v ? [v] : [];   // 1.0.405 : chaque filtre accepte plusieurs valeurs (cases à cocher)
+  view.recNiv = view.recNiv || {}; const nivA = arr(view.recNiv[kind]), nivF = nivA.join(', ');
   const nivs = [...new Set(all.flatMap(d => d.rows.map(r => (r.niv || '').trim()).filter(Boolean)))].sort((a, b) => { const ia = NIVEAUX.findIndex(n => n.toLowerCase() === a.toLowerCase()), ib = NIVEAUX.findIndex(n => n.toLowerCase() === b.toLowerCase()); return ((ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib)) || a.localeCompare(b); });
-  view.recZone = view.recZone || {}; const zoneF = view.recZone[kind] || '';
+  view.recZone = view.recZone || {}; const zoneA = arr(view.recZone[kind]), zoneF = zoneA.join(', ');
   const zonesL = [...new Set(all.flatMap(d => d.rows.map(r => String(r.zone || '').trim()).filter(Boolean)))].sort((a, b) => (parseFloat(a) - parseFloat(b)) || a.localeCompare(b));
   view.recSt = view.recSt || {}; view.recResp = view.recResp || {}; view.recMonth = view.recMonth || {};
-  const stF = view.recSt[kind] || '', respF = view.recResp[kind] || '', monF = view.recMonth[kind] || '';
+  const stA = arr(view.recSt[kind]), respA = arr(view.recResp[kind]), monA = arr(view.recMonth[kind]), stF = stA.join(', '), respF = respA.join(', '), monF = monA.join(', ');
   const resps = [...new Set(all.flatMap(d => d.rows.map(r => String(r.resp || '').trim()).filter(Boolean)))].sort((a, b) => a.localeCompare(b, 'fr'));
   const months = [...new Set(all.map(regMonth).filter(Boolean))];
   // « Mes ouvrages » : périmètre du technicien (ouvrages dont il est responsable ou zones de son affectation) ; la direction voit tout par défaut
@@ -148,19 +149,20 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
   if (qst && App.recScope) view.recMine[kind] = App.recScope === 'mine';
   App.recScope = null;
   const mineF = !scope && !!view.recMine[kind] && !!(myName || myZones.length || (qst && qst.restricted));
-  view.recTech = view.recTech || {}; const techF = qst ? (view.recTech[kind] || '') : '';
-  view.recType = view.recType || {}; const typeF = view.recType[kind] || '';
-  view.recDay = view.recDay || {}; const dayF = !scope ? (view.recDay[kind] || '') : '';   // 1.0.402 : un jour précis (tableau de bord)
+  view.recTech = view.recTech || {}; const techA = qst ? arr(view.recTech[kind]) : [], techF = techA.join(', ');
+  view.recType = view.recType || {}; const typeA = arr(view.recType[kind]), typeF = typeA.join(', ');
+  view.recDay = view.recDay || {}; const dayA = !scope ? arr(view.recDay[kind]) : [], dayF = dayA.join(', ');   // jours choisis (feuille Filtres)
   const gen = !scope && !techSpace;   // Matrice générale (barre du haut)
   const typeOfEl = r => (typeof QM !== 'undefined' && QM.typeOfRow) ? QM.typeOfRow(r) : '';   // 1.0.402 : type saisi sur la ligne, sinon déduit du nom
   const typesL = [...new Set(all.flatMap(d => d.rows.filter(r => r.element).map(r => typeOfEl(r))).filter(Boolean))].sort((a, b) => (a === 'Autres') - (b === 'Autres') || a.localeCompare(b, 'fr'));
   const techs = qst ? [...new Set(all.flatMap(d => d.rows.map(r => r.qcCreatedBy).filter(Boolean)))] : [];
   const techName = uid => ((typeof Team !== 'undefined' && Team.members ? Team.members() : []).find(m => m.uid === uid) || {}).name || 'Collaborateur';
   const nFilt = [nivF, zoneF, ...(scope ? [] : [stF, respF, monF, mineF, techF, typeF, dayF])].filter(Boolean).length;   // le pilote Qualité à périmètres garde ses deux filtres   // le pilote Qualité à périmètres garde ses deux filtres
-  const matchX = (r, d, ignoreDay) => (!nivF || (r.niv || '').trim() === nivF) && (!zoneF || String(r.zone || '').trim() === zoneF) && (!stF || r.status === stF) &&
-    (!respF || String(r.resp || '').trim() === respF) && (!monF || !d || regMonth(d) === monF) && (ignoreDay || !dayF || !d || d.date === dayF) &&
+  const inA = (a, v) => !a.length || a.includes(v);
+  const matchX = (r, d, ignoreDay) => inA(nivA, (r.niv || '').trim()) && inA(zoneA, String(r.zone || '').trim()) && inA(stA, r.status) &&
+    inA(respA, String(r.resp || '').trim()) && (!monA.length || !d || monA.includes(regMonth(d))) && (ignoreDay || !dayA.length || !d || dayA.includes(d.date)) &&
     (!mineF || (qst && qst.restricted ? (!myZones.length || myZones.includes(String(r.zone || '').trim())) : ((myName && String(r.resp || '').trim().toLowerCase() === myName) || myZones.includes(String(r.zone || '').trim())))) &&
-    (!techF || r.qcCreatedBy === techF) && (!typeF || typeOfEl(r) === typeF);
+    (!techA.length || techA.includes(r.qcCreatedBy)) && inA(typeA, typeOfEl(r));
   const match = (r, d) => matchX(r, d, false);
   view.recPv = view.recPv || {}; const pvF = !isBeton(kind) && view.recPv[kind];
   const nMiss = isBeton(kind) ? 0 : all.reduce((a, d) => a + d.rows.filter(pvMissing).length, 0);
@@ -172,11 +174,14 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
   root.innerHTML = `<div class="kseg ${svTabs ? 'sv' : ''} ${noRec && !svTabs ? 'solo' : ''}"><button class="${!isBeton(kind) ? 'on' : ''}" data-k="reception" ${noRec ? 'hidden' : ''}>${icon('layers')} Réception${nPvAll ? ` <i>${nPvAll}</i>` : ''}</button><button class="${isBeton(kind) ? 'on' : ''}" data-k="beton">${icon('calendar')} Bétonnage</button>${svTabs}</div>
     ${!scope && isBeton(kind) ? decofBanner(p, all) : ''}
     <div class="search">${icon('search')}<input placeholder="Rechercher un ouvrage (ex : CR 77, voile…)" value="${esc(view.recSearch[kind] || '')}"></div>
-    ${gen ? (() => {   // 1.0.402 : filtres regroupés derrière UNE icône (plus de sélecteurs ni de puces éparpillés)
-      const pills = [[dayF, 'day', fmtDate(dayF)], [typeF, 'type', typeF], [nivF, 'niv', nivF], [zoneF, 'zone', 'Zone ' + zoneF], [stF, 'st', stF && stLabel(kind, stF)], [respF, 'resp', respF], [monF, 'mon', monF && monF.split('-').reverse().join('/')], [techF, 'tech', techF && techName(techF)], [mineF, 'mine', 'Mon suivi'], [pvF, 'pv', 'PV non reçus']].filter(x => x[0]);
-      const sel3 = `<div class="rf-3">${zonesL.length ? `<button type="button" class="fsel rf-sel${zoneF ? ' on' : ''}" data-f="zone"><small>Zone</small><b>${esc(zoneF ? 'Zone ' + zoneF : 'Toutes')}</b>${icon('chevdown')}</button>` : ''}${typesL.length ? `<button type="button" class="fsel rf-sel${typeF ? ' on' : ''}" data-f="type"><small>Type</small><b>${esc(typeF || 'Tous')}</b>${icon('chevdown')}</button>` : ''}${nivs.length ? `<button type="button" class="fsel rf-sel${nivF ? ' on' : ''}" data-f="niv"><small>Niveau</small><b>${esc(nivF || 'Tous')}</b>${icon('chevdown')}</button>` : ''}</div>`;
-      return sel3 + `<div class="rf-bar"><button type="button" class="rf-btn${pills.length ? ' on' : ''}" data-a="filt" aria-label="Filtres${pills.length ? ', ' + pills.length + ' actif(s)' : ''}">${FILTER_3D}<span>Filtres</span>${pills.length ? `<b>${pills.length}</b>` : ''}</button>
-        ${pills.length ? `<div class="rf-pills">${pills.map(([, k, lab]) => `<button type="button" class="rf-pill" data-rm="${k}" aria-label="Retirer ${esc(lab)}">${esc(lab)}<i aria-hidden="true">✕</i></button>`).join('')}<button type="button" class="rf-clr" data-rm="all">Effacer</button></div>` : ''}</div>`; })() : ''}
+    ${gen ? (() => {   // 1.0.405 : TOUS les filtres derrière l'icône « Filtres » (feuille en menus déroulants à cases) ; ici une seule ligne compacte
+      const P = [];   // pastilles : une par valeur choisie
+      dayA.forEach(v => P.push(['day', v, fmtDate(v)])); typeA.forEach(v => P.push(['type', v, v])); nivA.forEach(v => P.push(['niv', v, v])); zoneA.forEach(v => P.push(['zone', v, 'Zone ' + v]));
+      stA.forEach(v => P.push(['st', v, stLabel(kind, v)])); respA.forEach(v => P.push(['resp', v, v])); monA.forEach(v => P.push(['mon', v, v.split('-').reverse().join('/')])); techA.forEach(v => P.push(['tech', v, techName(v)]));
+      if (mineF) P.push(['mine', '', 'Mon suivi']); if (pvF) P.push(['pv', '', 'PV non reçus']);
+      return `<div class="rf-bar"><button type="button" class="rf-btn${P.length ? ' on' : ''}" data-a="filt" aria-label="Filtres${P.length ? ', ' + P.length + ' actif(s)' : ''}">${FILTER_3D}<span>Filtres</span>${P.length ? `<b>${P.length}</b>` : ''}</button>
+        <button type="button" class="rf-btn rf-exp" data-a="export" aria-label="Exporter : PDF, Excel, pièces">${icon('share')}<span>Exporter</span></button>
+        ${P.length ? `<div class="rf-pills">${P.map(([k, v, lab]) => `<button type="button" class="rf-pill" data-rm="${k}" data-v="${esc(v)}" aria-label="Retirer ${esc(lab)}">${esc(lab)}<i aria-hidden="true">✕</i></button>`).join('')}<button type="button" class="rf-clr" data-rm="all">Effacer</button></div>` : ''}</div>`; })() : ''}
     <div class="fbar ${scope ? '' : 'fbar-reg'}" ${gen ? 'hidden' : ''}>
       ${gen ? '' : `<button class="fsel ${nivF ? 'on' : ''}" data-f="niv"><small>Niveau</small><b>${esc(nivF || 'Tous')}</b>${icon('chevdown')}</button>
       <button class="fsel ${zoneF ? 'on' : ''}" data-f="zone"><small>Zone</small><b>${esc(zoneF ? 'Zone ' + zoneF : 'Toutes')}</b>${icon('chevdown')}</button>`}
@@ -215,27 +220,39 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
   const pvb = $('[data-a=pvf]', root); if (pvb) pvb.onclick = () => { view.recPv[kind] = !pvF; redraw(); };
   // 1.0.402 : retirer une pastille / ouvrir la feuille de filtres
   const ST = { day: view.recDay, type: view.recType, niv: view.recNiv, zone: view.recZone, st: view.recSt, resp: view.recResp, mon: view.recMonth, tech: view.recTech };
-  $$('[data-rm]', root).forEach(b => b.onclick = () => { const k = b.dataset.rm;
-    if (k === 'all') { Object.values(ST).forEach(o => o[kind] = ''); view.recMine[kind] = false; view.recPv[kind] = false; }
-    else if (k === 'mine') view.recMine[kind] = false; else if (k === 'pv') view.recPv[kind] = false; else ST[k][kind] = '';
+  $$('[data-rm]', root).forEach(b => b.onclick = () => { const k = b.dataset.rm, v = b.dataset.v;
+    if (k === 'all') { Object.values(ST).forEach(o => o[kind] = []); view.recMine[kind] = false; view.recPv[kind] = false; }
+    else if (k === 'mine') view.recMine[kind] = false; else if (k === 'pv') view.recPv[kind] = false; else ST[k][kind] = arr(ST[k][kind]).filter(x => x !== v);
     redraw(); });
   ($('[data-a=filt]', root) || {}).onclick = () => {
+    // 1.0.405 : feuille « Filtres » — un menu déroulant par critère (fermé par défaut), cases à cocher (plusieurs valeurs), jours dédoublonnés
     const rowsAll = all.flatMap(d => d.rows.filter(r => r.element).map(r => ({ r, d })));
-    const cur = () => ({ day: view.recDay[kind] || '', type: view.recType[kind] || '', niv: view.recNiv[kind] || '', zone: view.recZone[kind] || '', st: view.recSt[kind] || '', resp: view.recResp[kind] || '', mon: view.recMonth[kind] || '', tech: view.recTech[kind] || '' });
-    const cnt = (k, v) => { const c = cur(); c[k] = v; return rowsAll.filter(({ r, d }) => (!c.day || d.date === c.day) && (!c.type || typeOfEl(r) === c.type) && (!c.niv || String(r.niv || '').trim() === c.niv) && (!c.zone || String(r.zone || '').trim() === c.zone) && (!c.st || r.status === c.st) && (!c.resp || String(r.resp || '').trim() === c.resp) && (!c.mon || regMonth(d) === c.mon)).length; };
-    const secs = () => [['day', 'Jour', all.slice(0, 21).map(d => [d.date, fmtDate(d.date)])], ['type', 'Type d’ouvrage', typesL.map(x => [x, x])], ['niv', 'Niveau', nivs.map(x => [x, x])], ['zone', 'Zone', zonesL.map(x => [x, 'Zone ' + x])],
+    const GET = { day: x => x.d.date, type: x => typeOfEl(x.r), niv: x => String(x.r.niv || '').trim(), zone: x => String(x.r.zone || '').trim(), st: x => x.r.status, resp: x => String(x.r.resp || '').trim(), mon: x => regMonth(x.d), tech: x => x.r.qcCreatedBy };
+    const cur = () => ({ day: arr(view.recDay[kind]), type: arr(view.recType[kind]), niv: arr(view.recNiv[kind]), zone: arr(view.recZone[kind]), st: arr(view.recSt[kind]), resp: arr(view.recResp[kind]), mon: arr(view.recMonth[kind]), tech: arr(view.recTech[kind]) });
+    const cnt = (k, v) => { const c = cur(); return rowsAll.filter(x => Object.keys(GET).every(g => { const sel = g === k ? (v === null ? c[g] : [v]) : c[g]; return !sel.length || sel.includes(GET[g](x)); })).length; };
+    const days = [...new Set(all.map(d => d.date).filter(Boolean))].sort().reverse().slice(0, 60);   // une seule entrée par date (plusieurs tableaux le même jour)
+    const secs = () => [['day', 'Jour', days.map(x => [x, fmtDate(x)])], ['type', 'Type d’ouvrage', typesL.map(x => [x, x])], ['niv', 'Niveau', nivs.map(x => [x, x])], ['zone', 'Zone', zonesL.map(x => [x, 'Zone ' + x])],
       ['st', 'Statut', statusesFor(kind).map(k => [k, stLabel(kind, k)])], ['resp', 'Responsable', resps.map(x => [x, x])], ['mon', 'Mois', months.map(x => [x, x.split('-').reverse().join('/')])], ...(qst && techs.length ? [['tech', 'Technicien', techs.map(u => [u, techName(u)])]] : [])].filter(x => x[2].length);
     const s = sheet('<div class="rf-sheet"></div>', { title: 'Filtres', quality: glass }), box = $('.rf-sheet', s.el);
-    const draw = () => { const c = cur();
-      box.innerHTML = secs().map(([k, lab, opts]) => `<section class="rf-sec"><h4>${lab}</h4><div class="rf-ch"><button type="button" class="rf-c${!c[k] ? ' on' : ''}" data-k="${k}" data-v="">Tous</button>${opts.map(([v, l]) => { const n = cnt(k, v); return `<button type="button" class="rf-c${c[k] === v ? ' on' : ''}${n ? '' : ' zero'}" data-k="${k}" data-v="${esc(v)}">${esc(l)}<b>${n}</b></button>`; }).join('')}</div></section>`).join('')
-        + (!isBeton(kind) ? `<section class="rf-sec"><h4>Pièces</h4><div class="rf-ch"><button type="button" class="rf-c${view.recPv[kind] ? ' on' : ''}" data-k="pv">🔔 PV non reçus<b>${nMiss}</b></button>${myName || myZones.length || qst ? `<button type="button" class="rf-c${view.recMine[kind] ? ' on' : ''}" data-k="mine">Mon suivi uniquement</button>` : ''}</div></section>` : '')
-        + `<div class="btnrow"><button class="btn ghost" data-a="rz">Réinitialiser</button><button class="btn" data-a="ok">Voir ${cnt('day', c.day)} ouvrage(s)</button></div>`;
-      $$('[data-k]', box).forEach(b => b.onclick = () => { const k = b.dataset.k;
-        if (k === 'pv') view.recPv[kind] = !view.recPv[kind]; else if (k === 'mine') view.recMine[kind] = !view.recMine[kind]; else ST[k][kind] = b.dataset.v;
+    let openK = '';
+    const scroller = () => { let e = box; while (e && e !== document.body) { if (e.scrollHeight > e.clientHeight + 2 && /(auto|scroll)/.test(getComputedStyle(e).overflowY)) return e; e = e.parentElement; } return null; };
+    const draw = () => { const c = cur(), top = (scroller() || {}).scrollTop || 0;
+      box.innerHTML = secs().map(([k, lab, opts]) => { const sel = c[k], isOpen = openK === k, names = sel.map(v => (opts.find(o => o[0] === v) || [v, v])[1]);
+        return `<section class="rf-sec${isOpen ? ' open' : ''}${sel.length ? ' has' : ''}"><button type="button" class="rf-h" data-open="${k}" aria-expanded="${isOpen}"><h4>${lab}</h4><span class="rf-sum">${sel.length ? esc(names.join(', ')) : 'Tous'}</span>${sel.length ? `<em>${sel.length}</em>` : ''}<u aria-hidden="true">${icon('chevdown')}</u></button>
+          ${isOpen ? `<div class="rf-body"><button type="button" class="rf-o rf-all${sel.length ? '' : ' on'}" data-k="${k}" data-v=""><i class="rf-bx" aria-hidden="true"></i><span>Tous</span></button>${opts.map(([v, l]) => { const n = cnt(k, v), on = sel.includes(v); return `<button type="button" class="rf-o${on ? ' on' : ''}${n ? '' : ' zero'}" role="checkbox" aria-checked="${on}" data-k="${k}" data-v="${esc(v)}"><i class="rf-bx" aria-hidden="true"></i><span>${esc(l)}</span><b>${n}</b></button>`; }).join('')}</div>` : ''}</section>`; }).join('')
+        + (!isBeton(kind) ? `<section class="rf-sec rf-sec-p"><button type="button" class="rf-h" data-open="pcs" aria-expanded="${openK === 'pcs'}"><h4>Pièces</h4><span class="rf-sum">${[view.recPv[kind] && 'PV non reçus', view.recMine[kind] && 'Mon suivi'].filter(Boolean).join(', ') || 'Toutes'}</span><u aria-hidden="true">${icon('chevdown')}</u></button>
+          ${openK === 'pcs' ? `<div class="rf-body"><button type="button" class="rf-o${view.recPv[kind] ? ' on' : ''}" role="checkbox" aria-checked="${!!view.recPv[kind]}" data-k="pv"><i class="rf-bx" aria-hidden="true"></i><span>🔔 PV non reçus</span><b>${nMiss}</b></button>${myName || myZones.length || qst ? `<button type="button" class="rf-o${view.recMine[kind] ? ' on' : ''}" role="checkbox" aria-checked="${!!view.recMine[kind]}" data-k="mine"><i class="rf-bx" aria-hidden="true"></i><span>Mon suivi uniquement</span></button>` : ''}</div>` : ''}</section>` : '')
+        + `<div class="btnrow"><button class="btn ghost" data-a="rz">Réinitialiser</button><button class="btn" data-a="ok">Voir ${cnt('day', null)} ouvrage(s)</button></div>`;
+      $$('[data-open]', box).forEach(b => b.onclick = () => { openK = openK === b.dataset.open ? '' : b.dataset.open; draw(); });
+      $$('.rf-o', box).forEach(b => b.onclick = () => { const k = b.dataset.k, v = b.dataset.v;
+        if (k === 'pv') view.recPv[kind] = !view.recPv[kind]; else if (k === 'mine') view.recMine[kind] = !view.recMine[kind];
+        else if (!v) ST[k][kind] = []; else { const a = arr(ST[k][kind]); ST[k][kind] = a.includes(v) ? a.filter(x => x !== v) : [...a, v]; }
         redraw(); draw(); });
-      ($('[data-a=rz]', box) || {}).onclick = () => { Object.values(ST).forEach(o => o[kind] = ''); view.recMine[kind] = false; view.recPv[kind] = false; redraw(); draw(); };
-      ($('[data-a=ok]', box) || {}).onclick = () => s.close(); };
+      ($('[data-a=rz]', box) || {}).onclick = () => { Object.values(ST).forEach(o => o[kind] = []); view.recMine[kind] = false; view.recPv[kind] = false; redraw(); draw(); };
+      ($('[data-a=ok]', box) || {}).onclick = () => s.close();
+      const sc = scroller(); if (sc) sc.scrollTop = top; };
     draw(); };
+  ($('[data-a=export]', root) || {}).onclick = () => { if (typeof QD !== 'undefined' && QD.openExportX) QD.openExportX(p, { kind, all, hits: radialHits, filterText: [dayA.map(fmtDate).join(', '), typeA.join(', '), nivA.join(', '), zoneA.length ? 'Zone ' + zoneA.join(', ') : '', stA.map(v => stLabel(kind, v)).join(', '), respA.join(', ')].filter(Boolean).join(' · ') }); else toast('Export indisponible'); };
   $$('[data-rqf]', root).forEach(b => b.onclick = () => { ({ type: view.recType, niv: view.recNiv, zone: view.recZone })[b.dataset.rqf][kind] = b.dataset.v; redraw(); });
   ($('[data-a=qm]', root)||{}).onclick = () => { if (typeof QM !== 'undefined') QM.open(p); };
   $$('[data-f]', root).forEach(b => b.onclick = async () => {
@@ -265,12 +282,11 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
   const radialHits = [];
     for (const d of all) d.rows.forEach(r => { if (r.element && match(r, d) && (!q || fuzzyHas(`${r.element} ${r.zone} ${r.niv} ${r.obs} ${r.resp || ''} ${r.topo || ''} ${r.labo || ''} ${r.listing || ''}`, q))) radialHits.push({ d, r }); });
   if (!pvF && body && !scope && !techSpace && radialHits.length) mountRecMatrix(body, radialHits, kind,
-    { zone: zoneF, niv: nivF, type: typeF, pick: (dim, v) => { ({ zone: view.recZone, niv: view.recNiv, type: view.recType })[dim][kind] = v; redraw(); },
+    { zone: zoneA.length === 1 ? zoneA[0] : '', niv: nivA.length === 1 ? nivA[0] : '', type: typeA.length === 1 ? typeA[0] : '', pick: (dim, v) => { ({ zone: view.recZone, niv: view.recNiv, type: view.recType })[dim][kind] = v ? [v] : []; redraw(); },
       qm: !isBeton(kind) && typeof QM !== 'undefined' && QM.open ? () => QM.open(p) : null,
       // 1.0.402 : tableau de bord relié — jours (sans le filtre jour), statut, PV manquants
-      day: dayF, days: all.map(d => ({ d, rows: d.rows.filter(r => r.element && matchX(r, d, true)) })).filter(x => x.rows.length).slice(0, 30),
-      pickDay: v => { view.recDay[kind] = view.recDay[kind] === v ? '' : v; redraw(); },
-      setSt: v => { view.recSt[kind] = view.recSt[kind] === v ? '' : v; redraw(); }, setPv: () => { view.recPv[kind] = true; redraw(); } });
+      day: dayF,
+      setSt: v => { view.recSt[kind] = arr(view.recSt[kind]).includes(v) ? [] : [v]; redraw(); }, setPv: () => { view.recPv[kind] = true; redraw(); } });
 
   if (pvF) {
     const hits = [];
@@ -1697,7 +1713,7 @@ function mountRecMatrix(body, hits, kind, F) {
     box.innerHTML = `<header class="rmx-h"><b class="rmx-ttl">${dim === 'type' ? 'Par type d’ouvrage' : dim === 'niv' ? 'Par niveau · ' + esc(F.type) : 'Par zone · ' + esc(F.type + ' · ' + F.niv)}</b>
       ${F.qm ? `<button type="button" class="rmx-more" data-a="rmx-qm">${icon('grid')} Détail des pièces</button>` : ''}</header>
       <div class="rmx-w"><table class="rmx-t"><colgroup><col class="c0"></colgroup><thead><tr><th scope="col">${DIMS[dim][0]}</th>${COLS.map(([l]) => `<th scope="col">${l}</th>`).join('')}<th scope="col">${beton ? '%' : 'Complet'}</th></tr></thead>
-      <tbody>${groups.length > 1 ? row('', hits, true) : ''}${groups.map(([k, L]) => row(k, L, false)).join('')}</tbody></table></div>`;
+      <tbody>${groups.map(([k, L]) => row(k, L, false)).join('')}</tbody></table></div>`;
     box.querySelectorAll('tr[data-k]').forEach(tr => { const go = () => { const k = tr.dataset.k; F.pick(dim, F[dim] === k || k === '—' ? '' : k); }; tr.onclick = go; tr.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
     const qb = box.querySelector('[data-a=rmx-qm]'); if (qb) qb.onclick = F.qm;
   };
@@ -1707,26 +1723,40 @@ function mountRecMatrix(body, hits, kind, F) {
 }
 // 1.0.402 — tableau de bord de la Matrice générale (maquette du propriétaire) : anneaux PV / Topo / Labo / Listing,
 // alertes (réserves, PV manquants, labo à recevoir) et bande des jours ; tout est relié aux filtres (type, niveau, zone, jour).
+// 1.0.405 — chiffres communs au tableau de bord ET aux exports (mêmes nombres partout).
+// PV : attendus = ouvrages réceptionnés (validés ou avec réserve) ; reçus = PV reçu ; livrés = PV transmis au BET ; manquants = attendus − reçus.
+function recStats(hits) {
+  const Q = QDo(), N = hits.length, qm = typeof QM !== 'undefined' && QM.delivery;
+  const has = (r, k) => rchkOn(r, k) || (k === 'topo' ? Q.docIds(r, 'topo').length + Q.docIds(r, 'impl').length : Q.docIds(r, k).length) > 0;
+  const due = hits.filter(h => h.r.status === 'ok' || h.r.status === 'reserve');
+  const pvRecu = due.filter(h => rchkOn(h.r, 'pv') || Q.docIds(h.r, 'pv').length > 0);
+  const pvLivr = due.filter(h => qm ? QM.delivery(h.r, 'pv', Q.docIds(h.r, 'pv').length ? Q.docIds(h.r, 'pv') : ['pv-recu']).delivered : !!h.r.pvLivre);
+  const pvMiss = due.filter(h => !(rchkOn(h.r, 'pv') || Q.docIds(h.r, 'pv').length > 0));
+  const cat = k => { const n = hits.filter(h => has(h.r, k)).length; return { n, N, miss: N - n, pc: N ? Math.round(n * 100 / N) : 0 }; };
+  const pc = (n, d) => d ? Math.round(n * 100 / d) : 0;
+  return { N, complet: hits.filter(h => rowComplete(h.r)).length, reserves: hits.filter(h => h.r.status === 'reserve').length,
+    pv: { due: due.length, recu: pvRecu.length, livre: pvLivr.length, manque: pvMiss.length, pcRecu: pc(pvRecu.length, due.length), pcLivre: pc(pvLivr.length, due.length), pcManque: pc(pvMiss.length, due.length), missHits: pvMiss },
+    topo: cat('topo'), labo: cat('labo'), listing: cat('listing') };
+}
 function mountRecDash(anchor, hits, kind, F) {
-  const Q = QDo(), N = hits.length, done = k => hits.filter(h => rchkOn(h.r, k) || (k === 'topo' ? Q.docIds(h.r, 'topo').length + Q.docIds(h.r, 'impl').length : Q.docIds(h.r, k).length) > 0).length;
-  const RING = [['pv', 'PV', '#16B981'], ['topo', 'Topo', '#2C9BE6'], ['labo', 'Labo', '#8B5CF6'], ['listing', 'Listing', '#F59E0B']];
-  const ring = ([k, lab, c]) => { const n = done(k), pc = N ? Math.round(n * 100 / N) : 0, C = 2 * Math.PI * 30;
-    return `<div class="rd-ring" style="--c:${c}"><svg viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="30" class="rd-tr"/><circle cx="38" cy="38" r="30" class="rd-v" style="stroke-dasharray:${C.toFixed(1)};--off:${(C * (1 - pc / 100)).toFixed(1)};--C:${C.toFixed(1)}"/></svg><b data-cnt="${pc}">${pc}%</b><span>${lab}</span><small class="rd-ok">${n} présent${n > 1 ? 's' : ''}</small><small class="rd-ko">${N - n} manquant${N - n > 1 ? 's' : ''}</small></div>`; };
-  const res = hits.filter(h => h.r.status === 'reserve').length, pvm = hits.filter(h => h.r.status !== 'pending' && !rchkOn(h.r, 'pv')).length, lab = N - done('labo'), tot = res + pvm + lab;
-  const AL = [['res', 'Réserves', res, '#F59E0B'], ['pv', 'PV manquants', pvm, '#EF4444'], ['lab', 'Labo à recevoir', lab, '#8B5CF6']];
+  const S = recStats(hits), N = S.N;
+  // PV : trois cercles lisibles (reçus / livrés / manquants) puis les autres pièces
+  const RING = [['pvr', 'PV reçus', '#16B981', S.pv.recu, S.pv.due, 'attendus'], ['pvl', 'PV livrés', '#2C9BE6', S.pv.livre, S.pv.due, 'attendus'], ['pvm', 'PV manquants', '#EF4444', S.pv.manque, S.pv.due, 'attendus'],
+    ['topo', 'Topo', '#0EA5C6', S.topo.n, N, 'ouvrages'], ['labo', 'Labo', '#8B5CF6', S.labo.n, N, 'ouvrages'], ['listing', 'Listing', '#F59E0B', S.listing.n, N, 'ouvrages']];
+  const ring = ([k, lab, c, n, tot, unit]) => { const pc = tot ? Math.round(n * 100 / tot) : 0, C = 2 * Math.PI * 30;
+    return `<${k === 'pvm' && n ? 'button type="button" data-ring="pvm"' : 'div'} class="rd-ring" style="--c:${c}"><svg viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="30" class="rd-tr"/><circle cx="38" cy="38" r="30" class="rd-v" style="stroke-dasharray:${C.toFixed(1)};--off:${(C * (1 - pc / 100)).toFixed(1)};--C:${C.toFixed(1)}"/></svg><b data-cnt="${pc}">${pc}%</b><span>${lab}</span><small class="rd-ok">${n} / ${tot} ${unit}</small></${k === 'pvm' && n ? 'button' : 'div'}>`; };
+  const lab = S.labo.miss;
+  const AL = [['res', 'Réserves', S.reserves, '#F59E0B'], ['lab', 'Labo à recevoir', lab, '#8B5CF6']], tot = S.reserves + lab;
   let acc = 0; const C2 = 2 * Math.PI * 34, arcs = AL.map(([, , n, c]) => { const len = tot ? C2 * n / tot : 0, o = `<circle cx="44" cy="44" r="34" class="rd-arc" style="stroke:${c};stroke-dasharray:${Math.max(0, len - (len > 3 ? 2 : 0)).toFixed(1)} ${C2.toFixed(1)};stroke-dashoffset:${(-acc).toFixed(1)}"/>`; acc += len; return o; }).join('');
-  const days = (F.days || []).slice(0, 14);
   const el = document.createElement('section'); el.className = 'rdb'; el.setAttribute('aria-label', 'Tableau de bord du suivi technique');
-  el.innerHTML = `${days.length > 1 ? `<div class="rd-days" role="group" aria-label="Jours"><button type="button" class="rd-day${!F.day ? ' on' : ''}" data-day=""><b>Tous</b><small>${(F.days || []).reduce((a, x) => a + x.rows.length, 0)} ouvr.</small></button>${days.map(({ d, rows }) => { const c = rows.filter(r => rowComplete(r)).length;
-      return `<button type="button" class="rd-day${F.day === d.date ? ' on' : ''}" data-day="${d.date}"><b>${String(d.date).slice(8, 10)}/${String(d.date).slice(5, 7)}</b><small>${rows.length} ouvr.</small><i style="--p:${rows.length ? Math.round(c * 100 / rows.length) : 0}%"></i></button>`; }).join('')}</div>` : ''}
-    <div class="rd-tot2"><b>${N}</b><span>ouvrage${N > 1 ? 's' : ''} au total</span><em>${hits.filter(h => rowComplete(h.r)).length} complet${hits.filter(h => rowComplete(h.r)).length > 1 ? 's' : ''}</em></div>
+  el.innerHTML = `<div class="rd-tot2"><b>${N}</b><span>ouvrage${N > 1 ? 's' : ''} au total</span><em>${S.complet} complet${S.complet > 1 ? 's' : ''}</em></div>
     <div class="rd-rings">${RING.map(ring).join('')}</div>
-    <div class="rd-al"><div class="rd-al-h">${typeof QEspaces !== 'undefined' ? '' : ''}<span class="rd-bell" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0-6 6v3.6L4.4 15.2c-.4.6 0 1.3.7 1.3h13.8c.7 0 1.1-.7.7-1.3L18 12.6V9a6 6 0 0 0-6-6z" fill="#FFC21A" stroke="#B87400" stroke-width=".8"/><path d="M9.8 18.2a2.2 2.2 0 0 0 4.4 0z" fill="#B87400"/></svg></span><div><b>Alertes</b><small>Points à traiter${F.day ? ' · ' + fmtDate(F.day) : ''}</small></div></div>
+    <div class="rd-al"><div class="rd-al-h"><span class="rd-bell" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0-6 6v3.6L4.4 15.2c-.4.6 0 1.3.7 1.3h13.8c.7 0 1.1-.7.7-1.3L18 12.6V9a6 6 0 0 0-6-6z" fill="#FFC21A" stroke="#B87400" stroke-width=".8"/><path d="M9.8 18.2a2.2 2.2 0 0 0 4.4 0z" fill="#B87400"/></svg></span><div><b>Alertes</b><small>Points à traiter</small></div></div>
       <div class="rd-al-b"><svg class="rd-donut" viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="34" class="rd-tr"/>${arcs}</svg><div class="rd-tot"><b data-cnt="${tot}">${tot}</b><small>Alertes</small></div>
         <ul>${AL.map(([k, l, n, c]) => `<li><button type="button" data-al="${k}" ${n ? '' : 'disabled'}><i style="background:${c}"></i><span>${l}</span><b style="color:${c}">${n}</b></button></li>`).join('')}</ul></div></div>`;
   anchor.before(el);
-  el.querySelectorAll('[data-day]').forEach(b => b.onclick = () => F.pickDay(b.dataset.day));
-  el.querySelectorAll('[data-al]').forEach(b => b.onclick = () => { const k = b.dataset.al; if (k === 'res') F.setSt('reserve'); else if (k === 'pv') F.setPv(); else if (F.qm) F.qm(); });
+  el.querySelectorAll('[data-ring=pvm]').forEach(b => b.onclick = () => F.setPv());
+  el.querySelectorAll('[data-al]').forEach(b => b.onclick = () => { const k = b.dataset.al; if (k === 'res') F.setSt('reserve'); else if (F.qm) F.qm(); });
   // compteurs animés (0 → valeur), coupés en mouvement réduit / Éco
   const calm = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches || document.body.classList.contains('qg-eco-on'); } catch (e) { return false; } })();
   if (!calm) el.querySelectorAll('[data-cnt]').forEach(b => { const to = +b.dataset.cnt, pc = /%$/.test(b.textContent), t0 = performance.now(), step = t => { const k = Math.min(1, (t - t0) / 700), v = Math.round(to * (1 - Math.pow(1 - k, 3))); b.textContent = v + (pc ? '%' : ''); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); });
