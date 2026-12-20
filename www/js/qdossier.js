@@ -577,7 +577,7 @@
           const common = { logo: await projectLogo(p), user: who, project: p.name, company: companyName(p), period: QR.period(du, au), filtersText: ft, signal: prg.signal, allowEmpty: true };
           const nm = fname('Suivi_technique_' + (st.scope === 'one' ? sel[0].r.element : st.scope === 'period' ? du + '_au_' + au : 'filtres'));
           if (fmt === 'xlsx') {
-            const out = await QR.build(items, Object.assign({ kind: 'xlsx', fflate: F, only: st.xs, pv: S ? S.pv : null }, common));
+            const out = await QR.build(items, Object.assign({ kind: 'xlsx', fflate: F, only: st.xs, pv: S ? Object.assign({}, S.pv, { due: S.recep, topo: S.topo.n, labo: S.labo.n, listing: S.listing.n }) : null }, common));
             const d = await deliver(new Blob([out.bytes], { type: out.mime }), nm + '.xlsx', { signal: prg.signal }); prg.set(1); return { d, name: nm + '.xlsx' };
           }
           const recs = QR.model(items), c = QR.counts(recs), frN = QR.frDateTime(Date.now());

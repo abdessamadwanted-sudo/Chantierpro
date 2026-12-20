@@ -1724,32 +1724,33 @@ function mountRecMatrix(body, hits, kind, F) {
 // 1.0.402 — tableau de bord de la Matrice générale (maquette du propriétaire) : anneaux PV / Topo / Labo / Listing,
 // alertes (réserves, PV manquants, labo à recevoir) et bande des jours ; tout est relié aux filtres (type, niveau, zone, jour).
 // 1.0.405 — chiffres communs au tableau de bord ET aux exports (mêmes nombres partout).
-// PV : attendus = ouvrages réceptionnés (validés ou avec réserve) ; reçus = PV reçu ; livrés = PV transmis au BET ; manquants = attendus − reçus.
+// RÈGLE UNIQUE (1.0.406) : les 6 cercles (PV reçus / livrés / manquants, Topo, Labo, Listing) comptent UNIQUEMENT les ouvrages réceptionnés (validés + réserve).
+// Les ouvrages en attente ou reportés ne sont comptés ni dans le total ni dans les manquants. Reçus = pièce reçue ; livrés = PV transmis ; manquants = réceptionnés − reçus.
 function recStats(hits) {
   const Q = QDo(), N = hits.length, qm = typeof QM !== 'undefined' && QM.delivery;
   const has = (r, k) => rchkOn(r, k) || (k === 'topo' ? Q.docIds(r, 'topo').length + Q.docIds(r, 'impl').length : Q.docIds(r, k).length) > 0;
-  const due = hits.filter(h => h.r.status === 'ok' || h.r.status === 'reserve');
+  const due = hits.filter(h => h.r.status === 'ok' || (h.r.status === 'reserve' && !h.r.report));   // réceptionnés : validés + réserve (hors reportés)
   const pvRecu = due.filter(h => rchkOn(h.r, 'pv') || Q.docIds(h.r, 'pv').length > 0);
   const pvLivr = due.filter(h => qm ? QM.delivery(h.r, 'pv', Q.docIds(h.r, 'pv').length ? Q.docIds(h.r, 'pv') : ['pv-recu']).delivered : !!h.r.pvLivre);
   const pvMiss = due.filter(h => !(rchkOn(h.r, 'pv') || Q.docIds(h.r, 'pv').length > 0));
-  const cat = k => { const n = hits.filter(h => has(h.r, k)).length; return { n, N, miss: N - n, pc: N ? Math.round(n * 100 / N) : 0 }; };
+  const D = due.length, cat = k => { const n = due.filter(h => has(h.r, k)).length; return { n, N: D, miss: D - n, pc: D ? Math.round(n * 100 / D) : 0 }; };
   const pc = (n, d) => d ? Math.round(n * 100 / d) : 0;
-  return { N, complet: hits.filter(h => rowComplete(h.r)).length, reserves: hits.filter(h => h.r.status === 'reserve').length,
+  return { N, recep: D, complet: hits.filter(h => rowComplete(h.r)).length, reserves: hits.filter(h => h.r.status === 'reserve').length,
     pv: { due: due.length, recu: pvRecu.length, livre: pvLivr.length, manque: pvMiss.length, pcRecu: pc(pvRecu.length, due.length), pcLivre: pc(pvLivr.length, due.length), pcManque: pc(pvMiss.length, due.length), missHits: pvMiss },
     topo: cat('topo'), labo: cat('labo'), listing: cat('listing') };
 }
 function mountRecDash(anchor, hits, kind, F) {
-  const S = recStats(hits), N = S.N;
+  const S = recStats(hits), N = S.N, D = S.recep;
   // PV : trois cercles lisibles (reçus / livrés / manquants) puis les autres pièces
-  const RING = [['pvr', 'PV reçus', '#16B981', S.pv.recu, S.pv.due, 'attendus'], ['pvl', 'PV livrés', '#2C9BE6', S.pv.livre, S.pv.due, 'attendus'], ['pvm', 'PV manquants', '#EF4444', S.pv.manque, S.pv.due, 'attendus'],
-    ['topo', 'Topo', '#0EA5C6', S.topo.n, N, 'ouvrages'], ['labo', 'Labo', '#8B5CF6', S.labo.n, N, 'ouvrages'], ['listing', 'Listing', '#F59E0B', S.listing.n, N, 'ouvrages']];
+  const RING = [['pvr', 'PV reçus', '#16B981', S.pv.recu, D, 'réceptionnés'], ['pvl', 'PV livrés', '#2C9BE6', S.pv.livre, D, 'réceptionnés'], ['pvm', 'PV manquants', '#EF4444', S.pv.manque, D, 'réceptionnés'],
+    ['topo', 'Topo', '#0EA5C6', S.topo.n, D, 'réceptionnés'], ['labo', 'Labo', '#8B5CF6', S.labo.n, D, 'réceptionnés'], ['listing', 'Listing', '#F59E0B', S.listing.n, D, 'réceptionnés']];
   const ring = ([k, lab, c, n, tot, unit]) => { const pc = tot ? Math.round(n * 100 / tot) : 0, C = 2 * Math.PI * 30;
     return `<${k === 'pvm' && n ? 'button type="button" data-ring="pvm"' : 'div'} class="rd-ring" style="--c:${c}"><svg viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="30" class="rd-tr"/><circle cx="38" cy="38" r="30" class="rd-v" style="stroke-dasharray:${C.toFixed(1)};--off:${(C * (1 - pc / 100)).toFixed(1)};--C:${C.toFixed(1)}"/></svg><b data-cnt="${pc}">${pc}%</b><span>${lab}</span><small class="rd-ok">${n} / ${tot} ${unit}</small></${k === 'pvm' && n ? 'button' : 'div'}>`; };
   const lab = S.labo.miss;
   const AL = [['res', 'Réserves', S.reserves, '#F59E0B'], ['lab', 'Labo à recevoir', lab, '#8B5CF6']], tot = S.reserves + lab;
   let acc = 0; const C2 = 2 * Math.PI * 34, arcs = AL.map(([, , n, c]) => { const len = tot ? C2 * n / tot : 0, o = `<circle cx="44" cy="44" r="34" class="rd-arc" style="stroke:${c};stroke-dasharray:${Math.max(0, len - (len > 3 ? 2 : 0)).toFixed(1)} ${C2.toFixed(1)};stroke-dashoffset:${(-acc).toFixed(1)}"/>`; acc += len; return o; }).join('');
   const el = document.createElement('section'); el.className = 'rdb'; el.setAttribute('aria-label', 'Tableau de bord du suivi technique');
-  el.innerHTML = `<div class="rd-tot2"><b>${N}</b><span>ouvrage${N > 1 ? 's' : ''} au total</span><em>${S.complet} complet${S.complet > 1 ? 's' : ''}</em></div>
+  el.innerHTML = `<div class="rd-tot2"><b>${N}</b><span>ouvrage${N > 1 ? 's' : ''} au total</span><i class="rd-rec"><b>${D}</b> réceptionné${D > 1 ? 's' : ''}</i><em>${S.complet} complet${S.complet > 1 ? 's' : ''}</em></div>
     <div class="rd-rings">${RING.map(ring).join('')}</div>
     <div class="rd-al"><div class="rd-al-h"><span class="rd-bell" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0-6 6v3.6L4.4 15.2c-.4.6 0 1.3.7 1.3h13.8c.7 0 1.1-.7.7-1.3L18 12.6V9a6 6 0 0 0-6-6z" fill="#FFC21A" stroke="#B87400" stroke-width=".8"/><path d="M9.8 18.2a2.2 2.2 0 0 0 4.4 0z" fill="#B87400"/></svg></span><div><b>Alertes</b><small>Points à traiter</small></div></div>
       <div class="rd-al-b"><svg class="rd-donut" viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="34" class="rd-tr"/>${arcs}</svg><div class="rd-tot"><b data-cnt="${tot}">${tot}</b><small>Alertes</small></div>

@@ -198,3 +198,31 @@ html body #app.q-pearl #content .plv .plv-ic:not(.ic3d) svg { stroke: #fff !impo
 html body #app #content .plv .plv-ic.ic3d { --c: var(--fc, #197EB0); background: none !important; border: 0 !important; box-shadow: none !important; width: 38px !important; height: 38px !important; }
 html body #app #content .plv .plv-ic.ic3d svg { width: 38px !important; height: 38px !important; stroke: none !important; fill: none; filter: drop-shadow(0 1.5px 0 #00000066); overflow: visible; }
 html body #app #content .plv .plv-mi .plv-ic.ic3d { --c: var(--fc, #197EB0); }
+
+/* ---- 1.0.406 — rail plus fin et élégant (demande du propriétaire) : plus de fond sombre, tuiles de verre teinté plus petites autour des objets 3D,
+   en-tête coloré (marine → pétrole) pour que le titre et le fil d'Ariane ressortent ---- */
+html body #app.q-pearl :is(.q-crystal-fixed-tools, .st-ptools-p) .st-qa {
+  background: transparent !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; padding: 6px 8px 8px !important; gap: 8px !important;
+}
+html body #app .st-qa .st-qa-b:has(> i.ic3d) {
+  min-height: 62px !important; min-width: 62px; border-radius: 18px !important; padding: 6px 3px 5px !important; gap: 1px !important; overflow: hidden; isolation: isolate;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--c, #1F6FD1) 24%, #FFFFFF) 0%, color-mix(in srgb, var(--c, #1F6FD1) 9%, #FFFFFF) 100%) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(1.5); backdrop-filter: blur(10px) saturate(1.5);
+  border: 1.5px solid color-mix(in srgb, var(--c, #1F6FD1) 52%, #FFFFFF) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c, #1F6FD1) 11%, transparent), 0 9px 16px -11px color-mix(in srgb, var(--c, #1F6FD1) 85%, #000000), 0 -4px 8px -6px color-mix(in srgb, var(--c, #1F6FD1) 45%, transparent) inset !important;
+}
+html body #app .st-qa .st-qa-b > i.ic3d, html body #app .st-qa .st-qa-b > i.ic3d svg { width: 34px !important; height: 34px !important; }
+html body #app .st-qa .st-qa-b > i.ic3d svg { filter: drop-shadow(0 2px 1px color-mix(in srgb, var(--c, #1F6FD1) 45%, transparent)) !important; }
+html body #app .st-qa .st-qa-b:has(> i.ic3d) span { color: #123047 !important; text-shadow: none !important; font-size: 8.6px !important; font-weight: 700 !important; }
+html body #app .st-qa .st-qa-b:has(> i.ic3d):active { transform: translateY(1px) scale(.98); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c, #1F6FD1) 11%, transparent) !important; }
+@media (min-width: 700px) {
+  html body #app .st-qa .st-qa-b:has(> i.ic3d) { min-height: 84px !important; min-width: 84px; }
+  html body #app .st-qa .st-qa-b > i.ic3d, html body #app .st-qa .st-qa-b > i.ic3d svg { width: 46px !important; height: 46px !important; }
+  html body #app .st-qa .st-qa-b:has(> i.ic3d) span { font-size: 11.5px !important; }
+}
+/* en-tête : même couleur claire qu'avant, avec un cadre épais en arc-en-ciel élégant */
+html body #app.q-pearl > .topbar {
+  border: 3.5px solid transparent !important;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F1F3F5 100%) padding-box, linear-gradient(115deg, #7B2FBE 0%, #2563EB 20%, #0EA5C6 40%, #16B981 60%, #F59E0B 80%, #E5484D 100%) border-box !important;
+  box-shadow: 0 10px 20px -12px #17212B66 !important;
+}

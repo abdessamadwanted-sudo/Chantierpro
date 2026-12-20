@@ -206,7 +206,7 @@ test('V9 : Excel avec toutes les colonnes de premier niveau (Partie, Labo 7J/28J
 // ---- 1.0.405 : export du Suivi technique (cercles PV + pièces manquantes, Excel à feuilles au choix) ----
 test('statsPdf : PDF avec en-tête, cercles PV et pièces manquantes ; Excel : feuilles au choix + chiffres PV', async () => {
   const items = [item('a', '2026-12-10', 'A', 'RDC', 'Poteau P1', 'ok', null, {}), item('b', '2026-12-10', 'A', 'RDC', 'Poteau P2', 'reserve', null, {})];
-  const recs = QR.model(items), S = { N: 2, complet: 0, reserves: 1, pv: { due: 2, recu: 1, livre: 0, manque: 1 }, topo: { n: 1 }, labo: { n: 0 }, listing: { n: 2 } };
+  const recs = QR.model(items), S = { N: 2, recep: 2, complet: 0, reserves: 1, pv: { due: 2, recu: 1, livre: 0, manque: 1 }, topo: { n: 1 }, labo: { n: 0 }, listing: { n: 2 } };
   const meta = { project: 'Grand Stade', company: 'ACME', user: 'T', periodLabel: 'Date : 10/12/2026', filters: 'Aucun filtre', generated: '10/12/2026', ref: 'ST-1' };
   const pdf = QR.statsPdf(S, QR.missingRecs(recs), jsPDF, meta, {});
   assert.equal(Buffer.from(pdf.slice(0, 4)).toString(), '%PDF'); assert.ok(pdf.length > 2000);
