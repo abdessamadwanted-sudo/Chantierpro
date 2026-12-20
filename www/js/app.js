@@ -1002,31 +1002,34 @@ async function renderPlans(root) {
     const badge = g => { const o = alertBy[g.f.id]; return o ? `<em class="plv-al${o.red ? ' red' : ''}" title="${o.n} alerte${o.n > 1 ? 's' : ''}">${icon('alert')}<b>${o.n}</b></em>` : ''; };
     const idx = groups.indexOf(lvl), folded = !allLv && !!App.planFold[lvl.f.id];
     const nTot = groups.reduce((a, g) => a + nOf(g), 0);
+    // 1.0.405 : l'icône du niveau est le plan 3D du rail (même dessin), à la couleur du niveau ; repli = icône historique
+    const plvIc = fb => { const d3 = typeof DockIcons3D !== 'undefined' ? DockIcons3D.svg('plansqa', fb) : ''; return d3 ? `<i class="plv-ic ic3d">${d3}</i>` : `<i class="plv-ic">${icon(fb)}</i>`; };
     const bar = document.createElement('nav'); bar.className = 'plv'; bar.setAttribute('aria-label', 'Niveaux');
-    bar.innerHTML = `<div class="plv-row"><div class="plv-sel"><button type="button" class="plv-cur" aria-haspopup="true" aria-expanded="false" style="--fc:${allLv ? '#087A90' : colOf(lvl, idx)}"><i class="plv-ic">${icon(allLv ? 'layers' : 'folder')}</i><span><b>${allLv ? 'Tous les niveaux' : esc(lvl.f.name)}</b><small>${allLv ? nTot : nOf(lvl)} plan${(allLv ? nTot : nOf(lvl)) > 1 ? 's' : ''}</small></span>${allLv ? '' : badge(lvl)}<u class="plv-chev">${icon('chevdown')}</u></button>`
+    bar.innerHTML = `<div class="plv-row"><div class="plv-sel"><button type="button" class="plv-cur" aria-haspopup="true" aria-expanded="false" style="--fc:${allLv ? '#087A90' : colOf(lvl, idx)}">${plvIc(allLv ? 'layers' : 'folder')}<span><b>${allLv ? 'Tous les niveaux' : esc(lvl.f.name)}</b><small>${allLv ? nTot : nOf(lvl)} plan${(allLv ? nTot : nOf(lvl)) > 1 ? 's' : ''}</small></span>${allLv ? '' : badge(lvl)}<u class="plv-chev">${icon('chevdown')}</u></button>`
       + (!allLv && lvl.f.id !== '_none' ? `<button type="button" class="plv-act plv-more" aria-label="Options du niveau : renommer, ordre, supprimer" title="Renommer · ordre · supprimer">${icon('more')}</button>` : '')
       + `<button type="button" class="plv-act plv-add" aria-label="Nouveau niveau" title="Nouveau niveau">${icon('plus')}</button></div>`   // 1.0.376 : ⋮ et + dans le cadre du niveau
       + `<button type="button" class="plv-fold" aria-label="${folded ? 'Déplier le niveau' : 'Replier le niveau'}" aria-expanded="${!folded}"><u>${icon('chevdown')}</u></button></div>`
-      + `<div class="plv-menu" role="menu" hidden>${groups.length > 1 ? `<button type="button" class="plv-mi${allLv ? ' on' : ''}" role="menuitem" data-fid="__all" style="--fc:#087A90"><i class="plv-ic">${icon('layers')}</i><span><b>Tous les niveaux</b><small>${nTot} plan${nTot > 1 ? 's' : ''}</small></span></button>` : ''}${groups.map((g, i) => `<button type="button" class="plv-mi${!allLv && g === lvl ? ' on' : ''}" role="menuitem" data-fid="${esc(g.f.id)}" style="--fc:${colOf(g, i)}"><i class="plv-ic">${icon('folder')}</i><span><b>${esc(g.f.name)}</b><small>${nOf(g)} plan${nOf(g) > 1 ? 's' : ''}</small></span>${badge(g)}</button>`).join('')}</div>`
+      + `<div class="plv-menu" role="menu" hidden>${groups.length > 1 ? `<button type="button" class="plv-mi${allLv ? ' on' : ''}" role="menuitem" data-fid="__all" style="--fc:#087A90">${plvIc('layers')}<span><b>Tous les niveaux</b><small>${nTot} plan${nTot > 1 ? 's' : ''}</small></span></button>` : ''}${groups.map((g, i) => `<button type="button" class="plv-mi${!allLv && g === lvl ? ' on' : ''}" role="menuitem" data-fid="${esc(g.f.id)}" style="--fc:${colOf(g, i)}">${plvIc('folder')}<span><b>${esc(g.f.name)}</b><small>${nOf(g)} plan${nOf(g) > 1 ? 's' : ''}</small></span>${badge(g)}</button>`).join('')}</div>`
       + `<div class="plv-cat"></div>`;
     box.before(bar);
     // 1.0.402 (maquette du propriétaire) : Plans en radial — au centre « Projet · Plans », autour les NIVEAUX en tuiles 3D
     // (couleur du niveau, nombre de plans) ; toucher un niveau l'ouvre avec ses plans, toucher le centre = tous les niveaux.
     // 1.0.403 : toujours affiché (dès 1 niveau) ; au-delà de 11 niveaux, une tuile « + N » ouvre la liste complète des niveaux.
     // Niveau choisi → radial des LOTS de ce niveau (centre = le niveau, toucher un lot = ses plans juste en dessous).
+    const SHOW_PLAN_RADIAL = false;   // 1.0.405 : graphique radial des Plans retiré de l'écran (demande du propriétaire)
     const goTop = () => renderPlans(root).then(() => { const r2 = root.querySelector('.prad'); if (r2) r2.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
     if (!allLv && lvl && lvl.f.id !== '_none' && typeof planLots === 'function') {
       const lvPlans = lvl.plans.concat(...lvl.subs.map(s2 => s2.plans)), lots = (typeof lotsVis === 'function' ? lotsVis(lvl.f, planLots(App.project)) : planLots(App.project)).filter(l => !l.up);
       const kids = l => (typeof lotIdsWithKids === 'function' ? lotIdsWithKids(App.project, l.id) : [l.id]);
       const lg = lots.map(l => ({ f: { id: 'L:' + l.id, name: l.name }, plans: lvPlans.filter(pl => kids(l).includes(pl.lotId)), subs: [], c: l.c, e: l.e })).filter(g => g.plans.length || lots.length <= 12);
       const curSel = (App.lotSel || {})[lvl.f.id], curG = lg.find(g => g.f.id === 'L:' + curSel) || null, lvIdx = groups.indexOf(lvl);
-      if (lg.length) bar.before(planRadial(lg.slice(0, 12), curG, g => g.c || '#4E5B67', g => g.plans.length, fid => {
+      if (SHOW_PLAN_RADIAL && lg.length) bar.before(planRadial(lg.slice(0, 12), curG, g => g.c || '#4E5B67', g => g.plans.length, fid => {
         if (fid === '__levels') { App.planLevel = '__all'; return goTop(); }
         App.lotSel = App.lotSel || {}; App.lotSel[lvl.f.id] = fid === '__lv' || (curG && curG.f.id === fid) ? '__all' : fid.slice(2); goTop();
       }, { kicker: 'NIVEAU', title: lvl.f.name, color: colOf(lvl, lvIdx), coreId: '__levels', coreLabel: 'Revenir aux niveaux', back: curG ? ['__lv', 'Tous les lots de ' + lvl.f.name] : ['__levels', 'Tous les niveaux'], hint: '' }));
     } else {
       const many = groups.length > 12, shown = many ? groups.slice(0, 11) : groups, more = many ? { f: { id: '__more', name: '+ ' + (groups.length - 11) + ' niveaux' }, plans: groups.slice(11).flatMap(g => g.plans.concat(...g.subs.map(s2 => s2.plans))), subs: [] } : null;
-      bar.before(planRadial(more ? shown.concat(more) : shown, null, (g, i) => g.f.id === '__more' ? '#4E5B67' : colOf(g, i), nOf, fid => {
+      if (SHOW_PLAN_RADIAL) bar.before(planRadial(more ? shown.concat(more) : shown, null, (g, i) => g.f.id === '__more' ? '#4E5B67' : colOf(g, i), nOf, fid => {
         if (fid === '__more') { const c = bar.querySelector('.plv-cur'); if (c) c.click(); return; }
         App.planLevel = fid; App.planFold = App.planFold || {}; if (fid !== '__all') App.planFold[fid] = false; goTop(); }, { hint: 'Touchez un niveau : ses lots s’affichent' }));
     }

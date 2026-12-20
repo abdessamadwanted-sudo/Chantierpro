@@ -158,3 +158,43 @@ html body .qg.qg-pearl .qg-label { fill: #FFFFFF; stroke: color-mix(in srgb, var
 .prad .prad-l{fill:#fff;stroke:#2B3A4D;stroke-width:3px;paint-order:stroke }
 .prad-back{background:linear-gradient(180deg,#FFFFFF,#EAF0F6);color:#1B3A5C;border:1px solid #C9D6E4 }
 .prad line{stroke-opacity:1 }
+
+/* ---- 1.0.405 — rail de raccourcis du haut : objets 3D en SVG sur tuiles de verre saturé (demande du propriétaire) ----
+   Les dessins viennent de js/dock-icons3d.js ; sans dessin, l'icône filaire historique reste affichée (le sélecteur :has ne s'applique pas). */
+html body #app .st-qa .st-qa-b:has(> i.ic3d) {
+  position: relative; overflow: hidden; isolation: isolate; border-radius: 19px !important; min-height: 76px !important; gap: 1px !important; padding: 8px 2px 7px !important;
+  border: 1px solid color-mix(in srgb, var(--c, #1F6FD1) 70%, #000000) !important;
+  background:
+    linear-gradient(180deg, var(--c, #1F6FD1) 0%, color-mix(in srgb, var(--c, #1F6FD1) 70%, #000000) 100%) !important;
+  box-shadow: 0 -2px 0 #00000030 inset, 0 3px 0 color-mix(in srgb, var(--c, #1F6FD1) 58%, #000000), 0 9px 14px -9px color-mix(in srgb, var(--c, #1F6FD1) 75%, #000000) !important;
+}
+html body #app .st-qa .st-qa-b > i.ic3d {
+  display: grid !important; place-items: center; width: 44px !important; height: 44px !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; flex: none;
+}
+html body #app .st-qa .st-qa-b > i.ic3d svg {
+  width: 44px !important; height: 44px !important; stroke: none !important; color: inherit; overflow: visible;
+  filter: drop-shadow(0 2px 0 color-mix(in srgb, var(--c, #1F6FD1) 55%, #000000)) !important;
+}
+html body #app .st-qa .st-qa-b:has(> i.ic3d) span { color: #fff !important; text-shadow: 0 1px 0 #00000066 !important; font-weight: 700 !important; font-size: 9.2px !important; overflow: visible !important; text-overflow: clip !important; max-width: 100%; letter-spacing: 0 !important; }
+html body #app .st-qa .st-qa-b:has(> i.ic3d):active { transform: translateY(2px); box-shadow: 0 1px 0 color-mix(in srgb, var(--c, #1F6FD1) 58%, #000000) !important; }
+html body #app .st-qa .st-qa-b:has(> i.ic3d):active > i.ic3d svg { transform: translateY(1px) scale(.97); }
+@media (prefers-reduced-motion: no-preference) { html body #app .st-qa .st-qa-b > i.ic3d svg { transition: transform .18s cubic-bezier(.2, .9, .25, 1.2); } html body #app .st-qa .st-qa-b:hover > i.ic3d svg { transform: translateY(-1px) scale(1.04); } }
+@media (min-width: 700px) {
+  html body #app .st-qa .st-qa-b:has(> i.ic3d) { min-height: 104px !important; gap: 6px !important; }
+  html body #app .st-qa .st-qa-b > i.ic3d, html body #app .st-qa .st-qa-b > i.ic3d svg { width: 58px !important; height: 58px !important; }
+  html body #app .st-qa .st-qa-b:has(> i.ic3d) span { font-size: 13px !important; }
+}
+
+/* ---- 1.0.405 — écran Plans épuré (demande du propriétaire) : plus de fond ni de cadre autour du rail et du niveau, graphique radial retiré ;
+   la barre où l'on choisit le niveau prend l'ardoise du rail de raccourcis (texte blanc, boutons verre sombre). */
+html body #app.q-pearl #content .plv { position: static !important; background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; padding: 2px 0 8px !important; margin: 0 !important; }
+html body #app.q-pearl #content .fcard.lvl-only { background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; padding: 0 !important; }
+html body #app.q-pearl #content .plv :is(.plv-sel, .plv-fold) { background: linear-gradient(180deg, #3A4356 0%, #252C3A 100%) !important; border: 1px solid #1B2130 !important; box-shadow: 0 -2px 0 #00000033 inset, 0 3px 0 #161B27 !important; }
+html body #app.q-pearl #content .plv .plv-sel .plv-act { background: #FFFFFF1A !important; border-color: #FFFFFF2E !important; color: #fff !important; }
+html body #app.q-pearl #content .plv :is(.plv-cur, .plv-cur b, .plv-cur small, .plv-chev, .plv-fold, .plv-fold u, .plv-act, .plv-act svg) { color: #fff !important; }
+html body #app.q-pearl #content .plv .plv-cur small { color: #C9D2DE !important; }
+html body #app.q-pearl #content .plv .plv-ic:not(.ic3d) { background: color-mix(in srgb, var(--fc, #7f93c4) 38%, #252C3A) !important; border: 0 !important; color: #fff !important; }
+html body #app.q-pearl #content .plv .plv-ic:not(.ic3d) svg { stroke: #fff !important; fill: color-mix(in srgb, var(--fc, #7f93c4) 45%, transparent) !important; }
+html body #app #content .plv .plv-ic.ic3d { --c: var(--fc, #197EB0); background: none !important; border: 0 !important; box-shadow: none !important; width: 38px !important; height: 38px !important; }
+html body #app #content .plv .plv-ic.ic3d svg { width: 38px !important; height: 38px !important; stroke: none !important; fill: none; filter: drop-shadow(0 1.5px 0 #00000066); overflow: visible; }
+html body #app #content .plv .plv-mi .plv-ic.ic3d { --c: var(--fc, #197EB0); }
