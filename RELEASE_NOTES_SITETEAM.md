@@ -1,3 +1,9 @@
+## 1.0.407
+
+- Icônes cristal 3D du Service Qualité : une planche locale de 56 pictogrammes 3D (WebP, 124 Kio) remplace les anciens raccourcis.
+- Radial Qualité : les huit catégories reçoivent leur pictogramme cristal 3D.
+- Plans, Réception et Alertes : nouvelles icônes 3D ; la cloche des Alertes garde le compteur réel calculé par l'application, et les statuts conservent leurs libellés et leurs actions.
+
 ## 1.0.406
 
 - Suivi technique : une seule règle de calcul — les 6 cercles (PV reçus / livrés / manquants, Topo, Labo, Listing) comptent uniquement les ouvrages réceptionnés (validés + réserve) ; l'en-tête affiche « N ouvrages au total » et « X réceptionnés ». Mêmes chiffres dans le PDF et l'Excel.
