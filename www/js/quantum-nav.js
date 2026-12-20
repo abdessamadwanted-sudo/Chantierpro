@@ -390,7 +390,8 @@ const QuantumNav = (() => {
         const badge = crystal(node.link || node.id, '', 'crystal-radial');
         if (badge) {
           const size = +(39 * K).toFixed(1);
-          const art = sv(group, 'svg', { x: x - size / 2, y: y - 35 * K, width: size, height: size,
+          const tile = sv(group, 'g', { class: 'qg-t3d', 'pointer-events': 'none' });
+          const art = sv(tile, 'svg', { x: x - size / 2, y: y - 35 * K, width: size, height: size,
             viewBox: '0 0 24 24', 'pointer-events': 'none', 'aria-hidden': 'true' });
           art.innerHTML = badge;
         } else if (pearl) {   // tuile 3D (aucun reflet blanc sur la catégorie, aucun trait parasite)

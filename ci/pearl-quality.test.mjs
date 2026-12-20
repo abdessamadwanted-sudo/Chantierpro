@@ -17,17 +17,17 @@ const team = [
   { id: 'n4', name: 'Poste vacant', poste: 'tsq', service: 'qual', branche: 'chantier', vacant: true },
   { id: 'x1', name: 'Hors qualité', poste: 'chef', service: 'trav', branche: '' },
 ];
-const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="file://${www}/">
 ${css.map(f => `<link rel="stylesheet" href="file://${www}/${f}">`).join('\n')}</head><body style="margin:0">
 <div id="app" class="q-premium-shell q-service-brand q-pearl"><div class="topbar"><div class="tb-title"><b class="q-brand-title">SITE<em>TEAM</em><span class="q-service-mark" id="mark"></span></b><div class="tb-crumb">Organisation › Projet de recette › Service Qualité</div></div><div id="tbActions"><button class="iconbtn q-alerts">!<b>3</b></button></div></div>
 <nav class="q-premium-shell q-crystal-fixed-tools"><div class="st-qa qa-m">${['Plans', 'Suivi technique', 'Maquette 3D', 'Modèles 3D', 'Avancement', 'Planning'].map((l, i) => `<button class="st-qa-b" style="--c:#2563eb"><i>${i}</i><span>${l}</span></button>`).join('')}</div></nav>
 <div class="content" id="content"><div class="q360"><div class="q-project-layout"><main class="q-project-content"><div class="q-home-cats" id="h"></div></main></div></div></div></div>
 <button id="plansFab">P</button><button id="st-ai-fab" class="ai-fab">M</button>
-<script src="file://${www}/js/quantum-nav.js"></script><script src="file://${www}/js/qespaces.js"></script>
+<script src="file://${www}/js/dock-icons3d.js"></script><script src="file://${www}/js/quantum-nav.js"></script><script src="file://${www}/js/qespaces.js"></script>
 <script>
 window.__opened = []; window.__team = ${JSON.stringify(team)};
 const icon = n => '<svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>';
-document.getElementById('mark').innerHTML = QEspaces.BRAND;
+document.getElementById('mark').innerHTML = DockIcons3D.badge('quality', '', 'q-pearl-mark');
 const entries = [['home','Accueil','home'],['team','Espaces professionnels','team'],['admin','Espaces administratifs','folder'],['spatial','Périmètres terrain','layers'],['direction','Organigramme','team'],['technical','Suivi technique','layers'],['administrative','Suivi administratif','table'],['laboratory','Laboratoire','form'],['library','Bibliothèque générale','folder'],['recolement','Récolement','folder'],['planning','Planning','calendar'],['tasks','Mes tâches','tasks']];
 const espaces = QEspaces.radialNode({ team: window.__team });
 const nodes = QuantumNav.qualityRegistry(entries, { order: ['technical','library','recolement','direction','espaces','spatial','planning'], extra: [espaces], nest: { espaces: ['admin','team'] }, decorate: QEspaces.decorate });
@@ -35,8 +35,8 @@ window.__nodes = nodes;
 window.__plans = 0; window.__mic = 0; window.__bell = 0;
 document.getElementById('plansFab').onclick = () => window.__plans++; document.getElementById('st-ai-fab').onclick = () => window.__mic++;
 QuantumNav.mount(document.getElementById('h'), { title: 'Service Qualité', nodes, icon, pearl: true, open: id => window.__opened.push(id),
-  footActions: [{ place: 'left', cls: 'qg-fplans', label: 'Plans', html: icon(), onClick: () => document.getElementById('plansFab').click() },
-    { place: 'right', cls: 'qg-fmic', label: 'Assistant vocal', html: icon(), onClick: () => document.getElementById('st-ai-fab').click(), visible: () => true }] });
+  footActions: [{ place: 'left', cls: 'qg-fplans', label: 'Plans', html: DockIcons3D.badge('dashboard'), onClick: () => document.getElementById('plansFab').click() },
+    { place: 'right', cls: 'qg-fmic', label: 'Assistant vocal', html: DockIcons3D.badge('voice'), onClick: () => document.getElementById('st-ai-fab').click(), visible: () => true }] });
 QEspaces.bell(document.getElementById('content'), 10, () => window.__bell++);
 </script></body></html>`;
 const file = path.join(out, 'harnais-perle.html'); fs.writeFileSync(file, html);
@@ -86,6 +86,18 @@ for (const [name, w, h] of VIEWS) {
   ok(m.shine === 0 && m.dots === 16, `${name} : aucun reflet blanc sur les catégories (1.0.400–402), points d'attache (${m.shine} reflets, ${m.dots} points)`);
   ok(m.mark, `${name} : pictogramme Qualité (fiche cochée + casque) dans l'en-tête`);
   if (name === 'mobile-412') {
+    const artwork = await p.evaluate(async () => {
+      const icons = [...document.querySelectorAll('.qg-node svg.crystal-radial > image')];
+      const frames = new Set(icons.map(image => image.parentNode.getAttribute('viewBox')));
+      const planche = new Image();
+      planche.src = icons[0]?.getAttribute('href') || '';
+      await planche.decode();
+      return { distinct: frames.size, size: [planche.width, planche.height].join('x'),
+        shortcuts: document.querySelectorAll('.qg-fbtn .crystal-icon').length,
+        bell: !!document.querySelector('.qg-alert-bell .crystal-icon') };
+    });
+    ok(artwork.distinct === 8 && artwork.size === '384x1344' && artwork.shortcuts === 2 && artwork.bell,
+      'Les 8 catégories ont leur image, la planche WebP se décode, Plans, micro et cloche utilisent les icônes cristal');
     const want = { technical: 'rgb(126, 34, 168)', library: 'rgb(21, 101, 184)', recolement: 'rgb(46, 125, 31)', direction: 'rgb(179, 90, 10)', espaces: 'rgb(10, 111, 143)', spatial: 'rgb(176, 36, 79)', planning: 'rgb(163, 35, 106)', more: 'rgb(0, 119, 125)' };   // 1.0.399 : teintes saturées (exigence du propriétaire)
     ok(Object.entries(want).every(([k, v]) => m.fills[k] === v), 'couleurs des 8 catégories (contour) ' + JSON.stringify(m.fills));
     ok(m.glassOk, 'catégories : disque plein à leur couleur, distinct du fond, aucun reflet blanc');
