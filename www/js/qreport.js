@@ -285,7 +285,7 @@
       for (let i = 1; i <= n; i++) { const a = -Math.PI / 2 + 2 * Math.PI * (pc / 100) * i / n, x = cx + r * Math.cos(a), yy = cy + r * Math.sin(a); doc.line(px, py, x, yy); px = x; py = yy; }
     };
     if (o.stats !== false && S) {
-      const P = S.pv, R = [['PV reçus', P.recu, P.due, '16B981', 'attendus'], ['PV livrés', P.livre, P.due, '2C9BE6', 'attendus'], ['PV manquants', P.manque, P.due, 'EF4444', 'attendus'],
+      const P = S.pv, R = [['PV reçus', P.recu, P.due, '16B981', 'ouvrages'], ['PV livrés', P.livre, P.due, '2C9BE6', 'ouvrages'], ['PV manquants', P.manque, P.due, 'EF4444', 'ouvrages'],
         ['Topo', S.topo.n, S.N, '0EA5C6', 'ouvrages'], ['Labo', S.labo.n, S.N, '8B5CF6', 'ouvrages'], ['Listing', S.listing.n, S.N, 'F59E0B', 'ouvrages']];
       const cw = CW / 3;
       doc.setFillColor(...rgb(COL.alt)); doc.roundedRect(M, y, CW, 14, 2.5, 2.5, 'F'); doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(...rgb(COL.navy));
@@ -299,7 +299,7 @@
       });
       y += 2 * 52 + 2;
       doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...rgb(COL.text));
-      doc.text(lat('PV : attendus = ouvrages validés ou avec réserve ; reçus = PV reçu ; livrés = PV transmis ; manquants = attendus − reçus. Topo / Labo / Listing : part des ouvrages avec la pièce.'), M, y, { maxWidth: CW }); y += 10;
+      doc.text(lat('PV, Topo, Labo, Listing : comptés sur le même total d’ouvrages. PV reçus = PV reçu ; livrés = PV transmis ; manquants = total − reçus.'), M, y, { maxWidth: CW }); y += 10;
     }
     if (o.missing !== false) {
       const ensure = h => { if (y + h > H - 16) { doc.addPage(); y = pageHead(doc, W, M, meta, true) + 2; } };
@@ -339,7 +339,7 @@
       [{ v: 'Légende', s: 'head' }, { v: '', s: 'head' }],
       [{ v: 'Statuts : ⚠️ Réserve · ✅ Validé · ⏳ Attente · ↪ Reporté. Documents : Disponible / Manquant / En attente (contrôle non réalisé) / Inaccessible / N/A (exclu du dénominateur).', s: 'leg' }],
       [{ v: 'Complétude documentaire = pièces disponibles ÷ pièces requises (hors N/A). La réception technique n’équivaut pas à la conformité documentaire.', s: 'leg' }]];
-    if (pv) { const li = syn.findIndex(r => r[0] && r[0].v === 'Légende'), add = [[{ v: 'PV (réception)', s: 'head' }, { v: 'Nombre', s: 'head' }], [{ v: 'PV attendus (validés + réserve)', s: 'kpiL' }, { v: pv.due, s: 'kpi' }], [{ v: 'PV reçus', s: 'kpiL' }, { v: pv.recu, s: 'kpi' }], [{ v: 'PV livrés', s: 'kpiL' }, { v: pv.livre, s: 'kpi' }], [{ v: 'PV manquants', s: 'kpiL' }, { v: pv.manque, s: 'kpi' }], []]; syn.splice(li < 0 ? syn.length : li, 0, ...add); }
+    if (pv) { const li = syn.findIndex(r => r[0] && r[0].v === 'Légende'), add = [[{ v: 'PV (réception)', s: 'head' }, { v: 'Nombre', s: 'head' }], [{ v: 'Ouvrages (total, base des PV)', s: 'kpiL' }, { v: pv.due, s: 'kpi' }], [{ v: 'PV reçus', s: 'kpiL' }, { v: pv.recu, s: 'kpi' }], [{ v: 'PV livrés', s: 'kpiL' }, { v: pv.livre, s: 'kpi' }], [{ v: 'PV manquants', s: 'kpiL' }, { v: pv.manque, s: 'kpi' }], []]; syn.splice(li < 0 ? syn.length : li, 0, ...add); }
     const want = k => !only || only.has(k);
     if (want('syn')) sheets.push({ name: sheetName('Synthèse', used), tab: COL.navy, rows: syn, widths: [52, 16], merges: ['A1:B1', 'A2:B2', 'A3:B3'], heights: { 1: 22, 2: 18, 4: 6 }, portrait: true, paper: 9, footer: `&LSiteTeam / Quality Management - ${meta.ref}&RPage &P / &N` });
     if (want('recs')) { sheets.push({ ...dataSheet(nm, 'RÉCEPTIONS', recs, meta, links), name: nm }); used.add(nm.toLowerCase()); }

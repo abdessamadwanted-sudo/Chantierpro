@@ -643,3 +643,7 @@ Voir `docs/QUALITY_PRO.md`. Cellules photo / croquis / Topo / Labo / Listing →
 
 ## 1.0.404
 - Plans (radial niveaux et lots) : fond professionnel de ton moyen, ni clair ni sombre (acier bleuté uni, sans quadrillage), distinct de l'accueil gris clair ; les tuiles ressortent nettement ; étiquettes blanches détourées ; bouton retour clair en relief.
+
+
+## 1.0.406 — PV sur le même total que Topo / Labo / Listing (20/12/2026)
+- Tableau de bord du Suivi technique et exports (PDF, Excel) : PV reçus / livrés / manquants comptés sur TOUS les ouvrages du filtre, comme Topo, Labo et Listing (avant : seulement les ouvrages réceptionnés) ; manquants = total − reçus.

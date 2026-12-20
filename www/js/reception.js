@@ -1724,11 +1724,12 @@ function mountRecMatrix(body, hits, kind, F) {
 // 1.0.402 — tableau de bord de la Matrice générale (maquette du propriétaire) : anneaux PV / Topo / Labo / Listing,
 // alertes (réserves, PV manquants, labo à recevoir) et bande des jours ; tout est relié aux filtres (type, niveau, zone, jour).
 // 1.0.405 — chiffres communs au tableau de bord ET aux exports (mêmes nombres partout).
-// PV : attendus = ouvrages réceptionnés (validés ou avec réserve) ; reçus = PV reçu ; livrés = PV transmis au BET ; manquants = attendus − reçus.
+// 1.0.406 (demande du propriétaire) : PV comptés sur le MÊME total que Topo / Labo / Listing (tous les ouvrages du filtre) ;
+// reçus = PV reçu ; livrés = PV transmis au BET ; manquants = total − reçus.
 function recStats(hits) {
   const Q = QDo(), N = hits.length, qm = typeof QM !== 'undefined' && QM.delivery;
   const has = (r, k) => rchkOn(r, k) || (k === 'topo' ? Q.docIds(r, 'topo').length + Q.docIds(r, 'impl').length : Q.docIds(r, k).length) > 0;
-  const due = hits.filter(h => h.r.status === 'ok' || h.r.status === 'reserve');
+  const due = hits;
   const pvRecu = due.filter(h => rchkOn(h.r, 'pv') || Q.docIds(h.r, 'pv').length > 0);
   const pvLivr = due.filter(h => qm ? QM.delivery(h.r, 'pv', Q.docIds(h.r, 'pv').length ? Q.docIds(h.r, 'pv') : ['pv-recu']).delivered : !!h.r.pvLivre);
   const pvMiss = due.filter(h => !(rchkOn(h.r, 'pv') || Q.docIds(h.r, 'pv').length > 0));
@@ -1741,7 +1742,7 @@ function recStats(hits) {
 function mountRecDash(anchor, hits, kind, F) {
   const S = recStats(hits), N = S.N;
   // PV : trois cercles lisibles (reçus / livrés / manquants) puis les autres pièces
-  const RING = [['pvr', 'PV reçus', '#16B981', S.pv.recu, S.pv.due, 'attendus'], ['pvl', 'PV livrés', '#2C9BE6', S.pv.livre, S.pv.due, 'attendus'], ['pvm', 'PV manquants', '#EF4444', S.pv.manque, S.pv.due, 'attendus'],
+  const RING = [['pvr', 'PV reçus', '#16B981', S.pv.recu, N, 'ouvrages'], ['pvl', 'PV livrés', '#2C9BE6', S.pv.livre, N, 'ouvrages'], ['pvm', 'PV manquants', '#EF4444', S.pv.manque, N, 'ouvrages'],
     ['topo', 'Topo', '#0EA5C6', S.topo.n, N, 'ouvrages'], ['labo', 'Labo', '#8B5CF6', S.labo.n, N, 'ouvrages'], ['listing', 'Listing', '#F59E0B', S.listing.n, N, 'ouvrages']];
   const ring = ([k, lab, c, n, tot, unit]) => { const pc = tot ? Math.round(n * 100 / tot) : 0, C = 2 * Math.PI * 30;
     return `<${k === 'pvm' && n ? 'button type="button" data-ring="pvm"' : 'div'} class="rd-ring" style="--c:${c}"><svg viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="30" class="rd-tr"/><circle cx="38" cy="38" r="30" class="rd-v" style="stroke-dasharray:${C.toFixed(1)};--off:${(C * (1 - pc / 100)).toFixed(1)};--C:${C.toFixed(1)}"/></svg><b data-cnt="${pc}">${pc}%</b><span>${lab}</span><small class="rd-ok">${n} / ${tot} ${unit}</small></${k === 'pvm' && n ? 'button' : 'div'}>`; };
