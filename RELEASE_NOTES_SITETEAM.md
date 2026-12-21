@@ -1,3 +1,8 @@
+## 1.0.408
+
+- Version ordinateur : SiteTeam s'installe depuis Chrome ou Edge (application web installable, même code et même compte que le téléphone) ; publiée dans siteteam-app/pc/ lors d'une publication officielle.
+- Le service worker (réseau d'abord) n'est jamais enregistré dans l'application Android.
+
 ## 1.0.407
 
 - Icônes cristal 3D du Service Qualité : une planche locale de 56 pictogrammes 3D (WebP, 124 Kio) remplace les anciens raccourcis.
