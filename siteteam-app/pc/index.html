@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="img/pc-192.png">
+  <title>SiteTeam</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="css/quality360.css">
+  <link rel="stylesheet" href="css/quality360-integration.css">
+  <link rel="stylesheet" href="css/premium-glass.css">
+  <link rel="stylesheet" href="css/quality-project.css">
+  <link rel="stylesheet" href="css/quantum-glass.css">
+  <link rel="stylesheet" href="css/pearl-quality.css">
+  <link rel="stylesheet" href="css/qualite-analyse.css">
+  <link rel="stylesheet" href="css/perle-brillant.css">
+  <link rel="stylesheet" href="css/verre-service.css">
+  <link rel="stylesheet" href="css/icones-3d.css">
+  <link rel="stylesheet" href="css/service-dock.css">
+  <link rel="stylesheet" href="css/ai-core.css">
+  <link rel="stylesheet" href="css/ai-genui.css">
+  <link rel="stylesheet" href="auth.css">
+  <link rel="stylesheet" href="selecteur-entreprise.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><linearGradient id="q-ico-grad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="24"><stop offset="0" stop-color="#d9fffb"/><stop offset=".5" stop-color="#38d8d3"/><stop offset="1" stop-color="#1aa5aa"/></linearGradient></defs></svg>
+  <!-- v1.0.35+ : écran de démarrage affiché immédiatement (plus d'écran noir pendant le chargement) -->
+  <style>
+    /* v1.0.50 : écran de démarrage — logo vectoriel immobile, les trois casques se remplissent comme une batterie,
+       un trait fait le tour de l'écran au rythme du chargement (aucune animation qui bouge le logo) */
+    #boot{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#cfd8e6;font:600 14px system-ui,-apple-system,Roboto,sans-serif;transition:opacity .4s ease;
+      background:radial-gradient(circle at 50% 40%,#1b3a63 0,#0F2540 48%,#0a1a2e 100%)}
+    #boot.l{background:radial-gradient(circle at 50% 40%,#ffffff 0,#EEF3FA 52%,#E2EAF5 100%);color:#5A6A80} #boot.out{opacity:0;pointer-events:none}
+    #boot .lg{position:relative;width:148px;height:148px} #boot .lg svg{width:100%;height:100%;overflow:visible;shape-rendering:geometricPrecision}
+    #boot .lg:before{content:'';position:absolute;inset:-26px;border-radius:50%;background:radial-gradient(circle,rgba(56,130,246,.32),transparent 66%)}
+    #boot .hb{fill:rgba(255,255,255,.2)} #boot .hl{fill:none;stroke:rgba(255,255,255,.55);stroke-width:5}
+    #boot b{display:flex;gap:.2em;font-size:21px;letter-spacing:.08em;color:#fff} #boot.l b{color:#0F2540}
+    #boot b span{opacity:0;transform:translateY(6px);animation:bL .45s ease-out forwards} @keyframes bL{to{opacity:1;transform:none}}
+    #boot .bar{display:none} #boot small{opacity:.75;font-weight:600;font-size:12.5px;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+    #bootb{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:10000;transition:opacity .4s}
+    #bootb rect.t{fill:none;stroke:rgba(255,255,255,.07);stroke-width:3} #boot.l~#bootb rect.t{stroke:rgba(15,37,64,.06)}
+    #bootb rect.p{fill:none;stroke:url(#bbg);stroke-width:3.4;stroke-linecap:round;filter:drop-shadow(0 0 4px rgba(96,165,250,.55))}
+  </style>
+  <div id="boot"><div class="lg"><svg viewBox="182 182 660 660" aria-label="SiteTeam"><defs><radialGradient id="btc" cx="35%" cy="28%" r="80%"><stop offset="0" stop-color="#5b9cff"/><stop offset=".55" stop-color="#2563eb"/><stop offset="1" stop-color="#1e3a8a"/></radialGradient><linearGradient id="bth" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".7" stop-color="#e8f0ff"/><stop offset="1" stop-color="#c7d8fb"/></linearGradient><linearGradient id="btgl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="bta" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fcd34d"/><stop offset="1" stop-color="#ea8a0c"/></linearGradient><linearGradient id="btb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6ee7a0"/><stop offset="1" stop-color="#15a34a"/></linearGradient><linearGradient id="bts" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#93dcff"/><stop offset="1" stop-color="#0b84d0"/></linearGradient><filter id="btf" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="10" stdDeviation="9" flood-color="#0b1f4d" flood-opacity=".35"/></filter><clipPath id="bcap"><path d="M315 530A200 180 0 0 1 490 353V540H315Z"/><path d="M535 353A200 180 0 0 1 710 530H535Z"/><rect x="252" y="528" width="520" height="58" rx="29"/></clipPath><linearGradient id="bsh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><circle cx="512" cy="512" r="330" fill="url(#btc)"/><circle cx="512" cy="512" r="318" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="5"/><ellipse cx="490" cy="335" rx="190" ry="100" fill="url(#btgl)"/><g filter="url(#btf)" fill="url(#bth)" class="cap"><path d="M315 530A200 180 0 0 1 490 353V540H315Z"/><path d="M535 353A200 180 0 0 1 710 530H535Z"/><rect x="252" y="528" width="520" height="58" rx="29"/></g><path d="M340 500A170 150 0 0 1 470 378" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-opacity=".9"/><clipPath id="bhc0"><rect x="352" y="743" width="120" height="0"/></clipPath><g class="hb"><circle cx="412" cy="650" r="31"/><path d="M360 743A52 52 0 0 1 464 743Z"/></g><g clip-path="url(#bhc0)" fill="url(#bta)"><circle cx="412" cy="650" r="31"/><path d="M360 743A52 52 0 0 1 464 743Z"/></g><clipPath id="bhc1"><rect x="452" y="743" width="120" height="0"/></clipPath><g class="hb"><circle cx="512" cy="650" r="31"/><path d="M460 743A52 52 0 0 1 564 743Z"/></g><g clip-path="url(#bhc1)" fill="url(#btb)"><circle cx="512" cy="650" r="31"/><path d="M460 743A52 52 0 0 1 564 743Z"/></g><clipPath id="bhc2"><rect x="552" y="743" width="120" height="0"/></clipPath><g class="hb"><circle cx="612" cy="650" r="31"/><path d="M560 743A52 52 0 0 1 664 743Z"/></g><g clip-path="url(#bhc2)" fill="url(#bts)"><circle cx="612" cy="650" r="31"/><path d="M560 743A52 52 0 0 1 664 743Z"/></g></svg></div>
+    <b><span style="animation-delay:0.15s">S</span><span style="animation-delay:0.21s">I</span><span style="animation-delay:0.27s">T</span><span style="animation-delay:0.33s">E</span><span style="animation-delay:0.39s">T</span><span style="animation-delay:0.45s">E</span><span style="animation-delay:0.51s">A</span><span style="animation-delay:0.57s">M</span></b><div class="bar"><i></i></div><small>Ouverture…</small></div>
+  <svg id="bootb" aria-hidden="true"><defs><linearGradient id="bbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#60a5fa"/><stop offset=".5" stop-color="#34d399"/><stop offset="1" stop-color="#fbbf24"/></linearGradient></defs><rect class="t" pathLength="1000"/><rect class="p" pathLength="1000" stroke-dasharray="0 1000"/></svg>
+  <script>window.__t0 = Date.now(); try { var t = localStorage.getItem('theme'); if (!t || t === 'siteteam') document.getElementById('boot').className = 'l'; } catch (e) {}</script>
+  <div id="app"></div>
+  <div id="sheet-root"></div>
+  <div id="toast"></div>
+  <script>
+  // v1.0.3xx : capture tôt — avant même les scripts de l'application — toute erreur JS ou promesse rejetée pendant
+  // le chargement. Jusqu'ici, app.js posait ce même filet (err.log, lu par le rapport de diagnostic « mode secours »,
+  // déjà existant, partageable par WhatsApp), mais app.js est l'un des DERNIERS fichiers chargés : une erreur qui
+  // bloque le démarrage avant lui (l'écran reste sur « Ouverture… X % » puis l'appli se ferme) n'était jamais
+  // capturée. Même format (err.log), rien d'autre ne change — purement un filet de diagnostic, aucun comportement modifié.
+  (function () {
+    function keep(m) { try { var L = JSON.parse(localStorage.getItem('err.log') || '[]'); L.push(new Date().toISOString().slice(5, 19).replace('T', ' ') + ' [boot] ' + String(m).slice(0, 220)); localStorage.setItem('err.log', JSON.stringify(L.slice(-20))); } catch (e) {} }
+    window.addEventListener('error', function (e) { keep((e.message || 'erreur') + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); });
+    window.addEventListener('unhandledrejection', function (e) { keep('promesse : ' + ((e.reason && (e.reason.message || e.reason)) || '?')); });
+  })();
+  </script>
+  <script>
+  // Une OTA en essai revient au dernier chemin persistant. Si ce chemin est lui-même en panne,
+  // le WebView recharge les ressources de l'APK au lieu de fermer l'application en boucle.
+  (function () { try {
+    // PREPARE_STAGING_OTA_WATCHDOG
+    var C = window.Capacitor, W = C && C.Plugins && C.Plugins.WebView; if (!W || !W.getServerBasePath) return;
+    W.getServerBasePath().then(function (r) {
+      var version = /\/ota\/(\d+\.\d+\.\d+)\/?$/.exec((r && r.path) || ''); if (!version) return;
+      var v = version[1];
+      setTimeout(function () {
+        if (document.querySelector('.home2, .tm-login, .st-onb, .st-gate, .lock-page')) return;
+        var trial;
+        try { trial = JSON.parse(localStorage.getItem('ota.try') || 'null'); } catch (e) {}
+        try { localStorage.setItem('ota.bad', v); if (trial && trial.v === v) localStorage.removeItem('ota.try'); } catch (e) {}
+        var A = C.Plugins.App;
+        if (trial && trial.v === v) { if (A && A.exitApp) A.exitApp(); return; }
+        if (!W.setServerAssetPath) return;
+        try { localStorage.setItem('ota.recover', v); } catch (e) {}
+        // Capacitor exécute les appels du bridge dans l'ordre. Les transmettre avant le rechargement de la page.
+        var switching = W.setServerAssetPath({ path: 'public' });
+        var persisting = W.persistServerBasePath ? W.persistServerBasePath() : null;
+        Promise.all([switching, persisting]).catch(function (e) { console.error('Récupération du WebView', e); });
+      }, 25000);
+    }).catch(function (e) { console.warn('Chemin du WebView indisponible', e); });
+  } catch (e) {} })();
+  </script>
+  <!-- scripts de l'application : chargés après le premier affichage, dans l'ordre -->
+  <script type="text/plain" data-src="js/access.js"></script>
+  <script type="text/plain" data-src="js/db.js"></script>
+  <script type="text/plain" data-src="js/overlay.js"></script>
+  <script type="text/plain" data-src="js/ui.js"></script>
+  <script type="text/plain" data-src="js/link-viewer.js"></script>
+  <script type="text/plain" data-src="js/viewer.js"></script>
+  <script type="text/plain" data-src="js/plansbox.js"></script>
+  <script type="text/plain" data-src="js/notes.js"></script>
+  <script type="text/plain" data-src="js/clauses.js"></script>
+  <script type="text/plain" data-src="js/cpssmart.js"></script>
+  <script type="text/plain" data-src="js/scan.js"></script>
+  <script type="text/plain" data-src="js/capture.js"></script>
+  <script type="text/plain" data-src="js/inbox.js"></script>
+  <script type="text/plain" data-src="js/licence.js"></script>
+  <script type="text/plain" data-src="js/backup.js"></script>
+  <script type="text/plain" data-src="vendor/firebase/firebase-app-compat.js"></script>
+  <script type="text/plain" data-src="vendor/firebase/firebase-auth-compat.js"></script>
+  <script type="text/plain" data-src="vendor/firebase/firebase-firestore-compat.js"></script>
+  <script type="text/plain" data-src="vendor/firebase/firebase-storage-compat.js"></script>
+  <script type="text/plain" data-src="js/fsmeter.js"></script>
+  <script type="text/plain" data-src="js/gdrive.js"></script>
+  <script type="text/plain" data-src="js/collab.js"></script>
+  <script type="text/plain" data-src="js/collab-app.js"></script>
+  <script type="text/plain" data-src="js/qcollab.js"></script>
+  <script type="text/plain" data-src="js/sync.js"></script>
+  <script type="text/plain" data-src="js/team.js"></script>
+  <script type="text/plain" data-src="js/pro.js"></script>
+  <script type="text/plain" data-src="js/sketch.js"></script>
+  <script type="text/plain" data-src="js/calc.js"></script>
+  <script type="text/plain" data-src="js/qzip.js"></script>
+  <script type="text/plain" data-src="js/qdossier.js"></script>
+  <script type="text/plain" data-src="js/qxlsx.js"></script>
+  <script type="text/plain" data-src="js/qreport.js"></script>
+  <script type="text/plain" data-src="js/tablesort.js"></script>
+  <script type="text/plain" data-src="js/qfullpdf.js"></script>
+  <script type="text/plain" data-src="js/qmatrix.js"></script>
+  <script type="text/plain" data-src="js/qimport.js"></script>
+  <script type="text/plain" data-src="js/reception.js"></script>
+  <script type="text/plain" data-src="js/bon.js"></script>
+  <script type="text/plain" data-src="js/pvgen.js"></script>
+  <script type="text/plain" data-src="js/fiches.js"></script>
+  <script type="text/plain" data-src="js/bons.js"></script>
+  <script type="text/plain" data-src="js/tools.js"></script>
+  <script type="text/plain" data-src="js/m3d.js"></script>
+  <script type="text/plain" data-src="js/poutre3d.js"></script>
+  <script type="text/plain" data-src="js/fer.js"></script>
+  <script type="text/plain" data-src="js/dxf.js"></script>
+  <script type="text/plain" data-src="js/espace.js"></script>
+  <script type="text/plain" data-src="js/career.js"></script>
+  <script type="text/plain" data-src="js/dossier.js"></script>
+  <script type="text/plain" data-src="js/reseau.js"></script>
+  <script type="text/plain" data-src="js/modules.js"></script>
+  <script type="text/plain" data-src="js/planrev.js"></script>
+  <script type="text/plain" data-src="js/cmpv.js"></script>
+  <script type="text/plain" data-src="js/lots.js"></script>
+  <script type="text/plain" data-src="js/lotsuivi.js"></script>
+  <script type="text/plain" data-src="js/photobatch.js"></script>
+  <script type="text/plain" data-src="js/bgup.js"></script>
+  <script type="text/plain" data-src="js/photoq.js"></script>
+  <script type="text/plain" data-src="js/catalogue.js"></script>
+  <script type="text/plain" data-src="js/rub.js"></script>
+  <script type="text/plain" data-src="js/photo.js"></script>
+  <script type="text/plain" data-src="js/dwg.js"></script>
+  <script type="text/plain" data-src="js/lvcmp.js"></script>
+  <script type="text/plain" data-src="js/ruler.js"></script>
+  <script type="text/plain" data-src="js/stack.js"></script>
+  <script type="text/plain" data-src="js/storage.js"></script>
+  <script type="text/plain" data-src="js/roles.js"></script>
+  <script type="text/plain" data-src="js/org.js"></script>
+  <script type="text/plain" data-src="js/orgcrews.js"></script>
+  <script type="text/plain" data-src="js/orgdir.js"></script>
+  <script type="text/plain" data-src="js/fichiers.js"></script>
+  <script type="text/plain" data-src="js/hseplans.js"></script>
+  <script type="text/plain" data-src="js/hsespatial.js"></script>
+  <script type="text/plain" data-src="js/mesespaces.js"></script>
+  <script type="text/plain" data-src="js/studio.js"></script>
+  <script type="text/plain" data-src="js/matrix.js"></script>
+  <script type="text/plain" data-src="js/catalog.js"></script>
+  <script type="text/plain" data-src="js/packpick.js"></script>
+  <script type="text/plain" data-src="js/weekly.js"></script>
+  <script type="text/plain" data-src="js/gestion.js"></script>
+  <script type="text/plain" data-src="js/avancement.js"></script>
+  <script type="text/plain" data-src="js/avpro.js"></script>
+  <script type="text/plain" data-src="js/avplans.js"></script>
+  <script type="text/plain" data-src="js/av47.js"></script>
+  <script type="text/plain" data-src="js/photopins.js"></script>
+  <script type="text/plain" data-src="js/avqty.js"></script>
+  <script type="text/plain" data-src="js/anomalies.js"></script>
+  <script type="text/plain" data-src="js/i18n.js"></script>
+  <script type="text/plain" data-src="js/fin.js"></script>
+  <script type="text/plain" data-src="js/reg.js"></script>
+  <script type="text/plain" data-src="js/planning.js"></script>
+  <script type="text/plain" data-src="js/pvsmart.js"></script>
+  <script type="text/plain" data-src="js/pvsrv.js"></script>
+  <script type="text/plain" data-src="js/game.js"></script>
+  <script type="text/plain" data-src="js/briefing.js"></script>
+  <script type="text/plain" data-src="js/fx.js"></script>
+  <script type="text/plain" data-src="js/splash.js"></script>
+  <script type="text/plain" data-src="js/dock-icons3d.js"></script>
+  <script type="text/plain" data-src="js/siteteam.js"></script>
+  <script type="text/plain" data-src="js/wizard.js"></script>
+  <script type="text/plain" data-src="js/affectations.js"></script>
+  <script type="text/plain" data-src="js/document-studio.js"></script>
+  <script type="text/plain" data-src="js/autocases.js"></script>
+  <script type="text/plain" data-src="js/suivis.js"></script>
+  <script type="text/plain" data-src="js/quality-receptions.js"></script>
+  <script type="text/plain" data-src="js/quality-360-adapters.js"></script>
+  <script type="text/plain" data-src="js/quality-360-route.js"></script>
+  <script type="text/plain" data-src="js/quantum-nav.js"></script>
+  <script type="text/plain" data-src="js/qespaces.js"></script>
+  <script type="text/plain" data-src="js/service-dock.js"></script>
+  <script type="text/plain" data-src="js/quality360-ui.js"></script>
+  <script type="text/plain" data-src="js/monespace.js"></script>
+  <script type="text/plain" data-src="js/tabproj.js"></script>
+  <script type="text/plain" data-src="js/localisation.js"></script>
+  <script type="text/plain" data-src="js/visio.js"></script>
+  <script type="text/plain" data-src="js/planimport.js"></script>
+  <script type="text/plain" data-src="js/plantrack.js"></script>
+  <script type="text/plain" data-src="js/suiviq.js"></script>
+  <script type="text/plain" data-src="js/materiaux.js"></script>
+  <script type="text/plain" data-src="js/qualite.js"></script>
+  <script type="text/plain" data-src="js/autoalerts.js"></script>
+  <script type="text/plain" data-src="js/ai-core.js"></script>
+  <script type="text/plain" data-src="js/ai-agent-nlu.js"></script>
+  <script type="text/plain" data-src="js/ai-genui.js"></script>
+  <script type="text/plain" data-src="js/ai-agent.js"></script>
+  <script type="text/plain" data-src="js/ai-agent-host.js"></script>
+  <script type="text/plain" data-src="js/ai-agent-ui.js"></script>
+  <script type="text/plain" data-src="js/ai-voice.js"></script>
+  <script type="text/plain" data-src="js/ai-ui.js"></script>
+  <script type="text/plain" data-src="js/app.js"></script>
+  <script>
+  (function () {
+    var L = [].slice.call(document.querySelectorAll('script[data-src]')).map(function (e) { return e.getAttribute('data-src'); }), n = 0, bar = document.querySelector('#boot .bar i');
+    // progression lissée (0 → 1) : chaque casque se remplit par le bas l'un après l'autre, le trait fait le tour de l'écran
+    var CR = [0, 1, 2].map(function (k) { return document.querySelector('#bhc' + k + ' rect'); }), BB = document.getElementById('bootb'), BP = BB && BB.querySelector('rect.p'), BT = BB && BB.querySelector('rect.t'), LBL = document.querySelector('#boot small'), tgt = 0.04, cur = 0, raf = 0;
+    function frame() { BB && [BP, BT].forEach(function (r) { var w = innerWidth, h = innerHeight; r.setAttribute('x', 2); r.setAttribute('y', 2); r.setAttribute('width', w - 4); r.setAttribute('height', h - 4); r.setAttribute('rx', 30); }); }
+    function paint() { raf = 0; cur += (tgt - cur) * 0.14; if (Math.abs(tgt - cur) < 0.002) cur = tgt;
+      CR.forEach(function (r, k) { if (!r) return; var f = Math.max(0, Math.min(1, (cur - k / 3) * 3)), H0 = 124 * f; r.setAttribute('y', 743 - H0); r.setAttribute('height', H0 + 1); });
+      if (BP) BP.setAttribute('stroke-dasharray', (cur * 1000).toFixed(1) + ' 1000');
+      if (LBL && !paint.fin) LBL.textContent = 'Ouverture\u2026 ' + Math.round(cur * 100) + ' %';
+      if (cur !== tgt) raf = requestAnimationFrame(paint); }
+    function heads(p) { tgt = Math.max(tgt, Math.min(1, p)); if (!raf) raf = requestAnimationFrame(paint); }
+    frame(); addEventListener('resize', frame); setTimeout(function () { heads(0.12); }, 120);
+    // v1.0.3xx : dernier script chargé avec succès, mémorisé à chaque étape (diagnostic « mode secours » existant) —
+    // si le démarrage se bloque (le suivant dans L[] n'arrive jamais), on sait exactement où, au lieu de deviner.
+    try { localStorage.setItem('boot.scripts', JSON.stringify(L)); } catch (e) {}
+    function go() { L.forEach(function (src) { var e = document.createElement('script'); e.src = src; e.async = false;
+      e.onerror = function () { if (/pdf\.min/.test(src)) window.pdfjsLib = null; if (/pdf-lib/.test(src)) window.PDFLib = null; step(); }; e.onload = step; function step() { n++; if (bar) bar.style.width = Math.round(8 + 72 * n / L.length) + '%'; heads(0.15 + 0.7 * n / L.length); try { localStorage.setItem('boot.lastOk', n + '/' + L.length + ' ' + src); } catch (e) {} if (n === L.length) window.__tScripts = Date.now(); }
+      document.body.appendChild(e); }); }
+    requestAnimationFrame(function () { setTimeout(go, 0); });
+    // v1.0.45 : bibliothèques PDF lourdes (pdf.js, pdf-lib, jsPDF ≈ 1,2 Mo) chargées juste après l'accueil, sans retarder l'ouverture
+    var LATE = ['lib/pdf.min.js', 'lib/pdf-lib.min.js', 'vendor/jspdf.umd.min.js'], lateGo;
+    window.__late = new Promise(function (res) { lateGo = function () { var k = 0; LATE.forEach(function (src) { var e = document.createElement('script'); e.src = src; e.async = false;
+      e.onload = e.onerror = function () { if (/pdf\.min/.test(src) && !window.pdfjsLib) window.pdfjsLib = null; if (++k === LATE.length) res(); }; document.body.appendChild(e); }); }; });
+    function late() { if (late.done) return; late.done = true; (window.requestIdleCallback || setTimeout)(lateGo, { timeout: 1500 }); }
+    // l'écran de démarrage disparaît dès que l'application affiche quelque chose (accueil, connexion, accueil animé…)
+    var done = false; function hide() { var b = document.getElementById('boot'); if (!b || done) return; done = true; if (bar) bar.style.width = '100%'; window.__tHome = Date.now(); heads(1); setTimeout(late, 600); paint.fin = 1; if (LBL) LBL.textContent = 'Prêt ✓'; setTimeout(function () { b.className += ' out'; if (BB) BB.style.opacity = 0; setTimeout(function () { b.remove(); if (BB) BB.remove(); }, 420); }, 380); }
+    new MutationObserver(function (m, o) { if (document.querySelector('.home2, .tm-login, .st-onb, .splash, .st-gate, .fullpage, .sheet-bg')) { hide(); o.disconnect(); } }).observe(document.body, { childList: true, subtree: true });
+    setTimeout(hide, 30000); setTimeout(late, 8000);
+    // v1.0.3xx : démarrage bloqué (écran « Ouverture… X % » qui n'avance plus et l'appli finit par se fermer) —
+    // le rapport de diagnostic existant (menu Réglages) suppose que l'application a fini de démarrer, donc
+    // injoignable justement dans ce cas précis. Un petit lien apparaît après 12 s si rien ne s'est encore affiché :
+    // il lit les mêmes informations déjà enregistrées pendant le chargement (err.log, boot.lastOk, boot.scripts)
+    // et les montre directement à l'écran pour une capture d'écran — sans dépendre du reste du démarrage.
+    // Purement additif : ne touche ni go(), ni hide(), ni la minuterie des 30 s.
+    setTimeout(function () {
+      if (done) return;
+      var a = document.createElement('div');
+      a.textContent = 'Ça reste bloqué ? Toucher ici pour voir le rapport';
+      a.style.cssText = 'position:fixed;left:0;right:0;bottom:36px;text-align:center;font:600 13px system-ui,-apple-system,Roboto,sans-serif;color:#60a5fa;text-decoration:underline;z-index:10001;padding:8px';
+      a.onclick = function () {
+        var errL, lastOk, scripts;
+        try { errL = JSON.parse(localStorage.getItem('err.log') || '[]'); } catch (e) { errL = []; }
+        try { lastOk = localStorage.getItem('boot.lastOk') || '(aucun fichier confirmé chargé)'; } catch (e) { lastOk = '?'; }
+        try { scripts = JSON.parse(localStorage.getItem('boot.scripts') || '[]'); } catch (e) { scripts = []; }
+        var trailL; try { trailL = JSON.parse(localStorage.getItem('boot.trail') || '[]'); } catch (e) { trailL = []; }
+        var txt = 'SiteTeam — rapport de blocage au démarrage\n' +
+          'Dernier fichier confirmé chargé : ' + lastOk + (scripts.length ? ' (sur ' + scripts.length + ')' : '') + '\n\n' +
+          'Dernières étapes :\n' + (trailL.length ? trailL.slice(-8).join('\n') : '(aucune)') + '\n\n' +
+          'Erreurs récentes :\n' + (errL.length ? errL.slice(-10).join('\n') : '(aucune erreur capturée)');
+        var ov = document.createElement('div');
+        ov.style.cssText = 'position:fixed;inset:0;z-index:10002;background:#0a1a2e;color:#cfd8e6;padding:18px;overflow:auto;font:12px/1.5 ui-monospace,monospace;white-space:pre-wrap';
+        var close = document.createElement('div');
+        close.textContent = '✕ Fermer';
+        close.style.cssText = 'position:sticky;top:0;text-align:right;font:600 15px system-ui,-apple-system,Roboto,sans-serif;color:#fff;padding-bottom:12px;cursor:pointer';
+        close.onclick = function () { ov.remove(); };
+        ov.appendChild(close);
+        var pre = document.createElement('div'); pre.textContent = txt; ov.appendChild(pre);
+        // v1.0.393 : espace de stockage de l'application (un stockage plein fait échouer les transactions de la base locale)
+        try { if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(function (q) { pre.textContent += '\n\nStockage : ' + Math.round((q.usage || 0) / 1048576) + ' Mo utilisés sur ' + Math.round((q.quota || 0) / 1048576) + ' Mo disponibles'; }).catch(function () {}); } catch (e) {}
+        document.body.appendChild(ov);
+      };
+      document.body.appendChild(a);
+    }, 12000);
+  })();
+  </script>
+  <script>
+    /* Version ordinateur (PWA) : service worker uniquement dans un navigateur en https, jamais dans l'application Android. */
+    (function () { try { var cap = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
+      if (!cap && 'serviceWorker' in navigator && location.protocol === 'https:') window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); } catch (e) {} })();
+  </script>
+</body>
+</html>

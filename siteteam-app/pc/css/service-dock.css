@@ -1,0 +1,25 @@
+/* Compact Glass Service Dock — bouton unique (service actif) + menu vertical, aligné à droite (1.0.363) */
+.sgd { position: relative; z-index: 20; display: flex; justify-content: flex-end; margin: 0 0 8px; min-width: 0; max-width: 100%; margin-inline-start: auto; }
+.pt-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pt-bar > .sgd { margin: 0 0 0 auto; }
+.sgd-cur { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; max-width: 220px; padding: 6px 10px 6px 12px; border-radius: 14px; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  border: 1px solid color-mix(in srgb, var(--sg) 60%, #ffffff30); color: #fff; font: 700 13px/1.1 var(--font-ui, system-ui, sans-serif);
+  background: linear-gradient(165deg, color-mix(in srgb, var(--sg) 22%, #151a2c), color-mix(in srgb, var(--sg) 8%, #0d1120)); box-shadow: 0 0 10px color-mix(in srgb, var(--sg) 28%, transparent), inset 0 1px #ffffff1f; }
+.sgd-cur i { display: grid; place-items: center; width: 22px; height: 22px; color: var(--sg); flex: none; }
+.sgd-cur i svg { width: 22px; height: 22px; }
+.sgd-cur span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.sgd-chev { display: grid; place-items: center; width: 18px; height: 18px; flex: none; color: #cfd5ee; }
+.sgd-chev svg { width: 18px; height: 18px; transition: transform .25s; transform: none !important; }
+.sgd-cur[aria-expanded="true"] .sgd-chev svg { transform: rotate(180deg) !important; }
+.sgd-cur:focus-visible, .sgd-mi:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.sgd-cur:active { transform: scale(.97); }
+.sgd-menu { position: absolute; inset-inline-end: 0; top: calc(100% + 6px); z-index: 30; display: flex; flex-direction: column; gap: 5px; width: min(240px, calc(100vw - 24px)); padding: 8px; max-height: 70vh; overflow: auto;
+  border: 1px solid #ffffff26; border-radius: 16px; background: #0b0e1b; box-shadow: 0 14px 30px #000a; animation: sgd-in .2s ease-out; }
+.sgd-menu[hidden] { display: none; }
+.sgd-mi { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 10px; border: 1px solid color-mix(in srgb, var(--sg) 20%, #ffffff10); border-radius: 12px; color: var(--sg); font: 600 13px var(--font-ui, system-ui, sans-serif); text-align: start; background: color-mix(in srgb, var(--sg) 8%, #121628); cursor: pointer; }
+.sgd-mi i { display: grid; place-items: center; width: 22px; height: 22px; color: var(--sg); flex: none; }
+.sgd-mi i svg { width: 20px; height: 20px; }
+.sgd-mi.on { color: #fff; border-color: var(--sg); box-shadow: 0 0 8px color-mix(in srgb, var(--sg) 30%, transparent); }
+.sgd-mi.off { opacity: .72; }
+@keyframes sgd-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .sgd *, .sgd { animation: none !important; transition: none !important; } }
