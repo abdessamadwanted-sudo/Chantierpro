@@ -1,0 +1,42 @@
+name: SiteTeam version ordinateur (PWA)
+
+# Publie l'application SiteTeam telle quelle dans gh-pages/siteteam-app/pc/ : installable depuis Chrome ou Edge
+# (https://<compte>.github.io/Chantierpro/siteteam-app/pc/). Déclenchée seulement par une publication officielle
+# (modification de release/siteteam.json) ou à la main ; jamais par une fusion ordinaire.
+on:
+  push:
+    branches: [siteteam]
+    paths: ['release/siteteam.json']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    uses: ./.github/workflows/siteteam-tests.yml
+  publish:
+    needs: tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publier dans gh-pages/siteteam-app/pc
+        run: |
+          V=$(node -e "console.log(JSON.parse(require('fs').readFileSync('release/siteteam.json','utf8')).version||'')")
+          [ -n "$V" ] && [ "$V" != "null" ] || { echo "Pas de version officielle : rien à publier."; exit 0; }
+          git fetch -q origin +gh-pages:refs/remotes/origin/gh-pages && git worktree add -q gp origin/gh-pages
+          rm -rf gp/siteteam-app/pc && mkdir -p gp/siteteam-app/pc && cp -r www/. gp/siteteam-app/pc/
+          touch gp/siteteam-app/pc/.nojekyll
+          cd gp && git add -A siteteam-app/pc
+          git -c user.name=github-actions -c user.email=actions@github.com commit -qm "SiteTeam PC $V" || { echo "rien à publier"; exit 0; }
+          for attempt in 1 2 3 4 5; do
+            if git push -q origin HEAD:gh-pages; then exit 0; fi
+            git fetch -q origin +gh-pages:refs/remotes/origin/gh-pages
+            git -c user.name=github-actions -c user.email=actions@github.com rebase origin/gh-pages
+            sleep "$((attempt * 2))"
+          done
+          echo "::error::Publication PC impossible (gh-pages)."; exit 1
