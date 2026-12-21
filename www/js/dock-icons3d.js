@@ -132,29 +132,44 @@
   // clé de raccourci → dessin ; à défaut, nom de l'icône filaire historique → dessin
   const BY_KEY = { plansqa: 'plans', reception: 'stack', maquette: 'cube', models3d: 'model', avancement: 'bars', planning: 'gantt', qhome: 'house', avjour: 'gauge', newpv: 'doc', pbatch: 'photos' };
   const BY_ICON = { layers: 'stack', cube: 'cube', grid: 'bars', gantt: 'gantt', home: 'house', trend: 'gauge', form: 'doc', camera: 'photos' };
-  // Planche WebP locale (56 cellules de 96 px, quatre par rangée).
-  const CRYSTAL = [
-    'plansqa', 'reception', 'maquette', 'models3d', 'avancement', 'reports', 'qhome', 'quality',
-    'library', 'recolement', 'direction', 'espaces', 'spatial', 'planning', 'more', 'bell',
-    'inspection', 'beton', 'filter', 'export', 'share', 'dashboard', 'voice', 'search',
-    'add', 'profile', 'history', 'table', 'planstack', 'structural', 'screed', 'maintenance',
-    'pv', 'topo', 'labo', 'listing', 'valid', 'reserve', 'waiting', 'deferred',
-    'menu', 'back', 'forward', 'down', 'up', 'options', 'warning', 'check',
-    'grid', 'document', 'upload', 'calendar', 'collapse', 'close', 'next', 'message',
-  ];
+  // Pictogrammes transparents : une encre bleue commune, avec des teintes réservées aux états.
+  const PICTURES = new Map(Object.entries({
+    plansqa: 'plans', reception: 'tasks', maquette: 'st_building', models3d: 'cube',
+    avancement: 'st_chart', reports: 'report', qhome: 'home', quality: 'st_quality',
+    library: 'st_binders', recolement: 'inbox', direction: 'award', espaces: 'briefcase',
+    spatial: 'pin', planning: 'calendar', more: 'layers', bell: 'bell',
+    inspection: 'st_inspection', beton: 'st_mixer', filter: 'funnel', export: 'external',
+    share: 'share', dashboard: 'grid', voice: 'microphone', search: 'search',
+    add: 'plus', profile: 'user', history: 'history', table: 'rows',
+    planstack: 'sheet', structural: 'st_beam', screed: 'fill', maintenance: 'wrench',
+    pv: 'form', topo: 'st_station', labo: 'st_flask', listing: 'rows',
+    valid: 'check', reserve: 'st_warn', waiting: 'st_wait', deferred: 'st_rep',
+    menu: 'menu', back: 'back', forward: 'back', down: 'chevdown',
+    up: 'chevup', options: 'more', warning: 'alert', check: 'check',
+    grid: 'grid', document: 'file', upload: 'upload', calendar: 'calendar',
+    collapse: 'collapse', close: 'close', next: 'chevright', message: 'mail',
+  }));
   const ALIASES = new Map([
     ['technical', 'reception'], ['rapports', 'reports'], ['avjour', 'avancement'],
     ['newpv', 'pv'], ['laboratory', 'labo'], ['histo', 'history'],
     ['admin', 'espaces'], ['person', 'profile'], ['vacant', 'profile'],
   ]);
+  const LOCAL = {
+    bell: '<path d="M19 15.5H5l1.5-2V9a5.5 5.5 0 0 1 11 0v4.5z" fill="#F2D9A2"/><path d="M9.75 19a2.25 2.25 0 0 0 4.5 0"/>',
+    funnel: '<path d="M3.5 5h17l-6.3 7.3v5.2l-4.4 2.4v-7.6z"/>',
+    microphone: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0m-6 6v4m-3 0h6"/>',
+  };
+  const STATE_INK = { bell: '#805D23', reserve: '#805D23', valid: '#3C6953',
+    check: '#3C6953', warning: '#934649', deferred: '#665881' };
+
   function badge(key, fallback = '', cls = '') {
-    const position = CRYSTAL.indexOf(ALIASES.get(key) || key);
-    if (position < 0) return fallback;
-    const columns = 4, rows = CRYSTAL.length / columns;
-    const x = (position % columns) * 100 / (columns - 1);
-    const y = Math.floor(position / columns) * 100 / (rows - 1);
-    // Garder une boîte SVG de 24 px : le débordement de la planche ne doit pas agrandir la cible radiale.
-    return `<svg class="crystal-icon ${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><foreignObject width="24" height="24"><div xmlns="http://www.w3.org/1999/xhtml" class="crystal-face" style="background-position:${x}% ${y}%"></div></foreignObject></svg>`;
+    const name = ALIASES.get(key) || key;
+    const picture = PICTURES.get(name);
+    const shape = LOCAL[picture] || (typeof ICONS !== 'undefined' ? ICONS[picture] : '');
+    if (!shape) return fallback;
+    const ink = Object.prototype.hasOwnProperty.call(STATE_INK, name) ? STATE_INK[name] : '#3C5675';
+    const transform = name === 'forward' ? ' transform="translate(24 0) scale(-1 1)"' : '';
+    return `<svg class="crystal-icon ${cls}" data-picture="${picture}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g class="crystal-glyph" style="color:${ink}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"${transform}>${shape}</g></svg>`;
   }
   // Les lots du projet qui ont un emoji personnalisé gardent leur propre symbole.
   function lotBadge(lot) {
@@ -162,10 +177,10 @@
     return badge(Object.prototype.hasOwnProperty.call(labels, lot.e) ? labels[lot.e] : '', lot.e || '');
   }
   function svg(key, iconName) {
-    const crystal = badge(key);
-    if (crystal) return crystal;
-    const art = ART[BY_KEY[key]] || ART[BY_ICON[iconName]];
-    return art ? art('d3' + (++seq).toString(36)) : '';
+    const art = ART[BY_KEY[key]];
+    const legacy = ART[BY_ICON[iconName]];
+    if (art) return art('d3' + (++seq).toString(36));
+    return badge(key) || (legacy ? legacy('d3' + (++seq).toString(36)) : '');
   }
   root.DockIcons3D = { svg, badge, lotBadge, keys: Object.keys(BY_KEY), art: Object.keys(ART) };
   if (typeof module === 'object' && module.exports) module.exports = root.DockIcons3D;
