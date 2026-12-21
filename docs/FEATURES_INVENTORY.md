@@ -655,3 +655,8 @@ Voir `docs/QUALITY_PRO.md`. Cellules photo / croquis / Topo / Labo / Listing →
 - Plans : retoucher le lot en vue (mode « Tous les types ») garde sa barre de sous-lots au lieu de la fermer.
 - Test : `ci/reception-v9-ui.test.mjs` vérifie que les 6 cercles ont le même dénominateur et qu'un ouvrage en attente n'est pas compté. Non testé : rendu sur téléphone réel.
 - Déconnexion : les projets et ajouts restent sur le téléphone (jamais effacés) ; les données non envoyées partent vers le cloud avant la déconnexion (sinon l'utilisateur choisit) ; le point de reprise de la synchro est gardé pour le compte, donc pas de retéléchargement complet à la reconnexion. Non testé : parcours complet déconnexion/reconnexion sur appareil (émulateurs Firebase non lancés ici).
+
+### Version ordinateur (PWA)
+- `www/manifest.webmanifest`, `www/sw.js` (réseau d'abord, jamais enregistré dans l'application Android) et icônes `www/img/pc-192.png` / `pc-512.png` : SiteTeam s'installe depuis Chrome ou Edge.
+- Workflow `siteteam-pc.yml` : publie `www/` dans `gh-pages/siteteam-app/pc/` uniquement lors d'une publication officielle (changement de `release/siteteam.json`) ou à la main.
+- Test : `ci/pwa-pc.test.mjs`. Testé : la page de connexion s'affiche en 1366×768 dans Chromium. Non testé : installation réelle, connexion Firebase sur le domaine GitHub Pages (le domaine doit être ajouté aux « Domaines autorisés » de Firebase Authentication), plugins natifs (Google Drive, envoi en arrière-plan, partage) qui n'existent pas dans un navigateur.
