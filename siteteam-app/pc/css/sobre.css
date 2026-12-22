@@ -1,0 +1,177 @@
+/* SiteTeam 1.0.409 — Design « sobre » (demande du propriétaire, 22/12/2026)
+   « Le design 3D est exagéré, couleurs et textes pas clairs, beaucoup de choses mal alignées. »
+   → UN thème clair et professionnel partout : fond gris très clair, cartes blanches, texte bleu nuit lisible,
+     icônes filaires simples à la couleur de leur module, UN bleu d'action, couleurs réservées aux statuts.
+   Chargé EN DERNIER (après toutes les couches Perle / Verre / Cristal) et limité à html.st-sobre:is(*, #_s#_s) :
+   réversible sans rien supprimer (localStorage « st.design » = « riche » rétablit l'ancien rendu). */
+
+html.st-sobre:is(*, #_s#_s) {
+  --bg: #F4F6F9; --bg2: #EEF1F5; --card: #FFFFFF; --card2: #F7F9FB; --line: #E3E8EF;
+  --text: #17212B; --muted: #5B6B7C; --accent: #1F6FD1; --accent2: #1A5DB0;
+  --red: #DC2626; --orange: #D97706; --blue: #1F6FD1; --green: #16A34A;
+  --surface: #FFFFFF; --border: #E3E8EF; --qg-line: #E3E8EF;
+  color-scheme: light;
+}
+html.st-sobre:is(*, #_s#_s) body { background: #F4F6F9 !important; color: #17212B; }
+html.st-sobre:is(*, #_s#_s) #app, html.st-sobre:is(*, #_s#_s) #app.q-pearl, html.st-sobre:is(*, #_s#_s) .content { background: #F4F6F9 !important; background-image: none !important; color: #17212B; }
+
+/* ---- Animations décoratives coupées (on garde seulement les transitions courtes) ---- */
+html.st-sobre:is(*, #_s#_s) *, html.st-sobre:is(*, #_s#_s) *::before, html.st-sobre:is(*, #_s#_s) *::after { animation-duration: 0s !important; animation-iteration-count: 1 !important; }
+html.st-sobre:is(*, #_s#_s) .spinner, html.st-sobre:is(*, #_s#_s) .spin, html.st-sobre:is(*, #_s#_s) [class*="spinner"], html.st-sobre:is(*, #_s#_s) .loading * { animation-duration: .9s !important; animation-iteration-count: infinite !important; }
+
+/* ---- En-tête : blanc, filet fin, texte bleu nuit ---- */
+html.st-sobre:is(*, #_s#_s) .topbar, html.st-sobre:is(*, #_s#_s) .topbar.dark, html.st-sobre:is(*, #_s#_s) #app .topbar {
+  background: #FFFFFF !important; background-image: none !important; color: #17212B !important;
+  border-bottom: 1px solid #E3E8EF !important; box-shadow: none !important; border-radius: 0 !important; }
+html.st-sobre:is(*, #_s#_s) .topbar::before, html.st-sobre:is(*, #_s#_s) .topbar::after { display: none !important; }
+html.st-sobre:is(*, #_s#_s) .topbar h1, html.st-sobre:is(*, #_s#_s) .topbar .tb-title, html.st-sobre:is(*, #_s#_s) .topbar .tb-title b, html.st-sobre:is(*, #_s#_s) .q-brand-title { color: #17212B !important; text-shadow: none !important; -webkit-text-fill-color: currentColor !important; background: none !important; }
+html.st-sobre:is(*, #_s#_s) .q-brand-title em, html.st-sobre:is(*, #_s#_s) .topbar .tb-title em { color: #1F6FD1 !important; -webkit-text-fill-color: #1F6FD1 !important; font-style: normal; }
+html.st-sobre:is(*, #_s#_s) .topbar .tb-crumb, html.st-sobre:is(*, #_s#_s) .topbar .sub, html.st-sobre:is(*, #_s#_s) .tb-crumb * { color: #5B6B7C !important; -webkit-text-fill-color: currentColor !important; text-shadow: none !important; }
+html.st-sobre:is(*, #_s#_s) .topbar .tb-crumb b, html.st-sobre:is(*, #_s#_s) .topbar .tb-crumb strong { color: #1F6FD1 !important; }
+html.st-sobre:is(*, #_s#_s) .iconbtn { background: transparent !important; border: 0 !important; box-shadow: none !important; color: #17212B !important; filter: none !important; }
+html.st-sobre:is(*, #_s#_s) .iconbtn svg, html.st-sobre:is(*, #_s#_s) .iconbtn .i { color: #17212B !important; stroke: currentColor; filter: none !important; }
+html.st-sobre:is(*, #_s#_s) .q-service-mark { display: none !important; }
+
+/* ---- Rail des raccourcis : tuiles blanches, pastille teintée, icône filaire à la couleur du module ---- */
+html.st-sobre:is(*, #_s#_s) .st-qa-b, html.st-sobre:is(*, #_s#_s) .st-ptools-p .st-qa-b, html.st-sobre:is(*, #_s#_s) .q-crystal-fixed-tools .st-qa-b {
+  background: #FFFFFF !important; background-image: none !important; border: 1px solid #E3E8EF !important; color: #17212B !important;
+  box-shadow: none !important; text-shadow: none !important; border-radius: 14px !important; transform: none !important; }
+html.st-sobre:is(*, #_s#_s) .st-qa-b::before, html.st-sobre:is(*, #_s#_s) .st-qa-b::after { display: none !important; }
+html.st-sobre:is(*, #_s#_s) .st-qa-b > i, html.st-sobre:is(*, #_s#_s) .st-qa-b .qa-i, html.st-sobre:is(*, #_s#_s) .st-qa-b .ic3d {
+  background: color-mix(in srgb, var(--c, #1F6FD1) 12%, #FFFFFF) !important; background-image: none !important; color: var(--c, #1F6FD1) !important;
+  border: 0 !important; box-shadow: none !important; border-radius: 12px !important; filter: none !important; }
+html.st-sobre:is(*, #_s#_s) .st-qa-b svg, html.st-sobre:is(*, #_s#_s) .st-qa-b .i { color: var(--c, #1F6FD1) !important; stroke: currentColor !important; filter: none !important; }
+html.st-sobre:is(*, #_s#_s) .st-qa-b span, html.st-sobre:is(*, #_s#_s) .st-qa-b b { color: #17212B !important; text-shadow: none !important; -webkit-text-stroke: 0 !important; }
+html.st-sobre:is(*, #_s#_s) nav.q-crystal-fixed-tools, html.st-sobre:is(*, #_s#_s) .q-crystal-fixed-tools, html.st-sobre:is(*, #_s#_s) .st-ptools-p, html.st-sobre:is(*, #_s#_s) .st-qa-rail {
+  background: transparent !important; background-image: none !important; box-shadow: none !important; border: 0 !important; }
+
+/* ---- Cartes et surfaces génériques ---- */
+html.st-sobre:is(*, #_s#_s) .card, html.st-sobre:is(*, #_s#_s) .folder, html.st-sobre:is(*, #_s#_s) .sheet, html.st-sobre:is(*, #_s#_s) .modal, html.st-sobre:is(*, #_s#_s) .menu, html.st-sobre:is(*, #_s#_s) .popup {
+  background: #FFFFFF !important; background-image: none !important; color: #17212B; border-color: #E3E8EF !important; box-shadow: 0 1px 2px #17212B0D !important; }
+html.st-sobre:is(*, #_s#_s) .search, html.st-sobre:is(*, #_s#_s) input, html.st-sobre:is(*, #_s#_s) select, html.st-sobre:is(*, #_s#_s) textarea {
+  background: #FFFFFF !important; color: #17212B !important; border-color: #D5DEE8 !important; box-shadow: none !important; }
+html.st-sobre:is(*, #_s#_s) input::placeholder, html.st-sobre:is(*, #_s#_s) textarea::placeholder { color: #8A97A6 !important; }
+html.st-sobre:is(*, #_s#_s) .search .crystal-icon, html.st-sobre:is(*, #_s#_s) .search svg { color: #5B6B7C !important; }
+html.st-sobre:is(*, #_s#_s) .muted, html.st-sobre:is(*, #_s#_s) .sub, html.st-sobre:is(*, #_s#_s) small { color: #5B6B7C; }
+
+/* ---- Boutons ---- */
+html.st-sobre:is(*, #_s#_s) .btn, html.st-sobre:is(*, #_s#_s) .chip, html.st-sobre:is(*, #_s#_s) .rf-btn, html.st-sobre:is(*, #_s#_s) .seg button, html.st-sobre:is(*, #_s#_s) .kseg button {
+  background: #FFFFFF !important; background-image: none !important; color: #17212B !important; border: 1px solid #E3E8EF !important;
+  box-shadow: none !important; text-shadow: none !important; }
+html.st-sobre:is(*, #_s#_s) .btn svg, html.st-sobre:is(*, #_s#_s) .rf-btn svg, html.st-sobre:is(*, #_s#_s) .chip svg { color: #1F6FD1 !important; filter: none !important; }
+html.st-sobre:is(*, #_s#_s) .btn.primary, html.st-sobre:is(*, #_s#_s) .btn-primary, html.st-sobre:is(*, #_s#_s) button.primary { background: #1F6FD1 !important; color: #FFFFFF !important; border-color: #1F6FD1 !important; }
+html.st-sobre:is(*, #_s#_s) .btn.primary svg, html.st-sobre:is(*, #_s#_s) .btn-primary svg { color: #FFFFFF !important; }
+html.st-sobre:is(*, #_s#_s) .chip.on, html.st-sobre:is(*, #_s#_s) .rf-btn.on, html.st-sobre:is(*, #_s#_s) .kseg button.on, html.st-sobre:is(*, #_s#_s) .seg button.on {
+  background: #EAF2FC !important; color: #1F6FD1 !important; border-color: #B9D3F3 !important; }
+html.st-sobre:is(*, #_s#_s) .kseg { background: transparent !important; box-shadow: none !important; border: 0 !important; }
+
+/* ---- Boutons flottants : bleu uni, sans halo ; jamais au-dessus du contenu utile ---- */
+html.st-sobre:is(*, #_s#_s) .fab, html.st-sobre:is(*, #_s#_s) #plansFab, html.st-sobre:is(*, #_s#_s) #st-ai-fab, html.st-sobre:is(*, #_s#_s) .ai-fab {
+  background: #1F6FD1 !important; background-image: none !important; color: #FFFFFF !important; border: 0 !important;
+  box-shadow: 0 4px 12px -4px #1F6FD166 !important; filter: none !important; border-radius: 16px !important; }
+html.st-sobre:is(*, #_s#_s) #plansFab { background: #FFFFFF !important; color: #17212B !important; border: 1px solid #E3E8EF !important; box-shadow: 0 2px 8px -4px #17212B33 !important; }
+html.st-sobre:is(*, #_s#_s) .fab svg, html.st-sobre:is(*, #_s#_s) #st-ai-fab svg { color: #FFFFFF !important; stroke: currentColor; }
+html.st-sobre:is(*, #_s#_s) #plansFab svg { color: #17212B !important; }
+html.st-sobre:is(*, #_s#_s) .content { padding-bottom: calc(96px + var(--safe-bottom)) !important; }
+
+/* ---- Navigation radiale (accueil des services) : carte blanche, disques blancs cerclés de la couleur ---- */
+html.st-sobre:is(*, #_s#_s) .qg, html.st-sobre:is(*, #_s#_s) .qg[data-theme] {
+  --bg: #FFFFFF; --card: #FFFFFF; --surface: #FFFFFF; --border: #E3E8EF; --text: #17212B; --muted: #5B6B7C; --accent: #1F6FD1; --core: #1F6FD1;
+  background: transparent !important; background-image: none !important; border: 0 !important; box-shadow: none !important; color: #17212B !important; padding: 0 !important; }
+html.st-sobre:is(*, #_s#_s) .qg-stage, html.st-sobre:is(*, #_s#_s) .qg-panel {
+  background: #FFFFFF !important; background-image: none !important; border: 1px solid #E3E8EF !important; box-shadow: 0 1px 2px #17212B0D !important; }
+html.st-sobre:is(*, #_s#_s) .qg-seg-ring, html.st-sobre:is(*, #_s#_s) .qg-orbit, html.st-sobre:is(*, #_s#_s) .qg-particle, html.st-sobre:is(*, #_s#_s) .qg-dot, html.st-sobre:is(*, #_s#_s) .qg-halo, html.st-sobre:is(*, #_s#_s) .qg-halo-a, html.st-sobre:is(*, #_s#_s) .qg-halo-b,
+html.st-sobre:is(*, #_s#_s) .qg-gloss, html.st-sobre:is(*, #_s#_s) .qg-rim, html.st-sobre:is(*, #_s#_s) .qg-core-a, html.st-sobre:is(*, #_s#_s) .qg-foot, html.st-sobre:is(*, #_s#_s) .qg-shine, html.st-sobre:is(*, #_s#_s) .qg-gloss2, html.st-sobre:is(*, #_s#_s) .qg-g3d-s,
+html.st-sobre:is(*, #_s#_s) .qg-radar, html.st-sobre:is(*, #_s#_s) .qg-sweep, html.st-sobre:is(*, #_s#_s) .qg-eco, html.st-sobre:is(*, #_s#_s) .qg-themes { display: none !important; }
+html.st-sobre:is(*, #_s#_s) .qg-core { fill: #EAF2FC !important; stroke: #C9DDF5 !important; stroke-width: 1.5 !important; filter: none !important; }
+html.st-sobre:is(*, #_s#_s) .qg-core-t { fill: #17212B !important; font-family: inherit !important; font-weight: 700 !important; letter-spacing: 0 !important; }
+html.st-sobre:is(*, #_s#_s) .qg-ray, html.st-sobre:is(*, #_s#_s) .qg-rays line, html.st-sobre:is(*, #_s#_s) .qg-rays path { stroke: #D5DEE8 !important; stroke-opacity: 1 !important; stroke-dasharray: none !important; filter: none !important; }
+html.st-sobre:is(*, #_s#_s) .qg-disc { fill: #FFFFFF !important; stroke: var(--c, #1F6FD1) !important; stroke-width: 2 !important; filter: drop-shadow(0 2px 4px #17212B1F) !important; }
+html.st-sobre:is(*, #_s#_s) .qg-disc2 { display: none !important; }
+html.st-sobre:is(*, #_s#_s) .qg-t3d > rect, html.st-sobre:is(*, #_s#_s) .qg-t3d > ellipse { display: none !important; }
+html.st-sobre:is(*, #_s#_s) .qg-node .qg-pict, html.st-sobre:is(*, #_s#_s) .qg-node .i { color: var(--c, #1F6FD1) !important; stroke: currentColor !important; filter: none !important; }
+html.st-sobre:is(*, #_s#_s) .qg-node .crystal-icon { display: none !important; }
+html.st-sobre:is(*, #_s#_s) .qg-label { fill: #17212B !important; color: #17212B !important; stroke: none !important; paint-order: normal !important; font-weight: 600 !important; text-shadow: none !important; }
+html.st-sobre:is(*, #_s#_s) .qg-stat-bg { fill: #DC2626 !important; } html.st-sobre:is(*, #_s#_s) .qg-stat-t { fill: #FFFFFF !important; }
+html.st-sobre:is(*, #_s#_s) .qg-tools button, html.st-sobre:is(*, #_s#_s) .qg-navrow button, html.st-sobre:is(*, #_s#_s) .qg-views button, html.st-sobre:is(*, #_s#_s) .qg-find {
+  background: #FFFFFF !important; background-image: none !important; color: #17212B !important; border: 1px solid #E3E8EF !important; box-shadow: none !important; }
+html.st-sobre:is(*, #_s#_s) .qg-tools svg, html.st-sobre:is(*, #_s#_s) .qg-navrow svg { color: #17212B !important; }
+html.st-sobre:is(*, #_s#_s) .qg-empty, html.st-sobre:is(*, #_s#_s) .qg-count, html.st-sobre:is(*, #_s#_s) .qg-stage > p { color: #5B6B7C !important; }
+
+/* ---- Cloche d'alertes : filaire, pastille rouge ---- */
+html.st-sobre:is(*, #_s#_s) .qbell, html.st-sobre:is(*, #_s#_s) .qg-alert-bell { background: #FFFFFF !important; border: 1px solid #E3E8EF !important; box-shadow: none !important; color: #17212B !important; }
+html.st-sobre:is(*, #_s#_s) .qbell .qbl { fill: none !important; stroke: #17212B !important; } html.st-sobre:is(*, #_s#_s) .qbell .qbc { fill: #17212B !important; }
+
+/* ---- Liste des services (sélecteur) ---- */
+html.st-sobre:is(*, #_s#_s) .sd-item, html.st-sobre:is(*, #_s#_s) .svc-item, html.st-sobre:is(*, #_s#_s) .service-dock button, html.st-sobre:is(*, #_s#_s) .sdock button {
+  background: #FFFFFF !important; background-image: none !important; color: #17212B !important; border: 1px solid #E3E8EF !important; box-shadow: none !important; text-shadow: none !important; }
+
+/* ---- Suivi technique : tableau de bord, filtres, matrice ---- */
+html.st-sobre:is(*, #_s#_s) .rdb, html.st-sobre:is(*, #_s#_s) .rd-rings, html.st-sobre:is(*, #_s#_s) .rd-al, html.st-sobre:is(*, #_s#_s) .rmx-w, html.st-sobre:is(*, #_s#_s) .rf-sheet {
+  background: #FFFFFF !important; background-image: none !important; border: 1px solid #E3E8EF !important; box-shadow: 0 1px 2px #17212B0D !important; color: #17212B !important; }
+html.st-sobre:is(*, #_s#_s) .rd-tot2 b, html.st-sobre:is(*, #_s#_s) .rd-tot2 span, html.st-sobre:is(*, #_s#_s) .rd-ring strong, html.st-sobre:is(*, #_s#_s) .rd-ring span, html.st-sobre:is(*, #_s#_s) .rd-al-h b { color: #17212B !important; }
+html.st-sobre:is(*, #_s#_s) .rd-ring small, html.st-sobre:is(*, #_s#_s) .rd-ring em, html.st-sobre:is(*, #_s#_s) .rd-al-h small { color: #5B6B7C !important; }
+html.st-sobre:is(*, #_s#_s) .rd-tr { stroke: #EDF1F5 !important; }
+html.st-sobre:is(*, #_s#_s) .rd-bell { background: #FDF3E3 !important; box-shadow: none !important; border: 0 !important; }
+html.st-sobre:is(*, #_s#_s) .rmx thead th { background: #F8FAFC !important; color: #5B6B7C !important; }
+html.st-sobre:is(*, #_s#_s) .rmx td { color: #17212B !important; border-color: #E3E8EF !important; background: #FFFFFF !important; }
+html.st-sobre:is(*, #_s#_s) .rs-i { background: transparent !important; box-shadow: none !important; border: 0 !important; }
+html.st-sobre:is(*, #_s#_s) .rs-i .crystal-icon { display: none !important; }
+html.st-sobre:is(*, #_s#_s) .folder-head .fh-ic { background: #EAF2FC !important; color: #1F6FD1 !important; box-shadow: none !important; }
+html.st-sobre:is(*, #_s#_s) .folder-head .title { color: #17212B !important; } html.st-sobre:is(*, #_s#_s) .folder-head .sub { color: #5B6B7C !important; }
+
+/* ---- Plans ---- */
+html.st-sobre:is(*, #_s#_s) .plv-ic, html.st-sobre:is(*, #_s#_s) .plv-ic.ic3d { background: #EAF2FC !important; color: #1F6FD1 !important; box-shadow: none !important; border: 0 !important; }
+html.st-sobre:is(*, #_s#_s) .plv-ic svg, html.st-sobre:is(*, #_s#_s) .plv-act svg, html.st-sobre:is(*, #_s#_s) .plv-fold svg { color: #1F6FD1 !important; filter: none !important; }
+html.st-sobre:is(*, #_s#_s) .plv-act, html.st-sobre:is(*, #_s#_s) .plv-fold, html.st-sobre:is(*, #_s#_s) .plv-cur { background: #FFFFFF !important; border: 1px solid #E3E8EF !important; box-shadow: none !important; color: #17212B !important; }
+html.st-sobre:is(*, #_s#_s) .prad { background: #FFFFFF !important; background-image: none !important; border: 1px solid #E3E8EF !important; box-shadow: 0 1px 2px #17212B0D !important; }
+html.st-sobre:is(*, #_s#_s) .prad .prad-l { fill: #17212B !important; stroke: #FFFFFF !important; }
+html.st-sobre:is(*, #_s#_s) .prad-back { background: #FFFFFF !important; color: #1F6FD1 !important; border: 1px solid #E3E8EF !important; box-shadow: none !important; }
+html.st-sobre:is(*, #_s#_s) .lot-c { background: #FFFFFF !important; color: #17212B !important; border: 1px solid #E3E8EF !important; box-shadow: none !important; }
+html.st-sobre:is(*, #_s#_s) .lot-c.on { background: #EAF2FC !important; color: #1F6FD1 !important; border-color: #B9D3F3 !important; }
+
+/* ---- Icônes : aucune planche cristal, aucun relief ---- */
+html.st-sobre:is(*, #_s#_s) .crystal-icon { display: none !important; }
+html.st-sobre:is(*, #_s#_s) .d3i { display: none !important; }
+html.st-sobre:is(*, #_s#_s) svg.i { filter: none !important; }
+
+/* ---- 22/12 13:33 (propriétaire : « trop pâle ») : sobre MAIS affirmé — pastilles pleines à la couleur du module, glyphe blanc,
+   aplats nets (aucun relief, aucun reflet), ombre courte, en-têtes de section bleu nuit ---- */
+html.st-sobre:is(*, #_s#_s) .st-qa-b > i, html.st-sobre:is(*, #_s#_s) .st-qa-b .qa-i, html.st-sobre:is(*, #_s#_s) .st-qa-b .ic3d { background: var(--c, #1F6FD1) !important; color: #FFFFFF !important; box-shadow: 0 3px 8px -4px color-mix(in srgb, var(--c, #1F6FD1) 70%, #000) !important; }
+html.st-sobre:is(*, #_s#_s) .st-qa-b svg, html.st-sobre:is(*, #_s#_s) .st-qa-b .i { color: #FFFFFF !important; }
+html.st-sobre:is(*, #_s#_s) .st-qa-b { box-shadow: 0 1px 3px #17212B14 !important; }
+html.st-sobre:is(*, #_s#_s) .qg-disc { fill: var(--c, #1F6FD1) !important; stroke: #FFFFFF !important; stroke-width: 2.5 !important; filter: drop-shadow(0 3px 5px #17212B33) !important; }
+html.st-sobre:is(*, #_s#_s) .qg-node .qg-pict, html.st-sobre:is(*, #_s#_s) .qg-node .i { color: #FFFFFF !important; }
+html.st-sobre:is(*, #_s#_s) .qg-core { fill: #17325C !important; stroke: #FFFFFF !important; stroke-width: 3 !important; }
+html.st-sobre:is(*, #_s#_s) .qg-core-t { fill: #FFFFFF !important; }
+html.st-sobre:is(*, #_s#_s) .card, html.st-sobre:is(*, #_s#_s) .rdb, html.st-sobre:is(*, #_s#_s) .rd-rings, html.st-sobre:is(*, #_s#_s) .rd-al, html.st-sobre:is(*, #_s#_s) .qg-stage { box-shadow: 0 2px 6px -2px #17212B1F, 0 0 0 1px #E3E8EF !important; border-color: transparent !important; }
+html.st-sobre:is(*, #_s#_s) .fab { box-shadow: 0 6px 14px -6px #1F6FD1 !important; }
+
+/* ---- Groupes d'outils (Administratif / Terrain), boutons carrés, tuiles de plans ---- */
+html.st-sobre:is(*, #_s#_s) .st-qs > summary { background: #17325C !important; background-image: none !important; color: #FFFFFF !important; box-shadow: none !important; border: 0 !important; }
+html.st-sobre:is(*, #_s#_s) .st-qs > summary * { color: #FFFFFF !important; text-shadow: none !important; }
+html.st-sobre:is(*, #_s#_s) .st-qs > summary svg { color: #FFFFFF !important; }
+html.st-sobre:is(*, #_s#_s) .pt-sq { background: #FFFFFF !important; background-image: none !important; color: #17212B !important; border: 1px solid #E3E8EF !important; box-shadow: none !important; }
+html.st-sobre:is(*, #_s#_s) .pt-sq svg { color: #17212B !important; }
+html.st-sobre:is(*, #_s#_s) .ptile, html.st-sobre:is(*, #_s#_s) .prow { background: #FFFFFF !important; background-image: none !important; color: #17212B !important; border: 1px solid #E3E8EF !important; box-shadow: 0 1px 3px #17212B14 !important; }
+html.st-sobre:is(*, #_s#_s) .ptile *, html.st-sobre:is(*, #_s#_s) .prow * { text-shadow: none !important; }
+html.st-sobre:is(*, #_s#_s) .ptile .im, html.st-sobre:is(*, #_s#_s) .prow .im { background: #F4F6F9 !important; }
+
+html.st-sobre:is(*, #_s#_s) .st-qa, html.st-sobre:is(*, #_s#_s) #shortcuts { background: transparent !important; background-image: none !important; box-shadow: none !important; border: 0 !important; }
+html.st-sobre:is(*, #_s#_s) .qg-disc { fill: color-mix(in srgb, var(--c, #1F6FD1) 80%, #0B1B33) !important; }
+html.st-sobre:is(*, #_s#_s) .qg-label { fill: #FFFFFF !important; color: #FFFFFF !important; }
+
+html.st-sobre:is(*, #_s#_s) .qg-t3d .qg-pict { color: #FFFFFF !important; stroke: #FFFFFF !important; }
+html.st-sobre:is(*, #_s#_s) .qg-fbtn { background: #FFFFFF !important; background-image: none !important; border: 1px solid #E3E8EF !important; box-shadow: 0 2px 6px -3px #17212B33 !important; color: #17212B !important; }
+html.st-sobre:is(*, #_s#_s) .qg-fbtn.qg-fmic { background: #1F6FD1 !important; border-color: #1F6FD1 !important; color: #FFFFFF !important; }
+html.st-sobre:is(*, #_s#_s) .qg-fbtn::before, html.st-sobre:is(*, #_s#_s) .qg-fbtn::after { display: none !important; }
+
+/* ---- Journée de réception : en-tête de tableau clair, barre basse blanche ---- */
+html.st-sobre:is(*, #_s#_s) table.rec thead th, html.st-sobre:is(*, #_s#_s) .ts-h { background: #F1F5F9 !important; color: #334155 !important; border-color: #E3E8EF !important; text-shadow: none !important; }
+html.st-sobre:is(*, #_s#_s) .rec-bbar { background: #FFFFFF !important; background-image: none !important; border-top: 1px solid #E3E8EF !important; box-shadow: 0 -2px 8px -6px #17212B33 !important; color: #17212B !important; }
+html.st-sobre:is(*, #_s#_s) .rec-bbar small, html.st-sobre:is(*, #_s#_s) .rec-bbar span { color: #5B6B7C !important; }
+html.st-sobre:is(*, #_s#_s) .rec-bbar button { background: #FFFFFF !important; color: #17212B !important; border: 1px solid #E3E8EF !important; box-shadow: none !important; }
+html.st-sobre:is(*, #_s#_s) .rec-bbar .fab, html.st-sobre:is(*, #_s#_s) .rec-bbar button.rec-plus { background: #1F6FD1 !important; color: #FFFFFF !important; border-color: #1F6FD1 !important; }
+html.st-sobre:is(*, #_s#_s) .rec-sum, html.st-sobre:is(*, #_s#_s) .fullpage { background: #F4F6F9 !important; background-image: none !important; }
+html.st-sobre:is(*, #_s#_s) body { background: #F4F6F9 !important; }
+html.st-sobre:is(*, #_s#_s) .rec-bbar button.rec-plus svg { color: #FFFFFF !important; }
