@@ -26,12 +26,16 @@ function applyTheme(t) {
 }
 // v1.0.30 : le thème SiteTeam (UI Kit) devient le thème par défaut ; un thème choisi auparavant (autre que « Classique ») est conservé
 try { if (!localStorage.getItem('theme.v30')) { const t0 = localStorage.getItem('theme'); if (!t0 || t0 === 'dark') localStorage.setItem('theme', 'siteteam'); localStorage.setItem('theme.v30', '1'); } } catch (e) {}
+const dsMode = () => { try { return localStorage.getItem('st.design') === 'riche' ? 'riche' : 'sobre'; } catch (e) { return 'sobre'; } };
 const curTheme = () => { try { return localStorage.getItem('theme') || 'siteteam'; } catch (e) { return 'siteteam'; } };
 try { applyTheme(curTheme()); } catch (e) {}
 function chooseTheme(after) {
   const s = sheet(`<div style="padding:0 16px 14px"><h3 style="margin:0 0 10px">Apparence</h3><div class="thm-grid">${THEMES.map(([k, l, bg, fab]) => `<button class="thm ${curTheme() === k ? 'on' : ''}" data-t="${k}"><i style="background:${bg};--fab:${fab}"><u></u></i>${l}</button>`).join('')}</div>
     <div class="thm-int"><span>Rendu</span><button data-int="compact" class="${themeInt() === 'compact' ? 'on' : ''}">Net (compact)</button><button data-int="verre" class="${themeInt() === 'verre' ? 'on' : ''}">Verre (transparent)</button></div>
+    <div class="thm-int"><span>Design</span><button data-ds="sobre" class="${dsMode() === 'sobre' ? 'on' : ''}">Sobre (lisible)</button><button data-ds="riche" class="${dsMode() === 'riche' ? 'on' : ''}">Riche (icônes 3D)</button></div>
     <small style="color:var(--muted)">Le thème s'applique tout de suite, sur tous les écrans.</small></div>`, {});
+  // 1.0.409 : design « sobre » par défaut (demande du propriétaire) ; « riche » rétablit les icônes 3D — rechargement pour redessiner les icônes
+  $$('[data-ds]', s.el).forEach(b => b.onclick = () => { if (b.dataset.ds === dsMode()) return; try { localStorage.setItem('st.design', b.dataset.ds); } catch (e) {} location.reload(); });
   $$('[data-int]', s.el).forEach(b => b.onclick = () => { try { localStorage.setItem('theme.int', b.dataset.int); } catch (e) {} applyTheme(curTheme()); $$('[data-int]', s.el).forEach(x => x.classList.toggle('on', x === b)); after && after(); });
   $$('[data-t]', s.el).forEach(b => b.onclick = () => { const t = b.dataset.t; try { localStorage.setItem('theme', t); } catch (e) {} applyTheme(t); $$('.thm', s.el).forEach(x => x.classList.toggle('on', x === b)); after && after(); });
 }

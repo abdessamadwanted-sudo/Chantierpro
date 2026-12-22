@@ -345,3 +345,5 @@ Le ZIP de préparation peut être conservé par son destinataire. Ses empreintes
 - Le radial des Plans s'affiche de 2 à 12 niveaux ; au-delà, seul le sélecteur de niveau reste.
 - Le type d'ouvrage saisi est conservé tel quel (« Semelle isolée » et « Semelle filante » restent distincts) ; sans saisie, il est déduit du nom.
 - Rendu non validé sur téléphone réel.
+
+- 1.0.409 (design sobre) : vérifié sur les harnais (accueil Qualité, page service, Plans, journée de réception, matrice) ; les écrans moins fréquents peuvent garder des fonds sombres codés en dur — à signaler pour correction.

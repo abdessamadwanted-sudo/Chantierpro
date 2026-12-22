@@ -660,3 +660,10 @@ Voir `docs/QUALITY_PRO.md`. Cellules photo / croquis / Topo / Labo / Listing →
 - `www/manifest.webmanifest`, `www/sw.js` (réseau d'abord, jamais enregistré dans l'application Android) et icônes `www/img/pc-192.png` / `pc-512.png` : SiteTeam s'installe depuis Chrome ou Edge.
 - Workflow `siteteam-pc.yml` : publie `www/` dans `gh-pages/siteteam-app/pc/` uniquement lors d'une publication officielle (changement de `release/siteteam.json`) ou à la main.
 - Test : `ci/pwa-pc.test.mjs`. Testé : la page de connexion s'affiche en 1366×768 dans Chromium. Non testé : installation réelle, connexion Firebase sur le domaine GitHub Pages (le domaine doit être ajouté aux « Domaines autorisés » de Firebase Authentication), plugins natifs (Google Drive, envoi en arrière-plan, partage) qui n'existent pas dans un navigateur.
+
+
+## 1.0.409 — Design « sobre » par défaut (22/12/2026)
+- Demande du propriétaire : le 3D / néon / cristal était exagéré, couleurs et textes peu clairs. Nouveau rendu par défaut : un thème clair partout (fond #F4F6F9, cartes blanches, texte bleu nuit), icônes filaires simples, pastilles pleines à la couleur du module avec glyphe blanc, un seul bleu d'action (#1F6FD1), couleurs réservées aux statuts, animations décoratives coupées, textes techniques (ACTIVE_MODULE…) masqués.
+- Fichier `www/css/sobre.css` (chargé en dernier, limité à `html.st-sobre`) ; `DockIcons3D` renvoie l'icône filaire historique en mode sobre.
+- Réversible : Réglages → Apparence → Design → « Riche (icônes 3D) » (localStorage `st.design` = `riche`), rien n'a été supprimé.
+- Tests : `ci/pearl-quality.test.mjs` teste le rendu riche (réglage épinglé) ET le rendu sobre par défaut (fond clair, aucune icône cristal, aucun texte technique, rien ne déborde).
