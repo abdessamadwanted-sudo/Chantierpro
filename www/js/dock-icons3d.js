@@ -147,7 +147,11 @@
     ['newpv', 'pv'], ['laboratory', 'labo'], ['histo', 'history'],
     ['admin', 'espaces'], ['person', 'profile'], ['vacant', 'profile'],
   ]);
+  // 1.0.409 (demande du propriétaire) : design « sobre » par défaut → aucune planche cristal ni objet 3D, l'icône filaire historique reste.
+  // localStorage « st.design » = « riche » rétablit les icônes 3D.
+  const sober = () => { try { return localStorage.getItem('st.design') !== 'riche'; } catch (e) { return true; } };
   function badge(key, fallback = '', cls = '') {
+    if (sober()) return fallback;
     const position = CRYSTAL.indexOf(ALIASES.get(key) || key);
     if (position < 0) return fallback;
     const columns = 4, rows = CRYSTAL.length / columns;
@@ -162,11 +166,12 @@
     return badge(Object.prototype.hasOwnProperty.call(labels, lot.e) ? labels[lot.e] : '', lot.e || '');
   }
   function svg(key, iconName) {
+    if (sober()) return '';
     const crystal = badge(key);
     if (crystal) return crystal;
     const art = ART[BY_KEY[key]] || ART[BY_ICON[iconName]];
     return art ? art('d3' + (++seq).toString(36)) : '';
   }
-  root.DockIcons3D = { svg, badge, lotBadge, keys: Object.keys(BY_KEY), art: Object.keys(ART) };
+  root.DockIcons3D = { svg, badge, lotBadge, sober, keys: Object.keys(BY_KEY), art: Object.keys(ART) };
   if (typeof module === 'object' && module.exports) module.exports = root.DockIcons3D;
 })(typeof self !== 'undefined' ? self : this);

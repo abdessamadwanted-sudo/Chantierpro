@@ -23,7 +23,7 @@ ${css.map(f => `<link rel="stylesheet" href="file://${www}/${f}">`).join('\n')}<
 <nav class="q-premium-shell q-crystal-fixed-tools"><div class="st-qa qa-m">${['Plans', 'Suivi technique', 'Maquette 3D', 'Modèles 3D', 'Avancement', 'Planning'].map((l, i) => `<button class="st-qa-b" style="--c:#2563eb"><i>${i}</i><span>${l}</span></button>`).join('')}</div></nav>
 <div class="content" id="content"><div class="q360"><div class="q-project-layout"><main class="q-project-content"><div class="q-home-cats" id="h"></div></main></div></div></div></div>
 <button id="plansFab">P</button><button id="st-ai-fab" class="ai-fab">M</button>
-<script src="file://${www}/js/dock-icons3d.js"></script><script src="file://${www}/js/quantum-nav.js"></script><script src="file://${www}/js/qespaces.js"></script>
+<script>/*RICHE*/localStorage.setItem('st.design', 'riche');</script><script src="file://${www}/js/dock-icons3d.js"></script><script src="file://${www}/js/quantum-nav.js"></script><script src="file://${www}/js/qespaces.js"></script>
 <script>
 window.__opened = []; window.__team = ${JSON.stringify(team)};
 const icon = n => '<svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>';
@@ -122,5 +122,32 @@ for (const [name, w, h] of VIEWS) {
   } else await p.screenshot({ path: path.join(out, name + '-accueil-perle.png') });
   ok(!errs.length, `${name} : aucune erreur JavaScript ${errs.join('|')}`);
   await p.close();
+}
+// ---- 1.0.409 : design « sobre » par défaut (exigence du propriétaire 22/12 : le 3D était exagéré, couleurs et textes peu clairs)
+// Le rendu « riche » ci-dessus reste testé (réglage Apparence → Design → Riche). Ici : réglage par défaut, classe posée comme par index.html.
+{
+  const sob = html.replace("<script>/*RICHE*/localStorage.setItem('st.design', 'riche');</script>", "<script>localStorage.removeItem('st.design'); if (localStorage.getItem('st.design') !== 'riche') document.documentElement.classList.add('st-sobre');</script>");
+  const f2 = path.join(out, 'harnais-sobre.html'); fs.writeFileSync(f2, sob);
+  for (const [name, w, h] of [['sobre-mobile-412', 412, 915], ['sobre-tablette-820', 820, 1180]]) {
+    const p = await b.newPage({ viewport: { width: w, height: h } }); const errs = []; p.on('pageerror', e => errs.push(String(e)));
+    await p.goto('file://' + f2); await p.waitForTimeout(400);
+    const m = await p.evaluate(() => {
+      const st = document.querySelector('.qg-stage'), app = getComputedStyle(document.getElementById('app')), tb = getComputedStyle(document.querySelector('.topbar'));
+      const vis = el => { const c = getComputedStyle(el); return c.display !== 'none' && c.visibility !== 'hidden'; };
+      const txt = [...document.querySelectorAll('.qg-radial text')].filter(vis).map(t => t.textContent).join(' ');
+      const lum = rgb => { const v = (rgb.match(/\d+(\.\d+)?/g) || []).slice(0, 3).map(Number); return (v[0] * 299 + v[1] * 587 + v[2] * 114) / 1000; };
+      return { cls: document.documentElement.classList.contains('st-sobre'), crystal: document.querySelectorAll('.crystal-icon, .d3i').length,
+        appBg: app.backgroundColor, tbBg: tb.backgroundColor, stage: lum(getComputedStyle(st).backgroundColor), hud: /ACTIVE_MODULE|NODES|SELECT CATEGORY/.test(txt),
+        ring: [...document.querySelectorAll('.qg-seg-ring, .qg-particle')].filter(vis).length, title: lum(getComputedStyle(document.querySelector('.q-brand-title')).color),
+        nodes: document.querySelectorAll('.qg-radial .qg-node').length, overflowX: document.documentElement.scrollWidth - innerWidth };
+    });
+    ok(m.cls && m.crystal === 0, `${name} : design sobre par défaut, aucune icône cristal / 3D (${m.crystal})`);
+    ok(m.appBg === 'rgb(244, 246, 249)' && m.tbBg === 'rgb(255, 255, 255)' && m.stage > 240, `${name} : fond clair, en-tête blanc, cadre blanc ${JSON.stringify(m)}`);
+    ok(!m.hud && !m.ring && m.title < 80, `${name} : aucun texte technique (ACTIVE_MODULE…), aucun anneau animé, titre sombre lisible`);
+    ok(m.nodes >= 3 && m.overflowX <= 0, `${name} : catégories présentes, rien ne déborde`);
+    await p.screenshot({ path: path.join(out, name + '.png') });
+    ok(!errs.length, `${name} : aucune erreur JavaScript ${errs.join('|')}`);
+    await p.close();
+  }
 }
 await b.close(); if (fails.length) { console.log('ECHEC', fails.length); process.exit(1); } console.log('Service Qualité Perle OK');
