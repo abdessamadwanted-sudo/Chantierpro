@@ -1,3 +1,8 @@
+## 1.0.409
+
+- Nouveau design « sobre » par défaut : thème clair et lisible partout (fond gris très clair, cartes blanches, texte bleu nuit), icônes filaires simples sur pastilles pleines à la couleur du module, un seul bleu d'action, couleurs réservées aux statuts ; fini le 3D, le néon, les reflets et les animations décoratives ; textes techniques (ACTIVE_MODULE…) retirés.
+- Réversible : Réglages → Apparence → Design → « Riche (icônes 3D) ».
+
 ## 1.0.408
 
 - Version ordinateur : SiteTeam s'installe depuis Chrome ou Edge (application web installable, même code et même compte que le téléphone) ; publiée dans siteteam-app/pc/ lors d'une publication officielle.
