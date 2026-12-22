@@ -115,6 +115,9 @@ async function openWorkspace(actor, width = 390, hasTouch = false, isolatedRoute
   await page.addInitScript(() => {
     localStorage.setItem('askedName', '1');
     localStorage.setItem('splash.sched', '{"mode":"off"}');
+    // 1.0.409 : le design « sobre » est devenu le défaut (exigence du propriétaire) ; ce parcours garde le contrat visuel du rendu
+    // « riche » (Réglages → Apparence → Design → Riche), toujours proposé. Le rendu sobre est testé par ci/pearl-quality.test.mjs.
+    localStorage.setItem('st.design', 'riche');
     // Les annonces fictives du parcours global restent dans l’émulateur.
     localStorage.setItem('team.annSeen', JSON.stringify(Date.now()));
   });
