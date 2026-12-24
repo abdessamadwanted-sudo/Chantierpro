@@ -179,8 +179,8 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
       dayA.forEach(v => P.push(['day', v, fmtDate(v)])); typeA.forEach(v => P.push(['type', v, v])); nivA.forEach(v => P.push(['niv', v, v])); zoneA.forEach(v => P.push(['zone', v, 'Zone ' + v]));
       stA.forEach(v => P.push(['st', v, stLabel(kind, v)])); respA.forEach(v => P.push(['resp', v, v])); monA.forEach(v => P.push(['mon', v, v.split('-').reverse().join('/')])); techA.forEach(v => P.push(['tech', v, techName(v)]));
       if (mineF) P.push(['mine', '', 'Mon suivi']); if (pvF) P.push(['pv', '', 'PV non reçus']);
-      return `<div class="rf-bar"><button type="button" class="rf-btn${P.length ? ' on' : ''}" data-a="filt" aria-label="Filtres${P.length ? ', ' + P.length + ' actif(s)' : ''}">${globalThis.DockIcons3D?.badge('filter', '', 'rf-ic') || FILTER_3D}<span>Filtres</span>${P.length ? `<b>${P.length}</b>` : ''}</button>
-        <button type="button" class="rf-btn rf-exp" data-a="export" aria-label="Exporter : PDF, Excel, pièces">${globalThis.DockIcons3D?.badge('export') || icon('share')}<span>Exporter</span></button>
+      return `<div class="rf-bar"><button type="button" class="rf-btn${P.length ? ' on' : ''}" data-a="filt" aria-label="Filtres${P.length ? ', ' + P.length + ' actif(s)' : ''}">${globalThis.DesignBento?.on() ? icon('sliders') : globalThis.DockIcons3D?.badge('filter', '', 'rf-ic') || FILTER_3D}<span>Filtres</span>${P.length ? `<b>${P.length}</b>` : ''}</button>
+        <button type="button" class="rf-btn rf-exp" data-a="export" aria-label="Exporter : PDF, Excel, pièces">${globalThis.DockIcons3D?.badge('export') || icon(globalThis.DesignBento?.on() ? 'download' : 'share')}<span>Exporter</span></button>
         ${P.length ? `<div class="rf-pills">${P.map(([k, v, lab]) => `<button type="button" class="rf-pill" data-rm="${k}" data-v="${esc(v)}" aria-label="Retirer ${esc(lab)}">${esc(lab)}<i aria-hidden="true">✕</i></button>`).join('')}<button type="button" class="rf-clr" data-rm="all">Effacer</button></div>` : ''}</div>`; })() : ''}
     <div class="fbar ${scope ? '' : 'fbar-reg'}" ${gen ? 'hidden' : ''}>
       ${gen ? '' : `<button class="fsel ${nivF ? 'on' : ''}" data-f="niv"><small>Niveau</small><b>${esc(nivF || 'Tous')}</b>${icon('chevdown')}</button>
@@ -210,7 +210,10 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
   if (!scope) {
     const sb = document.createElement('div'); sb.className = 'sharebar';
     sb.innerHTML = `<button data-sb>${globalThis.DockIcons3D?.badge('share') || icon('share')} Partager ${isBeton(kind) ? 'le bétonnage' : 'la réception'}…</button>`;
-    root.appendChild(sb);
+    // 1.0.411 (design Bento) : « Partager » dans la rangée Filtres · Exporter, plus de bouton flottant qui cache les chiffres
+    const rfb = globalThis.DesignBento?.on() && $('.rf-bar .rf-exp', root);
+    if (rfb) { sb.classList.add('in'); const t = $('[data-sb]', sb); t.className = 'rf-btn'; t.setAttribute('aria-label', isBeton(kind) ? 'Partager le bétonnage' : 'Partager la réception'); t.innerHTML = `${icon('share')}<span>Partager</span>`; rfb.after(sb); }
+    else root.appendChild(sb);
     ($('[data-sb]', sb)||{}).onclick = async () => {
       if (!all.length) return toast('Aucun tableau');
       const d = await menu('Quel jour ?', all.slice(0, 12).map(x => ({ label: `${fmtDate(x.date)} · ${x.rows.filter(r => r.element).length} élément(s)`, icon: 'calendar', value: x.id })));

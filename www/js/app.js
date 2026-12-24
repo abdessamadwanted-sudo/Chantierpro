@@ -155,7 +155,7 @@ async function renderHome() {
   // sa propre couleur sur ses volets dans « Outils du projet » (SVC_SHELLS). Son outil Matériaux (Ferraillage)
   // reste accessible, maintenant comme un volet normal (voir SVC_SHELLS « travaux », siteteam.js).
   App.fromBrief = null;
-  $('#app').classList.remove('q-premium-shell', 'q-service-brand', 'q-pearl');
+  $('#app').classList.remove('with-pnav', 'q-premium-shell', 'q-service-brand', 'q-pearl');
   const keepScroll = App.project ? 0 : (($('.h2-body') || {}).scrollTop || 0);
   $('#app').classList.remove('with-bnav');
   App.homeFocus = null;   // plus de page intermédiaire : la liste des chantiers, un toucher = on entre
@@ -246,6 +246,9 @@ async function renderHome() {
     return `<div class="h2-focus"><div class="h2-band" style="--c1:${c1};--c2:${c2}"><button class="h2-bk" data-a="unfocus" aria-label="Mes chantiers">${icon('back')}</button>
       <span class="h2-bav">${esc(initials(fp.name))}</span><b class="grow">${esc(fp.name)}</b><button class="h2-bopen" data-open="${fp.id}">Ouvrir ${icon('chevright')}</button></div>
       <button class="h2-bbrief" data-brief="${fp.id}">☀️ Briefing du chantier</button>${detHTML(fp, st)}</div>`; };
+  // 1.0.411 : vue d'ensemble « Bento » (chiffres réels des projets affichés, selon les blocs choisis et les droits)
+  const btRows = projects.map(p => ({ p, st: stats(p) })), btAll = (() => { try { return !Array.isArray(JSON.parse(localStorage.getItem('home.blocks') || 'null')); } catch (e) { return true; } })(),   // sans choix personnel : tout ce que ses droits permettent
+    btSee = (k, f, sec) => (btAll || HB.has(k)) && featOn(f) && Team.canSection(sec), btF = { rec: btSee('rec', 'reception', 'reception'), pv: btSee('pv', 'reception', 'reception'), tasks: btSee('res', 'tasks', 'tasks') };
   $('#app').innerHTML = `
     <div class="home2">
       <div class="h2-hero">
@@ -297,7 +300,7 @@ async function renderHome() {
           const recent = projects.slice(0, 2);
           void recent;
           // v1.0.43 : l'accueil = mes projets (chaque projet porte ses chiffres : PV, réserves, rappels…) ; tableau de bord dans « Plus »
-          return sec('home', `<div class="h2-sec"><span>Mes projets</span><small>${projects.length}</small></div>${projects.length ? projects.map(card).join('') : empty}`)
+          return sec('home', `${typeof DesignBento !== 'undefined' ? DesignBento.homeHTML(btRows, btF) : ''}<div class="h2-sec"><span>Mes projets</span><small>${projects.length}</small></div>${projects.length ? projects.map(card).join('') : empty}`)
             + sec('tools', ST.toolsHTML());   // v1.0.38 : plus d'onglet « Outils » dans la barre du bas (chaque projet s'ouvre sur ses outils) ; panneau gardé pour les tests
         })()}
       </div>
@@ -335,6 +338,7 @@ async function renderHome() {
     if (where === 'pv') return goMissingPv();
     App.section = where; App.search = ''; if (where === 'tasks') App.taskFilter = 'open'; renderSection();
   });
+  if (typeof DesignBento !== 'undefined') DesignBento.bindHome($('#app'), btRows);
   $$('[data-raptog]').forEach(b => b.onclick = () => { App.homeRap = App.homeRap || {}; App.homeRap[b.dataset.raptog] = !App.homeRap[b.dataset.raptog]; renderHome(); });
   $$('[data-rapedit]').forEach(b => b.onclick = () => { const [pid, id] = b.dataset.rapedit.split('|'); addRappel(pid, id); });
   const q = $('[data-a=quit]'); { let t = null, lp = false;   // toucher = au revoir et fermer ; appui long = verrouiller / code PIN
@@ -547,7 +551,7 @@ async function renderSection() {
   const secKey = App.project.id + '|' + App.section; App.lastSecKey = secKey;
   const s = SECTIONS[App.section];
   const svcContext = Team.ready() && ['business','enterprise'].includes(ST.plan().k) ? `<span data-service-context>${esc([ST.plan().l, ST.projectServiceLabel()].filter(Boolean).join(' · '))}</span> › ` : '';
-  $('#app').classList.remove('with-bnav', 'q-premium-shell', 'q-service-brand', 'q-pearl');
+  $('#app').classList.remove('with-bnav', 'with-pnav', 'q-premium-shell', 'q-service-brand', 'q-pearl');
   $('#app').innerHTML = `
     <div class="topbar dark">
       <button class="iconbtn" data-a="drawer" aria-label="Menu du projet">${globalThis.DockIcons3D?.badge('menu') || icon('menu')}</button>
@@ -567,6 +571,7 @@ async function renderSection() {
     shortcuts.setAttribute('aria-label', 'Outils du projet');
     if (ST.renderProjectTools(shortcuts, { shortcutsOnly: true })) $('#content')?.before(shortcuts);
   }
+  if (typeof DesignBento !== 'undefined') DesignBento.mountNav($('#app'));   // 1.0.411 : barre du bas du projet
   const content = $('#content'), project = App.project, section = App.section;
   const current = () => content.isConnected && App.project === project && App.section === section;
   await s.render(content);
