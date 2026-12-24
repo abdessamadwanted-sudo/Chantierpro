@@ -142,7 +142,7 @@ for (const [name, w, h] of VIEWS) {
         nodes: document.querySelectorAll('.qg-radial .qg-node').length, overflowX: document.documentElement.scrollWidth - innerWidth };
     });
     ok(m.cls && m.crystal === 0, `${name} : design sobre par défaut, aucune icône cristal / 3D (${m.crystal})`);
-    ok(m.appBg === 'rgb(244, 246, 249)' && m.tbBg === 'rgb(255, 255, 255)' && m.stage > 240, `${name} : fond clair, en-tête blanc, cadre blanc ${JSON.stringify(m)}`);
+    ok(m.appBg === 'rgb(244, 246, 249)' && m.tbBg === 'rgb(255, 255, 255)' && m.stage < 80, `${name} : fond clair, en-tête blanc, cadre du radial nuit profonde (comme à l'origine) ${JSON.stringify(m)}`);
     ok(!m.hud && m.title < 80, `${name} : aucun texte technique (ACTIVE_MODULE…), titre sombre lisible`);
     ok(m.ring === 1 && m.spin === 'qg-spin', `${name} : anneau pointillé d'origine visible et animé (${m.ring} ${m.spin})`);
     ok(m.stBottom >= 0 && m.stBottom <= 40, `${name} : le cadre descend jusqu'en bas de l'écran (marge ${m.stBottom} px)`);

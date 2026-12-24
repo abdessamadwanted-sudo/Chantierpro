@@ -196,3 +196,20 @@ html.st-sobre:is(*, #_s#_s) .qg-disc { stroke-width: 3 !important; }
 html.st-sobre:is(*, #_s#_s) .qg-bord { stroke: var(--c, #1F6FD1) !important; stroke-width: 2.4 !important; stroke-opacity: .55; fill: none !important; transition: stroke-opacity .2s, stroke-width .2s; }
 html.st-sobre:is(*, #_s#_s) .qg-node:is(:hover, :focus-visible, :active) .qg-bord { stroke-opacity: 1; stroke-width: 3 !important; }
 html.st-sobre:is(*, #_s#_s) .qg-disc { stroke-width: 3 !important; }
+
+/* ---- 1.0.409 : radial comme à l'origine — cadre nuit profonde (verre sombre), rayons et anneau lumineux ; le reste de l'application reste clair ---- */
+html.st-sobre:is(*, #_s#_s) .qg-stage { background: radial-gradient(ellipse at 50% 38%, #16294d 0%, #0c1830 48%, #060b18 100%) !important; border: 1px solid #2B4470 !important; box-shadow: 0 10px 24px -14px #060b18AA, inset 0 0 0 1px #FFFFFF10 !important; }
+html.st-sobre:is(*, #_s#_s) .qg-stage .qg-panel { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+html.st-sobre:is(*, #_s#_s) .qg-ray, html.st-sobre:is(*, #_s#_s) .qg-rays line, html.st-sobre:is(*, #_s#_s) .qg-rays path { stroke: #7FA6E6 !important; stroke-opacity: .45 !important; }
+html.st-sobre:is(*, #_s#_s) .qg-seg-ring, html.st-sobre:is(*, #_s#_s) .qg-orbit { stroke: #5CC8F2 !important; stroke-opacity: .8 !important; filter: drop-shadow(0 0 3px #5CC8F2AA); }
+html.st-sobre:is(*, #_s#_s) .qg-core { fill: #0F2A55 !important; stroke: #5CC8F2 !important; stroke-width: 2.5 !important; filter: drop-shadow(0 0 8px #3C9DE066) !important; }
+html.st-sobre:is(*, #_s#_s) .qg-dot { stroke: #0c1830 !important; }
+html.st-sobre:is(*, #_s#_s) .qg-particle { filter: drop-shadow(0 0 3px var(--c, #5CC8F2)) !important; }
+html.st-sobre:is(*, #_s#_s) .qg-disc { stroke: #FFFFFF !important; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--c, #1F6FD1) 70%, transparent)) !important; }
+html.st-sobre:is(*, #_s#_s) .qg-bord { stroke-opacity: .9; }
+html.st-sobre:is(*, #_s#_s) .qg-stage :is(.qg-empty, .qg-count, > p) { color: #B9CCEB !important; }
+html.st-sobre:is(*, #_s#_s) .qg-stage :is(.qg-navrow button, .qg-views button, .qg-find, .qg-alert-bell, .qbell, .qg-fbtn:not(.qg-fmic)) { background: #FFFFFF14 !important; border: 1px solid #FFFFFF38 !important; color: #FFFFFF !important; box-shadow: none !important; }
+html.st-sobre:is(*, #_s#_s) .qg-stage :is(.qg-navrow, .qg-tools) svg { color: #FFFFFF !important; }
+html.st-sobre:is(*, #_s#_s) .qg-stage .qg-alert-bell { color: #FFFFFF !important; }
+html.st-sobre:is(*, #_s#_s) .qg-stage :is(.qg-navrow, .qg-fbtn:not(.qg-fmic), .qg-alert-bell, .qbell) :is(svg, svg *) { color: #FFFFFF !important; stroke: #FFFFFF !important; }
+html.st-sobre:is(*, #_s#_s) .qg-stage .qg-navrow button:disabled, html.st-sobre:is(*, #_s#_s) .qg-stage .qg-navrow button[aria-disabled="true"] { opacity: .45 !important; }
