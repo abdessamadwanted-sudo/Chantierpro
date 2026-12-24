@@ -138,12 +138,14 @@ for (const [name, w, h] of VIEWS) {
       const lum = rgb => { const v = (rgb.match(/\d+(\.\d+)?/g) || []).slice(0, 3).map(Number); return (v[0] * 299 + v[1] * 587 + v[2] * 114) / 1000; };
       return { cls: document.documentElement.classList.contains('st-sobre'), crystal: document.querySelectorAll('.crystal-icon, .d3i').length,
         appBg: app.backgroundColor, tbBg: tb.backgroundColor, stage: lum(getComputedStyle(st).backgroundColor), hud: /ACTIVE_MODULE|NODES|SELECT CATEGORY/.test(txt),
-        ring: [...document.querySelectorAll('.qg-seg-ring, .qg-particle')].filter(vis).length, title: lum(getComputedStyle(document.querySelector('.q-brand-title')).color),
+        ring: [...document.querySelectorAll('.qg-seg-ring')].filter(vis).length, spin: (() => { const r = document.querySelector('.qg-seg-ring'); return r ? getComputedStyle(r).animationName : ''; })(), stBottom: Math.round(innerHeight - st.getBoundingClientRect().bottom), title: lum(getComputedStyle(document.querySelector('.q-brand-title')).color),
         nodes: document.querySelectorAll('.qg-radial .qg-node').length, overflowX: document.documentElement.scrollWidth - innerWidth };
     });
     ok(m.cls && m.crystal === 0, `${name} : design sobre par défaut, aucune icône cristal / 3D (${m.crystal})`);
-    ok(m.appBg === 'rgb(244, 246, 249)' && m.tbBg === 'rgb(255, 255, 255)' && m.stage > 240, `${name} : fond clair, en-tête blanc, cadre blanc ${JSON.stringify(m)}`);
-    ok(!m.hud && !m.ring && m.title < 80, `${name} : aucun texte technique (ACTIVE_MODULE…), aucun anneau animé, titre sombre lisible`);
+    ok(m.appBg === 'rgb(244, 246, 249)' && m.tbBg === 'rgb(255, 255, 255)' && m.stage < 80, `${name} : fond clair, en-tête blanc, cadre du radial nuit profonde (comme à l'origine) ${JSON.stringify(m)}`);
+    ok(!m.hud && m.title < 80, `${name} : aucun texte technique (ACTIVE_MODULE…), titre sombre lisible`);
+    ok(m.ring === 1 && m.spin === 'qg-spin', `${name} : anneau pointillé d'origine visible et animé (${m.ring} ${m.spin})`);
+    ok(m.stBottom >= 0 && m.stBottom <= 40, `${name} : le cadre descend jusqu'en bas de l'écran (marge ${m.stBottom} px)`);
     ok(m.nodes >= 3 && m.overflowX <= 0, `${name} : catégories présentes, rien ne déborde`);
     await p.screenshot({ path: path.join(out, name + '.png') });
     ok(!errs.length, `${name} : aucune erreur JavaScript ${errs.join('|')}`);
