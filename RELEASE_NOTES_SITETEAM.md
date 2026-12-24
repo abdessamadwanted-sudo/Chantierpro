@@ -1,3 +1,13 @@
+## 1.0.411
+
+- Nouveau design « Bento » dans toute l'application : cartes blanches arrondies, icônes blanches sur tuiles de couleur, un seul bleu d'action.
+- Accueil : un chiffre clé « À traiter », les réceptions du jour, les réserves ouvertes et vos priorités (les retards d'abord) ; un toucher ouvre la bonne page.
+- Projet : barre du bas Projet · Plans · Suivi · Réserves · Menu. Appui long sur Plans : aperçu rapide de tous les plans.
+- Suivi technique : Filtres · Exporter · Partager sur une seule rangée, plus de bouton posé sur les chiffres.
+- Titres, tableaux et sélecteur de niveau des plans : textes lisibles partout.
+- Correction : la page Finance s'ouvre normalement en lecture seule.
+- Réglages → Apparence → Design → « Riche » : ancien design toujours disponible.
+
 ## 1.0.410
 
 - Design sobre, finition : fond bleuté nuancé, cartes bordées qui se détachent, icônes des lignes dans un cadre arrondi teinté, filet bleu nuit - cyan - violet sous l'en-tête, textes jamais inférieurs à 12,5 px, titres de ligne sur deux lignes au lieu d'être coupés.
