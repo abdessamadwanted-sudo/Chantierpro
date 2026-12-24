@@ -185,3 +185,14 @@ html.st-sobre:is(*, #_s#_s) .qg-stage { display: flex; flex-direction: column; }
 html.st-sobre:is(*, #_s#_s) .qg-stage .qg-content { flex: 1 1 auto; }
 html.st-sobre:is(*, #_s#_s) .qg-stage .qg-panel:has(.qg-radial) { min-height: 0; flex: 1 1 auto; }
 @media (prefers-reduced-motion: reduce) { html.st-sobre:is(*, #_s#_s) .qg-seg-ring, html.st-sobre:is(*, #_s#_s) .qg-orbit { animation: none !important; } }
+
+/* ---- 1.0.409 : bordure des cercles de catégories : disque plein, liseré blanc, puis anneau fin de la couleur de la catégorie ---- */
+.qg-bord { display: none; }
+html.st-sobre:is(*, #_s#_s) .qg-bord { display: block !important; fill: none !important; stroke: var(--c, #1F6FD1) !important; stroke-width: 2.4 !important; stroke-opacity: .85 !important; }
+html.st-sobre:is(*, #_s#_s) .qg-node:is(:hover, :focus-visible) .qg-bord { stroke-width: 3.4 !important; stroke-opacity: 1 !important; }
+html.st-sobre:is(*, #_s#_s) .qg-disc { stroke-width: 3 !important; }
+
+/* ---- 1.0.409 : bordure des disques de catégorie : liseré blanc puis anneau de la couleur de la catégorie ---- */
+html.st-sobre:is(*, #_s#_s) .qg-bord { stroke: var(--c, #1F6FD1) !important; stroke-width: 2.4 !important; stroke-opacity: .55; fill: none !important; transition: stroke-opacity .2s, stroke-width .2s; }
+html.st-sobre:is(*, #_s#_s) .qg-node:is(:hover, :focus-visible, :active) .qg-bord { stroke-opacity: 1; stroke-width: 3 !important; }
+html.st-sobre:is(*, #_s#_s) .qg-disc { stroke-width: 3 !important; }

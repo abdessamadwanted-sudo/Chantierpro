@@ -389,6 +389,8 @@ const QuantumNav = (() => {
         sv(group, 'circle', { cx: x, cy: y, r: NR + 3, class: 'qg-hit' });
         if (pearl) sv(group, 'circle', { cx: x, cy: y, r: +(NR + 1.6).toFixed(1), class: 'qg-rim' });
         sv(group, 'circle', { cx: x, cy: y, r: NR, class: 'qg-disc' });
+        sv(group, 'circle', { cx: x, cy: y, r: +(NR + 4.5).toFixed(1), class: 'qg-bord', fill: 'none', stroke: 'none', 'pointer-events': 'none' });   // 1.0.409 : bordure colorée (visible en design Sobre)
+        sv(group, 'circle', { cx: x, cy: y, r: +(NR + 5).toFixed(1), class: 'qg-bord', 'pointer-events': 'none' });   // 1.0.409 : bordure fine de la couleur de la catégorie (design Sobre)
         sv(group, 'circle', { cx: x, cy: y, r: +(NR - 5).toFixed(1), class: 'qg-disc2' });
         const badge = crystal(node.link || node.id, '', 'crystal-radial');
         if (badge) {
