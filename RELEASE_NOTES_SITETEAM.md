@@ -1,3 +1,8 @@
+## 1.0.410
+
+- Design sobre, finition : fond bleuté nuancé, cartes bordées qui se détachent, icônes des lignes dans un cadre arrondi teinté, filet bleu nuit - cyan - violet sous l'en-tête, textes jamais inférieurs à 12,5 px, titres de ligne sur deux lignes au lieu d'être coupés.
+- Radial Service Qualité : retour du fond nuit profonde d'origine, de l'anneau pointillé qui tourne lentement et des points qui circulent sur les rayons ; bordure colorée sur chaque catégorie, textes plus grands et plus nets, un seul cercle autour du centre ; le cadre descend jusqu'en bas de l'écran.
+
 ## 1.0.409
 
 - Nouveau design « sobre » par défaut : thème clair et lisible partout (fond gris très clair, cartes blanches, texte bleu nuit), icônes filaires simples sur pastilles pleines à la couleur du module, un seul bleu d'action, couleurs réservées aux statuts ; fini le 3D, le néon, les reflets et les animations décoratives ; textes techniques (ACTIVE_MODULE…) retirés.
