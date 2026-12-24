@@ -251,3 +251,5 @@ html.st-sobre:is(*, #_s#_s) .chip, html.st-sobre:is(*, #_s#_s) .btn.small, html.
 html.st-sobre:is(*, #_s#_s) .btn { border-color: #C5D5E8 !important; font-weight: 650; }
 html.st-sobre:is(*, #_s#_s) .btn.primary, html.st-sobre:is(*, #_s#_s) .btn-primary, html.st-sobre:is(*, #_s#_s) button.primary { background: linear-gradient(135deg, #1F6FD1, #123047) !important; border-color: #123047 !important; }
 html.st-sobre:is(*, #_s#_s) h1, html.st-sobre:is(*, #_s#_s) h2, html.st-sobre:is(*, #_s#_s) h3 { color: #123047; }
+/* page du radial : le cadre va jusqu'en bas, les boutons flottants se posent dans ses coins */
+html.st-sobre:is(*, #_s#_s) .content:has(.qg-stage) { padding-bottom: 14px !important; }

@@ -214,7 +214,7 @@ const QuantumNav = (() => {
     // Cadre unique : sélecteur d'affichage (Liste · Icônes 3D · Radial) en haut, puis le graphique (demande du propriétaire)
     const stage = el(root, 'div', 'qg-stage');
     // 1.0.409 : le cadre descend jusqu'en bas de l'écran (au lieu de s'arrêter à mi-hauteur)
-    const fitStage = () => { try { if (!stage.isConnected) return; stage.style.minHeight = ''; const top = stage.getBoundingClientRect().top; const h = Math.round(window.innerHeight - top - 14); if (h > 320) stage.style.minHeight = h + 'px'; } catch (e) { /* mise en page indisponible */ } };
+    const fitStage = () => { try { if (!stage.isConnected) return; stage.style.minHeight = ''; const top = stage.getBoundingClientRect().top; const h = Math.round(window.innerHeight - top - 14); if (h > 320) { stage.style.minHeight = h + 'px'; const sc = stage.closest('.content') || document.scrollingElement || document.documentElement, over = Math.max(sc.scrollHeight - sc.clientHeight, (document.scrollingElement || document.documentElement).scrollHeight - window.innerHeight); if (over > 0) stage.style.minHeight = Math.max(320, h - over) + 'px'; } } catch (e) { /* mise en page indisponible */ } };
     setTimeout(fitStage, 0); setTimeout(fitStage, 400); window.addEventListener('resize', fitStage); window.addEventListener('orientationchange', fitStage);
     stage.append(navrow, finder);
     const content = el(stage, 'div', 'qg-content');
