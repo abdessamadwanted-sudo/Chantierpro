@@ -87,10 +87,11 @@ async function renderFinance(root) {
   A('addav').onclick = async () => { const x = await regEdit(p, 'av', null, redraw); if (x) regOpen(p, 'av', x, redraw); };
   $$('[data-go]', root).forEach(b => b.onclick = () => { App.section = b.dataset.go; renderSection(); });
   A('gav').onclick = () => { App.section = 'avenants'; renderSection(); };
-  if (!orgEdit('finance')) $$('.fn-add', root).forEach(b => b.remove());
   A('adddep').onclick = () => finEdit(F.dep, null, 'Dépense', DEPF, save, redraw);
   A('addfac').onclick = () => finEdit(F.fac, null, 'Facture', FACF, save, redraw);
   A('addenc').onclick = () => finEdit(F.enc, null, 'Encaissement', ENCF, save, redraw);
+  // 1.0.411 : retirés APRÈS les liaisons ci-dessus (avant, la page plantait en lecture seule : bouton absent)
+  if (!orgEdit('finance')) $$('.fn-add', root).forEach(b => b.remove());
   $$('.fn-g [data-av]', root).forEach(b => b.onclick = () => regOpen(p, 'av', F.av.find(x => x.id === b.dataset.av), redraw));
   $$('[data-dep]', root).forEach(b => b.onclick = () => finEdit(F.dep, F.dep.find(x => x.id === b.dataset.dep), 'Dépense', DEPF, save, redraw));
   $$('[data-fac]', root).forEach(b => b.onclick = () => finEdit(F.fac, F.fac.find(x => x.id === b.dataset.fac), 'Facture', FACF, save, redraw));

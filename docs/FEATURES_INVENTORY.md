@@ -673,3 +673,14 @@ Voir `docs/QUALITY_PRO.md`. Cellules photo / croquis / Topo / Labo / Listing →
 - Test : `ci/pearl-quality.test.mjs` (anneau animé, marge basse ≤ 40 px à 412 et 820 px). Non testé : téléphone réel.
 - Radial Qualité (Sobre) : cadre nuit profonde comme à l'origine, rayons et anneau lumineux, bordure colorée des disques ; le reste de l'application reste clair.
 - Finition design Sobre (1.0.409) : fond bleuté nuancé, cartes bordées et ombrées, filet bleu nuit → cyan → violet sous l'en-tête, icônes des lignes et dossiers dans un cadre arrondi teinté, textes : plancher 12,5 px, titres de ligne sur 2 lignes au lieu d'être coupés, boutons principaux en dégradé bleu nuit. Vérifié sur un aperçu et les tests Radial ; les autres écrans n'ont pas été passés en revue un par un.
+
+## 1.0.411 — Design « Bento » (24/12/2026)
+- Référence : 20 planches UI/UX du propriétaire. Repris : grille Bento, tuiles pleines (clay), ombres douces, barre du bas « floating pill » (3 à 5 onglets, libellés, 48 px, zone sûre), principe « un chiffre clé, des priorités, une action ». Écartés (illisibles sur chantier) : verre transparent, néon, dégradés vifs.
+- Accueil : carte « À traiter » (PV à récupérer + réserves ouvertes), réceptions du jour, réserves ouvertes, puis Priorités (retards d'abord) ; chaque carte ouvre la page concernée. Chiffres calculés sur les données de l'espace, selon les droits et les blocs choisis.
+- Projet : barre du bas Projet · Plans · Suivi · Réserves · Menu sur toutes les rubriques (selon les droits) ; appui long sur Plans = aperçu rapide de tous les plans (ancien bouton flottant de gauche, masqué quand la barre est là).
+- Suivi technique : Filtres · Exporter · Partager sur une rangée ; « Partager » ne flotte plus au-dessus des chiffres.
+- Titres de page, en-têtes de tableaux, sélecteur de niveau des Plans, menus : lisibles (ils étaient sombre sur sombre ou blanc sur blanc).
+- Radial du Service Qualité : inchangé (cadre nuit et anneau choisis par le propriétaire).
+- Fichiers : `www/css/bento.css`, `www/js/design-bento.js`. Actif avec le design Sobre et le thème clair ; « Riche » et les thèmes sombres ne changent pas.
+- Correctif : la page Finance plantait en lecture seule (bouton retiré avant sa liaison).
+- Test : `ci/design-bento.test.mjs` — application réelle, 49 rubriques à 360 et 820 px (ouverture, contraste, débordement), chiffres de l'accueil, onglets.

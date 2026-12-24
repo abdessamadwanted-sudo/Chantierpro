@@ -43,6 +43,8 @@ const ICONS = {
   st_rfi: "<path d=\"M3 3h18v14H10l-5 4v-4H3zM9 8a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 2h.01\"/>",
   st_chart: "<path d=\"M3 3v18h19M6 17l5-6 4 3 6-8M17 6h4v4\"/>",
   st_inventory: "<path d=\"M3 3h18v18H3zM3 9h18M3 15h18M9 3v6m6 0v6m-6 0v6\"/>",
+  sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
   menu: '<path d="M3 6h18M3 12h18M3 18h18"/>',
   net: '<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M10.8 7.2 6.3 15.8M13.2 7.2l4.5 8.6M7.5 18h9"/>',
   bag: '<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3 12.5h18"/>',

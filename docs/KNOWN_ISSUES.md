@@ -347,3 +347,4 @@ Le ZIP de préparation peut être conservé par son destinataire. Ses empreintes
 - Rendu non validé sur téléphone réel.
 
 - 1.0.409 (design sobre) : vérifié sur les harnais (accueil Qualité, page service, Plans, journée de réception, matrice) ; les écrans moins fréquents peuvent garder des fonds sombres codés en dur — à signaler pour correction.
+- 1.0.411 (design Bento) : vérifié dans un navigateur (360, 390 et 820 px) avec un espace fictif ; non vérifié sur téléphone réel (Huawei, Android 10). Les écrans ouverts par-dessus une rubrique (visionneuse de plan, éditeurs, 3D) gardent leur présentation.
