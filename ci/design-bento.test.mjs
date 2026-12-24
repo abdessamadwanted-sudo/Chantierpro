@@ -54,6 +54,7 @@ for (const [w, h] of [[360, 780], [820, 1180]]) {
   const home = await p.evaluate(() => ({ main: document.querySelector('.bt-main b')?.textContent, sub: document.querySelector('.bt-main small')?.textContent, t: [...document.querySelectorAll('.bt-t:not(.bt-main) b')].map(x => x.textContent), pr: [...document.querySelectorAll('.bt-p')].map(x => x.querySelector('b').textContent + ' | ' + x.querySelector('em').textContent), nav: [...document.querySelectorAll('.st-bnav span')].map(x => x.textContent).join('|') }));
   ok(home.main === '8' && home.sub === '5 PV · 3 réserves' && home.t.join() === '2,3', n + 'accueil : chiffres calculés sur les données (5 PV manquants + 3 réserves, 2 réceptions du jour) ' + JSON.stringify(home));
   ok(home.pr[0] === '5 PV à récupérer | 3 en retard' && home.pr[1] === '3 réserves à lever | Ouvertes', n + 'priorités : PV en retard d\'abord, puis réserves');
+  ok(await p.locator('.bt-h').isVisible() && await p.locator('.brand .bt').isVisible(), n + 'titre « Priorités » et marque SITETEAM visibles');
   ok(home.nav === 'Projets|Pro|Équipe|Réglages', n + 'barre du bas de l\'accueil inchangée');
   await p.screenshot({ path: path.join(out, `accueil-${w}.png`) });
   await p.click('.bt-p:nth-child(2)'); await p.waitForTimeout(700); await clean();
