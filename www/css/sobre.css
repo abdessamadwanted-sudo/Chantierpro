@@ -213,3 +213,9 @@ html.st-sobre:is(*, #_s#_s) .qg-stage :is(.qg-navrow, .qg-tools) svg { color: #F
 html.st-sobre:is(*, #_s#_s) .qg-stage .qg-alert-bell { color: #FFFFFF !important; }
 html.st-sobre:is(*, #_s#_s) .qg-stage :is(.qg-navrow, .qg-fbtn:not(.qg-fmic), .qg-alert-bell, .qbell) :is(svg, svg *) { color: #FFFFFF !important; stroke: #FFFFFF !important; }
 html.st-sobre:is(*, #_s#_s) .qg-stage .qg-navrow button:disabled, html.st-sobre:is(*, #_s#_s) .qg-stage .qg-navrow button[aria-disabled="true"] { opacity: .45 !important; }
+
+/* ---- 1.0.409 : textes du radial plus grands et nets (graisse forte, contour sombre) ---- */
+html.st-sobre:is(*, #_s#_s) .qg-label { font-size: 11.2px !important; font-weight: 800 !important; fill: #FFFFFF !important; stroke: #0B1B33 !important; stroke-opacity: .55; stroke-width: 2.6px !important; paint-order: stroke !important; stroke-linejoin: round; letter-spacing: 0 !important; }
+html.st-sobre:is(*, #_s#_s) .qg-core-t { font-size: 19px !important; font-weight: 800 !important; }
+html.st-sobre:is(*, #_s#_s) .qg-stage :is(.qg-empty, .qg-count, > p) { font-size: 15px !important; font-weight: 600 !important; color: #E3ECFB !important; }
+html.st-sobre:is(*, #_s#_s) .qg-stat-t { font-size: 12px !important; font-weight: 800 !important; }
