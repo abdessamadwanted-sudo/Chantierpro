@@ -213,6 +213,9 @@ const QuantumNav = (() => {
     });
     // Cadre unique : sélecteur d'affichage (Liste · Icônes 3D · Radial) en haut, puis le graphique (demande du propriétaire)
     const stage = el(root, 'div', 'qg-stage');
+    // 1.0.409 : le cadre descend jusqu'en bas de l'écran (au lieu de s'arrêter à mi-hauteur)
+    const fitStage = () => { try { if (!stage.isConnected) return; stage.style.minHeight = ''; const top = stage.getBoundingClientRect().top; const h = Math.round(window.innerHeight - top - 14); if (h > 320) stage.style.minHeight = h + 'px'; } catch (e) { /* mise en page indisponible */ } };
+    setTimeout(fitStage, 0); setTimeout(fitStage, 400); window.addEventListener('resize', fitStage); window.addEventListener('orientationchange', fitStage);
     stage.append(navrow, finder);
     const content = el(stage, 'div', 'qg-content');
     const foot = el(stage, 'div', 'qg-foot-row');   // 1.0.371 : le compteur vit dans le cadre (qui descend jusqu'en bas)
@@ -435,7 +438,7 @@ const QuantumNav = (() => {
         });
       });
       sv(svg, 'circle', { cx: CX, cy: CY, r: 57, class: 'qg-core', ...(pearl ? { fill: 'url(#' + gid + 'c)' } : {}) });
-      if (!pearl) sv(svg, 'circle', { cx: CX, cy: CY, r: 65, class: 'qg-orbit qg-seg-ring', 'pointer-events': 'none' });   // 1.0.402 : anneau pointillé retiré en Perle
+      if (!pearl || document.documentElement.classList.contains('st-sobre')) sv(svg, 'circle', { cx: CX, cy: CY, r: 65, class: 'qg-orbit qg-seg-ring', 'pointer-events': 'none' });   // 1.0.402 : anneau pointillé retiré en Perle
       // 1.0.398 : retour au premier rendu du radial (sans halo « Arctic » ni anneaux d'accent) — anneau segmenté et points mobiles conservés
       // 1.0.399 : le centre affiche de nouveau // ACTIVE_MODULE, le titre et le nombre de nœuds (demande du propriétaire, maquette Perle brillant)
       // 1.0.402 (demande du propriétaire) : plus de // ACTIVE_MODULE, NODES ni [ SELECT CATEGORY ] en Perle

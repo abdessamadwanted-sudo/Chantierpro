@@ -667,3 +667,7 @@ Voir `docs/QUALITY_PRO.md`. Cellules photo / croquis / Topo / Labo / Listing →
 - Fichier `www/css/sobre.css` (chargé en dernier, limité à `html.st-sobre`) ; `DockIcons3D` renvoie l'icône filaire historique en mode sobre.
 - Réversible : Réglages → Apparence → Design → « Riche (icônes 3D) » (localStorage `st.design` = `riche`), rien n'a été supprimé.
 - Tests : `ci/pearl-quality.test.mjs` teste le rendu riche (réglage épinglé) ET le rendu sobre par défaut (fond clair, aucune icône cristal, aucun texte technique, rien ne déborde).
+
+### Radial d'origine en design Sobre (1.0.409)
+- Mode Sobre : l'anneau pointillé qui tourne lentement et les points sur les rayons reviennent ; le cadre du radial descend jusqu'en bas de l'écran (`fitStage` dans `quantum-nav.js`). Les tuiles du rail (forme et couleurs) ne changent pas.
+- Test : `ci/pearl-quality.test.mjs` (anneau animé, marge basse ≤ 40 px à 412 et 820 px). Non testé : téléphone réel.

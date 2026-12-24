@@ -175,3 +175,13 @@ html.st-sobre:is(*, #_s#_s) .rec-bbar .fab, html.st-sobre:is(*, #_s#_s) .rec-bba
 html.st-sobre:is(*, #_s#_s) .rec-sum, html.st-sobre:is(*, #_s#_s) .fullpage { background: #F4F6F9 !important; background-image: none !important; }
 html.st-sobre:is(*, #_s#_s) body { background: #F4F6F9 !important; }
 html.st-sobre:is(*, #_s#_s) .rec-bbar button.rec-plus svg { color: #FFFFFF !important; }
+
+/* ---- 1.0.409 : le radial d'origine — anneau pointillé qui tourne lentement + points qui circulent sur les rayons ---- */
+html.st-sobre:is(*, #_s#_s) .qg-seg-ring, html.st-sobre:is(*, #_s#_s) .qg-orbit { display: block !important; fill: none !important; stroke: var(--core, #1F6FD1) !important; stroke-opacity: .5 !important; stroke-width: 2 !important; stroke-dasharray: 26 7 3 8 !important; transform-origin: 190px 203px; transform-box: view-box; animation: qg-spin 24s linear infinite !important; }
+html.st-sobre:is(*, #_s#_s) .qg-particle { display: block !important; fill: var(--c, #1F6FD1) !important; }
+html.st-sobre:is(*, #_s#_s) .qg-dot { display: block !important; fill: var(--c, #1F6FD1) !important; stroke: #FFFFFF !important; stroke-width: 1.4 !important; }
+/* le cadre occupe toute la hauteur disponible, le radial reste centré */
+html.st-sobre:is(*, #_s#_s) .qg-stage { display: flex; flex-direction: column; }
+html.st-sobre:is(*, #_s#_s) .qg-stage .qg-content { flex: 1 1 auto; }
+html.st-sobre:is(*, #_s#_s) .qg-stage .qg-panel:has(.qg-radial) { min-height: 0; flex: 1 1 auto; }
+@media (prefers-reduced-motion: reduce) { html.st-sobre:is(*, #_s#_s) .qg-seg-ring, html.st-sobre:is(*, #_s#_s) .qg-orbit { animation: none !important; } }
