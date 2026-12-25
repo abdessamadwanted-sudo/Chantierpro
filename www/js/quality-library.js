@@ -131,18 +131,20 @@ const QualityLibrary = (() => {
       nav.scrollLeft=nav.scrollWidth;
       el(head,'div','sl-kicker',ctx.name+'   /   SERVICE QUALITÉ');
       const line=el(head,'div','sl-row');el(line,'div','sl-title',title);
+      // Le sélecteur Android peut masquer puis remonter la vue pendant le choix.
       const upload=async accept=>{
-        if(busy||!ctx.write()) return;
-        busy=true;
+        if(busy||state.importing||!ctx.write()) return;
+        const destination=path.slice();
+        state.importing=true;
         try {
           const selected=await pickFiles({accept,multiple:true});
           for(const f of selected||[]) {
-            if(!safe()||!ctx.write()) return;
-            await ctx.store(f,path.slice(),cat && cat!=='archive'?cat:'autre');
+            if(!ctx.live()||!ctx.write()) return;
+            await ctx.store(f,destination,cat && cat!=='archive'?cat:'autre');
           }
-          if(selected?.length && safe()) await refresh();
-        } catch {if(safe())toast('Import incomplet. Vérifiez la GED.');}
-        finally {busy=false;}
+          if(selected?.length && ctx.live()) { await state.reload?.(); toast(selected.length+' document(s) ajouté(s)'); }
+        } catch {if(ctx.live())toast('Import incomplet. Vérifiez la GED.');}
+        finally {state.importing=false;}
       };
       const add=async()=>{
         const options=[['s','Nouvelle étagère locale'],['d','Nouveau dossier local']];
@@ -174,7 +176,8 @@ const QualityLibrary = (() => {
       const rack=el(root,'div','sl-rack'),docs=el(root,'div','sl-docs');
       function draw(){
         docs.replaceChildren();rack.replaceChildren();
-        const match=t=>String(t).toLowerCase().includes(state.query.trim().toLowerCase());
+        const norm=t=>String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+        const match=t=>norm(t).includes(norm(state.query.trim()));
         rows.forEach(([s,...names],i)=>{
           const selected=names.filter(n=>match(n)||match(s));
           if(!selected.length&&!match(s))return;
@@ -218,6 +221,7 @@ const QualityLibrary = (() => {
       try { const data=await ctx.load();if(safe()){files=data;render();} }
       catch {if(safe())el(root,'p','','Lecture GED indisponible');}
     }
+    state.reload=()=>safe() && refresh();
     render();refresh();
   }
   return {mount};
