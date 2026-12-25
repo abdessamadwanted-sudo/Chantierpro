@@ -1,3 +1,9 @@
+## 1.0.413
+
+- Service Qualité : les deux accueils ouvrent directement la bibliothèque. Le menu circulaire est remplacé par les livres et les outils en liste.
+- Huit rayons, 24 livres, 30 entrées dans Dossier qualité. Finitions ivoire, noyer et graphite.
+- Un toucher sélectionne et agrandit un livre, un second sur le même ouvre le dossier. Les accès et la barre du projet sont conservés.
+
 ## 1.0.412
 
 - Service Qualité → Bibliothèque générale : huit rayons, livres en relief et éclairage réglable sur une seule étagère.
