@@ -138,9 +138,9 @@ let A, B, C, D;
 try {
   // ---- patron
   A = await newUser('A');
-  // ---- v1.0.411 : bibliothèque, éclairage exclusif et lecture seule
+  // ---- v1.0.412 : bibliothèque, éclairage exclusif et lecture seule
   await A.pg.waitForFunction(() => typeof QualityLibrary !== 'undefined');
-  log('errors v1.0.411', await A.pg.evaluate(async () => {
+  log('errors v1.0.412', await A.pg.evaluate(async () => {
     const host = document.createElement('div'), errors = [];
     document.body.append(host);
     try {
@@ -151,9 +151,18 @@ try {
       root.querySelectorAll('.sl-switch')[1].click();
       if (root.querySelectorAll('.sl-on').length !== 1 || root.querySelector('.sl-on').dataset.index !== '1') errors.push('éclairage');
       if (root.textContent.includes('Ajouter un PDF')) errors.push('lecture seule');
+      const [one,two] = root.querySelectorAll('.sl-book');
+      one.click();
+      if (!one.classList.contains('sl-selected') || one.classList.contains('sl-open')) errors.push('premier toucher');
+      two.click();
+      if (one.classList.contains('sl-selected') || !two.classList.contains('sl-selected')) errors.push('transfert de sélection');
       const input = root.querySelector('input');
       input.value = 'Dossier qualité'; input.dispatchEvent(new Event('input'));
       if (root.querySelectorAll('.sl-book').length !== 1) errors.push('recherche');
+      const book = root.querySelector('.sl-book');
+      book.click(); book.click();
+      await new Promise(resolve=>setTimeout(resolve,650));
+      if (root.querySelector('.sl-title').textContent !== 'Dossier qualité') errors.push('ouverture au second toucher');
     } finally { host.remove(); }
     return errors;
   }));

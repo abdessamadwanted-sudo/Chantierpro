@@ -90,7 +90,7 @@ const QualityLibrary = (() => {
       return rows;
     }
     function navigate(next) {
-      path.splice(0,path.length,...next); state.active=0; state.query=''; render();
+      path.splice(0,path.length,...next); state.active=0; state.selected=null; state.query=''; render();
       root.scrollIntoView({block:'start'});
     }
     async function create(s, label) {
@@ -105,7 +105,17 @@ const QualityLibrary = (() => {
       state.active=layout().findIndex(r=>r[0]===(s||n)); state.query='';render();
       root.querySelector('.sl-on')?.scrollIntoView({block:'nearest'});
     }
+    function selectBook(name) {
+      state.selected=name;
+      for(const b of root.querySelectorAll('.sl-book')) {
+        const selected=name===b.getAttribute('aria-label');
+        b.classList.toggle('sl-selected',selected);
+        b.setAttribute('aria-pressed',String(selected));
+        b.querySelector('.sl-open-label').textContent=selected?'Ouvrir':'Sélectionner';
+      }
+    }
     function light(i) {
+      if(state.active!==i) selectBook(null);
       state.active=i;
       for(const b of root.querySelectorAll('.sl-bay')) {
         const on=Number(b.dataset.index)===i;
@@ -160,6 +170,7 @@ const QualityLibrary = (() => {
       }
       const action=ctx.action(title);
       if(action) btn(head,'sl-action',action[0],action[1]);
+      if(rows.length)el(head,'div','sl-help','Touchez un livre pour l’agrandir, puis à nouveau pour l’ouvrir.');
       const rack=el(root,'div','sl-rack'),docs=el(root,'div','sl-docs');
       function draw(){
         docs.replaceChildren();rack.replaceChildren();
@@ -177,8 +188,9 @@ const QualityLibrary = (() => {
           for(const n of selected) {
             const k=(i*3+names.indexOf(n))%9;
             const b=btn(books,'sl-book',null,()=>{
-              if(state.active!==i) light(i);
               if(busy)return;
+              if(state.active!==i) light(i);
+              if(state.selected!==n) return selectBook(n);
               busy=true;b.classList.add('sl-open');
               setTimeout(()=>{busy=false;if(safe())navigate([...path,n]);},matchMedia('(prefers-reduced-motion: reduce)').matches?0:520);
             });
@@ -191,6 +203,7 @@ const QualityLibrary = (() => {
         rack.hidden=!rack.children.length;controls.hidden=rack.hidden;
         const first=rack.firstElementChild;
         light(first&&state.active>=0&&!rack.querySelector('[data-index="'+state.active+'"]')?Number(first.dataset.index):state.active);
+        selectBook(state.selected);
         const visible=files.filter(f=>match(f.name) && (state.query.trim() && path.length===1 || cat==='archive'&&f.archived || !f.archived &&
           (JSON.stringify(f.qualityPath)===JSON.stringify(path)||!f.qualityPath&&cat&&cat===f.docCat)));
         for(const f of visible)btn(docs,'sl-doc',f.name||'Document',()=>ctx.open(f));
@@ -199,7 +212,7 @@ const QualityLibrary = (() => {
         btn(docs,'sl-action','＋ Nouvelle étagère',()=>create(null,'Nouvelle étagère locale'));
         if(path.length>1)btn(docs,'sl-action','Retour au dossier parent',()=>navigate(path.slice(0,-1)));
       }
-      search.oninput=()=>{state.query=search.value;draw();};draw();
+      search.oninput=()=>{state.query=search.value;state.selected=null;draw();};draw();
     }
     async function refresh(){
       try { const data=await ctx.load();if(safe()){files=data;render();} }
