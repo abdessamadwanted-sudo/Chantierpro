@@ -1,3 +1,7 @@
+## Bibliothèque Qualité
+
+Huit rayons principaux, recherche GED, éclairage exclusif, import selon les droits fichiers et accès aux modules autorisés. La barre projet reste inchangée.
+
 ## Palette Bleu Océan
 
 - Le Service Qualité utilise un fond océan et des reflets cyan pour les surfaces vitrées du Radial, de la Liste et des profils. Les pictogrammes, les couleurs des catégories et le mode Éco sont conservés.
