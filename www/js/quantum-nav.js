@@ -202,7 +202,7 @@ const QuantumNav = (() => {
     });
     // 1.0.375 : plus de sélecteur « Liste / Radial » dans le graphique (radial par défaut) ; le choix se règle dans Paramètres › Apparence (QuantumNav.setView)
     const live0 = { root, get isOverlay() { return isOverlay; },
-      setRoot(o) { isOverlay = true; title = o.title || title; nodes = o.nodes; open = o.open; state.path = []; fwd.length = 0; state.page = 0; state.query = ''; search.value = ''; flow = 'in'; sync(); draw(); live.textContent = title; },
+      setRoot(o) { root.dispatchEvent(new Event('st-open-tools')); isOverlay = true; title = o.title || title; nodes = o.nodes; open = o.open; state.path = []; fwd.length = 0; state.page = 0; state.query = ''; search.value = ''; flow = 'in'; sync(); draw(); live.textContent = title; },
       resetRoot() { if (!isOverlay) return; isOverlay = false; ({ title, nodes, open } = baseRoot); state.path = []; fwd.length = 0; state.page = 0; state.query = ''; search.value = ''; flow = 'out'; sync(); draw(); },
       setView(key) { state.view = key; state.query = ''; search.value = ''; sync(); draw(); } };
     instances.add(live0);

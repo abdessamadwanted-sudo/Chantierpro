@@ -224,5 +224,66 @@ const QualityLibrary = (() => {
     state.reload=()=>safe() && refresh();
     render();refresh();
   }
-  return {mount};
+  // Le service standard et Qualité 360 ont deux points d'entrée différents.
+  function home(box, access, config) {
+    const hub=box.querySelector('.qg'), content=hub?.querySelector('.qg-stage > .qg-content');
+    if(!content) return;
+    const stage=content.parentNode, tabs=document.createElement('div'), books=document.createElement('div');
+    tabs.className='st-quality-views';
+    tabs.style.cssText='display:flex;gap:5px;background:#263237;padding:4px;border-radius:15px;margin:6px 0;flex:none';
+    books.className='st-quality-books';
+    books.style.cssText='min-width:0;width:100%;flex:none';
+    content.before(tabs,books);
+    const state=config.state;
+    const buttons=['Bibliothèque','Outils'].map((label,i)=>{
+      const b=document.createElement('button');
+      b.type='button'; b.textContent=label; b.dataset.qualityView=i?'tools':'books';
+      b.style.cssText='min-height:40px;border:0;border-radius:11px;flex:1;min-width:0;font:600 13px system-ui;cursor:pointer';
+      b.onclick=()=>show(i===1);
+      tabs.append(b); return b;
+    });
+    function show(tools) {
+      state.tools=tools;
+      const toggle=(node,hide)=>{if(!node)return;if(hide)node.style.setProperty('display','none','important');else node.style.removeProperty('display');};
+      toggle(content,!tools); toggle(books,tools);
+      toggle(stage.querySelector('.qg-count'),!tools);
+      toggle(stage.querySelector('.qg-find'),!tools);
+      buttons.forEach((b,i)=>{
+        const on=Boolean(i)===tools;
+        b.setAttribute('aria-pressed',String(on));
+        b.style.background=on?'#eeeae1':'transparent'; b.style.color=on?'#554027':'#f6f0e3';
+      });
+    }
+    hub.addEventListener('st-open-tools',()=>show(true));
+    stage.querySelector('.qg-navrow')?.addEventListener('click',e=>{
+      if(e.target.closest('.qg-tools,.qg-find-toggle,.qg-back,.qg-fwd')) show(true);
+      if(e.target.closest('.qg-home')) {
+        state.path.splice(1); state.selected=null; state.active=0; state.query='';
+        show(false); state.reload?.();
+      }
+    },true);
+    show(!!state.tools);
+    mount(books,{...access,...config, live:config.current || access.live,
+      load:async()=>{await Promise.resolve();return access.live()?access.load():[];}});
+  }
+  function serviceHome(box,groups) {
+    if(typeof App==='undefined'||!App.project||typeof Quality360Adapters==='undefined')return;
+    const project=App.project, uid=Team.uid(), cid=Team.cid();
+    const tools=new Map(groups.flatMap(g=>g.tools.map(b=>[b.dataset.tool,b])));
+    const current=()=>box.isConnected && App.project?.id===project.id && Team.uid()===uid && Team.cid()===cid;
+    const permitted=k=>tools.has(k)&&!tools.get(k).disabled&&sectionOn(k)&&Team.canSection(k);
+    const access=Quality360Adapters.create({project,current,permitted}).libraryBooks();
+    const targets={'Suivi technique':'reception',Réceptions:'reception',Ouvrages:'reception',Statistiques:'reception',
+      Manquants:'reception',Laboratoire:'labo',Administration:'docq',Archives:'docq','Dossier qualité':'docq',
+      CPS:'clauses','Contrats & CPS':'clauses','Cahier des clauses':'clauses',Équipe:'team',Direction:'org',
+      Encadrement:'org',Affectations:'org','Mon bureau':'monespace',Historique:'histo',Zones:'localisation',
+      Niveaux:'localisation',Planning:'planning',Visas:'visa',Réserves:'constat','Non-conformités':'constat'};
+    home(box,access,{state:{path:['Bibliothèque'],active:0,power:87,query:''},current,
+      action:title=>{
+        const k=targets[title], b=tools.get(k);
+        if(!b||!permitted(k))return null;
+        return ['Ouvrir · '+b.textContent.trim(),()=>{if(current()&&permitted(k))b.click();}];
+      }});
+  }
+  return {mount,home,serviceHome};
 })();

@@ -1524,6 +1524,12 @@
         ],
         open: key => { if (!live()) return; if (QE && QE.open(key, project.id)) return; Quality360Route.navigate(key); },
       });
+      if (typeof QualityLibrary !== 'undefined' && a.libraryBooks) {
+        QualityLibrary.home(box, a.libraryBooks(), {
+          state: booksState, action: bookAction, current: live,
+          shared: caps.v6 && links('documents').includes('docq') ? () => { libraryPath = []; go('sharedLibrary'); } : null,
+        });
+      }
       // cloche des alertes dans le cadre (compteur réel) dès que le graphique est monté
       if (QE && typeof renderPointAlerts === 'function') setTimeout(() => { try { renderPointAlerts(document.getElementById('content')); } catch (e) { /* affichage seulement */ } }, 0);
     }

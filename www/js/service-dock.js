@@ -141,6 +141,7 @@
     const box = document.createElement('div'); box.className = 'st-qg-hub';
     host.prepend(box);
     QuantumNav.mount(box, { title: name, nodes, icon, accent: def ? def.color : undefined, customKey: 'svc:' + key + ':' + (typeof App !== 'undefined' && App.project ? App.project.id : 'p'), open: id => { const n = byId.get(id); if (n && n.el) n.el.click(); } });
+    if (key === 'qual' && typeof QualityLibrary !== 'undefined') QualityLibrary.serviceHome(box, groups);
     wrap.classList.add('st-hub-on'); selected.classList.add('st-qg-on');
     return true;
   }
