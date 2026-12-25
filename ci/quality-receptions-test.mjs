@@ -223,15 +223,20 @@ try {
   // Navigation Quantum Glass : le registre est celui des routes réelles autorisées, jamais un graphe artificiel.
   const hub = q360.locator('.qg');
   await hub.waitFor();
-  const hubIds = await hub.locator('.qg-node').evaluateAll(list => list.map(node => node.dataset.n));
+  await hub.locator('.sl-book').first().waitFor();
+  assert.equal(await hub.locator('.qg-content').isVisible(),false,'Livres en premier dans Qualité 360');
+  await hub.locator('[data-quality-view="tools"]').click();
+  await hub.locator('.qg-content').waitFor();
+  const hubIds = await hub.locator('.qg-card').evaluateAll(list => list.map(node => node.dataset.n));
   const routeIds = await actualUI.evaluate(() => Quality360Route.menu().map(entry => entry[0]).filter(key => key !== 'home'));
-  assert.ok(hubIds.length > 0 && hubIds.length <= 8, 'le radar affiche au plus huit nœuds');
+  assert.equal(await hub.locator('.qg-radial').count(),0,'aucun radar dans les outils Qualité');
+  assert.ok(hubIds.length > 0 && hubIds.length <= 8 && new Set(hubIds).size === hubIds.length, 'liste des outils sans doublons');
   // 1.0.395 (exigence du propriétaire, kit Perle) : « Espaces » est une catégorie de regroupement — elle ne contient que des routes
   // existantes (anciens Espaces admin. / professionnels) et les personnes de l'organigramme ; le contrôle porte donc sur ses enfants.
   assert.ok(hubIds.every(id => id === 'more' || id === 'espaces' || routeIds.includes(id)), 'chaque nœud du radar correspond à une route existante : ' + hubIds + ' / ' + routeIds);
   if (hubIds.includes('espaces')) {
-    await hub.locator('.qg-node[data-n=espaces]').click();
-    const inner = await hub.locator('.qg-node').evaluateAll(list => list.map(node => node.dataset.n));
+    await hub.locator('.qg-card[data-n=espaces]').click();
+    const inner = await hub.locator('.qg-card').evaluateAll(list => list.map(node => node.dataset.n));
     assert.ok(inner.length && inner.every(id => id.startsWith('qesp:g:') || routeIds.includes(id)), 'Espaces : groupes de l\'organigramme et routes existantes seulement : ' + inner);
     await hub.locator('.qg-home').click();
   }
@@ -267,6 +272,34 @@ try {
     await q360.screenshot({ path: screenshots + '/q360-v4-qualite-' + width + '.png' });
     await actualUI.screenshot({ path: screenshots + '/q360-v4-ecran-' + width + '.png' });
   }
+  // Le hub standard (Administratif / Terrain / Commun) ne passe pas par Quality360Route.
+  await actualUI.evaluate(() => {
+    const wrap = document.createElement('div');
+    wrap.id='standard-hub-test';
+    wrap.style.cssText='width:355px;position:fixed;inset:0 auto auto 0;z-index:20000;max-height:95vh;overflow:auto;background:white';
+    wrap.innerHTML='<details open data-g="sq"><summary><span class="st-node-copy"><b>Service Qualité</b></span></summary><div class="st-volets"></div></details>';
+    for(const [name,key] of [['Administratif','docq'],['Terrain','reception'],['Commun','org']]){
+      const d=document.createElement('details'); d.className='st-qs';
+      d.innerHTML='<summary><b>'+name+'</b></summary><div class="st-tgrid"><button data-tool="'+key+'"><span>'+name+'</span></button></div>';
+      wrap.querySelector('.st-volets').append(d);
+    }
+    ServiceHub.mount(wrap,wrap.querySelector('details'),icon);
+    document.body.append(wrap);
+  });
+  const standardHub = actualUI.locator('#standard-hub-test');
+  await standardHub.locator('.sl-book').first().waitFor();
+  assert.equal(await standardHub.locator('.sl-bay').count(),8);
+  assert.equal(await standardHub.locator('.qg-content').isVisible(),false);
+  await standardHub.locator('.sl-book').first().click();
+  await standardHub.locator('.sl-book').nth(1).click();
+  assert.equal(await standardHub.locator('.sl-selected').count(),1);
+  assert.equal(await standardHub.locator('.sl-selected').getAttribute('aria-label'),'Équipe');
+  await standardHub.screenshot({path:screenshots+'/qualite-livres.png'});
+  await standardHub.locator('[data-quality-view="tools"]').click();
+  await standardHub.locator('.qg-content').waitFor();
+  assert.equal(await standardHub.locator('.qg-radial').count(),0);
+  assert.equal(await standardHub.locator('.qg-card').count(),3);
+  await standardHub.evaluate(el=>el.remove());
   const projectMenu = q360.getByRole('navigation', { name: 'Navigation du projet Qualité' });
   await projectMenu.getByRole('button', { name: 'Documents', exact: true }).click();
   await q360.getByRole('heading', { name: 'Bibliothèque générale', exact: true }).waitFor();

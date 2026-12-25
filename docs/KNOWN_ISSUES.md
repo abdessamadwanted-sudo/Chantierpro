@@ -1,3 +1,7 @@
+## Accueil Qualité 1.0.413
+
+Corrigé : la version 1.0.412 limitait les livres à la page Bibliothèque générale de Qualité 360. Le hub standard conservait uniquement le radial.
+
 ## Bibliothèque Qualité
 
 Les étagères personnelles sont locales au compte, à la société et au projet sur cet appareil. Utiliser l’arborescence commune pour partager les dossiers. Les zones prédéfinies sont des repères de classement, pas des enregistrements terrain.

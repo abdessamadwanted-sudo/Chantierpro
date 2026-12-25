@@ -1516,7 +1516,7 @@
       const box = add(host, 'div', 'q-home-cats');
       const click = sel => { const b = document.querySelector(sel); if (b && !b.hidden) b.click(); };
       QuantumNav.mount(box, {
-        title: 'Service Qualité', nodes, icon, signal, customKey: 'qual:' + (project && project.id ? project.id : 'p'), pearl: !!QE,
+        title: 'Service Qualité', nodes, icon, signal, listOnly: typeof QualityLibrary !== 'undefined' && !!a.libraryBooks, customKey: 'qual:' + (project && project.id ? project.id : 'p'), pearl: !!QE,
         // bas du cadre : Plans à gauche, Éco au centre, micro à droite — mêmes actions que les boutons flottants qu'ils remplacent ici
         footActions: [
           { place: 'left', cls: 'qg-fplans', label: 'Plans', html: globalThis.DockIcons3D?.badge('dashboard') || icon('plans'), onClick: () => click('#plansFab') },
@@ -1524,6 +1524,12 @@
         ],
         open: key => { if (!live()) return; if (QE && QE.open(key, project.id)) return; Quality360Route.navigate(key); },
       });
+      if (typeof QualityLibrary !== 'undefined' && a.libraryBooks) {
+        QualityLibrary.home(box, a.libraryBooks(), {
+          state: booksState, action: bookAction, current: live,
+          shared: caps.v6 && links('documents').includes('docq') ? () => { libraryPath = []; go('sharedLibrary'); } : null,
+        });
+      }
       // cloche des alertes dans le cadre (compteur réel) dès que le graphique est monté
       if (QE && typeof renderPointAlerts === 'function') setTimeout(() => { try { renderPointAlerts(document.getElementById('content')); } catch (e) { /* affichage seulement */ } }, 0);
     }

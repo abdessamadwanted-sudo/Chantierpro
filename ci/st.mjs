@@ -166,6 +166,20 @@ try {
     } finally { host.remove(); }
     return errors;
   }));
+  // ---- v1.0.413 : raccourci de la bibliothèque sur les deux accueils
+  log('errors v1.0.413', await A.pg.evaluate(() => {
+    const host=document.createElement('div');
+    host.innerHTML='<section class="qg"><div class="qg-stage"><div class="qg-content"></div></div></section>';
+    document.body.append(host);
+    try {
+      QualityLibrary.home(host,{name:'CI',key:'ci.landing',live:()=>true,write:()=>false,load:async()=>[]},
+        {state:{path:['Bibliothèque'],active:0,power:87,query:''},action:()=>null});
+      const radial=host.querySelector('.qg-content');
+      if(radial.style.display!=='none'||!host.querySelector('.st-quality-books'))return ['accueil'];
+      host.querySelector('[data-quality-view="tools"]').click();
+      return radial.style.display==='none'?['outils']: [];
+    } finally {host.remove();}
+  }));
   await shot(A.pg, '01_login');
   await signup(A.pg, 'Abdessamad Patron', 'patron@test.ma');
   await shot(A.pg, '02_onboard');

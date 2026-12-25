@@ -91,7 +91,8 @@ const QualityLibrary = (() => {
     }
     function navigate(next) {
       path.splice(0,path.length,...next); state.active=0; state.selected=null; state.query=''; render();
-      root.scrollIntoView({block:'start'});
+      const stage=host.closest?.('.qg-stage');
+      if(stage)stage.scrollTop=0;else root.scrollIntoView({block:'start'});
     }
     async function create(s, label) {
       const a=await formSheet(label,[{name:'name',label:'Nom'}],{quality:true});
@@ -126,10 +127,10 @@ const QualityLibrary = (() => {
     function render() {
       root.replaceChildren();
       const title=path.at(-1),rows=layout(), cat=categories.get(title);
-      const head=el(root,'div','sl-head'),nav=el(head,'div','sl-nav');
+      const head=el(root,'div','sl-head'),top=el(head,'div','sl-top'),nav=el(top,'div','sl-nav');
       path.forEach((name,i)=>btn(nav,'',name,()=>navigate(path.slice(0,i+1))));
       nav.scrollLeft=nav.scrollWidth;
-      el(head,'div','sl-kicker',ctx.name+'   /   SERVICE QUALITÉ');
+      el(head,'div','sl-kicker',(ctx.company||ctx.name)+'   /   SERVICE QUALITÉ');
       const line=el(head,'div','sl-row');el(line,'div','sl-title',title);
       // Le sélecteur Android peut masquer puis remonter la vue pendant le choix.
       const upload=async accept=>{
@@ -158,7 +159,21 @@ const QualityLibrary = (() => {
         if(v==='s'||v==='d')return create(v==='s'?null:rows[state.active]?.[0]||'Mes dossiers',v==='s'?'Nouvelle étagère locale':'Nouveau dossier local');
         return upload(({p:'.pdf,application/pdf',i:'image/*',x:'.xls,.xlsx,.csv',f:'*/*'})[v]);
       };
-      btn(line,'sl-plus','＋',add).setAttribute('aria-label','Ajouter dans '+title);
+      btn(top,'sl-plus','＋',add).setAttribute('aria-label','Ajouter dans '+title);
+      nav.scrollLeft=nav.scrollWidth;
+      const colors=el(line,'div','sl-colors');
+      const themeKey=ctx.key+'.theme';
+      function theme(name) {
+        root.className='st-books sl-'+name;
+        for(const b of colors.querySelectorAll('button')) b.setAttribute('aria-pressed',String(b.dataset.tone===name));
+      }
+      for(const [id,label] of [['walnut','Noyer'],['ivory','Ivoire'],['slate','Graphite']]){
+        const swatch=btn(colors,'sl-tone','',()=>{theme(id);try{localStorage.setItem(themeKey,id);}catch{}});
+        swatch.dataset.tone=id;swatch.setAttribute('aria-label',label);
+      }
+      let tone='ivory';
+      try {tone=localStorage.getItem(themeKey)||tone;}catch{}
+      theme(['walnut','slate'].includes(tone)?tone:'ivory');
       const search=el(head,'input','sl-search');search.type='search';search.placeholder='Rechercher un ouvrage, un dossier…';search.value=state.query;
       const controls=el(head,'div','sl-row');
       btn(controls,'sl-lamp','',()=>light(state.active<0?0:-1));
@@ -166,13 +181,13 @@ const QualityLibrary = (() => {
       const range=el(controls,'input','sl-range');range.type='range';range.value=state.power;range.setAttribute('aria-label','Lumière');
       const value=el(controls,'span','');
       range.oninput=()=>{state.power=range.value;value.textContent=state.power+'%';root.style.setProperty('--sl-power',state.power/100);};range.oninput();
-      const shortcuts=el(head,'div','sl-quick');
+      const shortcuts=el(head,'div','sl-quick');shortcuts.hidden=path.length>1;
       for(const [label,id,name] of [['Suivi','grid','Suivi technique'],['Statistiques','sheet','Statistiques'],['Manquants','alert','Manquants'],['Archives','box','Archives']]){
         const b=btn(shortcuts,'',null,()=>navigate(['Bibliothèque',name]));glyph(b,id);el(b,'span','',label);
       }
       const action=ctx.action(title);
       if(action) btn(head,'sl-action',action[0],action[1]);
-      if(rows.length)el(head,'div','sl-help','Touchez un livre pour l’agrandir, puis à nouveau pour l’ouvrir.');
+      if(rows.length)el(head,'div','sl-help',path.length===1?'Un toucher pour agrandir, un second pour ouvrir.':'Sélectionnez une étagère pour l’éclairer.');
       const rack=el(root,'div','sl-rack'),docs=el(root,'div','sl-docs');
       function draw(){
         docs.replaceChildren();rack.replaceChildren();
@@ -199,7 +214,8 @@ const QualityLibrary = (() => {
             });
             b.style.setProperty('--sl-book',palette[k]);
             b.setAttribute('aria-label',n);const cover=el(b,'span','sl-cover');
-            el(cover,'span','sl-no',String(names.indexOf(n)+1).padStart(2,'0'));
+            const rank=rows.slice(0,i).reduce((a,r)=>a+r.length-1,0)+names.indexOf(n)+1;
+            el(cover,'span','sl-no',rank<40?'X'.repeat(Math.floor(rank/10))+['','I','II','III','IV','V','VI','VII','VIII','IX'][rank%10]:String(rank));
             glyph(cover,icons[k]);el(cover,'span','sl-name',n);el(cover,'span','sl-open-label','Ouvrir');
           }
         });
@@ -224,5 +240,69 @@ const QualityLibrary = (() => {
     state.reload=()=>safe() && refresh();
     render();refresh();
   }
-  return {mount};
+  // Le service standard et Qualité 360 ont deux points d'entrée différents.
+  function home(box, access, config) {
+    const hub=box.querySelector('.qg'), content=hub?.querySelector('.qg-stage > .qg-content');
+    if(!content) return;
+    const stage=content.parentNode, tabs=document.createElement('div'), books=document.createElement('div');
+    stage.style.setProperty('background','#182024','important');
+    stage.style.setProperty('height','auto','important');
+    stage.style.setProperty('justify-content','flex-start','important');
+    tabs.className='st-quality-views';
+    tabs.style.cssText='display:flex;gap:5px;background:#263237;padding:4px;border-radius:15px;margin:6px 0;flex:none';
+    books.className='st-quality-books';
+    books.style.cssText='min-width:0;width:100%;flex:none';
+    content.before(tabs,books);
+    const state=config.state;
+    const buttons=['Bibliothèque','Outils'].map((label,i)=>{
+      const b=document.createElement('button');
+      b.type='button'; b.textContent=label; b.dataset.qualityView=i?'tools':'books';
+      b.style.cssText='min-height:40px;border:0;border-radius:11px;flex:1;min-width:0;font:600 13px system-ui;cursor:pointer';
+      b.onclick=()=>show(i===1);
+      tabs.append(b); return b;
+    });
+    function show(tools) {
+      state.tools=tools;
+      const toggle=(node,hide)=>{if(!node)return;if(hide)node.style.setProperty('display','none','important');else node.style.removeProperty('display');};
+      toggle(content,!tools); toggle(books,tools);
+      toggle(stage.querySelector('.qg-count'),!tools);
+      toggle(stage.querySelector('.qg-find'),!tools);
+      buttons.forEach((b,i)=>{
+        const on=Boolean(i)===tools;
+        b.setAttribute('aria-pressed',String(on));
+        b.style.background=on?'#eeeae1':'transparent'; b.style.color=on?'#554027':'#f6f0e3';
+      });
+    }
+    hub.addEventListener('st-open-tools',()=>show(true));
+    stage.querySelector('.qg-navrow')?.addEventListener('click',e=>{
+      if(e.target.closest('.qg-tools,.qg-find-toggle,.qg-back,.qg-fwd')) show(true);
+      if(e.target.closest('.qg-home')) {
+        state.path.splice(1); state.selected=null; state.active=0; state.query='';
+        show(false); state.reload?.();
+      }
+    },true);
+    show(!!state.tools);
+    mount(books,{...access,...config,company:typeof Team!=='undefined'&&Team.company()?.name, live:config.current || access.live,
+      load:async()=>{await Promise.resolve();return access.live()?access.load():[];}});
+  }
+  function serviceHome(box,groups) {
+    if(typeof App==='undefined'||!App.project||typeof Quality360Adapters==='undefined')return;
+    const project=App.project, uid=Team.uid(), cid=Team.cid();
+    const tools=new Map(groups.flatMap(g=>g.tools.map(b=>[b.dataset.tool,b])));
+    const current=()=>box.isConnected && App.project?.id===project.id && Team.uid()===uid && Team.cid()===cid;
+    const permitted=k=>tools.has(k)&&!tools.get(k).disabled&&sectionOn(k)&&Team.canSection(k);
+    const access=Quality360Adapters.create({project,current,permitted}).libraryBooks();
+    const targets={'Suivi technique':'reception',Réceptions:'reception',Ouvrages:'reception',Statistiques:'reception',
+      Manquants:'reception',Laboratoire:'labo',Administration:'docq',Archives:'docq','Dossier qualité':'docq',
+      CPS:'clauses','Contrats & CPS':'clauses','Cahier des clauses':'clauses',Équipe:'team',Direction:'org',
+      Encadrement:'org',Affectations:'org','Mon bureau':'monespace',Historique:'histo',Zones:'localisation',
+      Niveaux:'localisation',Planning:'planning',Visas:'visa',Réserves:'constat','Non-conformités':'constat'};
+    home(box,access,{state:{path:['Bibliothèque'],active:0,power:87,query:''},current,
+      action:title=>{
+        const k=targets[title], b=tools.get(k);
+        if(!b||!permitted(k))return null;
+        return ['Ouvrir · '+b.textContent.trim(),()=>{if(current()&&permitted(k))b.click();}];
+      }});
+  }
+  return {mount,home,serviceHome};
 })();
