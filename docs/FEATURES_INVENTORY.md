@@ -1,6 +1,6 @@
 ## Accueil Qualité 1.0.413
 
-Bibliothèque par défaut dans le hub standard Administratif / Terrain / Commun et dans Qualité 360. Outils réaffiche la navigation existante.
+Bibliothèque par défaut dans le hub standard Administratif / Terrain / Commun et dans Qualité 360. Outils affiche une liste des destinations autorisées. Le radial est retiré du Service Qualité uniquement.
 
 ## Bibliothèque Qualité
 

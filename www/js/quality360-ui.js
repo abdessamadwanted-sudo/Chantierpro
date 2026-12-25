@@ -1516,7 +1516,7 @@
       const box = add(host, 'div', 'q-home-cats');
       const click = sel => { const b = document.querySelector(sel); if (b && !b.hidden) b.click(); };
       QuantumNav.mount(box, {
-        title: 'Service Qualité', nodes, icon, signal, customKey: 'qual:' + (project && project.id ? project.id : 'p'), pearl: !!QE,
+        title: 'Service Qualité', nodes, icon, signal, listOnly: true, customKey: 'qual:' + (project && project.id ? project.id : 'p'), pearl: !!QE,
         // bas du cadre : Plans à gauche, Éco au centre, micro à droite — mêmes actions que les boutons flottants qu'ils remplacent ici
         footActions: [
           { place: 'left', cls: 'qg-fplans', label: 'Plans', html: globalThis.DockIcons3D?.badge('dashboard') || icon('plans'), onClick: () => click('#plansFab') },

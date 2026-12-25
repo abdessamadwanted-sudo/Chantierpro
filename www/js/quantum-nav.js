@@ -491,7 +491,8 @@ const QuantumNav = (() => {
         else el(content, 'p', 'qg-empty', 'Aucun module ne correspond à cette recherche.');
         return;
       }
-      if (state.view === 'radial') {
+      if (options.listOnly) { list(content, entries); }
+      else if (state.view === 'radial') {
         const pages = Math.ceil(entries.length / RING);
         state.page = Math.min(state.page, pages - 1);
         const shown = entries.slice(state.page * RING, state.page * RING + RING);

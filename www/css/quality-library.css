@@ -64,3 +64,30 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.65;strok
 .sl-action,.sl-doc{display:block;width:100%;margin-top:10px;padding:12px;border-radius:11px;border:1px dashed #ad8b5b;color:#805e30;background:#faf7f0;font-weight:600;overflow-wrap:anywhere}
 .sl-doc{border-style:solid;text-align:left}
 @media(prefers-reduced-motion:reduce){*,:before,:after{transition:none!important}}
+.sl-top{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.sl-top .sl-plus{width:34px;height:34px;font-size:22px}
+.sl-quick[hidden]{display:none}
+.sl-colors{border-radius:30px;padding:7px;display:flex;gap:9px;background:#fbf8f1;border:1px solid #dbd1c1}
+.sl-tone{width:20px;height:20px;border-radius:50%;background:linear-gradient(135deg,#ba875a,#553423);box-shadow:inset 1px 2px 3px #ffffff40;transition:transform .2s}
+.sl-tone[data-tone=ivory]{background:linear-gradient(135deg,#f2ddb7,#ba8951)}
+.sl-tone[data-tone=slate]{background:linear-gradient(135deg,#88999d,#344149)}
+.sl-tone[aria-pressed=true]{outline:1.8px solid #a48150;outline-offset:2px}
+.sl-tone:hover{transform:translateY(-2px)}
+.sl-kicker{overflow-wrap:anywhere}
+.sl-walnut{background:#eee0ce}
+.sl-walnut .sl-bay{border-color:#614631;background:linear-gradient(90deg,#1e1711,#392a20,#1e1711)}
+.sl-walnut .sl-bay:before,.sl-walnut .sl-rack:after{background:linear-gradient(#a58361,#795537,#493426)}
+.sl-slate{background:#151b1e;color:#e3efec}
+.sl-slate :is(.sl-kicker,.sl-nav button:last-child,.sl-row,.sl-docs){color:#abd3c3}
+.sl-slate :is(.sl-help,.sl-nav){color:#b8c8c7}
+.sl-slate .sl-title{color:#f5f1e7}
+.sl-slate .sl-search,.sl-slate .sl-colors{background:#242e31;color:#e3efec;border-color:#425156}
+.sl-slate .sl-search::placeholder{color:#adbbbd}
+.sl-slate .sl-tone[aria-pressed=true]{outline-color:#abd3c3}
+.sl-slate .sl-range{accent-color:#a9d5c0}
+.sl-no{font:12px Georgia,serif;letter-spacing:1px}
+.sl-title{font-size:clamp(23px,6.4vw,34px)}
+.sl-head{padding:12px}
+.sl-row{gap:5px}
+.sl-kicker{margin-top:10px}
+.sl-book{touch-action:manipulation}

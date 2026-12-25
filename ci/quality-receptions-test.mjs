@@ -227,15 +227,16 @@ try {
   assert.equal(await hub.locator('.qg-content').isVisible(),false,'Livres en premier dans Qualité 360');
   await hub.locator('[data-quality-view="tools"]').click();
   await hub.locator('.qg-content').waitFor();
-  const hubIds = await hub.locator('.qg-node').evaluateAll(list => list.map(node => node.dataset.n));
+  const hubIds = await hub.locator('.qg-card').evaluateAll(list => list.map(node => node.dataset.n));
   const routeIds = await actualUI.evaluate(() => Quality360Route.menu().map(entry => entry[0]).filter(key => key !== 'home'));
-  assert.ok(hubIds.length > 0 && hubIds.length <= 8, 'le radar affiche au plus huit nœuds');
+  assert.equal(await hub.locator('.qg-radial').count(),0,'aucun radar dans les outils Qualité');
+  assert.ok(hubIds.length > 0 && hubIds.length <= 8 && new Set(hubIds).size === hubIds.length, 'liste des outils sans doublons');
   // 1.0.395 (exigence du propriétaire, kit Perle) : « Espaces » est une catégorie de regroupement — elle ne contient que des routes
   // existantes (anciens Espaces admin. / professionnels) et les personnes de l'organigramme ; le contrôle porte donc sur ses enfants.
   assert.ok(hubIds.every(id => id === 'more' || id === 'espaces' || routeIds.includes(id)), 'chaque nœud du radar correspond à une route existante : ' + hubIds + ' / ' + routeIds);
   if (hubIds.includes('espaces')) {
-    await hub.locator('.qg-node[data-n=espaces]').click();
-    const inner = await hub.locator('.qg-node').evaluateAll(list => list.map(node => node.dataset.n));
+    await hub.locator('.qg-card[data-n=espaces]').click();
+    const inner = await hub.locator('.qg-card').evaluateAll(list => list.map(node => node.dataset.n));
     assert.ok(inner.length && inner.every(id => id.startsWith('qesp:g:') || routeIds.includes(id)), 'Espaces : groupes de l\'organigramme et routes existantes seulement : ' + inner);
     await hub.locator('.qg-home').click();
   }
@@ -296,6 +297,8 @@ try {
   await standardHub.screenshot({path:screenshots+'/qualite-livres.png'});
   await standardHub.locator('[data-quality-view="tools"]').click();
   await standardHub.locator('.qg-content').waitFor();
+  assert.equal(await standardHub.locator('.qg-radial').count(),0);
+  assert.equal(await standardHub.locator('.qg-card').count(),3);
   await standardHub.evaluate(el=>el.remove());
   const projectMenu = q360.getByRole('navigation', { name: 'Navigation du projet Qualité' });
   await projectMenu.getByRole('button', { name: 'Documents', exact: true }).click();
