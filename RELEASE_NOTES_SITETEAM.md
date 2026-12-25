@@ -1,3 +1,10 @@
+## 1.0.412
+
+- Service Qualité → Bibliothèque générale : huit rayons, livres en relief et éclairage réglable sur une seule étagère.
+- Un toucher agrandit le livre. Touchez un autre livre pour changer la sélection ou le même pour l’ouvrir.
+- Dossier qualité, plans, suivi, contrôles, rapports et archives. Recherche sans accents et ajout de documents selon les droits GED. Les étagères personnelles sont locales, les dossiers partagés restent dans l’arborescence commune.
+- Accueil et barre projet Bento, améliorations de lisibilité et de navigation déjà intégrées au projet.
+
 ## 1.0.410
 
 - Design sobre, finition : fond bleuté nuancé, cartes bordées qui se détachent, icônes des lignes dans un cadre arrondi teinté, filet bleu nuit - cyan - violet sous l'en-tête, textes jamais inférieurs à 12,5 px, titres de ligne sur deux lignes au lieu d'être coupés.
