@@ -1135,6 +1135,31 @@ const Quality360Adapters = (() => {
         openDecof(App.project);
         return true;
       },
+      libraryBooks() {
+        const uid = Team.uid(), company = Team.cid(), pid = project.id;
+        const live = () => usable() && can('docq') && uid === Team.uid() && company === Team.cid() && Team.lvl('files') >= 1;
+        const write = () => live() && Team.lvl('files') >= 2;
+        let records = new Map();
+        return {
+          name: project.name, key: 'st.library.' + workspaceKey, live, write,
+          async load() {
+            if (!live()) return [];
+            const files = await DB.byProject('files', pid);
+            if (!live()) return [];
+            records = new Map(files.filter(f => f.role === 'doc' && f.docCat).map(f => [f.id, f]));
+            return Array.from(records.values(), ({ id, name, docCat, archived, qualityPath }) => ({ id, name, docCat, archived, qualityPath }));
+          },
+          async store(file, qualityPath, docCat) {
+            if (!write()) throw new Error('Accès indisponible');
+            await DB.put('files', { projectId: pid, role: 'doc', docCat, qualityPath, archived: qualityPath.at(-1) === 'Archives',
+              blob: file, mime: mimeFromName(file.name, file.type), name: file.name, by: uid });
+          },
+          open({ id }) {
+            const file = records.get(id);
+            if (live() && file) return openFileRecord(file, file.name);
+          },
+        };
+      },
       openLibrary() {
         if (!liveSection('docq')()) return false;
         App.docView = 'type';

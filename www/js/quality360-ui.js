@@ -58,6 +58,19 @@
     let caps, frame, officeMember = null, folderId = null;
     let structureAxis = 'location', structurePath = [], structurePages = [null];
     let workPages = [null], evidenceSelection = null;
+    const booksState = { path: ['Bibliothèque'], active: 0, power: 87, query: '' };
+    function bookAction(title) {
+      const routes = { 'Suivi technique':'technical', Réceptions:'technical', Ouvrages:'technical', Statistiques:'technical',
+        Administration:'administrative', Manquants:'administrative', Laboratoire:'laboratory', Planning:'planning',
+        Équipe:'team', Direction:'direction', Affectations:'direction', Encadrement:'team', Collaboration:'team',
+        Zones:'spatial', Niveaux:'spatial', Récolement:'recolement', Historique:'histo', Tâches:'tasks' };
+      const item = Quality360Route.menu().find(([k]) => k === routes[title]);
+      if (item) return ['Ouvrir · ' + item[1], () => Quality360Route.navigate(item[0])];
+      const section = ({ Plans:'plans', 'Maquette 3D':links('drawings').includes('models3d')?'models3d':'maquette',
+        Photos:'photos', Avancement:'avancement', CPS:'clauses', 'Cahier des clauses':'clauses' })[title];
+      if (section && [...links('drawings'), ...links('reference')].includes(section)) return ['Ouvrir · ' + title, () => open(section)];
+      return null;
+    }
     let libraryPath = [];
     const live = () => !signal.aborted && !document.hidden && navigator.onLine;
     const add = (parent, tag, cls, text) => {
@@ -1628,6 +1641,13 @@
         case 'sharedLibrary': commonLibrary(); break;
         case 'library':
           if (links('documents').includes('docq')) {
+            if (typeof QualityLibrary !== 'undefined' && a.libraryBooks) {
+              const access = a.libraryBooks();
+              if (access.live()) QualityLibrary.mount(frame, {
+                ...access, state: booksState, action: bookAction,
+                shared: caps.v6 ? () => { libraryPath = []; go('sharedLibrary'); } : null,
+              });
+            }
             if (caps.v6) row(frame, 'Arborescence commune', 'Dossiers partagés et références GED', 'folder', () => {
               libraryPath = []; go('sharedLibrary');
             });

@@ -1,3 +1,7 @@
+## Bibliothèque Qualité
+
+Les étagères personnelles sont locales au compte, à la société et au projet sur cet appareil. Utiliser l’arborescence commune pour partager les dossiers. Les zones prédéfinies sont des repères de classement, pas des enregistrements terrain.
+
 ## Perle / Espaces 1.0.395 — limites
 - Refus de section (Maquette) : imposé par l'application et figé par les règles à l'adhésion ; côté serveur, Plans et Maquette partagent le module `plans` (les données de la maquette ne sont pas séparées par les règles).
 - Règles Firestore modifiées (adhésion : clés autorisées et refus de section recopiés) : à publier par le propriétaire, non publiées par Claude.

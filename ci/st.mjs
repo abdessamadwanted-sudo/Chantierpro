@@ -138,6 +138,25 @@ let A, B, C, D;
 try {
   // ---- patron
   A = await newUser('A');
+  // ---- v1.0.411 : bibliothèque, éclairage exclusif et lecture seule
+  await A.pg.waitForFunction(() => typeof QualityLibrary !== 'undefined');
+  log('errors v1.0.411', await A.pg.evaluate(async () => {
+    const host = document.createElement('div'), errors = [];
+    document.body.append(host);
+    try {
+      QualityLibrary.mount(host, { key:'ci.books', name:'CI', state:{ path:['Bibliothèque'], active:0, power:87, query:'' },
+        live:()=>true, write:()=>false, load:async()=>[], action:()=>null });
+      await Promise.resolve();
+      const root = host.firstElementChild.shadowRoot;
+      root.querySelectorAll('.sl-switch')[1].click();
+      if (root.querySelectorAll('.sl-on').length !== 1 || root.querySelector('.sl-on').dataset.index !== '1') errors.push('éclairage');
+      if (root.textContent.includes('Ajouter un PDF')) errors.push('lecture seule');
+      const input = root.querySelector('input');
+      input.value = 'Dossier qualité'; input.dispatchEvent(new Event('input'));
+      if (root.querySelectorAll('.sl-book').length !== 1) errors.push('recherche');
+    } finally { host.remove(); }
+    return errors;
+  }));
   await shot(A.pg, '01_login');
   await signup(A.pg, 'Abdessamad Patron', 'patron@test.ma');
   await shot(A.pg, '02_onboard');
