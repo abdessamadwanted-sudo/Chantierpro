@@ -91,7 +91,8 @@ const QualityLibrary = (() => {
     }
     function navigate(next) {
       path.splice(0,path.length,...next); state.active=0; state.selected=null; state.query=''; render();
-      root.scrollIntoView({block:'start'});
+      const stage=host.closest?.('.qg-stage');
+      if(stage)stage.scrollTop=0;else root.scrollIntoView({block:'start'});
     }
     async function create(s, label) {
       const a=await formSheet(label,[{name:'name',label:'Nom'}],{quality:true});
@@ -246,6 +247,7 @@ const QualityLibrary = (() => {
     const stage=content.parentNode, tabs=document.createElement('div'), books=document.createElement('div');
     stage.style.setProperty('background','#182024','important');
     stage.style.setProperty('height','auto','important');
+    stage.style.setProperty('justify-content','flex-start','important');
     tabs.className='st-quality-views';
     tabs.style.cssText='display:flex;gap:5px;background:#263237;padding:4px;border-radius:15px;margin:6px 0;flex:none';
     books.className='st-quality-books';
