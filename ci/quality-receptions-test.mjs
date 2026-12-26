@@ -297,6 +297,16 @@ try {
   assert.equal(await standardHub.locator('.sl-selected').count(),1);
   assert.equal(await standardHub.locator('.sl-selected').getAttribute('aria-label'),'Équipe');
   await standardHub.screenshot({path:screenshots+'/qualite-livres.png'});
+  const sizes=await standardHub.locator('.sl-label').evaluateAll(labels=>labels.map(el=>{
+    const rect=el.getBoundingClientRect();
+    return [rect.x-el.parentElement.getBoundingClientRect().x,rect.width];
+  }));
+  assert.equal(sizes.length,8);
+  assert.ok(sizes.every(([offset,w])=>Math.abs(offset)<1 && w>0 && w===sizes[0][1]));
+  await standardHub.locator('.sl-quick button').last().click();
+  await standardHub.locator('.sl-book').first().click();
+  assert.equal(await standardHub.locator('.sl-selected').getAttribute('aria-label'),'Récolement');
+  await standardHub.screenshot({path:screenshots+'/archives-acier.png'});
   await standardHub.locator('[data-quality-view="tools"]').click();
   await standardHub.locator('.qg-content').waitFor();
   assert.equal(await standardHub.locator('.qg-radial').count(),0);

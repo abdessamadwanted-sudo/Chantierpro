@@ -1,5 +1,7 @@
 ## Accueil Qualité 1.0.413
 
+Bibliothèque qualité · le mode graphite est fixe. Les anciens réglages de lumière et de teinte sont ignorés. Le classement ajouté par rayon reste local.
+
 Corrigé : la version 1.0.412 limitait les livres à la page Bibliothèque générale de Qualité 360. Le hub standard conservait uniquement le radial.
 
 ## Bibliothèque Qualité

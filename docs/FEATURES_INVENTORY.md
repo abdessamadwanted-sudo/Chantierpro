@@ -1,5 +1,7 @@
 ## Accueil Qualité 1.0.413
 
+Bibliothèque qualité · repères en verre bleu acier alignés à gauche, traverses horizontales sans montants, ajout local par rayon. Un toucher éclaire et agrandit le livre, un second ouvre son dossier.
+
 Bibliothèque par défaut dans le hub standard Administratif / Terrain / Commun et dans Qualité 360. Outils affiche une liste des destinations autorisées. Le radial est retiré du Service Qualité uniquement.
 
 ## Bibliothèque Qualité
