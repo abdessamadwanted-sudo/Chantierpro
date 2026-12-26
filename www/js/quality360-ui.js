@@ -1579,6 +1579,7 @@
         nav.setAttribute('aria-label', 'Actions Qualité');
         for (const [key, label, picture] of quick) projectAction(nav, key === 'technical' ? 'Suivi technique' : label, picture, () => Quality360Route.navigate(key));
       }
+      homeCategories(host, entries);
       if (caps.privateAccess && caps.director && caps.direction === 'available') {
         const panel = add(host, 'section', 'q-project-panel');
         add(panel, 'h3', '', 'Indicateurs de supervision');
@@ -1635,7 +1636,6 @@
         }
         projectAction(panel, 'Ouvrir l’avancement', 'grid', () => open('avancement'));
       }
-      homeCategories(host, entries);
     }
     function details() {
       switch (page) {

@@ -225,6 +225,8 @@ try {
   await hub.waitFor();
   await hub.locator('.sl-book').first().waitFor();
   assert.equal(await hub.locator('.qg-content').isVisible(),false,'Livres en premier dans Qualité 360');
+  assert.equal(await hub.locator('[data-quality-view="tools"]').evaluate(b=>getComputedStyle(b).backgroundColor),'rgb(38, 50, 55)');
+  assert.equal(await hub.locator('.sl-open-label').first().innerText(),'Choisir');
   await hub.locator('[data-quality-view="tools"]').click();
   await hub.locator('.qg-content').waitFor();
   const hubIds = await hub.locator('.qg-card').evaluateAll(list => list.map(node => node.dataset.n));
