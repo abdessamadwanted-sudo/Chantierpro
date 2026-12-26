@@ -202,7 +202,7 @@ const QuantumNav = (() => {
     });
     // 1.0.375 : plus de sélecteur « Liste / Radial » dans le graphique (radial par défaut) ; le choix se règle dans Paramètres › Apparence (QuantumNav.setView)
     const live0 = { root, get isOverlay() { return isOverlay; },
-      setRoot(o) { isOverlay = true; title = o.title || title; nodes = o.nodes; open = o.open; state.path = []; fwd.length = 0; state.page = 0; state.query = ''; search.value = ''; flow = 'in'; sync(); draw(); live.textContent = title; },
+      setRoot(o) { root.dispatchEvent(new Event('st-open-tools')); isOverlay = true; title = o.title || title; nodes = o.nodes; open = o.open; state.path = []; fwd.length = 0; state.page = 0; state.query = ''; search.value = ''; flow = 'in'; sync(); draw(); live.textContent = title; },
       resetRoot() { if (!isOverlay) return; isOverlay = false; ({ title, nodes, open } = baseRoot); state.path = []; fwd.length = 0; state.page = 0; state.query = ''; search.value = ''; flow = 'out'; sync(); draw(); },
       setView(key) { state.view = key; state.query = ''; search.value = ''; sync(); draw(); } };
     instances.add(live0);
@@ -214,7 +214,20 @@ const QuantumNav = (() => {
     // Cadre unique : sélecteur d'affichage (Liste · Icônes 3D · Radial) en haut, puis le graphique (demande du propriétaire)
     const stage = el(root, 'div', 'qg-stage');
     // 1.0.409 : le cadre descend jusqu'en bas de l'écran (au lieu de s'arrêter à mi-hauteur)
-    const fitStage = () => { try { if (!stage.isConnected) return; stage.style.minHeight = ''; const top = stage.getBoundingClientRect().top; const pn = document.querySelector('.st-pnav'), h = Math.round(window.innerHeight - top - (pn ? pn.getBoundingClientRect().height + 6 : 14)); if (h > 320) { stage.style.minHeight = h + 'px'; const sc = stage.closest('.content') || document.scrollingElement || document.documentElement, over = Math.max(sc.scrollHeight - sc.clientHeight, (document.scrollingElement || document.documentElement).scrollHeight - window.innerHeight); if (over > 0) stage.style.minHeight = Math.max(320, h - over) + 'px'; } } catch (e) { /* mise en page indisponible */ } };
+    const fitStage = () => { try { if (!stage.isConnected) return;
+      if (stage.querySelector('.st-quality-books')) {
+        // Le meuble défile dans le cadre au-dessus de la barre fixe du projet.
+        const nav = document.querySelector('.st-pnav');
+        const bottom = nav?.getBoundingClientRect().top || window.innerHeight;
+        const top = stage.getBoundingClientRect().top;
+        const space = Math.floor(Math.min(bottom, window.innerHeight) - Math.max(0, top) - 8);
+        stage.style.setProperty('min-height', '0', 'important');
+        stage.style.setProperty('max-height', Math.max(160, space) + 'px', 'important');
+        stage.style.setProperty('box-sizing', 'border-box', 'important');
+        stage.style.setProperty('overflow-y', 'auto', 'important');
+        return;
+      }
+      stage.style.minHeight = ''; const top = stage.getBoundingClientRect().top; const pn = document.querySelector('.st-pnav'), h = Math.round(window.innerHeight - top - (pn ? pn.getBoundingClientRect().height + 6 : 14)); if (h > 320) { stage.style.minHeight = h + 'px'; const sc = stage.closest('.content') || document.scrollingElement || document.documentElement, over = Math.max(sc.scrollHeight - sc.clientHeight, (document.scrollingElement || document.documentElement).scrollHeight - window.innerHeight); if (over > 0) stage.style.minHeight = Math.max(320, h - over) + 'px'; } } catch (e) { /* mise en page indisponible */ } };
     setTimeout(fitStage, 0); setTimeout(fitStage, 400); window.addEventListener('resize', fitStage); window.addEventListener('orientationchange', fitStage);
     stage.append(navrow, finder);
     const content = el(stage, 'div', 'qg-content');
@@ -491,7 +504,8 @@ const QuantumNav = (() => {
         else el(content, 'p', 'qg-empty', 'Aucun module ne correspond à cette recherche.');
         return;
       }
-      if (state.view === 'radial') {
+      if (options.listOnly) { list(content, entries); }
+      else if (state.view === 'radial') {
         const pages = Math.ceil(entries.length / RING);
         state.page = Math.min(state.page, pages - 1);
         const shown = entries.slice(state.page * RING, state.page * RING + RING);
