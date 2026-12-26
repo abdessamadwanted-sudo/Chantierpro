@@ -40,7 +40,7 @@ const QualityLibrary = (() => {
     Niveaux:['Infrastructure|Fondations|Sous-sol|Mezzanine','Superstructure|RDC|R+1|R+2','Étages|R+3|R+4|R+5','Étages supérieurs|R+6|R+7|R+8','Dernier niveau|R+9']
   };
   const categories = new Map(Object.entries({Audits:'audit',Divers:'autre',PAQ:'paq',Procédures:'proc','Plan de contrôle':'pc','Fiches techniques':'ft','PV réception':'pv',Laboratoire:'labo',Visas:'visa','Non-conformités':'nc',Archives:'archive'}));
-  const palette = ['#29805f','#3d74b0','#8156b2','#bd614e','#a97d3f','#478792','#9a5965','#658965','#60748e'];
+  const palette = ['#165b42','#204a79','#593477','#793c2f','#72562d','#30535c','#9a5965','#658965','#60748e'];
   const icons = ['shield','grid','file','flask','pin','folder','alert','sheet','box'];
   function elHost(host) {
     const shell = document.createElement("div");
@@ -51,7 +51,7 @@ const QualityLibrary = (() => {
   }
   function mount(host, ctx) {
     const root = document.createElement('div');
-    root.className = 'st-books';
+    root.className = 'st-books sl-slate';
     const wrapper = elHost(host); wrapper.append(root);
     const state = ctx.state;
     const safe = () => root.isConnected && ctx.live();
@@ -104,7 +104,7 @@ const QualityLibrary = (() => {
       log.push({key:JSON.stringify(path),s:s||n,n:s?n:null});
       try {localStorage.setItem(ctx.key,JSON.stringify(log));} catch {return toast('Enregistrement local impossible');}
       state.active=layout().findIndex(r=>r[0]===(s||n)); state.query='';render();
-      root.querySelector('.sl-on')?.scrollIntoView({block:'nearest'});
+      root.querySelectorAll('.sl-bay')[state.active]?.scrollIntoView({block:'nearest'});
     }
     function selectBook(name) {
       state.selected=name;
@@ -114,15 +114,6 @@ const QualityLibrary = (() => {
         b.setAttribute('aria-pressed',String(selected));
         b.querySelector('.sl-open-label').textContent=selected?'Ouvrir':'Choisir';
       }
-    }
-    function light(i) {
-      if(state.active!==i) selectBook(null);
-      state.active=i;
-      for(const b of root.querySelectorAll('.sl-bay')) {
-        const on=Number(b.dataset.index)===i;
-        b.classList.toggle('sl-on',on); b.querySelector('.sl-switch').setAttribute('aria-pressed',String(on));
-      }
-      root.querySelector('.sl-lamp').textContent=i<0?'Éteint':'Étagère '+String(i+1).padStart(2,'0');
     }
     function render() {
       root.replaceChildren();
@@ -159,35 +150,13 @@ const QualityLibrary = (() => {
         if(v==='s'||v==='d')return create(v==='s'?null:rows[state.active]?.[0]||'Mes dossiers',v==='s'?'Nouvelle étagère locale':'Nouveau dossier local');
         return upload(({p:'.pdf,application/pdf',i:'image/*',x:'.xls,.xlsx,.csv',f:'*/*'})[v]);
       };
-      btn(top,'sl-plus','＋',add).setAttribute('aria-label','Ajouter dans '+title);
-      nav.scrollLeft=nav.scrollWidth;
-      const colors=el(line,'div','sl-colors');
-      const themeKey=ctx.key+'.theme';
-      function theme(name) {
-        root.className='st-books sl-'+name;
-        for(const b of colors.querySelectorAll('button')) b.setAttribute('aria-pressed',String(b.dataset.tone===name));
-      }
-      for(const [id,label] of [['walnut','Noyer'],['ivory','Ivoire'],['slate','Graphite']]){
-        const swatch=btn(colors,'sl-tone','',()=>{theme(id);try{localStorage.setItem(themeKey,id);}catch{}});
-        swatch.dataset.tone=id;swatch.setAttribute('aria-label',label);
-      }
-      let tone='ivory';
-      try {tone=localStorage.getItem(themeKey)||tone;}catch{}
-      theme(['walnut','slate'].includes(tone)?tone:'ivory');
       const search=el(head,'input','sl-search');search.type='search';search.placeholder='Rechercher un ouvrage, un dossier…';search.value=state.query;
-      const controls=el(head,'div','sl-row');
-      btn(controls,'sl-lamp','',()=>light(state.active<0?0:-1));
-      el(controls,'span','','Lumière');
-      const range=el(controls,'input','sl-range');range.type='range';range.value=state.power;range.setAttribute('aria-label','Lumière');
-      const value=el(controls,'span','');
-      range.oninput=()=>{state.power=range.value;value.textContent=state.power+'%';root.style.setProperty('--sl-power',state.power/100);};range.oninput();
       const shortcuts=el(head,'div','sl-quick');shortcuts.hidden=path.length>1;
       for(const [label,id,name] of [['Suivi','grid','Suivi technique'],['Statistiques','sheet','Statistiques'],['Manquants','alert','Manquants'],['Archives','box','Archives']]){
         const b=btn(shortcuts,'',null,()=>navigate(['Bibliothèque',name]));glyph(b,id);el(b,'span','',label);
       }
       const action=ctx.action(title);
       if(action) btn(head,'sl-action',action[0],action[1]);
-      if(rows.length)el(head,'div','sl-help',path.length===1?'Un toucher pour agrandir, un second pour ouvrir.':'Sélectionnez une étagère pour l’éclairer.');
       const rack=el(root,'div','sl-rack'),docs=el(root,'div','sl-docs');
       function draw(){
         docs.replaceChildren();rack.replaceChildren();
@@ -197,20 +166,22 @@ const QualityLibrary = (() => {
           const selected=names.filter(n=>match(n)||match(s));
           if(!selected.length&&!match(s))return;
           const bay=el(rack,'div','sl-bay');bay.dataset.index=i;
-          const bar=el(bay,'div','sl-bar'),toggle=()=>light(state.active===i?-1:i);
-          btn(bar,'sl-label',String(i+1).padStart(2,'0')+'   '+s,toggle);
+          const bar=el(bay,'div','sl-bar'), plate=el(bar,'div','sl-label');
+          el(plate,'span','sl-index',String(i+1).padStart(2,'0'));
+          el(plate,'strong','sl-caption',s);
           const kind=/^Zones/.test(s)?'Nouvelle zone':s==='Lots et plans'?'Nouveau lot':rows.length&&typesLevel(title)?'Nouveau niveau':title==='Attachements'?'Nouvel attachement':'Nouveau dossier';
-          btn(bar,'sl-small','＋',()=>create(s,kind+' · classement local')).setAttribute('aria-label','Ajouter dans '+s);
-          btn(bar,'sl-switch','',toggle).setAttribute('aria-label','Éclairer '+s);
+          const plus=btn(bar,'sl-small','',()=>create(s,kind+' · classement local'));
+          plus.setAttribute('aria-label','Ajouter dans '+s);
+          glyph(plus,'plus');
           const books=el(bay,'div','sl-grid');
           for(const n of selected) {
             const k=(i*3+names.indexOf(n))%9;
             const b=btn(books,'sl-book',null,()=>{
               if(busy)return;
-              if(state.active!==i) light(i);
+              state.active=i;
               if(state.selected!==n) return selectBook(n);
               busy=true;b.classList.add('sl-open');
-              setTimeout(()=>{busy=false;if(safe())navigate([...path,n]);},matchMedia('(prefers-reduced-motion: reduce)').matches?0:520);
+              setTimeout(()=>{busy=false;if(safe()&&b.isConnected&&state.selected===n)navigate([...path,n]);},matchMedia('(prefers-reduced-motion: reduce)').matches?0:520);
             });
             b.style.setProperty('--sl-book',palette[k]);
             b.setAttribute('aria-label',n);const cover=el(b,'span','sl-cover');
@@ -219,15 +190,14 @@ const QualityLibrary = (() => {
             glyph(cover,icons[k]);el(cover,'span','sl-name',n);el(cover,'span','sl-open-label','Ouvrir');
           }
         });
-        rack.hidden=!rack.children.length;controls.hidden=rack.hidden;
-        const first=rack.firstElementChild;
-        light(first&&state.active>=0&&!rack.querySelector('[data-index="'+state.active+'"]')?Number(first.dataset.index):state.active);
+        rack.hidden=!rack.children.length;
         selectBook(state.selected);
         const visible=files.filter(f=>match(f.name) && (state.query.trim() && path.length===1 || cat==='archive'&&f.archived || !f.archived &&
           (JSON.stringify(f.qualityPath)===JSON.stringify(path)||!f.qualityPath&&cat&&cat===f.docCat)));
         for(const f of visible)btn(docs,'sl-doc',f.name||'Document',()=>ctx.open(f));
         if(!visible.length&&rack.hidden)el(docs,'div','',state.query?'Aucun résultat':'Aucun document dans ce dossier');
         if(ctx.write())btn(docs,'sl-action','＋ Ajouter un PDF',()=>upload('.pdf,application/pdf'));
+        btn(docs,'sl-action','Ajouter et organiser',add);
         btn(docs,'sl-action','＋ Nouvelle étagère',()=>create(null,'Nouvelle étagère locale'));
         if(path.length>1)btn(docs,'sl-action','Retour au dossier parent',()=>navigate(path.slice(0,-1)));
       }

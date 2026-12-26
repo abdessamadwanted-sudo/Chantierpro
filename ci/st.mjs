@@ -148,8 +148,8 @@ try {
         live:()=>true, write:()=>false, load:async()=>[], action:()=>null });
       await Promise.resolve();
       const root = host.firstElementChild.shadowRoot;
-      root.querySelectorAll('.sl-switch')[1].click();
-      if (root.querySelectorAll('.sl-on').length !== 1 || root.querySelector('.sl-on').dataset.index !== '1') errors.push('éclairage');
+      root.querySelectorAll('.sl-bay')[1].querySelector('.sl-book').click();
+      if (root.querySelectorAll('.sl-selected').length !== 1 || root.querySelector('.sl-selected').closest('.sl-bay').dataset.index !== '1') errors.push('éclairage');
       if (root.textContent.includes('Ajouter un PDF')) errors.push('lecture seule');
       const [one,two] = root.querySelectorAll('.sl-book');
       one.click();
@@ -179,6 +179,23 @@ try {
       host.querySelector('[data-quality-view="tools"]').click();
       return radial.style.display==='none'?['outils']: [];
     } finally {host.remove();}
+  }));
+  // ---- v1.0.414 : repères acier des archives
+  log('errors v1.0.414', await A.pg.evaluate(async () => {
+    const host = document.createElement('div'), errors = [];
+    document.body.append(host);
+    try {
+      QualityLibrary.mount(host,{key:'ci.steel',name:'CI',state:{path:['Bibliothèque','Archives'],active:0,query:''},
+        live:()=>true,write:()=>false,load:async()=>[],action:()=>null});
+      await Promise.resolve();
+      const root=host.firstElementChild.shadowRoot;
+      if(root.querySelector('.sl-switch,.sl-lamp,.sl-colors,input[type=range]')) errors.push('anciens réglages');
+      if(root.querySelectorAll('.sl-label').length!==2) errors.push('repères');
+      for(const bar of root.querySelectorAll('.sl-bar')){
+        if(bar.querySelector('.sl-small')?.getAttribute('aria-label')!=='Ajouter dans '+bar.querySelector('.sl-caption').textContent) errors.push('ajout local');
+      }
+    } finally {host.remove();}
+    return errors;
   }));
   await shot(A.pg, '01_login');
   await signup(A.pg, 'Abdessamad Patron', 'patron@test.ma');
