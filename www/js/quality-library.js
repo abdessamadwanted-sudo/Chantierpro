@@ -112,7 +112,7 @@ const QualityLibrary = (() => {
         const selected=name===b.getAttribute('aria-label');
         b.classList.toggle('sl-selected',selected);
         b.setAttribute('aria-pressed',String(selected));
-        b.querySelector('.sl-open-label').textContent=selected?'Ouvrir':'Sélectionner';
+        b.querySelector('.sl-open-label').textContent=selected?'Ouvrir':'Choisir';
       }
     }
     function light(i) {
@@ -270,7 +270,9 @@ const QualityLibrary = (() => {
       buttons.forEach((b,i)=>{
         const on=Boolean(i)===tools;
         b.setAttribute('aria-pressed',String(on));
-        b.style.background=on?'#eeeae1':'transparent'; b.style.color=on?'#554027':'#f6f0e3';
+        b.style.setProperty('background',on?'#eeeae1':'#263237','important');
+        b.style.setProperty('color',on?'#554027':'#f6f0e3','important');
+        b.style.setProperty('-webkit-text-fill-color','currentColor','important');
       });
     }
     hub.addEventListener('st-open-tools',()=>show(true));
