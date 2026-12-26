@@ -1,3 +1,9 @@
+## 1.0.414
+
+- Bibliothèque qualité sur fond graphite avec repères bleu acier, titres alignés à gauche et rayons sans montants.
+- Le bouton + de chaque rayon ajoute un dossier local. Les sélecteurs de couleur et de luminosité disparaissent.
+- Un premier toucher éclaire et agrandit uniquement le livre choisi. Un second toucher ouvre le dossier.
+
 ## 1.0.413
 
 - Service Qualité : les deux accueils ouvrent directement la bibliothèque. Le menu circulaire est remplacé par les livres et les outils en liste.
