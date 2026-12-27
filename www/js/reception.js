@@ -225,7 +225,7 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
     const sb = document.createElement('div'); sb.className = 'sharebar';
     sb.innerHTML = `<button data-sb>${globalThis.DockIcons3D?.badge('share') || icon('share')} Partager ${isBeton(kind) ? 'le bétonnage' : 'la réception'}…</button>`;
     // 1.0.411 (design Bento) : « Partager » dans la rangée Filtres · Exporter, plus de bouton flottant qui cache les chiffres
-    const rfb = (register || globalThis.DesignBento?.on()) && $('.rf-bar .rf-exp', root);
+    const rfb = globalThis.DesignBento?.on() && $('.rf-bar .rf-exp', root);
     if (rfb) { sb.classList.add('in'); const t = $('[data-sb]', sb); t.className = 'rf-btn'; t.setAttribute('aria-label', isBeton(kind) ? 'Partager le bétonnage' : 'Partager la réception'); t.innerHTML = `${icon('share')}<span>Partager</span>`; rfb.after(sb); }
     else root.appendChild(sb);
     ($('[data-sb]', sb)||{}).onclick = async () => {
