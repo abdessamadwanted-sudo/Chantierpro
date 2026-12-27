@@ -1,3 +1,8 @@
+## 1.0.416
+
+- Service Qualité sur tablette. Vérification du premier affichage à l’ouverture du projet et reprise après suspension avec contrôle des droits.
+- Hauteur de bibliothèque adaptée à la zone visible en portrait et paysage.
+
 ## 1.0.415
 
 - Accueil Qualité aux tons porcelaine, marine et champagne. Bibliothèque compacte, rayons vitrés avec arcs andalous, recherche à la demande et sélection lumineuse animée.
