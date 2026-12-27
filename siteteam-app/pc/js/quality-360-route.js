@@ -32,7 +32,11 @@ const Quality360Route = (() => {
     };
   }
 
+  // Un retour depuis le cache du navigateur ne repasse pas par renderSection.
+  // Garder uniquement la destination, jamais les données ni les droits de la session.
+  let resumeTarget = null;
   function unmount() {
+    resumeTarget = null;
     const session = active;
     if (!session) return;
     active = null;
@@ -48,13 +52,19 @@ const Quality360Route = (() => {
   }
 
   function revalidate() {
-    if (!active) return;
+    if (!active) return resumeQuality();
     const allowed = current(active);
     if (allowed && active.access === accessKey()) return;
     const { inline, host } = active;
     const leave = App.section === 'quality360';
     unmount();
-    if (inline) { if (allowed) render(host, true); return; }
+    if (inline) {
+      if (allowed) render(host, true);
+      else if (host.isConnected && App.section==='ptools' && host.closest('.st-service-focus')) {
+        showRetry(host);
+      }
+      return;
+    }
     if (leave) {
       if (!allowed) App.section = 'ptools';
       return renderSection();
@@ -69,8 +79,9 @@ const Quality360Route = (() => {
 
   function render(host, inline = false) {
     if (!available() || inline && (!inlineEnabled || App.section !== 'ptools' || !host.closest('details')?.open)) return;
-    if (active?.host === host && current(active)) return;
+    if (active?.host === host && current(active) && active.access === accessKey()) return;
     unmount();
+    host.querySelector(':scope > .q-resume')?.remove();
     const root = document.createElement('div');
     root.className = 'q360 qv3';
     host.appendChild(root);
@@ -102,17 +113,64 @@ const Quality360Route = (() => {
       if (pendingPage && active === session) { const target = pendingPage; pendingPage = null; session.navigate?.(target); }
     } catch (error) {
       if (active === session) unmount();
+      if(inline && host.isConnected) showRetry(host);
       throw error;
     }
   }
 
+  const checked = new WeakSet();
   function syncInline(host) {
     if (!host?.isConnected || App.section !== 'ptools') return;
-    if (host.closest('details')?.open) render(host, true);
+    const group = host.closest('details');
+    // En vue dédiée, le résumé de l'accordéon est masqué et ne peut plus être touché.
+    if (group && !group.open && group.parentElement?.classList.contains('st-service-focus') && available()) group.open=true;
+    if (group?.open) {
+      if(!available()){if(!active)showRetry(host);return;}
+      render(host,true);
+      if(!group.parentElement?.classList.contains('st-service-focus') || checked.has(host))return;
+      checked.add(host);
+      // L'ouverture du projet et l'arrivée des droits peuvent se chevaucher.
+      // Une seule vérification différée par conteneur, sans réinitialiser une vue saine.
+      const scope=shellScope();
+      setTimeout(()=>{
+        if(!host.isConnected || !group.open || document.hidden || App.section!=='ptools' ||
+           !scope || scope.pid!==App.project?.id || scope.uid!==Team.uid() || scope.cid!==Team.cid())return;
+        if(!available()){if(!active)showRetry(host);return;}
+        if(!active || (active.host===host && (!current(active)||active.access!==accessKey())))render(host,true);
+      },700);
+    }
     else if (active?.host === host) unmount();
   }
 
-  window.addEventListener('pagehide', unmount);
+  function showRetry(host) {
+    if (host.querySelector('.q-resume') || host.querySelector('.q360')) return;
+    const retry = document.createElement('button');
+    retry.type='button';
+    retry.className='q-resume';
+    retry.textContent='Service Qualité indisponible · Réessayer';
+    retry.onclick=()=>{if(host.isConnected && App.section==='ptools')renderSection();};
+    host.append(retry);
+  }
+
+  function resumeQuality() {
+    if (active || !resumeTarget || document.hidden) return;
+    const {host,inline,uid,cid,pid,section}=resumeTarget;
+    if(!host.isConnected || App.section!==section || App.project?.id!==pid ||
+       Team.uid()!==uid || Team.cid()!==cid) {resumeTarget=null;return;}
+    if(!available()){if(inline)showRetry(host);return;}
+    if(inline)syncInline(host);
+    else render(host);
+  }
+
+  window.addEventListener('pagehide', () => {
+    if(!active)return;
+    const {host,inline,uid,cid,pid,section}=active;
+    unmount();
+    resumeTarget={host,inline,uid,cid,pid,section};
+  });
+  window.addEventListener('pageshow',resumeQuality);
+  window.addEventListener('online',resumeQuality);
+  document.addEventListener('visibilitychange',resumeQuality);
   // Le bandeau du projet est commun; chaque raccourci reste filtré par les droits métier.
   const projectBarAvailable = project => available(project);
   const commonBar = project => available(project) && Quality360Adapters.v6Enabled();
