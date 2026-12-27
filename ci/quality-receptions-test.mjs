@@ -211,6 +211,19 @@ try {
   await actualUI.evaluate(() => renderHome());
   await actualUI.locator('.home2').waitFor();
   await actualUI.screenshot({ path: screenshots + '/q360-v4-accueil-site.png' });
+  // Première ouverture tactile depuis la liste, avant toute rotation ou reprise.
+  await actualUI.setViewportSize({width:800,height:1280});
+  await actualUI.locator('.h2-card[data-id]').first().tap();
+  const firstBook=actualUI.locator('#content .sl-book').first();
+  await firstBook.waitFor({timeout:10000});
+  await actualUI.waitForTimeout(950);
+  assert.ok(await firstBook.evaluate(b=>{
+    const r=b.getBoundingClientRect();
+    return r.top>0 && r.bottom<innerHeight && document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===b.getRootNode().host;
+  }),'Livre accessible dès l’ouverture tactile du projet');
+  await actualUI.screenshot({path:screenshots+'/tablette-416-ouverture.png'});
+  await firstBook.tap();
+  assert.equal(await firstBook.getAttribute('aria-pressed'),'true');
   await actualUI.evaluate(async fixture => { await openProject(fixture, 'ptools'); }, project);
   const enter = () => actualUI.evaluate(async () => { applyTheme('siteteam-dark'); App.section = 'ptools'; await renderSection(); });
   await enter();

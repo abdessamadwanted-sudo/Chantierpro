@@ -79,7 +79,7 @@ const Quality360Route = (() => {
 
   function render(host, inline = false) {
     if (!available() || inline && (!inlineEnabled || App.section !== 'ptools' || !host.closest('details')?.open)) return;
-    if (active?.host === host && current(active)) return;
+    if (active?.host === host && current(active) && active.access === accessKey()) return;
     unmount();
     host.querySelector(':scope > .q-resume')?.remove();
     const root = document.createElement('div');
@@ -113,16 +113,32 @@ const Quality360Route = (() => {
       if (pendingPage && active === session) { const target = pendingPage; pendingPage = null; session.navigate?.(target); }
     } catch (error) {
       if (active === session) unmount();
+      if(inline && host.isConnected) showRetry(host);
       throw error;
     }
   }
 
+  const checked = new WeakSet();
   function syncInline(host) {
     if (!host?.isConnected || App.section !== 'ptools') return;
     const group = host.closest('details');
     // En vue dédiée, le résumé de l'accordéon est masqué et ne peut plus être touché.
     if (group && !group.open && group.parentElement?.classList.contains('st-service-focus') && available()) group.open=true;
-    if (group?.open) render(host, true);
+    if (group?.open) {
+      if(!available()){if(!active)showRetry(host);return;}
+      render(host,true);
+      if(!group.parentElement?.classList.contains('st-service-focus') || checked.has(host))return;
+      checked.add(host);
+      // L'ouverture du projet et l'arrivée des droits peuvent se chevaucher.
+      // Une seule vérification différée par conteneur, sans réinitialiser une vue saine.
+      const scope=shellScope();
+      setTimeout(()=>{
+        if(!host.isConnected || !group.open || document.hidden || App.section!=='ptools' ||
+           !scope || scope.pid!==App.project?.id || scope.uid!==Team.uid() || scope.cid!==Team.cid())return;
+        if(!available()){if(!active)showRetry(host);return;}
+        if(!active || (active.host===host && (!current(active)||active.access!==accessKey())))render(host,true);
+      },700);
+    }
     else if (active?.host === host) unmount();
   }
 
