@@ -121,6 +121,9 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
   // v1.0.34 : PV de réception réservés au service Qualité (bibliothèque du service) ; les autres gardent le programme de bétonnage
   const noRec = !scope && typeof Team !== 'undefined' && Team.svcLib && Team.svcLib() && !Team.canSection('reception');
   if (noRec && kind === 'Ferraillage') { kind = 'Bétonnage'; App.section = 'beton'; }
+  // Demande ponctuelle du bandeau, limitée au projet ouvert.
+  const request = !scope && !isBeton(kind) && App.qualityRequest?.project === p.id ? App.qualityRequest.mode : '';
+  if(request){ App.qualityRequest=null; App.recTab=null; App.recScope='general'; }
   if (!scope && kind === 'Ferraillage') { try { const n = await carryPending(p.id); if (n) { const u = carryPending.undo; toast(`↪ ${n} ouvrage(s) non réceptionné(s) reporté(s) au lendemain`, { action: 'Annuler', onAction: async () => { await u(); toast('Report annulé ✓'); renderSection(); } }); } } catch (e) { console.warn('report', e); } }
   if (!scope && App.recTab && App.recTab.pid === p.id && typeof SuivisTabs !== 'undefined' && await SuivisTabs.render(root, p, kind)) return;   // onglet « suivi personnalisé »
   const all = (scope ? scope.days : await DB.byProject('receptions', p.id)).filter(d => kindOf(d) === kind).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
@@ -153,6 +156,10 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
   view.recType = view.recType || {}; const typeA = arr(view.recType[kind]), typeF = typeA.join(', ');
   view.recDay = view.recDay || {}; const dayA = !scope ? arr(view.recDay[kind]) : [], dayF = dayA.join(', ');   // jours choisis (feuille Filtres)
   const gen = !scope && !techSpace;   // Matrice générale (barre du haut)
+  const register = !scope && !isBeton(kind);
+  if (request) root.dataset.recPanel = request==='matrix'?'matrix':'months';
+  const matrix = register && root.dataset.recPanel==='matrix';
+  root.classList.toggle('sl-register',register);
   const typeOfEl = r => (typeof QM !== 'undefined' && QM.typeOfRow) ? QM.typeOfRow(r) : '';   // 1.0.402 : type saisi sur la ligne, sinon déduit du nom
   const typesL = [...new Set(all.flatMap(d => d.rows.filter(r => r.element).map(r => typeOfEl(r))).filter(Boolean))].sort((a, b) => (a === 'Autres') - (b === 'Autres') || a.localeCompare(b, 'fr'));
   const techs = qst ? [...new Set(all.flatMap(d => d.rows.map(r => r.qcCreatedBy).filter(Boolean)))] : [];
@@ -164,7 +171,9 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
     (!mineF || (qst && qst.restricted ? (!myZones.length || myZones.includes(String(r.zone || '').trim())) : ((myName && String(r.resp || '').trim().toLowerCase() === myName) || myZones.includes(String(r.zone || '').trim())))) &&
     (!techA.length || techA.includes(r.qcCreatedBy)) && inA(typeA, typeOfEl(r));
   const match = (r, d) => matchX(r, d, false);
-  view.recPv = view.recPv || {}; const pvF = !isBeton(kind) && view.recPv[kind];
+  view.recPv = view.recPv || {};
+  if(request)view.recPv[kind]=request==='missing';
+  const pvF = !isBeton(kind) && view.recPv[kind];
   const nMiss = isBeton(kind) ? 0 : all.reduce((a, d) => a + d.rows.filter(pvMissing).length, 0);
   const tba = scope ? null : $('#tbActions');
   if (tba) tba.innerHTML = `<button class="iconbtn" data-a="sync" title="Google Sheets">${globalThis.DockIcons3D?.badge('table') || icon('grid')}</button>`;
@@ -203,6 +212,11 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
         <div class="rqf-row"><em>Niveau</em><div class="rqf-s">${chip('niv', '', !nivF, 'Tous', null)}${nivs.map(n => chip('niv', n, nivF === n, n, nN(n))).join('')}</div></div>
         ${zonesL.length ? `<div class="rqf-row"><em>Zone</em><div class="rqf-s">${chip('zone', '', !zoneF, 'Toutes', null)}${zonesL.map(z => chip('zone', z, zoneF === z, 'Zone ' + z, rowsAll.filter(r => String(r.zone || '').trim() === z && (!typeF || typeOfEl(r) === typeF) && (!nivF || r.niv === nivF)).length)).join('')}</div></div>` : ''}</div>`; })() : ''}
     ${!gen && !isBeton(kind) && (nMiss || pvF) ? `<div class="chips niv"><button class="chip pvchip ${pvF ? 'on' : ''}" data-a="pvf">${globalThis.DockIcons3D?.badge('bell') || '🔔'} PV non reçus <b>${nMiss}</b></button></div>` : ''}
+    ${register ? `<div class="sl-pages">
+      <button data-page="months" aria-pressed="${!matrix&&!pvF}">${icon('calendar')}Mois</button>
+      <button data-page="matrix" aria-pressed="${matrix&&!pvF}">${icon('grid')}Matrice</button>
+      <button data-page="missing" aria-pressed="${!!pvF}">${icon('alert')}PV manquants</button>
+    </div>` : ''}
     <div id="recBody"></div>`;
   $$('.kseg [data-k]', root).forEach(b => b.onclick = () => { if (scope) return scope.switchKind(b.dataset.k === 'beton' ? 'Bétonnage' : 'Ferraillage'); if (App.section !== b.dataset.k) { App.section = b.dataset.k; renderSection(); } });
   if (!scope && typeof SuivisTabs !== 'undefined') SuivisTabs.bind(root, p);
@@ -211,7 +225,7 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
     const sb = document.createElement('div'); sb.className = 'sharebar';
     sb.innerHTML = `<button data-sb>${globalThis.DockIcons3D?.badge('share') || icon('share')} Partager ${isBeton(kind) ? 'le bétonnage' : 'la réception'}…</button>`;
     // 1.0.411 (design Bento) : « Partager » dans la rangée Filtres · Exporter, plus de bouton flottant qui cache les chiffres
-    const rfb = globalThis.DesignBento?.on() && $('.rf-bar .rf-exp', root);
+    const rfb = (register || globalThis.DesignBento?.on()) && $('.rf-bar .rf-exp', root);
     if (rfb) { sb.classList.add('in'); const t = $('[data-sb]', sb); t.className = 'rf-btn'; t.setAttribute('aria-label', isBeton(kind) ? 'Partager le bétonnage' : 'Partager la réception'); t.innerHTML = `${icon('share')}<span>Partager</span>`; rfb.after(sb); }
     else root.appendChild(sb);
     ($('[data-sb]', sb)||{}).onclick = async () => {
@@ -255,7 +269,7 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
       ($('[data-a=ok]', box) || {}).onclick = () => s.close();
       const sc = scroller(); if (sc) sc.scrollTop = top; };
     draw(); };
-  ($('[data-a=export]', root) || {}).onclick = () => { if (typeof QD !== 'undefined' && QD.openExportX) QD.openExportX(p, { kind, all, hits: radialHits, filterText: [dayA.map(fmtDate).join(', '), typeA.join(', '), nivA.join(', '), zoneA.length ? 'Zone ' + zoneA.join(', ') : '', stA.map(v => stLabel(kind, v)).join(', '), respA.join(', ')].filter(Boolean).join(' · ') }); else toast('Export indisponible'); };
+  ($('[data-a=export]', root) || {}).onclick = () => { if (typeof QD !== 'undefined' && QD.openExportX) QD.openExportX(p, { kind, all, hits: pvF ? radialHits.filter(h=>pvMissing(h.r)) : radialHits, filterText: [pvF?'PV manquants':'', q, monA.map(monthLabel).join(', '), dayA.map(fmtDate).join(', '), typeA.join(', '), nivA.join(', '), zoneA.length ? 'Zone ' + zoneA.join(', ') : '', stA.map(v => stLabel(kind, v)).join(', '), respA.join(', ')].filter(Boolean).join(' · ') }); else toast('Export indisponible'); };
   $$('[data-rqf]', root).forEach(b => b.onclick = () => { ({ type: view.recType, niv: view.recNiv, zone: view.recZone })[b.dataset.rqf][kind] = b.dataset.v; redraw(); });
   ($('[data-a=qm]', root)||{}).onclick = () => { if (typeof QM !== 'undefined') QM.open(p); };
   $$('[data-f]', root).forEach(b => b.onclick = async () => {
@@ -282,16 +296,25 @@ async function renderReceptions(root, kind = 'Ferraillage', scope = null) {
   });
   const body = $('#recBody', root);
 
+  $$('[data-page]',root).forEach(b=>b.onclick=()=>{
+    root.dataset.recPanel=b.dataset.page;
+    view.recPv[kind]=b.dataset.page==='missing';
+    redraw();
+  });
   const radialHits = [];
     for (const d of all) d.rows.forEach(r => { if (r.element && match(r, d) && (!q || fuzzyHas(`${r.element} ${r.zone} ${r.niv} ${r.obs} ${r.resp || ''} ${r.topo || ''} ${r.labo || ''} ${r.listing || ''}`, q))) radialHits.push({ d, r }); });
-  if (!pvF && body && !scope && !techSpace && radialHits.length) mountRecMatrix(body, radialHits, kind,
+  if (!pvF && body && !scope && (register ? matrix : !techSpace) && radialHits.length) mountRecMatrix(body, radialHits, kind,
     { zone: zoneA.length === 1 ? zoneA[0] : '', niv: nivA.length === 1 ? nivA[0] : '', type: typeA.length === 1 ? typeA[0] : '', pick: (dim, v) => { ({ zone: view.recZone, niv: view.recNiv, type: view.recType })[dim][kind] = v ? [v] : []; redraw(); },
       qm: !isBeton(kind) && typeof QM !== 'undefined' && QM.open ? () => QM.open(p) : null,
       // 1.0.402 : tableau de bord relié — jours (sans le filtre jour), statut, PV manquants
       day: dayF,
       setSt: v => { view.recSt[kind] = arr(view.recSt[kind]).includes(v) ? [] : [v]; redraw(); }, setPv: () => { view.recPv[kind] = true; redraw(); } });
 
-  if (pvF) {
+  if (register && matrix && !pvF && !radialHits.length) {
+    body.innerHTML='<div class="empty">Aucun ouvrage pour cette sélection.</div>';
+  } else if (register && matrix && !pvF && !q && !nFilt) {
+    body.hidden=true;
+  } else if (pvF) {
     const hits = [];
     for (const d of all) d.rows.forEach(r => { if (pvMissing(r) && match(r, d) && (!q || fuzzyHas(`${r.element} ${r.zone} ${r.niv} ${r.avec}`, q))) hits.push({ d, r }); });
     // regroupés par jour de réception, repliables
@@ -367,6 +390,7 @@ ${!scope && !isBeton(kind) ? `<button class="btn ghost small cp-bet" data-cp="${
       $$('.prow[data-id]', card).forEach(r => r.onclick = async () => { await openDay(ds.find(d => d.id === r.dataset.id)); if (!scope) redraw(); });
     }
   }
+  if(request==='report' && root.isConnected) $('[data-a=export]',root)?.click();
   const dcb = $('[data-a=decof]', root); if (dcb) dcb.onclick = async () => { await openDecof(p); redraw(); };
   const inp = $('.search input', root);
   inp.oninput = () => { view.recSearch[kind] = inp.value; clearTimeout(inp._t); inp._t = setTimeout(() => redraw().then(() => { const i = $('.search input', root); if (!i || !i.isConnected) return; i.focus(); i.setSelectionRange(i.value.length, i.value.length); }), 250); };

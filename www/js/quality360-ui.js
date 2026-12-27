@@ -1527,6 +1527,7 @@
       if (typeof QualityLibrary !== 'undefined' && a.libraryBooks) {
         QualityLibrary.home(box, a.libraryBooks(), {
           state: booksState, action: bookAction, current: live,
+          registry: links('historical').includes('reception') ? () => open('reception') : null,
           shared: caps.v6 && links('documents').includes('docq') ? () => { libraryPath = []; go('sharedLibrary'); } : null,
         });
       }

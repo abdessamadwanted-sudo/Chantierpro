@@ -197,6 +197,26 @@ try {
     } finally {host.remove();}
     return errors;
   }));
+  // ---- v1.0.415 : recherche compacte et défilement indépendant
+  log('errors v1.0.415', await A.pg.evaluate(async () => {
+    const host=document.createElement('div'), errors=[];
+    host.innerHTML='<section class="qg"><div class="qg-stage"><div class="qg-content"></div></div></section>';
+    document.body.append(host);
+    try {
+      QualityLibrary.home(host,{name:'CI',key:'ci.andalous',live:()=>true,write:()=>false,load:async()=>[]},
+        {state:{path:['Bibliothèque'],active:0,query:''},action:()=>null});
+      await new Promise(done=>requestAnimationFrame(done));
+      const root=host.querySelector('.st-quality-books').firstElementChild.shadowRoot;
+      const find=host.querySelector('.sl-control[aria-expanded]');
+      if(!root.querySelector('.sl-search').hidden||root.querySelector('.sl-quick')) errors.push('recherche repliée');
+      find.click();
+      if(root.querySelector('.sl-search').hidden)errors.push('ouvrir recherche');
+      find.click();
+      host.querySelector('[data-sl-link=archives]').click();
+      if(root.querySelector('.sl-title').textContent!=='Archives')errors.push('archives');
+    } finally {host.remove();}
+    return errors;
+  }));
   await shot(A.pg, '01_login');
   await signup(A.pg, 'Abdessamad Patron', 'patron@test.ma');
   await shot(A.pg, '02_onboard');

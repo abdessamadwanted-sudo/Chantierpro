@@ -40,7 +40,7 @@ const QualityLibrary = (() => {
     Niveaux:['Infrastructure|Fondations|Sous-sol|Mezzanine','Superstructure|RDC|R+1|R+2','Étages|R+3|R+4|R+5','Étages supérieurs|R+6|R+7|R+8','Dernier niveau|R+9']
   };
   const categories = new Map(Object.entries({Audits:'audit',Divers:'autre',PAQ:'paq',Procédures:'proc','Plan de contrôle':'pc','Fiches techniques':'ft','PV réception':'pv',Laboratoire:'labo',Visas:'visa','Non-conformités':'nc',Archives:'archive'}));
-  const palette = ['#165b42','#204a79','#593477','#793c2f','#72562d','#30535c','#9a5965','#658965','#60748e'];
+  const palette = ['#008c58','#1766cc','#873bcc','#c65332','#b47b1d','#087e92','#3168ae','#973d7b','#258750'];
   const icons = ['shield','grid','file','flask','pin','folder','alert','sheet','box'];
   function elHost(host) {
     const shell = document.createElement("div");
@@ -90,9 +90,9 @@ const QualityLibrary = (() => {
       return rows;
     }
     function navigate(next) {
-      path.splice(0,path.length,...next); state.active=0; state.selected=null; state.query=''; render();
+      state.find=false; path.splice(0,path.length,...next); state.active=0; state.selected=null; state.query=''; render();
       const stage=host.closest?.('.qg-stage');
-      if(stage)stage.scrollTop=0;else root.scrollIntoView({block:'start'});
+      if(stage){stage.scrollTop=0;host.scrollTop=0;}else root.scrollIntoView({block:'start'});
     }
     async function create(s, label) {
       const a=await formSheet(label,[{name:'name',label:'Nom'}],{quality:true});
@@ -121,8 +121,8 @@ const QualityLibrary = (() => {
       const head=el(root,'div','sl-head'),top=el(head,'div','sl-top'),nav=el(top,'div','sl-nav');
       path.forEach((name,i)=>btn(nav,'',name,()=>navigate(path.slice(0,i+1))));
       nav.scrollLeft=nav.scrollWidth;
-      el(head,'div','sl-kicker',(ctx.company||ctx.name)+'   /   SERVICE QUALITÉ');
-      const line=el(head,'div','sl-row');el(line,'div','sl-title',title);
+      top.hidden=path.length===1;
+      const line=el(head,'div','sl-row');line.hidden=path.length===1;el(line,'div','sl-title',title);
       // Le sélecteur Android peut masquer puis remonter la vue pendant le choix.
       const upload=async accept=>{
         if(busy||state.importing||!ctx.write()) return;
@@ -151,10 +151,22 @@ const QualityLibrary = (() => {
         return upload(({p:'.pdf,application/pdf',i:'image/*',x:'.xls,.xlsx,.csv',f:'*/*'})[v]);
       };
       const search=el(head,'input','sl-search');search.type='search';search.placeholder='Rechercher un ouvrage, un dossier…';search.value=state.query;
-      const shortcuts=el(head,'div','sl-quick');shortcuts.hidden=path.length>1;
-      for(const [label,id,name] of [['Suivi','grid','Suivi technique'],['Statistiques','sheet','Statistiques'],['Manquants','alert','Manquants'],['Archives','box','Archives']]){
-        const b=btn(shortcuts,'',null,()=>navigate(['Bibliothèque',name]));glyph(b,id);el(b,'span','',label);
-      }
+      const toggleFind = on => {
+        state.find=on;
+        search.hidden=!on;
+        ctx.findButton?.setAttribute('aria-expanded',String(on));
+        head.hidden=path.length===1&&!on; if(on){host.scrollTop=0;search.focus();}
+        else if(state.query){search.value='';search.oninput();}
+      };
+      search.setAttribute('aria-label','Rechercher un ouvrage ou un dossier');
+      search.hidden=!!ctx.findButton&&!state.find;
+      search.onkeydown=e=>{if(e.key==='Escape'&&ctx.findButton)toggleFind(false);};
+      if(ctx.findButton)ctx.findButton.setAttribute('aria-expanded',String(!search.hidden));
+      ctx.controls && Object.assign(ctx.controls,{
+        find:()=>toggleFind(search.hidden), add,
+        open:name=>navigate(name?['Bibliothèque',name]:['Bibliothèque'])
+      });
+      head.hidden=path.length===1&&search.hidden;
       const action=ctx.action(title);
       if(action) btn(head,'sl-action',action[0],action[1]);
       const rack=el(root,'div','sl-rack'),docs=el(root,'div','sl-docs');
@@ -214,48 +226,68 @@ const QualityLibrary = (() => {
   function home(box, access, config) {
     const hub=box.querySelector('.qg'), content=hub?.querySelector('.qg-stage > .qg-content');
     if(!content) return;
-    const stage=content.parentNode, tabs=document.createElement('div'), books=document.createElement('div');
-    stage.style.setProperty('background','#182024','important');
-    stage.style.setProperty('height','auto','important');
-    stage.style.setProperty('justify-content','flex-start','important');
-    tabs.className='st-quality-views';
-    tabs.style.cssText='display:flex;gap:5px;background:#263237;padding:4px;border-radius:15px;margin:6px 0;flex:none';
+    const stage=content.parentNode, books=document.createElement('div'), state=config.state;
+    const controls={}, nav=stage.querySelector('.qg-navrow') || document.createElement('div');
+    if(!nav.parentNode){nav.className='qg-navrow';stage.prepend(nav);}
     books.className='st-quality-books';
-    books.style.cssText='min-width:0;width:100%;flex:none';
-    content.before(tabs,books);
-    const state=config.state;
-    const buttons=['Bibliothèque','Outils'].map((label,i)=>{
+    content.before(books);
+    const button=(parent,label,id,run)=>{
       const b=document.createElement('button');
-      b.type='button'; b.textContent=label; b.dataset.qualityView=i?'tools':'books';
-      b.style.cssText='min-height:40px;border:0;border-radius:11px;flex:1;min-width:0;font:600 13px system-ui;cursor:pointer';
-      b.onclick=()=>show(i===1);
-      tabs.append(b); return b;
-    });
+      b.type='button';b.className='qg-pill sl-control';b.setAttribute('aria-label',label);
+      b.innerHTML=icon(id);b.onclick=run;parent.append(b);return b;
+    };
+    const caption=document.createElement('strong');
+    caption.className='sl-service';caption.textContent='Service Qualité';nav.prepend(caption);
+    const list=button(nav,'Menu du service','grid',()=>show(!state.tools));
+    list.dataset.qualityView='tools';
+    const findButton=button(nav,'Rechercher un ouvrage','search',()=>controls.find());
+    const add=button(nav,'Ajouter au dossier','plus',()=>controls.add());
     function show(tools) {
       state.tools=tools;
+      stage.classList.toggle('sl-cabinet',!tools);
       const toggle=(node,hide)=>{if(!node)return;if(hide)node.style.setProperty('display','none','important');else node.style.removeProperty('display');};
-      toggle(content,!tools); toggle(books,tools);
+      toggle(content,!tools);toggle(books,tools);
       toggle(stage.querySelector('.qg-count'),!tools);
       toggle(stage.querySelector('.qg-find'),!tools);
-      buttons.forEach((b,i)=>{
-        const on=Boolean(i)===tools;
-        b.setAttribute('aria-pressed',String(on));
-        b.style.setProperty('background',on?'#eeeae1':'#263237','important');
-        b.style.setProperty('color',on?'#554027':'#f6f0e3','important');
-        b.style.setProperty('-webkit-text-fill-color','currentColor','important');
-      });
+      for(const n of [caption,findButton,add])toggle(n,tools);
+      list.setAttribute('aria-label',tools?'Retour aux livres':'Menu du service');
+      list.setAttribute('aria-pressed',String(tools));
+      list.innerHTML=icon(tools?'back':'grid');
+      list.style.setProperty('background',tools?'#eeeae1':'#263237','important');
+      list.style.setProperty('color',tools?'#554027':'#f6f0e3','important');
+      stage.scrollTop=0;
     }
     hub.addEventListener('st-open-tools',()=>show(true));
-    stage.querySelector('.qg-navrow')?.addEventListener('click',e=>{
-      if(e.target.closest('.qg-tools,.qg-find-toggle,.qg-back,.qg-fwd')) show(true);
-      if(e.target.closest('.qg-home')) {
-        state.path.splice(1); state.selected=null; state.active=0; state.query='';
-        show(false); state.reload?.();
-      }
+    nav.addEventListener('click',e=>{
+      if(e.target.closest('.qg-home')){show(false);controls.open();}
     },true);
     show(!!state.tools);
-    mount(books,{...access,...config,company:typeof Team!=='undefined'&&Team.company()?.name, live:config.current || access.live,
+    mount(books,{...access,...config,controls,findButton,company:typeof Team!=='undefined'&&Team.company()?.name, live:config.current || access.live,
       load:async()=>{await Promise.resolve();return access.live()?access.load():[];}});
+    // Le bandeau peut être monté après le service. Les actions gardent les droits de la vue source.
+    queueMicrotask(()=>{
+      if(!box.isConnected)return;
+      const bar=box.closest('#app')?.querySelector('.st-qa') || document.createElement('div');
+      if(!bar.parentNode){bar.className='sl-fallback';stage.before(bar);}
+      bar.querySelectorAll('[data-sl-link]').forEach(b=>b.remove());
+      const anchor=bar.querySelector('[data-a=reception]')?.nextSibling || bar.querySelector('[data-a=plansqa]')?.nextSibling || null;
+      const entries=[['Matrice','grid','#2865af','matrix'],['Manquants','alert','#c77a23','missing'],['Archives','box','#754ab4','archives'],['Rapports','file','#385789','report']];
+      for(const [title,id,color,mode] of entries){
+        if(mode!=='archives'&&!config.registry)continue;
+        const b=document.createElement('button');b.type='button';b.className='st-qa-b';
+        b.dataset.slLink=mode;b.style.setProperty('--c',color);
+        b.innerHTML='<i>'+icon(id)+'</i><span>'+title+'</span>';
+        b.onclick=()=>{
+          if(!box.isConnected||!(config.current||access.live)())return;
+          if(mode==='archives'){show(false);controls.open('Archives');return;}
+          const request={project:App.project.id,mode};
+          App.qualityRequest=request;
+          config.registry();
+          setTimeout(()=>{if(App.qualityRequest===request)App.qualityRequest=null;},4000);
+        };
+        bar.insertBefore(b,anchor);
+      }
+    });
   }
   function serviceHome(box,groups) {
     if(typeof App==='undefined'||!App.project||typeof Quality360Adapters==='undefined')return;
@@ -270,6 +302,7 @@ const QualityLibrary = (() => {
       Encadrement:'org',Affectations:'org','Mon bureau':'monespace',Historique:'histo',Zones:'localisation',
       Niveaux:'localisation',Planning:'planning',Visas:'visa',Réserves:'constat','Non-conformités':'constat'};
     home(box,access,{state:{path:['Bibliothèque'],active:0,power:87,query:''},current,
+      registry:permitted('reception')?()=>{if(current()&&permitted('reception'))tools.get('reception').click();}:null,
       action:title=>{
         const k=targets[title], b=tools.get(k);
         if(!b||!permitted(k))return null;
