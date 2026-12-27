@@ -64,6 +64,13 @@ for (const [w, h] of [[360, 780], [820, 1180]]) {
   for (const [k, want] of [['plans', 'plans'], ['suivi', 'reception'], ['home', 'ptools']]) { await p.click(`.st-pnav [data-pn=${k}]`); await p.waitForTimeout(700); await clean(); const g = await p.evaluate(() => [App.section, document.querySelector('.st-pnav .on')?.dataset.pn]); ok(g[0] === want && g[1] === k, n + `onglet ${k} → ${want} (${g})`); }
   ok(await p.evaluate(() => { const s = document.querySelector('.qg-stage'); return !s || s.getBoundingClientRect().bottom <= document.querySelector('.st-pnav').getBoundingClientRect().top + 2; }), n + 'le radial s\'arrête au-dessus de la barre');
   await p.screenshot({ path: path.join(out, `projet-${w}.png`) });
+  if(await p.locator('.sl-cabinet').count()){
+    ok(await p.evaluate(()=>getComputedStyle(document.querySelector('#app > .topbar')).backgroundImage.includes('gradient')),n+'cadre porcelaine');
+    await p.locator('.st-qa [data-sl-link=matrix]').click();
+    await p.waitForSelector('.sl-register .rmx');
+    ok(await p.locator('.sl-pages [data-page=matrix][aria-pressed=true]').count()===1,n+'accès direct à la matrice du registre');
+    await sec('ptools');
+  }
   await p.click('.st-pnav [data-pn=menu]'); await p.waitForSelector('.drawer'); ok(true, n + 'onglet Menu ouvre le menu du projet'); await p.evaluate(() => document.querySelectorAll('.drawer, .drawer-bg').forEach(e => e.remove()));
   await sec('reception'); const sh = await p.evaluate(() => { const s = document.querySelector('.sharebar'); return !!s && getComputedStyle(s).position === 'static' && !!s.closest('.rf-bar'); }); ok(sh, n + 'Partager est dans la rangée Filtres · Exporter, plus au-dessus des chiffres');
   await p.screenshot({ path: path.join(out, `suivi-${w}.png`) });
