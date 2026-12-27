@@ -1,3 +1,9 @@
+## 1.0.415
+
+- Accueil Qualité aux tons porcelaine, marine et champagne. Bibliothèque compacte, rayons vitrés avec arcs andalous, recherche à la demande et sélection lumineuse animée.
+- Suivi technique par mois, libellés contrastés. Les statistiques sont accessibles dans Matrice avec le détail par type, niveau et zone.
+- Raccourcis pour les archives et, selon les droits, les PV manquants, la matrice et les rapports.
+
 ## 1.0.414
 
 - Bibliothèque qualité sur fond graphite avec repères bleu acier, titres alignés à gauche et rayons sans montants.
