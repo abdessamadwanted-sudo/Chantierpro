@@ -239,6 +239,8 @@ try {
   await hub.locator('.sl-control[aria-expanded]').click();
   await hub.locator('.sl-search').waitFor();
   await hub.locator('.sl-control[aria-expanded]').click();
+  assert.equal(await hub.locator('.qg-find-toggle').isVisible(),false);
+  assert.ok(await hub.locator('.sl-cabinet .qg-navrow').evaluate(n=>n.scrollWidth<=n.clientWidth+1),'Les commandes du meuble tiennent dans la largeur du téléphone');
   await actualUI.screenshot({path:screenshots+'/andalous-415.png'});
   assert.equal(await hub.locator('.sl-open-label').first().innerText(),'Choisir');
   await hub.locator('[data-quality-view="tools"]').click();

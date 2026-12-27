@@ -247,6 +247,8 @@ const QualityLibrary = (() => {
       stage.classList.toggle('sl-cabinet',!tools);
       const toggle=(node,hide)=>{if(!node)return;if(hide)node.style.setProperty('display','none','important');else node.style.removeProperty('display');};
       toggle(content,!tools);toggle(books,tools);
+      // La barre des modules revient seulement dans le menu du service.
+      nav.querySelectorAll('.qg-tools,.qg-navgap,.qg-back,.qg-fwd,.qg-find-toggle').forEach(n=>toggle(n,!tools));
       toggle(stage.querySelector('.qg-count'),!tools);
       toggle(stage.querySelector('.qg-find'),!tools);
       for(const n of [caption,findButton,add])toggle(n,tools);

@@ -34,3 +34,13 @@
 #app#app#app#app .sl-register .rf-bar{display:flex!important;gap:6px!important;flex-wrap:wrap!important}
 #app#app#app#app .sl-register .rf-bar .rf-btn{font-size:12px!important;padding:8px!important;min-height:38px!important}
 #app:not(:has(.st-quality-books)) [data-sl-link]{display:none!important}
+/* Priorité aux commandes de la bibliothèque dans les thèmes Perle et Bento. */
+#app#app#app#app .sl-cabinet .qg-navrow :is(.qg-tools,.qg-navgap,.qg-back,.qg-fwd,.qg-find-toggle){display:none!important}
+#app#app#app#app .sl-cabinet .qg-navrow :is(.sl-control,.qg-home,.qg-alert-bell,.qg-bell){width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;display:grid!important;place-items:center!important;padding:0!important;background:linear-gradient(145deg,#45566f,#25374e)!important;box-shadow:inset 0 1px 1px #ffffff26!important;border:1px solid #60748d!important;color:#f4f6ff!important;-webkit-text-fill-color:currentColor!important;flex:none!important}
+#app#app#app#app .sl-cabinet .qg-navrow .sl-control svg{stroke:#e5efff!important;color:#e5efff!important;fill:none!important}
+#app#app#app#app .sl-cabinet .qg-navrow :is(.qg-alert-bell,.qg-bell) b{min-width:16px!important;height:16px!important;font:700 10px/16px system-ui!important;padding:0 4px!important}
+#app#app#app#app .sl-cabinet .qg-foot-row{background:#182940!important;border-top:1px solid #ae9158!important}
+#app#app#app#app .sl-cabinet{border-color:#ad905e!important}
+#app#app#app#app .sl-register .search input{background:#e2ecfb!important;color:#162844!important;-webkit-text-fill-color:currentColor!important}
+#app#app#app#app .sl-register .search input::placeholder{color:#465d7a!important;opacity:1}
+#app#app#app#app .sl-register .rd-al li span{color:#2b425f!important}
