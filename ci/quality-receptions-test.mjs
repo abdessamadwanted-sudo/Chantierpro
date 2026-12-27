@@ -218,6 +218,32 @@ try {
   await q360.locator('.q-frame:empty').waitFor();
   // Demande du propriétaire : sur téléphone/tablette, bandeau « Service Qualité », raccourcis doublons et carte d'avancement sont retirés ; le hub Quantum porte le titre.
   await q360.locator('.qg-title strong').filter({ hasText: 'Service Qualité' }).waitFor({ state: 'attached' });
+  // Reprise après suspension sur tablette. Vérifier les livres dans la zone visible, pas seulement le bandeau.
+  for(const [width,height] of [[800,1280],[1280,800],[768,1024]]){
+    await actualUI.setViewportSize({width,height});
+    await actualUI.evaluate(()=>{
+      window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+      window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+      window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+    });
+    const books=q360.locator('.sl-book');
+    await books.first().waitFor();
+    assert.equal(await q360.count(),1);
+    assert.equal(await q360.locator('.sl-bay').count(),8);
+    await actualUI.waitForFunction(()=>{
+      const el=document.querySelector('.st-quality-books');
+      const b=el?.firstElementChild?.shadowRoot?.querySelector('.sl-book');
+      if(!b)return false;
+      const rect=b.getBoundingClientRect(),x=rect.x+rect.width/2,y=rect.y+rect.height/2;
+      return el.clientHeight>95 && document.elementFromPoint(x,y)===el.firstElementChild;
+    },null,{timeout:5000});
+    await actualUI.screenshot({path:screenshots+'/tablette-416-'+width+'.png'});
+    await books.first().click();
+    assert.equal(await q360.locator('.sl-selected').count(),1);
+  }
+  await actualUI.setViewportSize({width:390,height:844});
+  await enter();
+  await q360.locator('.sl-book').first().waitFor();
   const wideHome = (actualUI.viewportSize()?.width || 0) >= 1000;
   assert.equal(await q360.locator('.q-project-hero').isVisible(), wideHome);
   assert.equal(await q360.locator('.q-project-quick').isVisible(), wideHome);

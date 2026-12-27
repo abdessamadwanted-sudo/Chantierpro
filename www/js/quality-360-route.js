@@ -32,7 +32,11 @@ const Quality360Route = (() => {
     };
   }
 
+  // Un retour depuis le cache du navigateur ne repasse pas par renderSection.
+  // Garder uniquement la destination, jamais les données ni les droits de la session.
+  let resumeTarget = null;
   function unmount() {
+    resumeTarget = null;
     const session = active;
     if (!session) return;
     active = null;
@@ -48,13 +52,19 @@ const Quality360Route = (() => {
   }
 
   function revalidate() {
-    if (!active) return;
+    if (!active) return resumeQuality();
     const allowed = current(active);
     if (allowed && active.access === accessKey()) return;
     const { inline, host } = active;
     const leave = App.section === 'quality360';
     unmount();
-    if (inline) { if (allowed) render(host, true); return; }
+    if (inline) {
+      if (allowed) render(host, true);
+      else if (host.isConnected && App.section==='ptools' && host.closest('.st-service-focus')) {
+        showRetry(host);
+      }
+      return;
+    }
     if (leave) {
       if (!allowed) App.section = 'ptools';
       return renderSection();
@@ -71,6 +81,7 @@ const Quality360Route = (() => {
     if (!available() || inline && (!inlineEnabled || App.section !== 'ptools' || !host.closest('details')?.open)) return;
     if (active?.host === host && current(active)) return;
     unmount();
+    host.querySelector(':scope > .q-resume')?.remove();
     const root = document.createElement('div');
     root.className = 'q360 qv3';
     host.appendChild(root);
@@ -108,11 +119,42 @@ const Quality360Route = (() => {
 
   function syncInline(host) {
     if (!host?.isConnected || App.section !== 'ptools') return;
-    if (host.closest('details')?.open) render(host, true);
+    const group = host.closest('details');
+    // En vue dédiée, le résumé de l'accordéon est masqué et ne peut plus être touché.
+    if (group && !group.open && group.parentElement?.classList.contains('st-service-focus') && available()) group.open=true;
+    if (group?.open) render(host, true);
     else if (active?.host === host) unmount();
   }
 
-  window.addEventListener('pagehide', unmount);
+  function showRetry(host) {
+    if (host.querySelector('.q-resume') || host.querySelector('.q360')) return;
+    const retry = document.createElement('button');
+    retry.type='button';
+    retry.className='q-resume';
+    retry.textContent='Service Qualité indisponible · Réessayer';
+    retry.onclick=()=>{if(host.isConnected && App.section==='ptools')renderSection();};
+    host.append(retry);
+  }
+
+  function resumeQuality() {
+    if (active || !resumeTarget || document.hidden) return;
+    const {host,inline,uid,cid,pid,section}=resumeTarget;
+    if(!host.isConnected || App.section!==section || App.project?.id!==pid ||
+       Team.uid()!==uid || Team.cid()!==cid) {resumeTarget=null;return;}
+    if(!available()){if(inline)showRetry(host);return;}
+    if(inline)syncInline(host);
+    else render(host);
+  }
+
+  window.addEventListener('pagehide', () => {
+    if(!active)return;
+    const {host,inline,uid,cid,pid,section}=active;
+    unmount();
+    resumeTarget={host,inline,uid,cid,pid,section};
+  });
+  window.addEventListener('pageshow',resumeQuality);
+  window.addEventListener('online',resumeQuality);
+  document.addEventListener('visibilitychange',resumeQuality);
   // Le bandeau du projet est commun; chaque raccourci reste filtré par les droits métier.
   const projectBarAvailable = project => available(project);
   const commonBar = project => available(project) && Quality360Adapters.v6Enabled();

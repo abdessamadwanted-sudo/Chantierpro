@@ -218,17 +218,36 @@ const QuantumNav = (() => {
       if (stage.querySelector('.st-quality-books')) {
         // Le meuble défile dans le cadre au-dessus de la barre fixe du projet.
         const nav = document.querySelector('.st-pnav');
-        const bottom = nav?.getBoundingClientRect().top || window.innerHeight;
+        const limit = window.visualViewport?.height || window.innerHeight;
+        const navTop = nav?.getBoundingClientRect().top;
+        const bottom = navTop > 0 ? Math.min(navTop,limit) : limit;
         const top = stage.getBoundingClientRect().top;
         const space = Math.floor(Math.min(bottom, window.innerHeight) - Math.max(0, top) - 8);
         stage.style.setProperty('min-height', '0', 'important');
-        stage.style.setProperty('max-height', Math.max(160, space) + 'px', 'important');
+        const height = Math.max(160, space) + 'px';
+        stage.style.setProperty('max-height', height, 'important');
+        // Hauteur explicite pour les WebView sans unités dvh et après rotation.
+        if(stage.classList.contains('sl-cabinet'))stage.style.setProperty('height',height,'important');
+        else stage.style.removeProperty('height');
         stage.style.setProperty('box-sizing', 'border-box', 'important');
         stage.style.setProperty('overflow-y', 'auto', 'important');
         return;
       }
       stage.style.minHeight = ''; const top = stage.getBoundingClientRect().top; const pn = document.querySelector('.st-pnav'), h = Math.round(window.innerHeight - top - (pn ? pn.getBoundingClientRect().height + 6 : 14)); if (h > 320) { stage.style.minHeight = h + 'px'; const sc = stage.closest('.content') || document.scrollingElement || document.documentElement, over = Math.max(sc.scrollHeight - sc.clientHeight, (document.scrollingElement || document.documentElement).scrollHeight - window.innerHeight); if (over > 0) stage.style.minHeight = Math.max(320, h - over) + 'px'; } } catch (e) { /* mise en page indisponible */ } };
     setTimeout(fitStage, 0); setTimeout(fitStage, 400); window.addEventListener('resize', fitStage); window.addEventListener('orientationchange', fitStage);
+    const refreshSize = () => {
+      if(stage.isConnected)requestAnimationFrame(fitStage);
+      else detachSize();
+    };
+    function detachSize(){
+      window.removeEventListener('pageshow',refreshSize);
+      window.visualViewport?.removeEventListener('resize',refreshSize);
+      window.removeEventListener('resize',fitStage);
+      window.removeEventListener('orientationchange',fitStage);
+    }
+    window.addEventListener('pageshow',refreshSize);
+    window.visualViewport?.addEventListener('resize',refreshSize);
+    signal?.addEventListener('abort',detachSize,{once:true});
     stage.append(navrow, finder);
     const content = el(stage, 'div', 'qg-content');
     const foot = el(stage, 'div', 'qg-foot-row');   // 1.0.371 : le compteur vit dans le cadre (qui descend jusqu'en bas)

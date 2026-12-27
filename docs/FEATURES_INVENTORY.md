@@ -1,3 +1,7 @@
+## Qualité 1.0.416
+
+Reprise du service Qualité après pagehide/pageshow, avec contrôle du projet, de l’identité et des droits. Mesure explicite de la hauteur du meuble sur tablette.
+
 ## Qualité 1.0.415
 
 Accueil compact, recherche à la demande, rayons andalous à défilement interne. Dans Suivi technique, mois en premier et matrice par type, niveau et zone à la demande. Raccourcis du registre selon les autorisations.
