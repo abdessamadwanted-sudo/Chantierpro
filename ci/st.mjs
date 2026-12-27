@@ -217,6 +217,12 @@ try {
     } finally {host.remove();}
     return errors;
   }));
+  // ---- v1.0.416 : une reprise hors projet ne doit pas créer de service.
+  log('errors v1.0.416',await A.pg.evaluate(()=>{
+    const count=document.querySelectorAll('[data-quality360-inline] .q360').length;
+    window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+    return document.querySelectorAll('[data-quality360-inline] .q360').length===count?[]:['montage inattendu'];
+  }));
   await shot(A.pg, '01_login');
   await signup(A.pg, 'Abdessamad Patron', 'patron@test.ma');
   await shot(A.pg, '02_onboard');

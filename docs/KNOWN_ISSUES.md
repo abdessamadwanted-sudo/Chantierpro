@@ -1,3 +1,7 @@
+## Qualité 1.0.416
+
+Accueil vide signalé sur tablette. Couverture automatisée du retour de page en portrait et paysage. Le modèle et la version WebView du terminal signalé restent à confirmer.
+
 ## Qualité 1.0.415
 
 Les raccourcis du registre dépendent du droit de réception. Manquants ouvre les PV en attente, les autres pièces figurent dans la matrice. Le classement local reste propre à l’appareil.

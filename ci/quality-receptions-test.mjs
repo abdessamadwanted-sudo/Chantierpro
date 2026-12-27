@@ -211,6 +211,19 @@ try {
   await actualUI.evaluate(() => renderHome());
   await actualUI.locator('.home2').waitFor();
   await actualUI.screenshot({ path: screenshots + '/q360-v4-accueil-site.png' });
+  // Première ouverture tactile depuis la liste, avant toute rotation ou reprise.
+  await actualUI.setViewportSize({width:800,height:1280});
+  await actualUI.locator('.h2-card[data-id]').first().tap();
+  const firstBook=actualUI.locator('#content .sl-book').first();
+  await firstBook.waitFor({timeout:10000});
+  await actualUI.waitForTimeout(950);
+  assert.ok(await firstBook.evaluate(b=>{
+    const r=b.getBoundingClientRect();
+    return r.top>0 && r.bottom<innerHeight && document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===b.getRootNode().host;
+  }),'Livre accessible dès l’ouverture tactile du projet');
+  await actualUI.screenshot({path:screenshots+'/tablette-416-ouverture.png'});
+  await firstBook.tap();
+  assert.equal(await firstBook.getAttribute('aria-pressed'),'true');
   await actualUI.evaluate(async fixture => { await openProject(fixture, 'ptools'); }, project);
   const enter = () => actualUI.evaluate(async () => { applyTheme('siteteam-dark'); App.section = 'ptools'; await renderSection(); });
   await enter();
@@ -218,6 +231,32 @@ try {
   await q360.locator('.q-frame:empty').waitFor();
   // Demande du propriétaire : sur téléphone/tablette, bandeau « Service Qualité », raccourcis doublons et carte d'avancement sont retirés ; le hub Quantum porte le titre.
   await q360.locator('.qg-title strong').filter({ hasText: 'Service Qualité' }).waitFor({ state: 'attached' });
+  // Reprise après suspension sur tablette. Vérifier les livres dans la zone visible, pas seulement le bandeau.
+  for(const [width,height] of [[800,1280],[1280,800],[768,1024]]){
+    await actualUI.setViewportSize({width,height});
+    await actualUI.evaluate(()=>{
+      window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+      window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+      window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+    });
+    const books=q360.locator('.sl-book');
+    await books.first().waitFor();
+    assert.equal(await q360.count(),1);
+    assert.equal(await q360.locator('.sl-bay').count(),8);
+    await actualUI.waitForFunction(()=>{
+      const el=document.querySelector('.st-quality-books');
+      const b=el?.firstElementChild?.shadowRoot?.querySelector('.sl-book');
+      if(!b)return false;
+      const rect=b.getBoundingClientRect(),x=rect.x+rect.width/2,y=rect.y+rect.height/2;
+      return el.clientHeight>95 && document.elementFromPoint(x,y)===el.firstElementChild;
+    },null,{timeout:5000});
+    await actualUI.screenshot({path:screenshots+'/tablette-416-'+width+'.png'});
+    await books.first().click();
+    assert.equal(await q360.locator('.sl-selected').count(),1);
+  }
+  await actualUI.setViewportSize({width:390,height:844});
+  await enter();
+  await q360.locator('.sl-book').first().waitFor();
   const wideHome = (actualUI.viewportSize()?.width || 0) >= 1000;
   assert.equal(await q360.locator('.q-project-hero').isVisible(), wideHome);
   assert.equal(await q360.locator('.q-project-quick').isVisible(), wideHome);

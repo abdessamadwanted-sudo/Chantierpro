@@ -9,7 +9,7 @@
 #app#app#app#app:has(.sl-cabinet,.sl-register) .st-qa-b>i svg,.sl-fallback svg{width:21px!important;height:21px!important}
 #app#app#app#app #content:has(.sl-cabinet){padding:0 5px!important;background:transparent!important}
 #app#app#app#app :is(.st-qg-hub,.q-home-cats,.qg,.st-ptools-p):has(.sl-cabinet){margin:0!important;padding:0!important;background:none!important;min-width:0}
-.qg .qg-stage.sl-cabinet{display:flex!important;flex-direction:column!important;justify-content:flex-start!important;background:#101c2a!important;border:1px solid #b69764!important;border-radius:16px!important;padding:0!important;height:100dvh!important;gap:0!important}
+.qg .qg-stage.sl-cabinet{display:flex!important;flex-direction:column!important;justify-content:flex-start!important;background:#101c2a!important;border:1px solid #b69764!important;border-radius:16px!important;padding:0!important;height:100vh!important;height:100dvh!important;gap:0!important}
 .qg .sl-cabinet>.st-quality-books{flex:1 1 0!important;min-height:0;width:100%;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
 .qg .sl-cabinet>.qg-navrow{flex:none!important;display:flex!important;align-items:center!important;gap:5px!important;padding:8px!important;margin:0!important;background:linear-gradient(115deg,#293c56,#14263c);border-bottom:1px solid #b7945866}
 .qg .sl-cabinet .qg-navrow>:is(.qg-tools,.qg-navgap,.qg-back,.qg-fwd,.qg-find-toggle){display:none!important}
@@ -44,3 +44,7 @@
 #app#app#app#app .sl-register .search input{background:#e2ecfb!important;color:#162844!important;-webkit-text-fill-color:currentColor!important}
 #app#app#app#app .sl-register .search input::placeholder{color:#465d7a!important;opacity:1}
 #app#app#app#app .sl-register .rd-al li span{color:#2b425f!important}
+
+.q-resume{display:block;margin:24px auto;padding:14px 18px;background:#1f3552;color:#fff;border:1px solid #dac598;border-radius:12px}
+.qg .sl-cabinet>.st-quality-books{min-height:96px;flex-basis:auto!important}
+.q-project-content .q-home-cats>.qg{grid-column:1/-1;width:100%;min-width:0}
