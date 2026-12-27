@@ -179,6 +179,9 @@ try {
       // 1.0.406 : jeu de test maîtrisé — 3 ouvrages réceptionnés (2 validés + 1 réserve), les autres en attente
       { let n = 0; for (const d of await DB.byProject('receptions', __ids.pid)) { if (kindOf(d) !== 'Ferraillage') continue; for (const r of d.rows) { if (!r.element) continue; r.status = n < 2 ? 'ok' : n === 2 ? 'reserve' : 'pending'; n++; } await DB.put('receptions', d); } window.__recep = 3; window.__total = n; }
       const host = document.createElement('div'); host.id = 'app'; host.className = 'q-pearl'; host.innerHTML = '<div id="content2" style="padding:10px"></div>'; [...document.body.children].forEach(e => { if (!/^(SCRIPT|STYLE)$/.test(e.tagName) && !e.id) e.style.display = 'none'; }); document.body.prepend(host); await renderReceptions(document.getElementById('content2'), 'Ferraillage'); });
+    ok(await p.evaluate(() => !!document.querySelector("#content2 .mcard") && !document.querySelector("#content2 .rmx")), "1.0.415 : mois avant la matrice");
+    await p.click("#content2 [data-page=matrix]");
+    await p.waitForSelector("#content2 .rmx");
     await p.waitForTimeout(500);
     const mx = await p.evaluate(() => { const w = document.querySelector('.rmx-w'); return { rows: document.querySelectorAll('.rmx tbody tr').length, cards: document.querySelectorAll('.ra-card, .ra-cards').length, fits: !!w && w.scrollWidth <= w.clientWidth + 2,
       cols: [...document.querySelectorAll('.rmx thead th')].map(t => t.textContent.trim()), filt: document.querySelectorAll('.rf-btn[data-a=filt]').length, exp: document.querySelectorAll('.rf-exp').length, tot: document.querySelectorAll('.rmx-tot').length, days: document.querySelectorAll('.rd-day, .rd-days').length, sel3: document.querySelectorAll('.rf-3').length, loose: document.querySelectorAll('.rqf, .fbar:not([hidden]) .fsel').length, rings: document.querySelectorAll('.rd-ring').length, al: document.querySelectorAll('.rd-al [data-al]').length }; });

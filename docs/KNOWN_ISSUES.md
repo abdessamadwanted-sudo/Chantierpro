@@ -1,3 +1,7 @@
+## Qualité 1.0.415
+
+Les raccourcis du registre dépendent du droit de réception. Manquants ouvre les PV en attente, les autres pièces figurent dans la matrice. Le classement local reste propre à l’appareil.
+
 ## Accueil Qualité 1.0.413
 
 Bibliothèque qualité · le mode graphite est fixe. Les anciens réglages de lumière et de teinte sont ignorés. Le classement ajouté par rayon reste local.

@@ -1,3 +1,7 @@
+## Qualité 1.0.415
+
+Accueil compact, recherche à la demande, rayons andalous à défilement interne. Dans Suivi technique, mois en premier et matrice par type, niveau et zone à la demande. Raccourcis du registre selon les autorisations.
+
 ## Accueil Qualité 1.0.413
 
 Bibliothèque qualité · repères en verre bleu acier alignés à gauche, traverses horizontales sans montants, ajout local par rayon. Un toucher éclaire et agrandit le livre, un second ouvre son dossier.
