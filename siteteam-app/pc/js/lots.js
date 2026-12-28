@@ -133,6 +133,10 @@ function lotBarInto(card, f, ps, root) {
   if (sel === '__none') chips.innerHTML = `<button type="button" class="lot-c on" data-lp="__none" style="--c:#64748b">📄 Sans lot <small>${nNo}</small></button>`;
   bar.appendChild(chips);
   // accordéon des sous-lots du lot en vue : métiers (haut) puis divisions (Zone, Bloc, Tranche…), avec nombre de plans
+  const ouvrirLot = id => {
+    const cible = lots.find(l => l.id === id);
+    if (cible) lotOpenSet(cible, true);
+  };
   const parL = lots.find(x => x.id === focusTop);
   if (parL && sel !== '__none') {
     App.accOpen = App.accOpen || {}; const open = App.accOpen[parL.id] !== false, kids = kidsOf(parL), kM = kids.filter(k => k.kind !== 'div'), kD = kids.filter(k => k.kind === 'div');
@@ -147,6 +151,7 @@ function lotBarInto(card, f, ps, root) {
       if (K) { b.oncontextmenu = (e) => { e.preventDefault(); lotMenu(K, root, f); };
         b.onclick = (e) => { e.stopPropagation(); App.lotSel = App.lotSel || {}; App.lotF = App.lotF || {};
           if (sel === '__all') App.lotF[f.id] = App.lotF[f.id] === K.id ? parL.id : K.id; else App.lotSel[f.id] = focus === K.id ? parL.id : K.id;
+          ouvrirLot(focus === K.id ? parL.id : K.id);
           App.keepScrollY = ($('#content') || {}).scrollTop || 0; renderPlans(root); }; } });
   }
   // v1.0.? : liste des types — vrai accordéon <details>, fermé par défaut, construit à la demande (au premier
@@ -212,11 +217,12 @@ function lotBarInto(card, f, ps, root) {
   const addB = chips.querySelector('[data-lp="__add"]');
   if (addB) addB.onclick = async (e) => { e.stopPropagation(); const r = await formSheet('Nouveau lot (ce niveau seulement)', [{ name: 'n', label: 'Nom', placeholder: 'Ex : Faux plafond' }, { name: 'e', label: 'Emoji', value: '🔧' }], { okLabel: 'Ajouter' });
     if (r && r.n) { const nl = { id: DB.uid(), name: r.n, e: r.e || '🔧', c: ['#0ea5e9', '#22c55e', '#f97316', '#8b5cf6', '#e11d48'][allLots.length % 5], points: [], cat: tk || undefined, only: [f.id] }; allLots.push(nl); await DB.put('projects', p); App.lotSel[f.id] = nl.id; renderPlans(root); } };
-  chips.querySelectorAll('[data-lp]').forEach(b => { if (!/^__add/.test(b.dataset.lp)) b.onclick = (e) => { e.stopPropagation(); App.lotSel = App.lotSel || {}; App.lotSel[f.id] = b.dataset.lp; App.keepScrollY = ($('#content') || {}).scrollTop || 0; renderPlans(root); }; });
+  chips.querySelectorAll('[data-lp]').forEach(b => { if (!/^__add/.test(b.dataset.lp)) b.onclick = (e) => { e.stopPropagation(); App.lotSel = App.lotSel || {}; App.lotSel[f.id] = b.dataset.lp; ouvrirLot(b.dataset.lp); App.keepScrollY = ($('#content') || {}).scrollTop || 0; renderPlans(root); }; });
   const addSub = bar.querySelector('[data-lp="__addsub"]');
   if (addSub) addSub.onclick = (e) => { e.stopPropagation(); const par = lots.find(x => x.id === focusTop); if (par) addSubLot(par, f, root); };
   if (sel === '__all') chips.querySelectorAll('[data-lp]').forEach(b => { const id = b.dataset.lp; if (id === '__none' || /^__add/.test(id)) return;
     b.onclick = (e) => { e.stopPropagation(); App.lotF = App.lotF || {};
+      ouvrirLot(id);
       const op = e.target.closest && e.target.closest('[data-open]'); if (op) { App.lotSel[f.id] = op.dataset.open; App.lotF[f.id] = ''; App.keepScrollY = ($('#content') || {}).scrollTop || 0; return renderPlans(root); }
       App.lotF[f.id] = id === '__f0' ? '' : id;   // 1.0.406 : retoucher le lot en vue garde sa barre de sous-lots (avant, elle disparaissait ; « Tous » sert à la fermer)
       App.keepScrollY = ($('#content') || {}).scrollTop || 0; renderPlans(root); }; });
@@ -234,7 +240,8 @@ function lotBarInto(card, f, ps, root) {
       App.lotSel = App.lotSel || {}; App.lotSel[f.id] = seq[ni]; App.keepScrollY = ($('#content') || {}).scrollTop || 0; renderPlans(root); }, { passive: true }); }
   if (App.reopenPick === f.id) { App.reopenPick = null; tacc.open = true; draw(); }
   const head = $('.folder-head', card); head.after(bar);
-  if (sel && sel !== '__all' && sel !== '__none' && !sel.startsWith('T:')) { const L = lots.find(l => l.id === sel); if (L) bar.after(lotPanel(L, f, root)); }
+  // En vue Tous, le filtre simple (lotF) désigne aussi le panneau actif.
+  if (focusL) bar.after(lotPanel(focusL, f, root));
 }
 const lotFilter = (ps, f) => { const s = lotSelDefault(f, ps), P = App.project;
   if (s && s.startsWith('T:')) { const k = s.slice(2), ids = lotsVis(f, planLots(P)).filter(l => (l.cat || '') === k).map(l => l.id); return ps.filter(p => ids.includes(p.lotId)); }
@@ -301,7 +308,7 @@ async function shareWithLevels(x, p, f) {
 }
 
 // panneau du lot : replié par défaut (une ligne), on l'ouvre au toucher ; « ＋ Ajouter » pour y mettre ce qu'il faut
-const lotOpenK = (L) => { try { return (JSON.parse(localStorage.getItem('lot.open') || '{}'))[L.id]; } catch (e) { return false; } };
+const lotOpenK = (L) => { try { return (JSON.parse(localStorage.getItem('lot.open') || '{}'))[L.id]; } catch (e) { return undefined; } };
 const lotOpenSet = (L, v) => { try { const o = JSON.parse(localStorage.getItem('lot.open') || '{}'); o[L.id] = v; localStorage.setItem('lot.open', JSON.stringify(o)); } catch (e) {} };
 const LOT_GS = [['bpu', '📑 BPU'], ['att', '📐 Attachements'], ['dec', '🧾 Décompte'], ['stock', '📦 Stock']];
 function lotPanel(L, f, root) {
@@ -309,7 +316,7 @@ function lotPanel(L, f, root) {
   f.lotData = f.lotData || {}; const D = f.lotData[L.id] = f.lotData[L.id] || {};
   const PTS = (L.points || []).filter(x => onlyHere(x, f)), RUBV = (L.rub || []).filter(x => onlyHere(x, f));   // points et rubriques créés dans un niveau : visibles là seulement
   const av = (p.lots || []).find(x => normQ(x.name) === normQ(L.name));
-  const done = PTS.filter(x => (D[x.id] || {}).done).length, open = !!lotOpenK(L), po = paOpen(L, D).length, di = dueInfo(D);
+  const done = PTS.filter(x => (D[x.id] || {}).done).length, open = lotOpenK(L) !== false, po = paOpen(L, D).length, di = dueInfo(D);
   const sc = L.sc || [], docs = D._docs || [];
   const el = document.createElement('div'); el.className = 'lot-panel' + (open ? ' open' : ''); el.style.setProperty('--c', L.c); el.style.setProperty('--t', tint(L.c, .12));
   el.innerHTML = `<div class="lp-h" data-a="tog"><span class="lp-e">${L.e}</span><div class="grow"><b>${esc(L.name)}</b><small>${esc(f.name)}${PTS.length ? ` · ${done}/${PTS.length} points` : ''}${po ? ` · 🛑 ${po}` : ''}${di ? ` · ⏳ ${di.txt}` : ''}</small></div><button class="iconbtn sm" data-a="lm">${icon('more')}</button><span class="lp-chev">${icon('chevdown')}</span></div>
