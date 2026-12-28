@@ -1165,6 +1165,38 @@ try {
       .collection('receptions').doc(id).set({ id, projectId, type: 'Ferraillage', date: '2026-12-31',
         rows: [{ id: 'private-line', element: 'Ouvrage de supervision Graphite', status: 'ok' }] });
   });
+  // Tablette en affichage sobre, compte directeur, vrai retour depuis Plans.
+  const tab418 = await authorizeV6(accounts[2]);
+  await tab418.setViewportSize({width:800,height:1280});
+  await tab418.evaluate(async () => {
+    localStorage.setItem('st.design','sobre');
+    applyTheme('siteteam');
+    await renderSection();
+  });
+  const accueil418 = tab418.locator('.st-qa [data-a=qhome]');
+  const livre418 = tab418.locator('#content > .q360 .sl-book').first();
+  const retour418 = async () => {
+    await tab418.locator('.st-qa [data-a=plansqa]').tap({timeout:6000});
+    await tab418.waitForFunction(()=>App.section==='plans',null,{timeout:6000});
+    await accueil418.tap({timeout:6000});
+    await tab418.locator('[data-quality360-inline] .sl-book').first().waitFor({timeout:6000});
+  };
+  await retour418();
+  await tab418.waitForTimeout(1100);
+  assert.equal(await tab418.locator('[data-quality360-inline] .sl-cabinet').count(),1);
+  // Reproduire le défaut : le bandeau persiste mais le service intégré n'a plus de surface.
+  await tab418.locator('.st-service-focus').first().evaluate(e=>e.style.display='none');
+  assert.ok(await accueil418.isVisible());
+  await livre418.waitFor({timeout:6000});
+  await livre418.tap();
+  assert.equal(await livre418.getAttribute('aria-pressed'),'true');
+  assert.equal(await tab418.locator('.sl-cabinet').count(),1);
+  await tab418.screenshot({path:screenshots+'/tablette-418.png'});
+  await retour418();
+  await accueil418.tap(); await accueil418.tap();
+  await livre418.waitFor({timeout:6000});
+  assert.equal(await tab418.locator('.st-qa').count(),1);
+  await tab418.context().close();
   const directorV6 = await authorizeV6(accounts[2]);
   const directorPanel = directorV6.locator('[data-quality360-inline] > .qv6');
   await directorPanel.locator('.q-frame:empty').waitFor();

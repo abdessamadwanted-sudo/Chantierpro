@@ -77,6 +77,67 @@ const Quality360Route = (() => {
   const accessKey = () => [Team.qualityV3(), Quality360Adapters.v6Enabled(), Quality360Adapters.isDirector(), ...destinations.map(section =>
     permitted(section) ? Team.lvl(SECTION_MOD[section] || 'projet') : 0)].join(',');
 
+  // Le bandeau est extérieur au meuble. Il peut rester actif alors que le
+  // conteneur intégré a disparu ou que sa grille a une taille nulle.
+  function homeInvisible(session) {
+    const {root, host} = session;
+    if (!session.inline || !host.closest('.st-service-focus') ||
+        !root.classList.contains('q-home') || root.querySelector('.q-frame > .q-status') ||
+        document.hidden || !navigator.onLine || !innerHeight || !innerWidth) return false;
+    const books = root.querySelector('.sl-cabinet > .st-quality-books');
+    if (!books) return !root.querySelector('.qg-stage') && !root.querySelector('.q-frame:not(:empty)');
+    const shell = books.firstElementChild;
+    const cover = shell?.shadowRoot?.querySelector('.sl-book');
+    // Recherche sans résultat ou dossier vide : ne pas quitter la navigation.
+    if (!cover && shell?.shadowRoot?.querySelector('.sl-rack')) return false;
+    const area = books.getBoundingClientRect();
+    if (area.width < 32 || area.height < 32 || !shell || !shell.getClientRects().length) return true;
+    if (cover && !cover.getClientRects().length) return true;
+    if (area.right <= 0 || area.left >= innerWidth) return true;
+    const viewport = host.closest('#content');
+    if (viewport && !viewport.scrollTop && !window.scrollY && area.top >= innerHeight) return true;
+    for (let node = books; node && node !== host.parentElement; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      if (style.visibility === 'hidden' || style.opacity === '0') return true;
+    }
+    return false;
+  }
+
+  function inspectHome(session, manual = false) {
+    if (active !== session || App.section !== 'ptools' || !session.host.isConnected ||
+        !session.host.closest('details')?.open || session.uid !== Team.uid() ||
+        session.cid !== Team.cid() || session.pid !== App.project?.id ||
+        !available() || session.access !== accessKey() || document.hidden || !navigator.onLine ||
+        !(manual ? session.root.classList.contains('q-home') : homeInvisible(session))) return false;
+    // Réutiliser la route autonome et ses contrôles d'accès. Pas de copie du DOM,
+    // pas de session parallèle et aucun cycle de reprise sur la route autonome.
+    App.section = 'quality360';
+    App.search = '';
+    renderSection();
+    return true;
+  }
+
+  function watchHome(session) {
+    if (!session.inline || !session.host.closest('.st-service-focus')) return;
+    let timer;
+    const schedule = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => inspectHome(session), 900);
+    };
+    const observer = new MutationObserver(schedule);
+    observer.observe(session.host, { childList: true });
+    observer.observe(session.root, { childList: true });
+    const scope = session.host.closest('.st-service-focus');
+    observer.observe(scope, { attributes:true, attributeFilter:['style','class'] });
+    window.addEventListener('resize', schedule);
+    session.controller.signal.addEventListener('abort', () => {
+      clearTimeout(timer);
+      observer.disconnect();
+      window.removeEventListener('resize', schedule);
+    }, { once:true });
+    schedule();
+  }
+
   function render(host, inline = false) {
     if (!available() || inline && (!inlineEnabled || App.section !== 'ptools' || !host.closest('details')?.open)) return;
     if (active?.host === host && current(active) && active.access === accessKey()) return;
@@ -110,6 +171,7 @@ const Quality360Route = (() => {
       if (active === session) session.cleanup = cleanup;
       else cleanup?.();
       // Navigation demandée depuis une page hors service (menu persistant) : on ouvre la page cible une fois le service monté.
+      if (active === session) watchHome(session);
       if (pendingPage && active === session) { const target = pendingPage; pendingPage = null; session.navigate?.(target); }
     } catch (error) {
       if (active === session) unmount();
@@ -210,6 +272,14 @@ const Quality360Route = (() => {
     if (page === 'technical' && !(Quality360Adapters.v6Enabled() && Quality360Adapters.isDirector())) {
       const section = permitted('reception') ? 'reception' : 'beton';
       App.recTab = null; App.recScope = 'all'; App.section = section; App.search = ''; renderSection(); return true;   // barre supérieure : Matrice générale (selon autorisations)
+    }
+    // Deux appuis sur Principale permettent aussi de sortir du cadre intégré
+    // si le moteur graphique annonce des dimensions valides mais ne peint rien.
+    if (page === 'home' && active?.inline) {
+      const now = Date.now();
+      const twice = active.lastHome && now - active.lastHome < 1800;
+      active.lastHome = now;
+      if (inspectHome(active, twice)) return true;
     }
     if (active && current(active) && active.access === accessKey() && active.navigate?.(page) === true) return true;
     // Aucun service monté (page historique affichée) : on revient dans le service, puis on ouvre la page demandée.

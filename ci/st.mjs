@@ -217,6 +217,8 @@ try {
     } finally {host.remove();}
     return errors;
   }));
+  // ---- v1.0.418 : la reprise Qualité n’ouvre rien sans projet autorisé.
+  log('errors v1.0.418',await A.pg.evaluate(()=>Quality360Route.navigate('home') ? ['navigation hors projet'] : []));
   // ---- v1.0.416 : une reprise hors projet ne doit pas créer de service.
   log('errors v1.0.416',await A.pg.evaluate(()=>{
     const count=document.querySelectorAll('[data-quality360-inline] .q360').length;
