@@ -48,3 +48,13 @@
 .q-resume{display:block;margin:24px auto;padding:14px 18px;background:#1f3552;color:#fff;border:1px solid #dac598;border-radius:12px}
 .qg .sl-cabinet>.st-quality-books{min-height:96px;flex-basis:auto!important}
 .q-project-content .q-home-cats>.qg{grid-column:1/-1;width:100%;min-width:0}
+
+/* Accueil autonome hors accordéon : un seul flux, sans filtre graphique hérité. */
+#content > .q360.q-home :is(.q-project-layout,.q-project-content,.q-home-cats,.qg,.qg-stage) {
+  min-width:0; max-width:100%; transform:none!important; filter:none!important;
+  -webkit-backdrop-filter:none!important; backdrop-filter:none!important;
+}
+#content > .q360.q-home .qg-stage.sl-cabinet { width:100%; background:#102137!important; }
+@media (max-width:999px) {
+  #content > .q360.q-home .q-project-content > :is(.q-project-hero,.q-project-quick) { display:none; }
+}
