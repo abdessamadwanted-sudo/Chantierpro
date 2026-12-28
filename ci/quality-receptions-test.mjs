@@ -453,6 +453,41 @@ try {
   await q360.getByRole('button', { name: '‹ Retour', exact: true }).click();
   await navigateQuality(actualUI, 'technical');
   await actualUI.waitForFunction(() => App.section === 'reception' || App.section === 'beton');   // tableaux directement
+  // 417 : reproduction tactile en thème sobre, y compris un lot sans plans et son sous-lot.
+  await actualUI.waitForSelector('#content');
+  await actualUI.evaluate(async () => {
+    const p = App.project;
+    const niveau = await DB.put('folders', { projectId:p.id, name:'RDC · Plans' });
+    p.catV = 1;
+    p.planLots = [
+      {id:'lot417', name:'Gros œuvre', e:'🏗️', c:'#b06410', points:[]},
+      {id:'sous417', name:'Finition', e:'📐', c:'#225388', up:'lot417', points:[]}
+    ];
+    App.search = ''; App.planLevel = niveau.id; App.section = 'plans';
+    await renderSection();
+    document.documentElement.classList.add('st-sobre');
+  });
+  for (const width of [360,800]) {
+    await actualUI.setViewportSize({width,height:width===360?800:1280});
+    const plan = actualUI.locator('#folders .fcard.lvl-only');
+    for (const id of ['lot417','sous417']) {
+      await plan.locator('[data-lp="'+id+'"]').first().tap({timeout:6000});
+      await plan.locator('.lp-h b').filter({hasText:id==='lot417'?'Gros œuvre':'Finition'}).waitFor({timeout:6000});
+      const av = plan.locator('.lp-tabs [data-lt=av]'), go = plan.locator('.lp-tabs [data-lt=go]');
+      await av.tap({timeout:5000});
+      await plan.locator('.lp-av').waitFor({timeout:5000});
+      await go.tap({timeout:5000});
+      await plan.locator('.lp-links').waitFor({timeout:5000});
+      if (id==='lot417') await actualUI.screenshot({path:screenshots+'/plans-417-'+width+'.png'});
+      await go.tap();
+    }
+    await plan.locator('[data-lp=__f0]').tap();
+    await plan.locator('.lot-panel').waitFor({state:'detached',timeout:5000});
+  }
+  await actualUI.evaluate(()=>openDrawer());
+  await actualUI.locator('.drawer').waitFor();
+  await actualUI.waitForTimeout(400);
+  await actualUI.screenshot({path:screenshots+'/menu-417.png'});
   await actualUI.context().close();
   const probe = await openWorkspace(accounts[0], 390, true, true);
   await probe.evaluate(async () => {
