@@ -1,3 +1,7 @@
+## Plans et lisibilité 1.0.417
+
+Plans : sélection directe du lot et du sous-lot en vue Tous avec panneau Avancement et Accès rapides. Contraste coordonné sur accueil, tiroir et sélecteur de niveau.
+
 ## Qualité 1.0.416
 
 Reprise du service Qualité après pagehide/pageshow, avec contrôle du projet, de l’identité et des droits. Mesure explicite de la hauteur du meuble sur tablette.

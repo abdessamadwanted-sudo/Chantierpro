@@ -1,3 +1,7 @@
+## Plans et lisibilité 1.0.417
+
+Le filtre lotF ne montait pas le panneau en mode Tous. Couverture du lot, sous-lot et retour à Tous. Vérification visuelle sur WebView physique à confirmer.
+
 ## Qualité 1.0.416
 
 Accueil vide signalé sur tablette. Couverture automatisée du retour de page en portrait et paysage. Le modèle et la version WebView du terminal signalé restent à confirmer.

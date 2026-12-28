@@ -1,0 +1,52 @@
+/* Contraste des surfaces communes. Priorité locale sur les thèmes historiques. */
+html:is(*,#st#st#st#st#st) {
+  --st-nuit:#142942;
+  --st-verre:linear-gradient(120deg,#203e60,#132640);
+  --st-neige:#f8fbff;
+  --st-brume:#ccdef2;
+  --st-encre:#172f4a;
+}
+html:is(*,#st#st#st#st#st) .home2 .h2-hero,
+html:is(*,#st#st#st#st#st) .drawer,
+html:is(*,#st#st#st#st#st) .plv .plv-sel,
+html:is(*,#st#st#st#st#st) .plv .plv-fold,
+html:is(*,#st#st#st#st#st) .plv .plv-menu,
+html:is(*,#st#st#st#st#st) .st-bnav.st-bnav4 { background:var(--st-verre) !important; color:var(--st-neige) !important; border-color:#486681 !important; }
+html:is(*,#st#st#st#st#st) .home2 .h2-top .brand,
+html:is(*,#st#st#st#st#st) .home2 .h2-top .bt,
+html:is(*,#st#st#st#st#st) .home2 .h2-hero :is(.iconbtn,.h2-hello,.h2-cloud),
+html:is(*,#st#st#st#st#st) .drawer :is(.drawer-head,h3,.item,.iconbtn,.q-logout,.q-drawer-foot),
+html:is(*,#st#st#st#st#st) .plv :is(.plv-cur,.plv-mi,.plv-act),
+html:is(*,#st#st#st#st#st) .st-bnav.st-bnav4 button { background:transparent !important; color:var(--st-neige) !important; -webkit-text-fill-color:currentColor !important; }
+html:is(*,#st#st#st#st#st) .drawer :is(.item span,.item b,.q-item-t,svg.i,.q-brand-title),
+html:is(*,#st#st#st#st#st) .home2 .h2-top svg.i,
+html:is(*,#st#st#st#st#st) .st-bnav.st-bnav4 button :is(span,svg.i),
+html:is(*,#st#st#st#st#st) .plv :is(.plv-cur b,.plv-mi b,.plv-chev,.plv-fold u,svg.i) { color:var(--st-neige) !important; -webkit-text-fill-color:currentColor !important; opacity:1 !important; }
+html:is(*,#st#st#st#st#st) .drawer :is(small,.q-ver,.item .count),
+html:is(*,#st#st#st#st#st) .home2 .h2-hero :is(.h2-date,.h2-phrase),
+html:is(*,#st#st#st#st#st) .plv :is(.plv-cur small,.plv-mi small) { color:var(--st-brume) !important; -webkit-text-fill-color:currentColor !important; opacity:1 !important; }
+html:is(*,#st#st#st#st#st) .drawer .q-brand-title em { color:#8bcaff !important; -webkit-text-fill-color:currentColor !important; }
+html:is(*,#st#st#st#st#st) .drawer .drawer-head h3 small { display:block !important; max-width:100% !important; overflow:hidden !important; text-overflow:ellipsis !important; white-space:nowrap !important; margin:3px 0 0 !important; }
+html:is(*,#st#st#st#st#st) .drawer .drawer-head h3 { min-width:0 !important; flex:1 !important; }
+html:is(*,#st#st#st#st#st) .drawer :is(.item.active,.item:focus-visible,.item.tm-dr),
+html:is(*,#st#st#st#st#st) .plv :is(.plv-mi.on,.plv-act,.plv-ic),
+html:is(*,#st#st#st#st#st) .st-bnav.st-bnav4 button.on { background:#29547e !important; color:#fff !important; border-color:#6289ad !important; }
+html:is(*,#st#st#st#st#st) .plv .plv-sel { border:1px solid #526e8a !important; box-shadow:0 4px 10px #10294224 !important; }
+html:is(*,#st#st#st#st#st) .plv .plv-cur { border:none !important; box-shadow:none !important; }
+html:is(*,#st#st#st#st#st) .plv .plv-act { border-radius:10px !important; }
+html:is(*,#st#st#st#st#st) .plv .plv-al { background:#b62645 !important; color:white !important; }
+html:is(*,#st#st#st#st#st) .home2 .h2-sec small { background:#dceafa !important; color:var(--st-encre) !important; border-radius:12px !important; padding:2px 8px !important; opacity:1 !important; }
+html:is(*,#st#st#st#st#st) .home2 .h2-card { background:var(--st-verre) !important; color:var(--st-neige) !important; }
+html:is(*,#st#st#st#st#st) .home2 .h2-card :is(.grow>b,.h2-chev,small) { color:var(--st-neige) !important; -webkit-text-fill-color:currentColor !important; opacity:1 !important; }
+html:is(*,#st#st#st#st#st) #folders .fcard :is(.ptile,.prow,.lot-acc,.lot-panel) { background:#f1f6fc !important; color:var(--st-encre) !important; border-color:#b7cce1 !important; }
+html:is(*,#st#st#st#st#st) #folders .ptile .nm { display:block !important; white-space:normal !important; overflow-wrap:anywhere !important; word-break:normal !important; max-height:none !important; height:auto !important; color:var(--st-encre) !important; }
+html:is(*,#st#st#st#st#st) #folders .ptile { height:auto !important; max-height:none !important; aspect-ratio:auto !important; }
+html:is(*,#st#st#st#st#st) #folders .ptile .ind-tag { display:table !important; margin:5px auto 0 !important; background:#205791 !important; color:white !important; white-space:normal !important; }
+html:is(*,#st#st#st#st#st) #folders :is(.ptile.add,.prow.add,.lot-panel .lp-tabs button.on,.lot-chips .lot-c.on,.lot-acc .lot-c.on) { background:#204f7c !important; color:white !important; border-color:#386894 !important; }
+html:is(*,#st#st#st#st#st) #folders .lot-panel .lp-tabs { grid-template-columns:repeat(auto-fit,minmax(min(110px,100%),1fr)) !important; }
+html:is(*,#st#st#st#st#st) #folders .lot-panel .lp-tabs button:not(.on),
+html:is(*,#st#st#st#st#st) #folders .lot-panel .lp-links button,
+html:is(*,#st#st#st#st#st) #folders .lot-panel .lp-h,
+html:is(*,#st#st#st#st#st) #folders .lot-acc .acc-h { background:#e2edf8 !important; color:var(--st-encre) !important; border-color:#b4cce3 !important; }
+html:is(*,#st#st#st#st#st) #folders .lot-panel :is(.lp-h b,.lp-h small,.lp-chev,.lp-h .iconbtn,.lp-links span,.lp-links small,.lp-tabs button:not(.on):not(.r) small) { color:var(--st-encre) !important; opacity:1 !important; }
+html:is(*,#st#st#st#st#st) #folders :is(.lp-tabs button.on small,.lot-c.on small) { background:transparent !important; color:white !important; opacity:1 !important; }
