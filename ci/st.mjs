@@ -3213,6 +3213,37 @@ try {
   const lpn = await A.pg.evaluate(async () => { const o = {}; try { const p = App.project, f = (await DB.byProject('folders', p.id)).find(x => !x.parentId); const L = planLots(p)[0];
     const el = lotPanel(L, f, document.body); o.ok = !!(el && el.classList && el.classList.contains('lot-panel')); } catch (e) { o.err = String(e.message || e); } return o; });
   log('Panneau de lot', lpn); if (lpn.err || !lpn.ok) throw new Error('lotPanel KO ' + JSON.stringify(lpn));
+  // ---- v1.0.417 : un filtre simple dans Tous expose aussi les onglets du lot.
+  log('errors v1.0.417', await A.pg.evaluate(() => {
+    const erreurs = [], p = App.project, host = document.createElement('div');
+    const f = { id:'niv417', name:'Niveau 417' }, avant = { lotSel:App.lotSel, lotF:App.lotF, accOpen:App.accOpen };
+    const lots = p.planLots, cat = p.catV, tab = localStorage.getItem('lp.tab');
+    try {
+      p.catV = 1;
+      p.planLots = ['Lot','Finition'].map((name,i)=>({ id:'essai417'+i, name, up:i?'essai4170':'', e:'A', c:'#246098', points:[] }));
+      App.lotSel = { niv417:'__all' }; App.lotF = {}; App.accOpen = {};
+      document.body.append(host);
+      for (const id of ['essai4170','essai4171','']) {
+        App.lotF.niv417 = id;
+        host.innerHTML = '<div class="folder-head"></div>';
+        lotBarInto(host,f,[],host);
+        const panneau = host.querySelector('.lot-panel');
+        if (!id) { if (panneau) erreurs.push('Tous'); continue; }
+        if (!panneau || !host.querySelector('.lot-acc')) { erreurs.push('Panneau '+id); continue; }
+        for (const [k,c] of [['av','.lp-av'],['go','.lp-links']]) {
+          const b = panneau.querySelector('[data-lt="'+k+'"]');
+          if (!b || !b.offsetWidth) { erreurs.push('Onglet '+k); continue; }
+          b.click();
+          if (!panneau.querySelector(c+':not(.lp-hide)')) erreurs.push('Contenu '+k);
+        }
+      }
+    } catch(e) { erreurs.push(String(e)); }
+    finally {
+      host.remove(); Object.assign(App,avant); p.planLots = lots; p.catV = cat;
+      if (tab == null) localStorage.removeItem('lp.tab'); else localStorage.setItem('lp.tab',tab);
+    }
+    return erreurs;
+  }));
   // ---- v1.0.244 : sous-lots division + accordéon, échéance Planning ↔ pin, frise, Localisation
   const v244 = await A.pg.evaluate(async () => { const o = {}; try { const p = App.project, f = (await DB.byProject('folders', p.id)).find(x => !x.parentId);
     const hold = p.planLots; p.planLots = [{ id: 'a', name: 'Peinture', cat: 'CEA', e: '🎨', c: '#0ea5e9' }, { id: 'm', name: 'Finition', cat: 'CEA', up: 'a', only: [f.id], e: '🎨', c: '#0ea5e9' }, { id: 'z', name: 'Zone A', cat: 'CEA', up: 'a', only: [f.id], kind: 'div', e: '🎨', c: '#0ea5e9' }]; p.catV = 1;
