@@ -463,9 +463,10 @@ try {
       {id:'lot417', name:'Gros œuvre', e:'🏗️', c:'#b06410', points:[]},
       {id:'sous417', name:'Finition', e:'📐', c:'#225388', up:'lot417', points:[]}
     ];
+    localStorage.setItem('st.design','sobre');
+    applyTheme('siteteam-dark');
     App.search = ''; App.planLevel = niveau.id; App.section = 'plans';
     await renderSection();
-    document.documentElement.classList.add('st-sobre');
   });
   for (const width of [360,800]) {
     await actualUI.setViewportSize({width,height:width===360?800:1280});
@@ -478,6 +479,8 @@ try {
       await plan.locator('.lp-av').waitFor({timeout:5000});
       await go.tap({timeout:5000});
       await plan.locator('.lp-links').waitFor({timeout:5000});
+      await actualUI.waitForTimeout(350);
+      assert.ok(await go.evaluate(b=>b.getBoundingClientRect().right<=innerWidth && b.getBoundingClientRect().left>=0));
       if (id==='lot417') await actualUI.screenshot({path:screenshots+'/plans-417-'+width+'.png'});
       await go.tap();
     }

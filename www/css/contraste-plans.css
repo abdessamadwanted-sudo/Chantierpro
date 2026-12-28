@@ -11,7 +11,7 @@ html:is(*,#st#st#st#st#st) .drawer,
 html:is(*,#st#st#st#st#st) .plv .plv-sel,
 html:is(*,#st#st#st#st#st) .plv .plv-fold,
 html:is(*,#st#st#st#st#st) .plv .plv-menu,
-html:is(*,#st#st#st#st#st) .st-bnav.st-bnav4 { background:var(--st-verre) !important; color:var(--st-neige) !important; border-color:#486681 !important; }
+html:is(*,#st#st#st#st#st) .st-bnav.st-bnav4 { background:var(--st-verre) !important; background-color:var(--st-nuit) !important; color:var(--st-neige) !important; border-color:#486681 !important; }
 html:is(*,#st#st#st#st#st) .home2 .h2-top .brand,
 html:is(*,#st#st#st#st#st) .home2 .h2-top .bt,
 html:is(*,#st#st#st#st#st) .home2 .h2-hero :is(.iconbtn,.h2-hello,.h2-cloud),
@@ -50,3 +50,14 @@ html:is(*,#st#st#st#st#st) #folders .lot-panel .lp-h,
 html:is(*,#st#st#st#st#st) #folders .lot-acc .acc-h { background:#e2edf8 !important; color:var(--st-encre) !important; border-color:#b4cce3 !important; }
 html:is(*,#st#st#st#st#st) #folders .lot-panel :is(.lp-h b,.lp-h small,.lp-chev,.lp-h .iconbtn,.lp-links span,.lp-links small,.lp-tabs button:not(.on):not(.r) small) { color:var(--st-encre) !important; opacity:1 !important; }
 html:is(*,#st#st#st#st#st) #folders :is(.lp-tabs button.on small,.lot-c.on small) { background:transparent !important; color:white !important; opacity:1 !important; }
+
+html:is(*,#st#st#st#st#st) .drawer .dr-foot { background:var(--st-nuit) !important; border-color:#456281 !important; }
+html:is(*,#st#st#st#st#st) .drawer :is(.dr-org,.dr-sep,.q-project-legacy summary) { background:transparent !important; color:var(--st-brume) !important; }
+html:is(*,#st#st#st#st#st) .plv :is(.plv-ic,.plv-act,.plv-fold) svg.i { stroke:currentColor !important; color:white !important; }
+#folders .lot-panel, #folders .lot-panel .lp-body { grid-template-columns:minmax(0,1fr); }
+#folders .lot-panel :is(.lp-body,.lp-body>*,.lp-grid>button,.lp-h .grow) { min-width:0; overflow-wrap:anywhere; }
+#folders .lot-panel .lp-links.lp-grid { grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr)); }
+#folders .lot-panel .lp-links .lp-gh { color:#3f5874; }
+#folders .lot-panel .lp-links button small { white-space:normal; }
+#folders .lot-panel .lp-h { padding:6px; border-radius:9px; }
+#folders .lot-panel .lp-tabs button { min-width:0; overflow-wrap:anywhere; }
