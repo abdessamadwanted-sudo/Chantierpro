@@ -72,7 +72,7 @@ const QualityLibrary = (() => {
     let files = [], busy = false;
     const typesLevel = t => /^Zone /i.test(t)||t==='Niveaux';
     function layout() {
-      const name = path.at(-1);
+      const name = path[path.length - 1];
       const types = Object.prototype.hasOwnProperty.call(catalog,name) ? catalog[name] :
         typesLevel(name) ? catalog.Niveaux : /^(Fondations|Sous-sol|Mezzanine|RDC|R\+\d+)$/.test(name) ? ['Lots et plans|Architecture|Gros œuvre|VRD'] : [];
       const rows = types.map(v => v.split('|'));
@@ -117,7 +117,7 @@ const QualityLibrary = (() => {
     }
     function render() {
       root.replaceChildren();
-      const title=path.at(-1),rows=layout(), cat=categories.get(title);
+      const title=path[path.length - 1],rows=layout(), cat=categories.get(title);
       const head=el(root,'div','sl-head'),top=el(head,'div','sl-top'),nav=el(top,'div','sl-nav');
       path.forEach((name,i)=>btn(nav,'',name,()=>navigate(path.slice(0,i+1))));
       nav.scrollLeft=nav.scrollWidth;

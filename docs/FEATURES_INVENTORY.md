@@ -1,3 +1,7 @@
+## Accueil Qualité 1.0.418
+
+Contrôle de la surface du meuble intégré en vue dédiée. Retour sur la route Qualité autonome si le meuble disparaît ou après deux appuis rapprochés sur Principale, avec les droits de la session.
+
 ## Plans et lisibilité 1.0.417
 
 Plans : sélection directe du lot et du sous-lot en vue Tous avec panneau Avancement et Accès rapides. Contraste coordonné sur accueil, tiroir et sélecteur de niveau.

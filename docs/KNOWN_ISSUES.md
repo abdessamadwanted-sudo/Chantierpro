@@ -1,3 +1,7 @@
+## Accueil Qualité 1.0.418
+
+Écran blanc signalé sur tablette au retour de Plans. Test du conteneur masqué et du double appui sur Principale. Cause exacte sur le matériel du propriétaire non confirmée.
+
 ## Plans et lisibilité 1.0.417
 
 Le filtre lotF ne montait pas le panneau en mode Tous. Couverture du lot, sous-lot et retour à Tous. Vérification visuelle sur WebView physique à confirmer.
