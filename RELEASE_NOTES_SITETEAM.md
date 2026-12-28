@@ -1,3 +1,8 @@
+## 1.0.417
+
+- Plans : un appui sur un lot ou sous-lot affiche ses onglets Avancement, Accès rapides et contrôle. Tous ferme le panneau.
+- Contraste renforcé sur l’accueil, le menu du projet et les niveaux. Indices des plans sur une ligne dédiée.
+
 ## 1.0.416
 
 - Service Qualité sur tablette. Vérification du premier affichage à l’ouverture du projet et reprise après suspension avec contrôle des droits.
