@@ -1,3 +1,8 @@
+## 1.0.418
+
+- Accueil Qualité : si le cadre intégré est invisible, ouverture de la bibliothèque dans la page autonome avec les mêmes droits.
+- Deux appuis rapprochés sur Principale depuis l’accueil Qualité permettent aussi de basculer manuellement.
+
 ## 1.0.417
 
 - Plans : un appui sur un lot ou sous-lot affiche ses onglets Avancement, Accès rapides et contrôle. Tous ferme le panneau.
